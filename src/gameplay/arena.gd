@@ -21,12 +21,15 @@ var player_team = 0
 var match_config: Dictionary = {}
 var camera = null
 var geo = null            # MapGeo
+var map = null            # MapData: per-map positions (lanes, structures, spawns, camps, river); chosen by match_config["map"]
 var elapsed = 0.0
 var towers = {0: [], 1: []}       # lane towers + nexus towers still standing
 var seals = {0: {}, 1: {}}        # lane index -> seal unit
 var thrones = {}
 var slots = []   # neutral slots: {kind, type, pos, unit, timer, warned}
 var _font = null
+var _pending_fountains = false
+var fountains = []
 var tower_rings = null   # TowerRings: tower range circles + threat colours
 var atmo = null   # Atmosphere: scenery, particles, blood pools
 var _shake = 0.0
@@ -71,7 +74,9 @@ func start(config_or_hero):
 		if pl.get("is_player", false):
 			player_team = int(pl["team"])
 	_font = load(GameData.FONT_PATH)
-	geo = MapGeo.new(balance["map"])
+	map = MapData.new(str(match_config.get("map", "classic")), balance)
+	balance["map"] = map.cfg   # merged map numbers: every balance["map"] reader sees the selected map
+	geo = map.geo
 	audio = AudioFx.new()
 	add_child(audio)
 	audio.start_music()
@@ -80,10 +85,11 @@ func start(config_or_hero):
 	announcer.setup(self, audio)
 	atmo = Atmosphere.new()
 	add_child(atmo)
-	atmo.build(balance, _half(), geo)
+	atmo.build(balance, _half(), geo, map)
 	tower_rings = TowerRings.new()
 	add_child(tower_rings)
 	tower_rings.setup(self)
+	_pending_fountains = true
 	_build_camera()
 	_spawn_structures()
 	_spawn_heroes()
@@ -125,6 +131,13 @@ func _process(delta):
 		return
 	if not running:
 		return
+	if _pending_fountains:
+		_pending_fountains = false
+		for ft in [0, 1]:
+			var f = Fountain.new()
+			add_child(f)
+			f.setup(self, ft)
+			fountains.append(f)
 	elapsed += delta
 	_tick_waves(delta)
 	_tick_neutrals(delta)
@@ -283,17 +296,17 @@ func _spawn_structures():
 		var throne = Unit.new()
 		throne.unit_name = "祭坛"
 		throne.setup_simple("throne", team, balance["throne"], self, Color(0.35, 0.3, 0.45), Vector3(3.0, 3.0, 3.0), true)
-		throne.position = Vector3(side * m["throne_x"], 0, 0)
+		throne.position = map.throne_pos(team)
 		_add_unit(throne)
 		thrones[team] = throne
 		_light(throne, Color(0.6, 0.4, 0.9), 1.6, 12.0, 3.5)
 		var nexus = []
-		for np in m["nexus_towers"]:
+		for np in map.nexus_positions(team):
 			var nt = Unit.new()
 			nt.unit_name = "祭坛卫塔"
 			nt.setup_simple("tower", team, balance["nexus_tower"], self, Color(0.45, 0.4, 0.3), Vector3(1.4, 5.0, 1.4), false)
 			nt.tier = 3
-			nt.position = Vector3(side * np[0], 0, np[1])
+			nt.position = np
 			_add_unit(nt)
 			towers[team].append(nt)
 			nexus.append(nt)
@@ -303,11 +316,9 @@ func _spawn_structures():
 			var prev = null
 			var lane_seal = null
 			# seal (inhibitor) deepest, then inner and outer tower
-			var s_list = [m["seal_s"], m["tower_s"][1], m["tower_s"][0]]
+			var s_list = ["seal", "t2", "t1"]
 			for ti in s_list.size():
-				var frac = s_list[ti]
-				var f = frac if team == 0 else 1.0 - frac
-				var pos = geo.sample(lane, f)
+				var pos = map.structure_pos(team, lane, s_list[ti])
 				var u = Unit.new()
 				if ti == 0:
 					u.unit_name = "封印"
@@ -350,8 +361,7 @@ func _spawn_structures():
 
 
 func spawn_point(team, index):
-	var side = -1.0 if team == 0 else 1.0
-	return Vector3(side * balance["map"]["spawn_x"], 0, (index - 2) * 2.4)
+	return map.spawn_point(team, index)
 
 
 func _spawn_heroes():
@@ -381,7 +391,7 @@ func _assign_lanes(list):
 		var pick = pref if pref in free else free[0]
 		free.erase(pick)
 		u.brain["role"] = pick
-		u.lane = {"top": 0, "mid": 1, "bot": 2, "support": 2, "jungle": 1}[pick]
+		u.lane = map.lane_for_role(pick)
 		var idx = {"top": 0, "jungle": 1, "mid": 2, "bot": 3, "support": 4}[pick]
 		u.set_meta("spawn_index", idx)
 		u.position = spawn_point(u.team, idx)
@@ -504,13 +514,12 @@ func remove_summon(u):
 # ---------------------------------------------------------------- neutrals
 
 func _setup_neutrals():
-	var m = balance["map"]
-	for c in m["camps"]:
-		slots.append({"kind": "camp", "type": c["type"], "side": c.get("side", -1), "pos": Vector3(c["pos"][0], 0, c["pos"][1]),
+	for c in map.camps():
+		slots.append({"kind": "camp", "type": c["type"], "side": c.get("side", -1), "pos": c["pos"],
 			"unit": null, "timer": 25.0, "warned": false})
-	slots.append({"kind": "beast", "type": "beast", "pos": Vector3(m["beast_pos"][0], 0, m["beast_pos"][1]), "unit": null,
+	slots.append({"kind": "beast", "type": "beast", "pos": map.beast_pos(), "unit": null,
 		"timer": balance["beast"]["first_spawn"], "warned": false})
-	slots.append({"kind": "boss", "type": "boss", "pos": Vector3(m["boss_pos"][0], 0, m["boss_pos"][1]), "unit": null,
+	slots.append({"kind": "boss", "type": "boss", "pos": map.boss_pos(), "unit": null,
 		"timer": balance["boss"]["first_spawn"], "warned": false})
 
 
@@ -632,6 +641,22 @@ func team_buff_damage(team):
 	return beast_stacks.get(team, 0) * balance["beast"]["stack_dmg"]
 
 
+## Active team-wide neutral buffs for the HUD: [{id, name, desc, color, secs_left, stacks}].
+func team_buffs(team):
+	var out = []
+	if beast_stacks.get(team, 0) > 0:
+		out.append({"id": "beast", "name": balance["beast"]["buff_name"], "desc": balance["beast"]["buff_desc"], "color": Color(0.2, 0.8, 0.85),
+			"secs_left": -1.0, "stacks": beast_stacks[team]})
+	var left = 0.0
+	for h in heroes:
+		if h.team == team and not h.dead:
+			left = maxf(left, h.team_buff_left)
+	if left > 0.0:
+		out.append({"id": "boss", "name": balance["boss"]["buff_name"], "desc": balance["boss"]["buff_desc"], "color": Color(0.75, 0.3, 0.85),
+			"secs_left": left, "stacks": 1})
+	return out
+
+
 func give_gold(h, amount):
 	if h == null or not is_instance_valid(h) or h.kind != "hero":
 		return
@@ -704,6 +729,8 @@ func _on_hero_died(unit, killer, kh):
 	unit.stats["streak"] = 0
 	unit.visible = false
 	unit.respawn_left = minf(balance["match"]["respawn_max"], balance["match"]["respawn_base"] + balance["match"]["respawn_per_level"] * unit.level + elapsed / 60.0 * 1.5)
+	if unit.team_buff_left > 0.0:
+		unit.respawn_left *= balance["boss"]["buff_respawn_mult"]
 	PixelFx.play(self, "shatter", unit.global_position, {"scale": 1.0, "height": 0.6})
 	PixelFx.play(self, "soul_rise", unit.global_position, {"scale": 0.9})
 	announcer.hero_voice(unit, "death")
@@ -799,7 +826,51 @@ func _on_boss_died(unit, killer, kh):
 			h.team_buff_left = balance["boss"]["buff_secs"]
 			give_gold(h, 150)
 	empower_left[team] = balance["boss"]["buff_secs"]
+	_spawn_shadow_lord(team, unit.global_position)
+	notice.emit("%s击败魔王：%s，魔王之影为他们推线！" % ["我方" if team == player_team else "敌方", balance["boss"]["buff_name"]])
 	game_event.emit("boss_slain", {"team": team})
+
+
+## 魔王之影: a giant allied lord that marches down the most advanced lane after a boss kill.
+func _spawn_shadow_lord(team, from_pos):
+	var cfg = balance["boss"]["shadow"]
+	var enemy = 1 - team
+	var best_lane = 1
+	var best_score = 1e9
+	for lane in range(3):
+		var left = 0
+		for t in towers[enemy]:
+			if is_instance_valid(t) and not t.dead and t.lane == lane:
+				left += 1
+		var d = geo.sample(lane, geo.project(lane, from_pos)).distance_to(from_pos)
+		var score = left * 100.0 + d
+		if score < best_score:
+			best_score = score
+			best_lane = lane
+	var st = cfg.duplicate()
+	st["hp"] *= 1.0 + 0.03 * wave_count
+	var u = Unit.new()
+	u.unit_name = cfg["name"]
+	u.model_key = "boss"
+	var sz = cfg["size"]
+	u.setup_simple("super_minion", team, st, self, Color(0.55, 0.2, 0.6), Vector3(sz[0], sz[1], sz[2]), true)
+	u.lane = best_lane
+	u.set_meta("shadow_lord", true)
+	var path = geo.path_for(team, best_lane)
+	var pos = geo.sample(best_lane, geo.project(best_lane, from_pos))
+	var idx = 0
+	var bd = 1e9
+	for i in range(path.size()):
+		var dd = Vector2(path[i].x - pos.x, path[i].z - pos.z).length()
+		if dd < bd:
+			bd = dd
+			idx = i
+	u.wp_index = mini(idx + 1, path.size() - 1)
+	u.position = pos
+	_add_unit(u)
+	PixelFx.play(self, "dark_explosion", pos, {"scale": 1.4})
+	shake(0.3)
+	sfx("boss_roar")
 
 
 ## Tower/seal collapse: the structure sinks and breaks apart in a dust and ember burst.
@@ -992,11 +1063,27 @@ func throne_point(team):
 	return thrones[team].global_position
 
 
+## Centre of a team's fountain (behind its throne). The map data may override it with map["fountain"] = {"0": [x,z], "1": [x,z]}.
+func fountain_point(team):
+	var fo = balance["map"].get("fountain", null)
+	if fo is Dictionary and fo.has(str(team)):
+		return Vector3(float(fo[str(team)][0]), 0.0, float(fo[str(team)][1]))
+	var t = thrones[team].global_position if (thrones.size() > team and is_instance_valid(thrones[team])) else base_point(team)
+	var side = -1.0 if team == 0 else 1.0
+	return Vector3(t.x + side * balance["map"]["fountain_offset"], 0.0, t.z)
+
+
+func fountain_radius():
+	return float(balance["map"].get("fountain_radius", 4.2))
+
+
 func base_point(team):
 	return spawn_point(team, 2)
 
 
 func near_base(u):
+	if u.global_position.distance_to(fountain_point(u.team)) <= fountain_radius() + 3.0:
+		return true
 	return u.global_position.distance_to(thrones[u.team].global_position) <= balance["map"]["shop_radius"] + 3.0 \
 		or u.global_position.distance_to(base_point(u.team)) <= balance["map"]["shop_radius"]
 

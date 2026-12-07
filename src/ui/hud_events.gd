@@ -27,7 +27,6 @@ var _cmd = "attack"
 var _cmd_buttons = {}
 var _map_hint = null
 var _score_panel = null
-var _score_grid = null
 var _score_t = 0.0
 var _fps_label = null
 
@@ -200,8 +199,8 @@ func _build_chat():
 	_chat_log.anchor_bottom = 1.0
 	_chat_log.offset_left = 12
 	_chat_log.offset_right = 430
-	_chat_log.offset_top = -330
-	_chat_log.offset_bottom = -150
+	_chat_log.offset_top = -366
+	_chat_log.offset_bottom = -186
 	_chat_log.alignment = BoxContainer.ALIGNMENT_END
 	_chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chat_log.add_theme_constant_override("separation", 2)
@@ -365,6 +364,16 @@ func _on_map_clicked(pos, button):
 
 # --------------------------------------------------------------- scoreboard
 
+const SB_W = [140, 100, 40, 120, 50, 60, 80, 183]
+
+signal inspect_requested(hero)
+var tip = null              ## HudTip shared with the HUD (item tooltips); set by Hud after setup
+var _score_box = null
+var _score_rows = []
+var _score_foot = null
+var _score_was = false
+
+
 func _build_scoreboard():
 	_score_panel = PanelContainer.new()
 	_score_panel.set_anchors_preset(Control.PRESET_CENTER, true)
@@ -372,18 +381,14 @@ func _build_scoreboard():
 	_score_panel.anchor_right = 0.5
 	_score_panel.anchor_top = 0.5
 	_score_panel.anchor_bottom = 0.5
-	_score_panel.offset_left = -430
-	_score_panel.offset_right = 430
-	_score_panel.offset_top = -270
-	_score_panel.offset_bottom = 270
+	_score_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_score_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_score_panel.visible = false
-	_score_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_score_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_score_panel)
-	_score_grid = GridContainer.new()
-	_score_grid.columns = 8
-	_score_grid.add_theme_constant_override("h_separation", 14)
-	_score_grid.add_theme_constant_override("v_separation", 4)
-	_score_panel.add_child(_score_grid)
+	_score_box = VBoxContainer.new()
+	_score_box.add_theme_constant_override("separation", 3)
+	_score_panel.add_child(_score_box)
 	_fps_label = Label.new()
 	_fps_label.position = Vector2(10, 40)
 	_fps_label.add_theme_font_size_override("font_size", 14)
@@ -391,34 +396,110 @@ func _build_scoreboard():
 	add_child(_fps_label)
 
 
-func _refresh_scoreboard():
-	for c in _score_grid.get_children():
-		_score_grid.remove_child(c)
+func _sb_cell(text, col, w, fs = 16):
+	var l = Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(w, 0)
+	l.clip_text = true
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+
+## Rebuilds the scoreboard rows (called when the panel opens); `_score_update` then refreshes values in place.
+func _score_rebuild():
+	if tip != null:
+		tip.remove_regions_in(_score_box)
+	for c in _score_box.get_children():
+		_score_box.remove_child(c)
 		c.queue_free()
+	_score_rows.clear()
+	var head = HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
 	var heads = ["英雄", "玩家", "等级", "击杀/死亡/助攻", "补刀", "金币", "AI 等级", "装备"]
-	for h in heads:
-		var l = Label.new()
-		l.text = h
-		l.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
-		_score_grid.add_child(l)
+	for i in range(heads.size()):
+		head.add_child(_sb_cell(heads[i], Color(0.95, 0.8, 0.45), SB_W[i]))
+	_score_box.add_child(head)
 	for team in [arena.player_team, 1 - arena.player_team]:
-		var col = Color(0.55, 0.85, 1.0) if team == arena.player_team else Color(1.0, 0.55, 0.5)
 		for h in arena.heroes:
 			if h.team != team:
 				continue
-			var vals = [h.hero_data["cls"], h.display_name, str(h.level), "%d / %d / %d" % [h.stats["kills"], h.stats["deaths"], h.stats["assists"]],
-				str(h.stats["minions"] + h.stats["monsters"]), str(int(h.gold)) if team == arena.player_team else "—",
-				AiLevels.display_name(h.ai_level) if h.ai_level != "" else "玩家", "%d/6" % h.items.size()]
-			for v in vals:
-				var l = Label.new()
-				l.text = v
-				l.add_theme_font_size_override("font_size", 16)
-				l.add_theme_color_override("font_color", col if not h.dead else col.darkened(0.5))
-				_score_grid.add_child(l)
-	var foot = Label.new()
-	foot.text = "击杀 %d : %d     防御塔 %d : %d     深渊巨兽 %d : %d" % [arena.team_kills[arena.player_team], arena.team_kills[1 - arena.player_team],
+			var row = PanelContainer.new()
+			row.mouse_filter = Control.MOUSE_FILTER_STOP
+			row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var sb = StyleBoxFlat.new()
+			sb.bg_color = Color(0.1, 0.075, 0.14, 0.0)
+			sb.set_content_margin_all(2)
+			sb.set_corner_radius_all(3)
+			row.add_theme_stylebox_override("panel", sb)
+			row.mouse_entered.connect(func(): sb.bg_color = Color(0.25, 0.18, 0.1, 0.8))
+			row.mouse_exited.connect(func(): sb.bg_color = Color(0.1, 0.075, 0.14, 0.0))
+			row.gui_input.connect(func(ev):
+				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+					inspect_requested.emit(h))
+			var hb = HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 8)
+			hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(hb)
+			var first = HBoxContainer.new()
+			first.add_theme_constant_override("separation", 4)
+			first.custom_minimum_size = Vector2(SB_W[0], 0)
+			first.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var pic = TextureRect.new()
+			pic.texture = load("res://assets/art/portrait_%s.png" % h.hero_data["id"])
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			pic.custom_minimum_size = Vector2(28, 28)
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			first.add_child(pic)
+			var cls = _sb_cell("", Color.WHITE, SB_W[0] - 32)
+			first.add_child(cls)
+			hb.add_child(first)
+			var labels = [cls]
+			for i in range(1, 7):
+				var l = _sb_cell("", Color.WHITE, SB_W[i])
+				hb.add_child(l)
+				labels.append(l)
+			var items_row = HudItems.make_row(28, tip, arena.items_data)
+			items_row.custom_minimum_size = Vector2(SB_W[7], 28)
+			hb.add_child(items_row)
+			_score_box.add_child(row)
+			_score_rows.append({"hero": h, "labels": labels, "items": items_row, "sig": ""})
+	_score_foot = Label.new()
+	_score_foot.add_theme_font_size_override("font_size", 16)
+	_score_box.add_child(_score_foot)
+	var hint = Label.new()
+	hint.text = "点击一行可查看该英雄的装备、属性与技能（按住 %s 悬停场上英雄也可查看）" % Settings.key_name("inspect")
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.7, 0.66, 0.74))
+	_score_box.add_child(hint)
+	_score_update()
+
+
+func _score_update():
+	for r in _score_rows:
+		var h = r["hero"]
+		if not is_instance_valid(h):
+			continue
+		var ally = h.team == arena.player_team
+		var col = Color(0.55, 0.85, 1.0) if ally else Color(1.0, 0.55, 0.5)
+		if h.dead:
+			col = col.darkened(0.5)
+		var vals = [h.hero_data["cls"], h.display_name, str(h.level), "%d / %d / %d" % [h.stats["kills"], h.stats["deaths"], h.stats["assists"]],
+			str(h.stats["minions"] + h.stats["monsters"]), str(int(h.gold)) if ally else "—",
+			AiLevels.display_name(h.ai_level) if h.ai_level != "" else "玩家"]
+		for i in range(7):
+			r["labels"][i].text = vals[i]
+			r["labels"][i].add_theme_color_override("font_color", col)
+		var sig = ""
+		for it in h.items:
+			sig += str(it["id"]) + ","
+		if sig != r["sig"]:
+			r["sig"] = sig
+			HudItems.set_row(r["items"], h.items)
+	_score_foot.text = "击杀 %d : %d     防御塔 %d : %d     深渊巨兽 %d : %d" % [arena.team_kills[arena.player_team], arena.team_kills[1 - arena.player_team],
 		arena.team_towers[arena.player_team], arena.team_towers[1 - arena.player_team], arena.team_dragons[arena.player_team], arena.team_dragons[1 - arena.player_team]]
-	_score_grid.add_child(foot)
 
 
 # ------------------------------------------------------------------ per frame
@@ -439,10 +520,14 @@ func _process(delta):
 	var show_sb = Input.is_key_pressed(Settings.key_for("scoreboard")) and not _chat_input.visible
 	_score_panel.visible = show_sb
 	if show_sb:
+		if not _score_was:
+			_score_rebuild()
+			_score_t = 0.4
 		_score_t -= delta
 		if _score_t <= 0.0:
 			_score_t = 0.4
-			_refresh_scoreboard()
+			_score_update()
+	_score_was = show_sb
 	_fps_label.visible = Settings.get_value("show_fps")
 	if _fps_label.visible:
 		_fps_label.text = "FPS %d" % Engine.get_frames_per_second()

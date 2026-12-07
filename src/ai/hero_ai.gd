@@ -87,11 +87,11 @@ static func _think(u):
 		if hp_r >= 0.85 and arena.near_base(u):
 			b["mode"] = "return"
 		else:
-			b["goal"] = arena.base_point(u.team)
+			b["goal"] = arena.fountain_point(u.team)
 			return
 	if hp_r < retreat or (u.gold > 1400 and u.items.size() < 6 and near_enemy == null and P["item_quality"] > 0.5 and randf() < 0.3):
 		b["mode"] = "recall"
-		b["goal"] = arena.base_point(u.team)
+		b["goal"] = arena.fountain_point(u.team)
 		return
 	# commands from the player
 	var order = arena.latest_order(u.team)
@@ -208,13 +208,13 @@ static func _act(u, delta):
 			b["t"] = 0.0
 	match mode:
 		"recall":
-			var bp = arena.base_point(u.team)
+			var bp = arena.fountain_point(u.team)
 			if u.recall_left > 0.0:
 				return   # channelling the recall: stand still
 			if not arena.near_base(u) and u.distance_to_point(bp) > 28.0 and _near_enemy_hero(u, 16.0) == null \
 					and arena.elapsed - u.last_hit_time > 3.0 and u.start_recall():
 				return
-			if u.distance_to(arena.thrones[u.team]) > 3.0:
+			if u.distance_to_point(bp) > 2.0:
 				u.move_toward_point(bp, delta)
 			# still fire at things in reach while retreating
 			_auto_attack(u, false)

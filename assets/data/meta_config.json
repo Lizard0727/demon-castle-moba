@@ -13,7 +13,7 @@
     { "id": "assassin", "name": "刺客", "keywords": ["刺客"], "price": 3150 },
     { "id": "mage", "name": "法师", "keywords": ["法师", "控制"], "price": 3150 },
     { "id": "marksman", "name": "射手", "keywords": ["射手"], "price": 1350 },
-    { "id": "support", "name": "辅助", "keywords": ["辅助", "治疗"], "price": 450 }
+    { "id": "support", "name": "守灯人", "keywords": ["守灯", "辅助", "治疗"], "price": 450 }
   ],
   "rewards": {
     "mode_mult": { "5v5": 1.0, "practice": 0.5 },

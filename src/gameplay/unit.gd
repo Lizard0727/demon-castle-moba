@@ -325,7 +325,7 @@ func _tick_recall(delta):
 	if recall_left <= 0.0:
 		recall_left = -1.0
 		PixelFx.play(arena, "poof", global_position, {"scale": 1.0})
-		global_position = arena.base_point(team)
+		global_position = arena.fountain_point(team) + Vector3(0, 0, randf_range(-1.5, 1.5))
 		PixelFx.play(arena, "respawn", global_position, {"scale": 1.0, "minor": true})
 		arena.audio.play("level_up", global_position)
 
@@ -643,6 +643,8 @@ func default_dmg_type():
 ## `dmg_type`: "phys" (armor), "magic" (mr), "true". `from_skill` enables spell vamp instead of lifesteal.
 func deal_damage(target, amount, true_dmg = false, dmg_type = "phys", from_skill = false):
 	var total = amount * get_damage_mult()
+	if has_meta("shadow_lord") and target.kind in ["tower", "seal", "throne"]:
+		total *= float(arena.balance["boss"]["shadow"]["tower_dmg_mult"])
 	if target.team == -1 and item_bonus["jungle_dmg"] > 0.0:
 		total *= 1.0 + item_bonus["jungle_dmg"]
 	if true_dmg:
@@ -930,11 +932,17 @@ func _process(delta):
 			s["cd_left"] = max(0.0, s["cd_left"] - delta * cd_rate)
 			if s.get("recast_left", 0.0) > 0.0:
 				s["recast_left"] -= delta
+				if s["recast_left"] <= 0.0 and s.get("recast_pending", false):
+					# recast window expired unused: start the real cooldown now
+					s["recast_pending"] = false
+					s["cd_left"] = Skills.cooldown_of(self, s)
 		gold += arena.balance["hero"]["gold_per_sec"] * delta
 		stats["gold_earned"] += arena.balance["hero"]["gold_per_sec"] * delta
 		_tick_sanity(delta)
 		_tick_passive(delta)
 		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0)
+		if team_buff_left > 0.0:
+			regen += max_hp * arena.balance["boss"]["buff_regen_pct"]
 		if arena.elapsed - last_hit_time > 5.0 or arena.near_base(self):
 			regen += 2.0 + max_hp * 0.004
 			if arena.near_base(self):

@@ -823,7 +823,7 @@
   "id": "viola",
   "name": "维奥拉·斯通",
   "cls": "病院医师",
-  "role": "治疗/辅助",
+  "role": "治疗/守灯",
   "lane": "support",
   "color": [
    0.3,
@@ -979,7 +979,7 @@
   "id": "gideon",
   "name": "吉迪恩·克罗",
   "cls": "渡鸦猎魔人",
-  "role": "刺客/野核",
+  "role": "刺客/拾荒",
   "lane": "jungle",
   "color": [
    0.25,
@@ -1299,7 +1299,7 @@
   "id": "thorne",
   "name": "索恩·默言",
   "cls": "缄默修士",
-  "role": "坦克/辅助",
+  "role": "坦克/守灯",
   "lane": "support",
   "color": [
    0.45,

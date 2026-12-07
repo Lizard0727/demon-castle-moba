@@ -11,14 +11,12 @@ var _timer_label = null
 var _notice_label = null
 var _notice_left = 0.0
 var _vignette = null
-var _shop_panel = null
+var _shop_panel = null   # ShopPanel
 var _end_panel = null
 var _end_label = null
 var _post = null
 var _time = 0.0
 var _skill_cd = []
-var _shop_gold = null
-var _shop_buttons = []
 var _item_bar = null
 var _hp_orb = null
 var _san_orb = null
@@ -27,10 +25,14 @@ signal quit_requested   ## emitted when the player chooses 回到大厅 / after 
 
 var _events = null
 var _pause = null
-var _tip = null
-var _tip_label = null
+var _tip = null          # HudTip (shared tooltip)
+var _extras = null       # HudExtras (spell buttons, learn buttons, recall bar, tower warning)
+var _buffs = null        # HudBuffs (neutral buff strip + codex)
+var _skill_panel = null  # HudSkillPanel (K)
+var _inspect = null      # HudInspect (hold C / click scoreboard row)
 var _minimap = null
 var _level_text = null
+var _portrait = null
 
 
 func setup(p_arena):
@@ -48,11 +50,13 @@ func setup(p_arena):
 	_build_post(root)
 	_build_vignette(root)
 	_build_minimap(root)
+	_tip = HudTip.new()
 	_build_top(root)
 	_build_bottom(root)
-	_build_shop(root)
 	_build_end(root)
-	_build_tip(root)
+	_build_widgets(root)
+	_build_shop_panel(root)
+	root.add_child(_tip)
 	_pause = MetaPauseMenu.new()
 	_pause.handle_escape = false
 	add_child(_pause)
@@ -61,6 +65,9 @@ func setup(p_arena):
 	_events = HudEvents.new()
 	root.add_child(_events)
 	_events.setup(arena, _theme)
+	_events.tip = _tip
+	_events.inspect_requested.connect(func(h): _inspect.show_hero(h, true))
+	_inspect.blocked_fn = _events.is_chat_open
 	_minimap.clicked.connect(_on_minimap_click)
 	arena.match_ended.connect(_on_match_ended)
 	arena.notice.connect(_show_notice)
@@ -156,7 +163,7 @@ func _build_top(root):
 	pill.add_child(_timer_label)
 	_notice_label = Label.new()
 	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice_label.position = Vector2(-200, 56)
+	_notice_label.position = Vector2(-200, 78)
 	_notice_label.size = Vector2(400, 28)
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice_label.modulate = Color(1, 0.9, 0.6)
@@ -201,8 +208,8 @@ func _build_bottom(root):
 	# info line
 	_info_label = Label.new()
 	_info_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_info_label.position = Vector2(-300, -150)
-	_info_label.size = Vector2(600, 24)
+	_info_label.position = Vector2(-190, -150)
+	_info_label.size = Vector2(380, 24)
 	_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
 	_info_label.add_theme_constant_override("outline_size", 6)
@@ -214,15 +221,15 @@ func _build_bottom(root):
 	_item_bar.size = Vector2(230, 40)
 	_item_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_item_bar)
-	# skill slots
+	# skill slots: group of 4 slots + 2 summoner spell buttons, centred between the two orbs (x 412..868)
 	var n = player.skills.size()
 	var slot_w = 74.0
 	var gap = 12.0
-	var x0 = 640.0 - (n * slot_w + (n - 1) * gap) * 0.5
+	var x0 = 412.0
 	for i in range(n):
 		var slot = SkillSlot.new()
-		slot.size = Vector2(slot_w, slot_w + 6)
-		slot.position = Vector2(x0 + i * (slot_w + gap), 720 - slot_w - 22)
+		slot.size = Vector2(slot_w, 92)
+		slot.position = Vector2(x0 + i * (slot_w + gap), 720 - 92 - 6)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sk = player.skills[i]["data"]
 		slot.key_text = sk["key"]
@@ -230,86 +237,62 @@ func _build_bottom(root):
 		slot.icon = load("res://assets/art/skill_%s_%s.png" % [hero_id, sk["key"]])
 		root.add_child(slot)
 		_slots.append(slot)
+	_portrait = pic
 
 
-func _item_summary(item):
-	var parts = []
-	var names = {"hp": "生命", "atk": "攻击", "armor": "护甲", "speed": "移速", "atk_speed": "攻速", "cdr": "冷却缩减", "sanity_regen": "理智回复",
-		"hp_regen": "生命回复", "skill_dmg": "技能伤害", "lifesteal": "吸血", "mr": "法抗", "spell_vamp": "法术吸血", "sanity_max": "理智上限",
-		"armor_pen": "物穿", "magic_pen": "法穿", "heal_power": "治疗强度", "tenacity": "韧性", "thorns": "反伤", "jungle_dmg": "打野伤害", "camp_gold": "野怪金币"}
-	var pct = ["atk_speed", "cdr", "skill_dmg", "lifesteal", "spell_vamp", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
-	for k in names.keys():
-		if item.has(k):
-			var v = float(item[k])
-			if k in pct:
-				parts.append("%s +%d%%" % [names[k], int(round(v * 100.0))])
-			elif v == floor(v):
-				parts.append("%s +%d" % [names[k], int(v)])
-			else:
-				parts.append("%s +%s" % [names[k], String.num(v, 1)])
-	return " ".join(parts)
+## Widgets that live in their own files: spell buttons, level-up buttons, recall bar, buff strip, K panel, inspect panel.
+func _build_widgets(root):
+	_extras = HudExtras.new()
+	root.add_child(_extras)
+	_extras.setup(arena, _slots, _tip, Vector2(412.0 + 4 * 86.0, 720 - 92 - 6 + 11))
+	_buffs = HudBuffs.new()
+	_buffs.position = Vector2(150, 720 - 180)
+	root.add_child(_buffs)
+	_buffs.setup(arena, _tip, root)
+	_skill_panel = HudSkillPanel.new()
+	root.add_child(_skill_panel)
+	_skill_panel.setup(arena, player)
+	_inspect = HudInspect.new()
+	root.add_child(_inspect)
+	_inspect.setup(arena, _tip)
+	_tip.add_region(_portrait, func():
+		var ps = player.hero_data.get("passive", null)
+		if ps == null:
+			return ""
+		return "[b][color=#f0cc70]被动 · %s[/color][/b]\n%s" % [ps.get("name", ""), ps.get("desc", "")])
 
 
-func _build_shop(root):
-	_shop_panel = PanelContainer.new()
-	_shop_panel.anchor_left = 0.5
-	_shop_panel.anchor_right = 0.5
-	_shop_panel.anchor_top = 0.5
-	_shop_panel.anchor_bottom = 0.5
-	_shop_panel.offset_left = 0
-	_shop_panel.offset_right = 0
-	_shop_panel.offset_top = 0
-	_shop_panel.offset_bottom = 0
-	_shop_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_shop_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_shop_panel.visible = false
+## New ShopPanel (src/ui/shop_panel.gd, docs/items.md). P toggles it, Esc closes it (handled by the panel itself).
+func _build_shop_panel(root):
+	_shop_panel = ShopPanel.new()
 	root.add_child(_shop_panel)
-	var box = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	_shop_panel.add_child(box)
-	var title = Label.new()
-	title.text = "黑市商人  ·  在基地内购买（%s 键关闭）" % Settings.key_name("shop")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
-	box.add_child(title)
-	_shop_gold = Label.new()
-	_shop_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_shop_gold)
-	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(860, 440)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	var grid = GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	scroll.add_child(grid)
-	var cat_order = ["attack", "spell", "armor", "resist", "lamp", "scavenger", "move", "consumable"]
-	var sorted_items = arena.items_data.duplicate()
-	sorted_items.sort_custom(func(a, b):
-		var ca = cat_order.find(a.get("cat", ""))
-		var cb = cat_order.find(b.get("cat", ""))
-		if ca != cb:
-			return ca < cb
-		return a["cost"] < b["cost"])
-	var cat_names = {"attack": "锋刃", "spell": "秘术", "armor": "铁甲", "resist": "咒护", "lamp": "守灯", "scavenger": "拾荒", "move": "行装", "consumable": "消耗品"}
-	for item in sorted_items:
-		var b = Button.new()
-		b.custom_minimum_size = Vector2(130, 150)
-		b.icon = load("res://assets/art/item_%s.png" % item["id"])
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 72)
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.text = "[%s] %s\n%d 金\n%s" % [cat_names.get(item.get("cat", ""), ""), item["name"], int(item["cost"]), _item_summary(item)]
-		b.add_theme_font_size_override("font_size", 12)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size = Vector2(134, 150)
-		b.size_flags_horizontal = Control.SIZE_FILL
-		b.tooltip_text = "%s\n%s%s" % [_item_summary(item), item.get("desc", ""), ("\n合成：" + " + ".join(PackedStringArray(item["build_from"]))) if item.has("build_from") else ""]
-		b.pressed.connect(_buy.bind(item))
-		grid.add_child(b)
-		_shop_buttons.append({"button": b, "item": item})
+	_shop_panel.buy_requested.connect(_on_buy_requested)
+	_shop_panel.sell_requested.connect(_on_sell_requested)
+	_shop_panel.opened.connect(func(): _tip.suppressed = true)
+	_shop_panel.closed.connect(func(): _tip.suppressed = false)
+
+
+func _on_buy_requested(item_id):
+	var item = null
+	for it in arena.items_data:
+		if str(it["id"]) == item_id:
+			item = it
+	if item == null:
+		return
+	var result = arena.request_buy(player, item)
+	if result == "far":
+		_shop_panel.set_notice("不在泉水/基地范围内，无法购买")
+	elif result == "poor":
+		_shop_panel.set_notice("金币或装备栏不足")
+	elif result == "ok":
+		_shop_panel.set_notice("")
+
+
+func _on_sell_requested(idx):
+	var gold = player.sell_item(idx)
+	if gold > 0.0:
+		arena.sfx("buy")
+		_shop_panel.set_notice("")
 
 
 func _build_end(root):
@@ -329,55 +312,9 @@ func _build_end(root):
 	box.add_child(again)
 
 
-func _buy(item):
-	var result = arena.request_buy(player, item)
-	if result == "far":
-		_show_notice("需要回到基地才能购买")
-	elif result == "poor":
-		_show_notice("金币不足或装备栏已满")
-
-
 func _show_notice(text):
 	_notice_label.text = text
 	_notice_left = 3.0
-
-
-func _build_tip(root):
-	_tip = PanelContainer.new()
-	_tip.visible = false
-	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tip.z_index = 20
-	root.add_child(_tip)
-	_tip_label = RichTextLabel.new()
-	_tip_label.bbcode_enabled = true
-	_tip_label.fit_content = true
-	_tip_label.custom_minimum_size = Vector2(320, 0)
-	_tip_label.scroll_active = false
-	_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tip.add_child(_tip_label)
-
-
-## Shows the hovered skill's description (and passive when hovering the portrait).
-func _update_tip():
-	var mp = get_viewport().get_mouse_position()
-	var text = ""
-	for i in range(_slots.size()):
-		if _slots[i].get_global_rect().has_point(mp):
-			var sk = player.skills[i]["data"]
-			text = "[b][color=#f0cc70]%s  [%s][/color][/b]    冷却 %d 秒\n%s" % [sk["name"], Settings.key_name("skill_%d" % (i + 1)), int(sk["cd"]), sk.get("desc", "")]
-	if text == "" and _portrait_rect().has_point(mp):
-		var ps = player.hero_data.get("passive", null)
-		if ps != null:
-			text = "[b][color=#f0cc70]被动 · %s[/color][/b]\n%s" % [ps.get("name", ""), ps.get("desc", "")]
-	_tip.visible = text != ""
-	if text != "":
-		_tip_label.text = text
-		_tip.reset_size()
-		_tip.position = Vector2(clampf(mp.x - 20, 8, 1280 - _tip.size.x - 8), mp.y - _tip.size.y - 14)
-
-
-func _portrait_rect():
-	return Rect2(16, 576, 124, 124)
 
 
 func _on_minimap_click(pos, button):
@@ -402,13 +339,22 @@ func _has_meta_flow() -> bool:
 
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if _shop_panel.visible:
-			_shop_panel.visible = false
+		if _shop_panel.is_open():
+			_shop_panel.close()
+		elif _skill_panel.visible:
+			_skill_panel.open_panel(false)
+		elif _buffs.is_popup_open():
+			_buffs.close_popup()
 		elif not _events.is_map_open() and not _events.is_chat_open() and not arena.finished:
 			_pause.toggle()
 		return
+	if _events.is_chat_open():
+		return
 	if Settings.is_pressed(event, "shop"):
-		_shop_panel.visible = not _shop_panel.visible
+		_shop_panel.toggle()
+		arena.sfx("click")
+	elif Settings.is_pressed(event, "skill_info"):
+		_skill_panel.open_panel()
 		arena.sfx("click")
 
 
@@ -417,36 +363,19 @@ func _process(delta):
 		return
 	var t = int(arena.elapsed)
 	_timer_label.text = "%02d:%02d  ·  击杀 %d" % [t / 60, t % 60, player.stats["kills"]]
-	_info_label.text = "%s·%s    金币 %d    装备 %d/6" % [player.hero_data["name"], player.unit_name, int(player.gold), player.items.size()]
+	_info_label.text = "%s    金币 %d    装备 %d/6" % [player.hero_data["name"], int(player.gold), player.items.size()]
 	if player.dead:
 		_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
-	var sp_txt = ""
-	for i in range(player.spells.size()):
-		var sp = player.spells[i]
-		var def = SummonerSpells.get_spell(sp["id"])
-		sp_txt += "   [%s] %s%s" % [Settings.key_name("spell_%d" % (i + 1)), def.get("name", "?"), "" if sp["cd_left"] <= 0.0 else " %ds" % int(ceil(sp["cd_left"]))]
-	_info_label.text += sp_txt
-	if player.recall_left > 0.0:
-		_info_label.text += "    回城中 %.1f" % player.recall_left
-	if arena.tower_rings != null and arena.tower_rings.warn_you:
-		_info_label.text += "    ⚠ 防御塔锁定你！"
-		_info_label.add_theme_color_override("font_color", Color(1, 0.3, 0.25))
-	else:
-		_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
-	if player.skill_points() > 0:
-		_info_label.text += "    技能点 %d (Ctrl+技能键)" % player.skill_points()
+	_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
 	_level_text.text = str(player.level)
 	_item_bar.items = player.items
-	if _shop_panel.visible:
-		_shop_gold.text = "金币 %d    装备 %d/6" % [int(player.gold), player.items.size()]
-		for e in _shop_buttons:
-			e["button"].modulate = Color(1, 1, 1) if player.gold >= player.price_of(e["item"]) else Color(0.55, 0.5, 0.55)
+	if _shop_panel.is_open():
+		_shop_panel.refresh(player, arena.items_data)
 	var san_max = arena.balance["sanity"]["max"]
 	_hp_orb.set_value(player.hp, player.max_hp, 1.0 if player.hp / player.max_hp < 0.25 else 0.0)
 	_san_orb.set_value(player.sanity, san_max, 1.0 if player.sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
 	for i in range(_slots.size()):
 		_slots[i].cd_left = player.skills[i]["cd_left"]
-	_update_tip()
 	var low = arena.balance["sanity"]["low_threshold"]
 	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
 	if player.madness_left > 0.0:

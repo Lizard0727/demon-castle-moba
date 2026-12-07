@@ -23,13 +23,13 @@ const TAB_RECOMMEND := "recommend"
 
 ## Display order and Chinese labels of every stat key. fmt: n = number, p = percent, s = per second.
 const STAT_INFO := {
-	"hp": ["生命", "n"], "atk": ["攻击力", "n"], "armor": ["护甲", "n"], "mr": ["魔抗", "n"],
+	"hp": ["生命", "n"], "atk": ["攻击力", "n"], "armor": ["护甲", "n"], "mr": ["法抗", "n"],
 	"skill_dmg": ["技能伤害", "p"], "atk_speed": ["攻击速度", "p"], "cdr": ["冷却缩减", "p"],
 	"lifesteal": ["物理吸血", "p"], "spell_vamp": ["法术吸血", "p"],
-	"armor_pen": ["护甲穿透", "p"], "magic_pen": ["法术穿透", "p"],
+	"armor_pen": ["物穿", "p"], "magic_pen": ["法穿", "p"],
 	"hp_regen": ["生命回复", "s"], "sanity_regen": ["理智回复", "s"], "sanity_max": ["理智上限", "n"],
 	"speed": ["移动速度", "n"], "heal_power": ["治疗强度", "p"], "tenacity": ["韧性", "p"], "thorns": ["反伤", "p"],
-	"jungle_dmg": ["野怪伤害", "p"], "camp_gold": ["野怪金币", "p"],
+	"jungle_dmg": ["打野伤害", "p"], "camp_gold": ["野怪金币", "p"],
 }
 const STAT_KEYS := ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "armor_pen",
 	"magic_pen", "hp_regen", "sanity_regen", "sanity_max", "speed", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
@@ -141,15 +141,20 @@ func is_open() -> bool:
 	return visible
 
 
-## Feeds the latest game state. `player` may be the hero Unit (its `hero_data` is used for the
-## recommended tab), a Dictionary of hero data, or null. `owned_items` are item dictionaries (or ids).
-func refresh(player, items_data: Array, gold, owned_items: Array) -> void:
+## Feeds the latest game state (cheap; call every frame while open). `player` is the hero Unit
+## (its `hero_data`, `gold` and `items` are read), or a Dictionary of hero data, or null.
+## `gold` / `owned_items` default to player.gold / player.items; owned entries may be item dicts or ids.
+func refresh(player, items_data: Array, gold = null, owned_items = null) -> void:
+	if gold == null:
+		gold = player.get("gold") if player is Object else 0
+	if owned_items == null:
+		owned_items = player.get("items") if player is Object else []
 	var hero: Dictionary = {}
 	if player is Dictionary:
 		hero = player
 	elif player is Object and player.get("hero_data") is Dictionary:
 		hero = player.get("hero_data")
-	var sig := hash(items_data.size()) ^ hash(items_data)
+	var sig := items_data.size() * 7919 + (hash(str(items_data[0]["id"]) + str(items_data[-1]["id"])) if not items_data.is_empty() else 0)
 	var catalog_changed: bool = sig != _items_sig or _items.is_empty()
 	if catalog_changed:
 		_items = items_data
@@ -455,6 +460,7 @@ func _build() -> void:
 	_scroll.add_child(grid_wrap)
 	_grid = GridContainer.new()
 	_grid.columns = 5
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
 	grid_wrap.add_child(_grid)
@@ -613,6 +619,7 @@ func _rebuild_grid() -> void:
 func _make_cell(it: Dictionary) -> Dictionary:
 	var b := Button.new()
 	b.custom_minimum_size = CELL_SIZE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_contents = true
 	b.tooltip_text = item_tooltip(it, _items)
 	var cat: String = str(it.get("cat", ""))
@@ -758,7 +765,7 @@ func _fill_detail(item: Dictionary) -> void:
 	nm.add_theme_color_override("font_color", COL_GOLD)
 	hv.add_child(nm)
 	var sub := Label.new()
-	sub.text = "%s · %s阶 · 售价 %d 金" % [category_name(cat), TIER_TEXT[clampi(int(item.get("tier", 1)), 1, 3)], int(item["cost"])]
+	sub.text = "%s · %s阶 · 原价 %d 金" % [category_name(cat), TIER_TEXT[clampi(int(item.get("tier", 1)), 1, 3)], int(item["cost"])]
 	sub.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.3))
 	hv.add_child(sub)
 
@@ -871,6 +878,7 @@ func _recipe_row(item_id: String, depth: int, pool: Array) -> Control:
 	var h := HBoxContainer.new()
 	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	h.offset_left = 4.0
+	h.offset_right = -10.0
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 8)
 	row.add_child(h)

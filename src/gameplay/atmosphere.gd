@@ -18,12 +18,16 @@ var _env = null
 var _sun = null
 var _dark = 0.0
 var _rubble = []
+var _map = null   # MapData (null = classic layout)
+var _lane_mat = null
+var _river_mat = null
 
 
-## Builds all scenery. half = [x, z] half-extents of the playfield.
-func build(balance, half, geo):
+## Builds all scenery. half = [x, z] half-extents of the playfield; map = MapData (optional, classic when omitted).
+func build(balance, half, geo, map = null):
 	_balance = balance
 	_geo = geo
+	_map = map
 	_build_environment()
 	_build_ground(half)
 	_build_fog(half)
@@ -112,32 +116,52 @@ func _build_ground(half):
 			_plane(Vector3(x + tile * 0.5, -0.02, z + tile * 0.5), Vector2(tile, tile), ground_mat)
 			z += tile
 		x += tile
-	# river across the middle (x ~ 0)
+	_lane_mat = lane_mat
+	# river across the middle (x ~ 0); maps with an explicit river (canyon) build it in MapScenery
 	if ResourceLoader.exists("res://assets/art/tex_river.png"):
 		var river_mat = _world_mat(load("res://assets/art/tex_river.png"), 0.1)
+		_river_mat = river_mat
 		var rz = -half[1] - 4.0
+		if _is_canyon():
+			rz = 1e9
 		while rz < half[1] + 4.0:
 			_plane(Vector3(0, 0.0, rz + tile * 0.5), Vector2(8.0, tile), river_mat)
 			rz += tile
-	# lanes as stone strips along their polylines
+	# lanes as stone strips along their polylines (long maps cut them into short pieces so torches light them locally)
+	var piece = 10.0 if _is_canyon() else 1e9
 	for lane in _geo.lanes.size():
 		var pts = _geo.lanes[lane]
 		for i in range(pts.size() - 1):
-			var a = pts[i]
-			var b = pts[i + 1]
-			var len_ab = a.distance_to(b)
-			var mi = MeshInstance3D.new()
-			var pm = PlaneMesh.new()
-			pm.size = Vector2(len_ab + lane_w * 0.4, lane_w)
-			mi.mesh = pm
-			mi.material_override = lane_mat
-			mi.position = (a + b) * 0.5 + Vector3(0, 0.03 + lane * 0.002, 0)
-			mi.rotation.y = -atan2(b.z - a.z, b.x - a.x)
-			add_child(mi)
+			var n_pieces = maxi(1, int(ceil(pts[i].distance_to(pts[i + 1]) / piece)))
+			for k in range(n_pieces):
+				var a = pts[i].lerp(pts[i + 1], float(k) / n_pieces)
+				var b = pts[i].lerp(pts[i + 1], float(k + 1) / n_pieces)
+				var len_ab = a.distance_to(b)
+				var mi = MeshInstance3D.new()
+				var pm = PlaneMesh.new()
+				pm.size = Vector2(len_ab + lane_w * 0.4, lane_w)
+				mi.mesh = pm
+				mi.material_override = lane_mat
+				mi.position = (a + b) * 0.5 + Vector3(0, 0.03 + lane * 0.002, 0)
+				mi.rotation.y = -atan2(b.z - a.z, b.x - a.x)
+				add_child(mi)
 	# base courtyards
-	for side in [-1.0, 1.0]:
-		var bx = side * float(_balance["map"]["throne_x"] - 2.0)
-		_plane(Vector3(bx, 0.035, 0), Vector2(18.0, 24.0), lane_mat)
+	if _is_canyon():
+		for team in [0, 1]:
+			var t = _map.throne_pos(team)
+			var inward = Vector3(1, 0, -1).normalized() * (1.0 if team == 0 else -1.0)
+			_plane(t + inward * 3.0 + Vector3(0, 0.035, 0), Vector2(27.0, 27.0), lane_mat).rotation.y = PI * 0.25
+			# the fountain pad behind the throne
+			var fp = _map.fountain_pos(team)
+			_plane(fp + Vector3(0, 0.04, 0), Vector2(15.0, 15.0), lane_mat).rotation.y = PI * 0.25
+	else:
+		for side in [-1.0, 1.0]:
+			var bx = side * float(_balance["map"]["throne_x"] - 2.0)
+			_plane(Vector3(bx, 0.035, 0), Vector2(18.0, 24.0), lane_mat)
+
+
+func _is_canyon():
+	return _map != null and not _map.river().is_empty()
 
 
 func _plane(pos, size, mat):
@@ -148,6 +172,7 @@ func _plane(pos, size, mat):
 	mi.material_override = mat
 	mi.position = pos
 	add_child(mi)
+	return mi
 
 
 func _build_fog(half):
@@ -183,8 +208,11 @@ func _build_fog(half):
 func _build_torches(half):
 	var lane_w = float(_balance["map"]["lane_width"])
 	for lane in _geo.lanes.size():
-		for k in range(1, 10):
-			var f = k / 10.0
+		var n_torch = 10
+		if _map != null and float(_balance["map"].get("torch_spacing", 0.0)) > 0.0:
+			n_torch = maxi(10, int(_geo.lane_len[lane] / float(_balance["map"]["torch_spacing"])) + 1)
+		for k in range(1, n_torch):
+			var f = float(k) / n_torch
 			var c = _geo.sample(lane, f)
 			var c2 = _geo.sample(lane, minf(f + 0.02, 1.0))
 			var dirv = (c2 - c)
@@ -231,6 +259,10 @@ func _torch_at(pos, lane_w):
 
 
 func _build_props(half):
+	if _is_canyon():
+		MapScenery.build(self, _map, _geo, _stone_mat, _lane_mat, _river_mat)
+		_build_canyon_tentacles(half)
+		return
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 1234
 	var clear = float(_balance["map"]["lane_width"]) * 0.5 + 2.5
@@ -278,6 +310,36 @@ func _build_props(half):
 		if _geo.dist_to_lanes(p) < clear + 1.5 or abs(p.x) < 6.0:
 			continue
 		_build_tentacle(p, rng)
+
+
+## A few swaying tentacles in the river and jungle of maps built by MapScenery.
+func _build_canyon_tentacles(half):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 99
+	var clear = float(_balance["map"]["lane_width"]) * 0.5 + 6.0
+	var placed = 0
+	var tries = 0
+	while placed < 30 and tries < 400:
+		tries += 1
+		var p = Vector3(rng.randf_range(-half[0] + 8.0, half[0] - 8.0), 0, rng.randf_range(-half[1] + 8.0, half[1] - 8.0))
+		if _geo.dist_to_lanes(p) < clear:
+			continue
+		var near_base = false
+		for team in [0, 1]:
+			if p.distance_to(_map.throne_pos(team)) < 24.0:
+				near_base = true
+		if near_base:
+			continue
+		var blocked = false
+		for c in _map.camps():
+			if p.distance_to(c["pos"]) < 8.0:
+				blocked = true
+		if p.distance_to(_map.boss_pos()) < 11.0 or p.distance_to(_map.beast_pos()) < 11.0:
+			blocked = true
+		if blocked:
+			continue
+		_build_tentacle(p, rng)
+		placed += 1
 
 
 func _prop_sprite(path, pos, height):

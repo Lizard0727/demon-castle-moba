@@ -1,11 +1,15 @@
 class_name SkillSlot
 extends Control
-## One ability slot: round icon, gold ring, cooldown sweep with number and key badge.
+## One ability slot: round icon, gold ring, cooldown sweep with number, key badge and level pips.
+## Unlearned skills (level 0) are greyed out. Size 74 x 92: circle on top, key badge on its rim, pips underneath.
 
 var icon = null
 var key_text = "Q"
 var cd_total = 1.0
 var cd_left = 0.0
+var level = 1
+var max_level = 4
+var can_learn = false
 var _t = 0.0
 
 
@@ -15,13 +19,17 @@ func _process(delta):
 
 
 func _draw():
-	var c = size * 0.5
-	var r = min(size.x, size.y) * 0.5 - 4.0
+	var d = minf(size.x, 74.0)
+	var c = Vector2(size.x * 0.5, d * 0.5)
+	var r = d * 0.5 - 4.0
+	var learned = level > 0
 	draw_circle(c, r + 3.0, Color(0.05, 0.03, 0.07))
 	if icon != null:
-		draw_texture_rect(icon, Rect2(c - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), false)
-	var ready = cd_left <= 0.0
-	if not ready:
+		draw_texture_rect(icon, Rect2(c - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), false, Color.WHITE if learned else Color(0.32, 0.32, 0.36))
+	if not learned:
+		draw_circle(c, r, Color(0, 0, 0, 0.35))
+	var ready = cd_left <= 0.0 and learned
+	if cd_left > 0.0 and learned:
 		var frac = clamp(cd_left / max(cd_total, 0.01), 0.0, 1.0)
 		var pts = PackedVector2Array([c])
 		var a0 = -PI * 0.5 + TAU * (1.0 - frac)
@@ -36,21 +44,37 @@ func _draw():
 		var ts = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 20)
 		draw_string_outline(f, c + Vector2(-ts.x * 0.5, ts.y * 0.3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0))
 		draw_string(f, c + Vector2(-ts.x * 0.5, ts.y * 0.3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.95, 0.85))
-	var ring = Color(0.45, 0.38, 0.3)
+	var ring = Color(0.45, 0.38, 0.3) if learned else Color(0.3, 0.28, 0.3)
 	var width = 2.5
 	if ready:
 		var pulse = 0.5 + 0.5 * sin(_t * 4.0)
 		ring = Color(0.95, 0.78, 0.4).lerp(Color(1, 0.95, 0.7), pulse)
+		width = 3.0
+	elif can_learn:
+		ring = Color(1.0, 0.82, 0.3).lerp(Color(1, 1, 0.7), 0.5 + 0.5 * sin(_t * 6.0))
 		width = 3.0
 	draw_arc(c, r + 1.5, 0.0, TAU, 48, ring, width, true)
 	# diamond studs at the cardinal points
 	for ang in [0.0, PI * 0.5, PI, PI * 1.5]:
 		var p = c + Vector2(cos(ang), sin(ang)) * (r + 2.5)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), ring)
-	# key badge
-	var kb = Rect2(Vector2(c.x - 11, size.y - 15), Vector2(22, 16))
+	# key badge on the lower rim
+	var kb = Rect2(Vector2(c.x - 11, d - 12), Vector2(22, 16))
 	draw_rect(kb, Color(0.06, 0.04, 0.08))
 	draw_rect(kb, ring, false, 1.5)
 	var f2 = get_theme_default_font()
 	var ks = f2.get_string_size(key_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 13)
-	draw_string(f2, Vector2(c.x - ks.x * 0.5, size.y - 3), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.7))
+	draw_string(f2, Vector2(c.x - ks.x * 0.5, d), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.7) if learned else Color(0.6, 0.58, 0.62))
+	# level pips under the slot
+	var pw = 9.0
+	var gap = 3.0
+	var total = max_level * pw + (max_level - 1) * gap
+	var x0 = c.x - total * 0.5
+	var y = d + 8.0
+	for i in range(max_level):
+		var pr = Rect2(Vector2(x0 + i * (pw + gap), y), Vector2(pw, 6))
+		if i < level:
+			draw_rect(pr, Color(1.0, 0.82, 0.3))
+		else:
+			draw_rect(pr, Color(0.12, 0.09, 0.14))
+		draw_rect(pr, Color(0.55, 0.42, 0.22), false, 1.0)

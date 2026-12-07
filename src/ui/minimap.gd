@@ -19,6 +19,11 @@ func setup(p_arena, p_big = false):
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if not big:
 		custom_minimum_size = Vector2(250, 152)
+		if _half[1] / _half[0] > 0.8:
+			# (near-)square maps (canyon): a square panel growing up and to the left from the corner anchor
+			custom_minimum_size = Vector2(210, 210)
+			grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			grow_vertical = Control.GROW_DIRECTION_BEGIN
 		size = custom_minimum_size
 
 
@@ -27,12 +32,26 @@ func _process(_delta):
 		queue_redraw()
 
 
+## The part of the control the map is drawn in: the world rectangle fitted into `size`, anchored bottom-right.
+func _rect() -> Rect2:
+	var aspect = _half[0] / _half[1]
+	var w = size.x
+	var h = size.y
+	if w / maxf(h, 1.0) > aspect:
+		w = h * aspect
+	else:
+		h = w / aspect
+	return Rect2(Vector2(size.x - w, size.y - h), Vector2(w, h))
+
+
 func to_map(p):
-	return Vector2((p.x / _half[0] * 0.5 + 0.5) * size.x, (p.z / _half[1] * 0.5 + 0.5) * size.y)
+	var r = _rect()
+	return r.position + Vector2((p.x / _half[0] * 0.5 + 0.5) * r.size.x, (p.z / _half[1] * 0.5 + 0.5) * r.size.y)
 
 
 func to_world(m):
-	return Vector3((m.x / size.x - 0.5) * 2.0 * _half[0], 0.0, (m.y / size.y - 0.5) * 2.0 * _half[1])
+	var r = _rect()
+	return Vector3(((m.x - r.position.x) / r.size.x - 0.5) * 2.0 * _half[0], 0.0, ((m.y - r.position.y) / r.size.y - 0.5) * 2.0 * _half[1])
 
 
 func _gui_input(event):
@@ -45,15 +64,24 @@ func _draw():
 	if arena == null:
 		return
 	var gold = Color(0.8, 0.62, 0.3)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.03, 0.05, 0.92 if big else 0.82))
+	var box = _rect()
+	draw_rect(box, Color(0.025, 0.03, 0.05, 0.92 if big else 0.82))
 	# river
-	var rx0 = to_map(Vector3(-4, 0, 0)).x
-	var rx1 = to_map(Vector3(4, 0, 0)).x
-	draw_rect(Rect2(rx0, 0, rx1 - rx0, size.y), Color(0.1, 0.2, 0.3, 0.55))
+	var river_pts = arena.map.river_points() if arena.map != null else []
+	if river_pts.size() > 1:
+		var rpoly = PackedVector2Array()
+		for rp in river_pts:
+			rpoly.append(to_map(Vector3(rp.x, 0, rp.y)))
+		var rwid = float(arena.map.river().get("width", 10.0)) / (_half[0] * 2.0) * box.size.x
+		draw_polyline(rpoly, Color(0.1, 0.2, 0.3, 0.55), maxf(rwid, 3.0))
+	else:
+		var rx0 = to_map(Vector3(-4, 0, 0)).x
+		var rx1 = to_map(Vector3(4, 0, 0)).x
+		draw_rect(Rect2(rx0, box.position.y, rx1 - rx0, box.size.y), Color(0.1, 0.2, 0.3, 0.55))
 	# jungle tint
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.1, 0.08, 0.25))
+	draw_rect(box, Color(0.05, 0.1, 0.08, 0.25))
 	# lanes
-	var lw = float(arena.balance["map"]["lane_width"]) / (_half[1] * 2.0) * size.y
+	var lw = float(arena.balance["map"]["lane_width"]) / (_half[1] * 2.0) * box.size.y
 	for lane in arena.geo.lanes.size():
 		var pts = PackedVector2Array()
 		for p in arena.geo.lanes[lane]:
@@ -61,7 +89,7 @@ func _draw():
 		draw_polyline(pts, Color(0.32, 0.3, 0.38, 0.9), maxf(lw, 3.0))
 	var dt = arena.dark_tide_left > 0.0
 	if dt:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.35, 0.1, 0.5, 0.18 + 0.06 * sin(Time.get_ticks_msec() * 0.006)))
+		draw_rect(box, Color(0.35, 0.1, 0.5, 0.18 + 0.06 * sin(Time.get_ticks_msec() * 0.006)))
 	# neutral objectives
 	for s in arena.slots:
 		var alive = s["unit"] != null and is_instance_valid(s["unit"])
@@ -116,10 +144,10 @@ func _draw():
 		var c = arena.camera_target()
 		if c != null:
 			var cp = to_map(c.global_position)
-			var bw = 40.0 / (_half[0] * 2.0) * size.x
-			var bh = 24.0 / (_half[1] * 2.0) * size.y
+			var bw = 40.0 / (_half[0] * 2.0) * box.size.x
+			var bh = 24.0 / (_half[1] * 2.0) * box.size.y
 			draw_rect(Rect2(cp - Vector2(bw, bh) * 0.5, Vector2(bw, bh)), Color(1, 1, 1, 0.5), false, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), gold, false, 2.5)
+	draw_rect(box, gold, false, 2.5)
 
 
 func _objective(mp, alive, col, letter, timer):

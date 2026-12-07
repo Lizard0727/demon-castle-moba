@@ -67,7 +67,29 @@
     "armor": 35,
     "first_spawn": 420.0,
     "warn_secs": 30.0,
-    "empower_minions": true
+    "empower_minions": true,
+    "buff_regen_pct": 0.012,
+    "buff_respawn_mult": 0.7,
+    "buff_name": "魔王祝福",
+    "buff_desc": "全队伤害 +20%，每秒回复 1.2% 最大生命，复活时间 -30%，兵线强化 +30%；并召唤魔王之影为你们推线。",
+    "shadow": {
+      "name": "魔王之影",
+      "hp": 5500,
+      "atk": 170,
+      "range": 3.2,
+      "atk_cd": 1.4,
+      "speed": 4.3,
+      "armor": 40,
+      "mr": 30,
+      "gold": 250,
+      "xp": 200,
+      "size": [
+        2.0,
+        2.8,
+        2.0
+      ],
+      "tower_dmg_mult": 2.0
+    }
   },
   "hero": {
     "level_cap": 15,
@@ -324,7 +346,9 @@
         "side": 1
       }
     ],
-    "lane_dark_margin": 4.5
+    "lane_dark_margin": 4.5,
+    "fountain_offset": 4.5,
+    "fountain_radius": 4.2
   },
   "ai": {
     "aggro_radius": 11.0,
@@ -394,7 +418,9 @@
     "warn_secs": 25.0,
     "max_stacks": 4,
     "stack_dmg": 0.04,
-    "stack_gold": 100
+    "stack_gold": 100,
+    "buff_name": "深渊巨兽之力",
+    "buff_desc": "每层：全队伤害 +4%（最多 4 层），并且全队立刻获得 100 金币。"
   },
   "dark_tide": {
     "first": 270.0,
@@ -402,5 +428,15 @@
     "duration": 30.0,
     "drain": 2.2,
     "warn_secs": 10.0
+  },
+  "fountain": {
+    "heal_pct_per_sec": 0.16,
+    "sanity_per_sec": 9.0,
+    "cleanse": true,
+    "enemy_range_extra": 1.6,
+    "hit_pct": 0.55,
+    "hit_min": 350.0,
+    "hit_interval": 0.8,
+    "warn_range": 9.0
   }
 }

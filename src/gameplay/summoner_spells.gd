@@ -44,7 +44,7 @@ static func fix_choice(requested: Array, hero_data: Dictionary, rng: RandomNumbe
 	if jungle and not ("smite" in out):
 		if out.size() >= 2:
 			out.remove_at(1)
-		out.insert(0, "smite") if out.size() == 0 else out.append("smite")
+		out.append("smite")
 	var pool = []
 	for s in all():
 		if allowed(s, hero_data) and not (str(s["id"]) in out):
