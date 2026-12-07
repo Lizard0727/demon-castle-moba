@@ -45,7 +45,7 @@ const DEFAULTS := {
 	"camera_edge_pan": false,
 	"announcer": true,
 	"tower_range": true,     # show tower attack-range rings and threat colours
-	"auto_learn": true,     # spend skill points automatically
+	"auto_learn": false,    # spend skill points automatically (off: the player picks with the + buttons / Ctrl+key)
 	"show_recommend": true, # top-right recommended items strip (press 1/2/3 to buy)
 	"minimap_corner": 3,    # 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
 }

@@ -214,6 +214,7 @@ func _build_video() -> void:
 
 func _build_game() -> void:
 	_content.add_child(_toggle_row("语音播报（解说）", "announcer"))
+	_content.add_child(_toggle_row("自动加点（关闭后由你自己选择技能）", "auto_learn"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_corner_row())
 	_content.add_child(MetaUI.label("关闭后仍保留音效，仅关闭战局语音提示。", 14, MetaUI.DIM))
