@@ -1,0 +1,360 @@
+{
+ "palettes": {
+  "aldric": [
+   "#2a1604",
+   "#7a4a0a",
+   "#c98a1a",
+   "#ffcc55",
+   "#ffe9a0",
+   "#ffffff"
+  ],
+  "selena": [
+   "#200208",
+   "#6a0c1a",
+   "#c01830",
+   "#ff4455",
+   "#ff9aa5",
+   "#ffffff"
+  ],
+  "orrin": [
+   "#021a1c",
+   "#0b5a5a",
+   "#14a8a0",
+   "#3ee0d0",
+   "#a0fff0",
+   "#ffffff"
+  ],
+  "lila": [
+   "#12062a",
+   "#4a1a8a",
+   "#8a46d8",
+   "#c08cff",
+   "#e6ceff",
+   "#ffffff"
+  ],
+  "harold": [
+   "#031826",
+   "#0a4a70",
+   "#1a90c8",
+   "#6ae0ff",
+   "#c2f6ff",
+   "#ffffff"
+  ],
+  "viola": [
+   "#04200c",
+   "#0e5a22",
+   "#22aa44",
+   "#66ff88",
+   "#baffc8",
+   "#ffffff"
+  ],
+  "gideon": [
+   "#0a0a10",
+   "#34384a",
+   "#7a8296",
+   "#c4ccda",
+   "#e8eef8",
+   "#ffffff"
+  ],
+  "mara": [
+   "#0a0618",
+   "#2a1458",
+   "#5a2fa8",
+   "#9a6af0",
+   "#d2b8ff",
+   "#ffffff"
+  ],
+  "thorne": [
+   "#1a1408",
+   "#5a4818",
+   "#a8883a",
+   "#e2c46a",
+   "#f6e6ae",
+   "#ffffff"
+  ],
+  "nyx": [
+   "#05181c",
+   "#0e4a56",
+   "#1a8a9a",
+   "#ff7a8a",
+   "#ffc0c8",
+   "#ffffff"
+  ],
+  "jasper": [
+   "#0a1a04",
+   "#2e5a0a",
+   "#6aa818",
+   "#aaff44",
+   "#dcffa0",
+   "#ffffff"
+  ],
+  "ezra": [
+   "#200508",
+   "#7a1018",
+   "#c8202c",
+   "#ffb030",
+   "#ffe4a0",
+   "#ffffff"
+  ]
+ },
+ "effects": {
+  "hit_spark": {
+   "id": "impacts/hit-spark",
+   "palette": null,
+   "world_width": 2.4,
+   "max_frames": 16
+  },
+  "hit_blunt": {
+   "id": "impacts/blunt-hit",
+   "palette": null,
+   "world_width": 2.6,
+   "max_frames": 18
+  },
+  "crit": {
+   "id": "impacts/crit-hit",
+   "palette": null,
+   "world_width": 4.2,
+   "max_frames": 20
+  },
+  "poof": {
+   "id": "spawn/poof",
+   "palette": null,
+   "world_width": 2.8,
+   "max_frames": 24
+  },
+  "soul_rise": {
+   "id": "spawn/soul-rise",
+   "palette": null,
+   "world_width": 2.6,
+   "max_frames": 36
+  },
+  "shatter": {
+   "id": "spawn/shatter-death",
+   "palette": null,
+   "world_width": 4.0,
+   "max_frames": 36
+  },
+  "respawn": {
+   "id": "spawn/respawn-beam",
+   "palette": null,
+   "world_width": 3.0,
+   "max_frames": 36
+  },
+  "explosion_small": {
+   "id": "explosions/small-explosion",
+   "palette": null,
+   "world_width": 7.0,
+   "max_frames": 40
+  },
+  "explosion_big": {
+   "id": "explosions/big-explosion",
+   "palette": null,
+   "world_width": 13.0,
+   "max_frames": 48
+  },
+  "dark_explosion": {
+   "id": "shadow/dark-explosion",
+   "palette": null,
+   "world_width": 9.0,
+   "max_frames": 40
+  },
+  "heal": {
+   "id": "holy/heal",
+   "palette": null,
+   "world_width": 2.4,
+   "max_frames": 28
+  },
+  "stunned": {
+   "id": "status/stunned",
+   "palette": null,
+   "world_width": 1.5,
+   "max_frames": 24
+  },
+  "slowed": {
+   "id": "status/slowed",
+   "palette": null,
+   "world_width": 1.6,
+   "max_frames": 24
+  },
+  "burning": {
+   "id": "status/burning",
+   "palette": null,
+   "world_width": 1.7,
+   "max_frames": 18
+  },
+  "ground_slam": {
+   "id": "impacts/ground-slam",
+   "palette": null,
+   "world_width": 8.0,
+   "max_frames": 36
+  },
+  "shield_block": {
+   "id": "impacts/shield-block",
+   "palette": null,
+   "world_width": 3.4,
+   "max_frames": 20
+  },
+  "coin_drop": {
+   "id": "spawn/coin-drop",
+   "palette": null,
+   "world_width": 3.0,
+   "max_frames": 30
+  },
+  "confetti": {
+   "id": "ui/confetti",
+   "palette": null,
+   "world_width": 10.0,
+   "max_frames": 40
+  },
+  "level_up": {
+   "id": "ui/level-up",
+   "palette": null,
+   "world_width": 4.0,
+   "max_frames": 40
+  },
+  "hammer_aldric": {
+   "id": "melee/hammer-smash",
+   "palette": "aldric",
+   "world_width": 7.0,
+   "max_frames": 36
+  },
+  "shield_aldric": {
+   "id": "holy/divine-shield",
+   "palette": "aldric",
+   "world_width": 6.0,
+   "max_frames": 30
+  },
+  "thrust_aldric": {
+   "id": "melee/thrust",
+   "palette": "aldric",
+   "world_width": 6.0,
+   "max_frames": 20
+  },
+  "pillar_aldric": {
+   "id": "holy/holy-pillar",
+   "palette": "aldric",
+   "world_width": 7.0,
+   "max_frames": 40
+  },
+  "cleave_selena": {
+   "id": "melee/heavy-cleave",
+   "palette": "selena",
+   "world_width": 6.5,
+   "max_frames": 36
+  },
+  "rage_selena": {
+   "id": "status/rage",
+   "palette": "selena",
+   "world_width": 3.0,
+   "max_frames": 24
+  },
+  "thrust_selena": {
+   "id": "melee/thrust",
+   "palette": "selena",
+   "world_width": 6.0,
+   "max_frames": 20
+  },
+  "spin_selena": {
+   "id": "melee/spin-slash",
+   "palette": "selena",
+   "world_width": 7.0,
+   "max_frames": 24
+  },
+  "whip_orrin": {
+   "id": "melee/whip-crack",
+   "palette": "orrin",
+   "world_width": 8.0,
+   "max_frames": 22
+  },
+  "blink_orrin": {
+   "id": "arcane/blink-out",
+   "palette": "orrin",
+   "world_width": 3.5,
+   "max_frames": 28
+  },
+  "claw_orrin": {
+   "id": "melee/claw-swipe",
+   "palette": "orrin",
+   "world_width": 4.5,
+   "max_frames": 22
+  },
+  "whirl_orrin": {
+   "id": "water/whirlpool",
+   "palette": "orrin",
+   "world_width": 9.0,
+   "max_frames": 40
+  },
+  "missiles_lila": {
+   "id": "arcane/arcane-missiles",
+   "palette": "lila",
+   "world_width": 8.0,
+   "max_frames": 36
+  },
+  "hole_lila": {
+   "id": "shadow/black-hole",
+   "palette": "lila",
+   "world_width": 8.0,
+   "max_frames": 40
+  },
+  "blinkin_lila": {
+   "id": "arcane/blink-in",
+   "palette": "lila",
+   "world_width": 3.5,
+   "max_frames": 28
+  },
+  "eclipse_lila": {
+   "id": "shadow/eclipse",
+   "palette": "lila",
+   "world_width": 10.0,
+   "max_frames": 40
+  },
+  "laser_harold": {
+   "id": "projectiles/laser-bolt",
+   "palette": "harold",
+   "world_width": 8.0,
+   "max_frames": 14
+  },
+  "burst_harold": {
+   "id": "arcane/mana-burst",
+   "palette": "harold",
+   "world_width": 8.0,
+   "max_frames": 36
+  },
+  "land_harold": {
+   "id": "impacts/heavy-landing",
+   "palette": "harold",
+   "world_width": 5.0,
+   "max_frames": 30
+  },
+  "beam_harold": {
+   "id": "arcane/arcane-beam",
+   "palette": "harold",
+   "world_width": 12.0,
+   "max_frames": 28
+  },
+  "slash_viola": {
+   "id": "melee/double-slash",
+   "palette": "viola",
+   "world_width": 5.5,
+   "max_frames": 20
+  },
+  "healaoe_viola": {
+   "id": "holy/heal-aoe",
+   "palette": "viola",
+   "world_width": 9.0,
+   "max_frames": 40
+  },
+  "bloom_viola": {
+   "id": "nature/healing-bloom",
+   "palette": "viola",
+   "world_width": 5.0,
+   "max_frames": 40
+  },
+  "resurrection_viola": {
+   "id": "holy/resurrection",
+   "palette": "viola",
+   "world_width": 7.0,
+   "max_frames": 40
+  }
+ }
+}

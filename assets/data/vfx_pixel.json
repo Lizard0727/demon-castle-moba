@@ -1,0 +1,561 @@
+{
+ "beam_harold": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 28,
+  "h": 89,
+  "loop": true,
+  "pivot": [
+   15,
+   74
+  ],
+  "w": 235,
+  "world_width": 12.0
+ },
+ "blink_orrin": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 28,
+  "h": 91,
+  "loop": false,
+  "pivot": [
+   54,
+   76
+  ],
+  "w": 114,
+  "world_width": 3.5
+ },
+ "blinkin_lila": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 28,
+  "h": 87,
+  "loop": false,
+  "pivot": [
+   48,
+   72
+  ],
+  "w": 96,
+  "world_width": 3.5
+ },
+ "bloom_viola": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 40,
+  "h": 117,
+  "loop": false,
+  "pivot": [
+   59,
+   106
+  ],
+  "w": 119,
+  "world_width": 5.0
+ },
+ "burning": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 18,
+  "h": 67,
+  "loop": true,
+  "pivot": [
+   23,
+   63
+  ],
+  "w": 46,
+  "world_width": 1.7
+ },
+ "burst_harold": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 36,
+  "h": 146,
+  "loop": false,
+  "pivot": [
+   85,
+   121
+  ],
+  "w": 170,
+  "world_width": 8.0
+ },
+ "claw_orrin": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 22,
+  "h": 60,
+  "loop": false,
+  "pivot": [
+   5,
+   49
+  ],
+  "w": 75,
+  "world_width": 4.5
+ },
+ "cleave_selena": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 36,
+  "h": 107,
+  "loop": false,
+  "pivot": [
+   50,
+   87
+  ],
+  "w": 154,
+  "world_width": 6.5
+ },
+ "coin_drop": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 30,
+  "h": 71,
+  "loop": false,
+  "pivot": [
+   65,
+   62
+  ],
+  "w": 130,
+  "world_width": 3.0
+ },
+ "confetti": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 40,
+  "h": 94,
+  "loop": false,
+  "pivot": [
+   99,
+   81
+  ],
+  "w": 198,
+  "world_width": 10.0
+ },
+ "crit": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 20,
+  "h": 131,
+  "loop": false,
+  "pivot": [
+   77,
+   102
+  ],
+  "w": 174,
+  "world_width": 4.2
+ },
+ "dark_explosion": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 40,
+  "h": 240,
+  "loop": false,
+  "pivot": [
+   124,
+   199
+  ],
+  "w": 247,
+  "world_width": 9.0
+ },
+ "eclipse_lila": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 40,
+  "h": 137,
+  "loop": true,
+  "pivot": [
+   77,
+   68
+  ],
+  "w": 149,
+  "world_width": 10.0
+ },
+ "explosion_big": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 48,
+  "h": 271,
+  "loop": false,
+  "pivot": [
+   155,
+   239
+  ],
+  "w": 304,
+  "world_width": 13.0
+ },
+ "explosion_small": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 40,
+  "h": 223,
+  "loop": false,
+  "pivot": [
+   104,
+   180
+  ],
+  "w": 215,
+  "world_width": 7.0
+ },
+ "ground_slam": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 36,
+  "h": 172,
+  "loop": false,
+  "pivot": [
+   122,
+   129
+  ],
+  "w": 244,
+  "world_width": 8.0
+ },
+ "hammer_aldric": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 36,
+  "h": 98,
+  "loop": false,
+  "pivot": [
+   64,
+   79
+  ],
+  "w": 165,
+  "world_width": 7.0
+ },
+ "heal": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 28,
+  "h": 83,
+  "loop": false,
+  "pivot": [
+   27,
+   72
+  ],
+  "w": 54,
+  "world_width": 2.4
+ },
+ "healaoe_viola": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 40,
+  "h": 117,
+  "loop": false,
+  "pivot": [
+   118,
+   86
+  ],
+  "w": 236,
+  "world_width": 9.0
+ },
+ "hit_blunt": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 18,
+  "h": 81,
+  "loop": false,
+  "pivot": [
+   46,
+   66
+  ],
+  "w": 90,
+  "world_width": 2.6
+ },
+ "hit_spark": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 16,
+  "h": 71,
+  "loop": false,
+  "pivot": [
+   34,
+   56
+  ],
+  "w": 122,
+  "world_width": 2.4
+ },
+ "hole_lila": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 40,
+  "h": 130,
+  "loop": true,
+  "pivot": [
+   83,
+   123
+  ],
+  "w": 169,
+  "world_width": 8.0
+ },
+ "land_harold": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 30,
+  "h": 42,
+  "loop": false,
+  "pivot": [
+   69,
+   28
+  ],
+  "w": 136,
+  "world_width": 5.0
+ },
+ "laser_harold": {
+  "cols": 2,
+  "fps": 30,
+  "frames": 14,
+  "h": 30,
+  "loop": true,
+  "pivot": [
+   97,
+   15
+  ],
+  "w": 113,
+  "world_width": 8.0
+ },
+ "level_up": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 40,
+  "h": 136,
+  "loop": false,
+  "pivot": [
+   79,
+   113
+  ],
+  "w": 158,
+  "world_width": 4.0
+ },
+ "missiles_lila": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 36,
+  "h": 113,
+  "loop": false,
+  "pivot": [
+   9,
+   86
+  ],
+  "w": 221,
+  "world_width": 8.0
+ },
+ "pillar_aldric": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 40,
+  "h": 228,
+  "loop": false,
+  "pivot": [
+   96,
+   204
+  ],
+  "w": 192,
+  "world_width": 7.0
+ },
+ "poof": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 24,
+  "h": 76,
+  "loop": false,
+  "pivot": [
+   43,
+   65
+  ],
+  "w": 89,
+  "world_width": 2.8
+ },
+ "rage_selena": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 24,
+  "h": 63,
+  "loop": true,
+  "pivot": [
+   29,
+   55
+  ],
+  "w": 58,
+  "world_width": 3.0
+ },
+ "respawn": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 36,
+  "h": 150,
+  "loop": false,
+  "pivot": [
+   63,
+   136
+  ],
+  "w": 126,
+  "world_width": 3.0
+ },
+ "resurrection_viola": {
+  "cols": 7,
+  "fps": 30,
+  "frames": 40,
+  "h": 159,
+  "loop": false,
+  "pivot": [
+   78,
+   140
+  ],
+  "w": 157,
+  "world_width": 7.0
+ },
+ "shatter": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 36,
+  "h": 91,
+  "loop": false,
+  "pivot": [
+   57,
+   80
+  ],
+  "w": 128,
+  "world_width": 4.0
+ },
+ "shield_aldric": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 30,
+  "h": 76,
+  "loop": true,
+  "pivot": [
+   36,
+   62
+  ],
+  "w": 72,
+  "world_width": 6.0
+ },
+ "shield_block": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 20,
+  "h": 78,
+  "loop": false,
+  "pivot": [
+   19,
+   64
+  ],
+  "w": 108,
+  "world_width": 3.4
+ },
+ "slash_viola": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 20,
+  "h": 98,
+  "loop": false,
+  "pivot": [
+   16,
+   83
+  ],
+  "w": 127,
+  "world_width": 5.5
+ },
+ "slowed": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 24,
+  "h": 70,
+  "loop": true,
+  "pivot": [
+   30,
+   65
+  ],
+  "w": 60,
+  "world_width": 1.6
+ },
+ "soul_rise": {
+  "cols": 8,
+  "fps": 30,
+  "frames": 36,
+  "h": 126,
+  "loop": false,
+  "pivot": [
+   44,
+   113
+  ],
+  "w": 88,
+  "world_width": 2.6
+ },
+ "spin_selena": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 24,
+  "h": 101,
+  "loop": false,
+  "pivot": [
+   79,
+   82
+  ],
+  "w": 183,
+  "world_width": 7.0
+ },
+ "stunned": {
+  "cols": 5,
+  "fps": 30,
+  "frames": 24,
+  "h": 39,
+  "loop": true,
+  "pivot": [
+   25,
+   55
+  ],
+  "w": 51,
+  "world_width": 1.5
+ },
+ "thrust_aldric": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 20,
+  "h": 67,
+  "loop": false,
+  "pivot": [
+   8,
+   55
+  ],
+  "w": 147,
+  "world_width": 6.0
+ },
+ "thrust_selena": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 20,
+  "h": 67,
+  "loop": false,
+  "pivot": [
+   8,
+   55
+  ],
+  "w": 147,
+  "world_width": 6.0
+ },
+ "whip_orrin": {
+  "cols": 4,
+  "fps": 30,
+  "frames": 22,
+  "h": 73,
+  "loop": false,
+  "pivot": [
+   -3,
+   62
+  ],
+  "w": 152,
+  "world_width": 8.0
+ },
+ "whirl_orrin": {
+  "cols": 6,
+  "fps": 30,
+  "frames": 40,
+  "h": 80,
+  "loop": true,
+  "pivot": [
+   59,
+   40
+  ],
+  "w": 118,
+  "world_width": 9.0
+ }
+}

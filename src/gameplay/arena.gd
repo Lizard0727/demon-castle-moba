@@ -559,15 +559,12 @@ func _unhandled_input(event):
 			notice.emit("移动到 (%d, %d)" % [int(p.x), int(p.z)])
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var idx = -1
-		match event.keycode:
-			KEY_Q:
-				idx = 0
-			KEY_W:
-				idx = 1
-			KEY_E:
-				idx = 2
-			KEY_R:
-				idx = 3
+		for i in 4:
+			if Settings.is_pressed(event, "skill_%d" % (i + 1)):
+				idx = i
+		if Settings.is_pressed(event, "stop"):
+			player.attack_target = null
+			player.move_target = null
 		if idx >= 0:
 			var gp = ground_point()
 			if gp != null:

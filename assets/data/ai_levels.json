@@ -1,0 +1,233 @@
+{
+ "_doc": "AI skill levels. weight = relative chance an AI slot gets this level in normal matchmaking (common: noob/normal/good). Parameters are read by src/ai/hero_ai.gd. See docs/data-schema.md.",
+ "levels": [
+  {
+   "id": "afk",
+   "name": "挂机",
+   "weight": 2.0,
+   "params": {
+    "reaction": 99,
+    "aim_error_deg": 90,
+    "skill_use": 0.0,
+    "dodge": 0.0,
+    "retreat_hp": 0.0,
+    "farm": 0.0,
+    "objective": 0.0,
+    "follow_commands": 0.0,
+    "mistake": 1.0,
+    "decision_interval": 9.0,
+    "teamfight": 0.0,
+    "roam": 0.0,
+    "item_quality": 0.0
+   },
+   "chat": [
+    "……",
+    "(挂机中)"
+   ]
+  },
+  {
+   "id": "noob",
+   "name": "菜鸟",
+   "weight": 18.0,
+   "params": {
+    "reaction": 1.2,
+    "aim_error_deg": 35,
+    "skill_use": 0.25,
+    "dodge": 0.05,
+    "retreat_hp": 0.2,
+    "farm": 0.3,
+    "objective": 0.1,
+    "follow_commands": 0.35,
+    "mistake": 0.35,
+    "decision_interval": 2.2,
+    "teamfight": 0.3,
+    "roam": 0.1,
+    "item_quality": 0.3
+   },
+   "chat": [
+    "怎么打？",
+    "我刚玩这个英雄",
+    "别骂了我在努力",
+    "技能怎么放的"
+   ]
+  },
+  {
+   "id": "pig",
+   "name": "猪队友",
+   "weight": 9.0,
+   "params": {
+    "reaction": 0.9,
+    "aim_error_deg": 28,
+    "skill_use": 0.4,
+    "dodge": 0.08,
+    "retreat_hp": 0.05,
+    "farm": 0.15,
+    "objective": 0.05,
+    "follow_commands": 0.1,
+    "mistake": 0.5,
+    "decision_interval": 1.8,
+    "teamfight": 0.2,
+    "roam": 0.5,
+    "item_quality": 0.2
+   },
+   "chat": [
+    "我马上就来",
+    "谁让你们不跟我的",
+    "这波不怪我",
+    "我去探草丛"
+   ]
+  },
+  {
+   "id": "normal",
+   "name": "普通玩家",
+   "weight": 30.0,
+   "params": {
+    "reaction": 0.6,
+    "aim_error_deg": 18,
+    "skill_use": 0.6,
+    "dodge": 0.2,
+    "retreat_hp": 0.28,
+    "farm": 0.55,
+    "objective": 0.4,
+    "follow_commands": 0.6,
+    "mistake": 0.2,
+    "decision_interval": 1.2,
+    "teamfight": 0.5,
+    "roam": 0.2,
+    "item_quality": 0.55
+   },
+   "chat": [
+    "gg",
+    "稳一点打",
+    "注意对面打野",
+    "来龙了吗"
+   ]
+  },
+  {
+   "id": "good",
+   "name": "不错的玩家",
+   "weight": 22.0,
+   "params": {
+    "reaction": 0.4,
+    "aim_error_deg": 11,
+    "skill_use": 0.75,
+    "dodge": 0.35,
+    "retreat_hp": 0.3,
+    "farm": 0.7,
+    "objective": 0.6,
+    "follow_commands": 0.75,
+    "mistake": 0.12,
+    "decision_interval": 0.9,
+    "teamfight": 0.65,
+    "roam": 0.3,
+    "item_quality": 0.7
+   },
+   "chat": [
+    "守一下塔",
+    "对面中单消失",
+    "集合打龙",
+    "这波可以打"
+   ]
+  },
+  {
+   "id": "strong",
+   "name": "有实力的玩家",
+   "weight": 10.0,
+   "params": {
+    "reaction": 0.3,
+    "aim_error_deg": 7,
+    "skill_use": 0.85,
+    "dodge": 0.5,
+    "retreat_hp": 0.32,
+    "farm": 0.82,
+    "objective": 0.75,
+    "follow_commands": 0.85,
+    "mistake": 0.07,
+    "decision_interval": 0.7,
+    "teamfight": 0.78,
+    "roam": 0.4,
+    "item_quality": 0.82
+   },
+   "chat": [
+    "控龙",
+    "下路推线",
+    "别贪",
+    "带线牵制"
+   ]
+  },
+  {
+   "id": "expert",
+   "name": "高手玩家",
+   "weight": 5.0,
+   "params": {
+    "reaction": 0.22,
+    "aim_error_deg": 4,
+    "skill_use": 0.92,
+    "dodge": 0.65,
+    "retreat_hp": 0.34,
+    "farm": 0.9,
+    "objective": 0.88,
+    "follow_commands": 0.9,
+    "mistake": 0.04,
+    "decision_interval": 0.5,
+    "teamfight": 0.88,
+    "roam": 0.5,
+    "item_quality": 0.9
+   },
+   "chat": [
+    "先手交了",
+    "读秒魔王",
+    "节奏我来带",
+    "换塔"
+   ]
+  },
+  {
+   "id": "terrifying",
+   "name": "可怕的玩家",
+   "weight": 2.5,
+   "params": {
+    "reaction": 0.15,
+    "aim_error_deg": 2,
+    "skill_use": 0.97,
+    "dodge": 0.8,
+    "retreat_hp": 0.35,
+    "farm": 0.96,
+    "objective": 0.95,
+    "follow_commands": 0.95,
+    "mistake": 0.02,
+    "decision_interval": 0.35,
+    "teamfight": 0.95,
+    "roam": 0.65,
+    "item_quality": 0.96
+   },
+   "chat": [
+    "……",
+    "结束了"
+   ]
+  },
+  {
+   "id": "pro",
+   "name": "职业玩家",
+   "weight": 1.5,
+   "params": {
+    "reaction": 0.1,
+    "aim_error_deg": 1,
+    "skill_use": 1.0,
+    "dodge": 0.92,
+    "retreat_hp": 0.36,
+    "farm": 1.0,
+    "objective": 1.0,
+    "follow_commands": 1.0,
+    "mistake": 0.0,
+    "decision_interval": 0.25,
+    "teamfight": 1.0,
+    "roam": 0.8,
+    "item_quality": 1.0
+   },
+   "chat": [
+    "gg wp",
+    "按计划来"
+   ]
+  }
+ ]
+}

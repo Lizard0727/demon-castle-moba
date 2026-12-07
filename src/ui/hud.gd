@@ -297,7 +297,7 @@ func _on_match_ended(winner):
 
 
 func _unhandled_input(event):
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
+	if Settings.is_pressed(event, "shop"):
 		_shop_panel.visible = not _shop_panel.visible
 		arena.sfx("click")
 

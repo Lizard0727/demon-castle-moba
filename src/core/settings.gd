@@ -1,0 +1,151 @@
+class_name Settings
+extends RefCounted
+## Persistent user settings (user://settings.json): audio volumes, effect quality and key bindings.
+## Static API so any system can read it without wiring: `Settings.key_for("skill_1")`,
+## `Settings.is_pressed(event, "shop")`, `Settings.volume("sfx")`, `Settings.vfx_quality()`.
+## The settings screen (src/meta) edits values through `set_value` / `rebind` / `save`.
+
+const PATH := "user://settings.json"
+
+## action id -> [display name (zh), default keycode]. Order is the display order in the UI.
+const ACTIONS := {
+	"skill_1": ["技能 1", KEY_Q],
+	"skill_2": ["技能 2", KEY_W],
+	"skill_3": ["技能 3", KEY_E],
+	"skill_4": ["终极技能", KEY_R],
+	"shop": ["商店", KEY_B],
+	"map": ["大地图 / 指挥", KEY_M],
+	"chat": ["聊天输入", KEY_ENTER],
+	"ping": ["信号标记", KEY_G],
+	"stop": ["停止行动", KEY_S],
+	"center_cam": ["视角回到英雄", KEY_SPACE],
+	"spectate_next": ["观战：下一位", KEY_TAB],
+	"scoreboard": ["战绩面板", KEY_TAB],
+}
+
+const DEFAULTS := {
+	"volume_master": 1.0,
+	"volume_music": 0.7,
+	"volume_sfx": 0.9,
+	"volume_voice": 1.0,
+	"vfx_quality": 2,        # 0 low, 1 medium, 2 high
+	"screen_shake": 1.0,     # 0..1 multiplier
+	"show_damage_numbers": true,
+	"show_fps": false,
+	"fullscreen": false,
+	"camera_edge_pan": false,
+	"announcer": true,
+}
+
+static var _data: Dictionary = {}
+static var _keys: Dictionary = {}
+static var _loaded := false
+
+
+static func _ensure() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	_data = DEFAULTS.duplicate()
+	for a in ACTIONS.keys():
+		_keys[a] = int(ACTIONS[a][1])
+	if FileAccess.file_exists(PATH):
+		var f = FileAccess.open(PATH, FileAccess.READ)
+		if f:
+			var parsed = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				for k in DEFAULTS.keys():
+					if parsed.has(k):
+						_data[k] = parsed[k]
+				var kb = parsed.get("keys", {})
+				if kb is Dictionary:
+					for a in kb.keys():
+						if _keys.has(a):
+							_keys[a] = int(kb[a])
+
+
+## Persist to disk.
+static func save() -> void:
+	_ensure()
+	var out = _data.duplicate()
+	out["keys"] = _keys
+	var f = FileAccess.open(PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(out, "\t"))
+
+
+## Read a setting (falls back to its default).
+static func get_value(key: String):
+	_ensure()
+	return _data.get(key, DEFAULTS.get(key))
+
+
+## Write a setting in memory; call save() to persist.
+static func set_value(key: String, value) -> void:
+	_ensure()
+	_data[key] = value
+
+
+## Volume 0..1 of a bus ("master", "music", "sfx", "voice").
+static func volume(bus: String) -> float:
+	return float(get_value("volume_" + bus))
+
+
+## Combined linear gain for a bus (bus * master).
+static func gain(bus: String) -> float:
+	return volume(bus) * volume("master")
+
+
+static func vfx_quality() -> int:
+	return int(get_value("vfx_quality"))
+
+
+## Keycode currently bound to an action.
+static func key_for(action: String) -> int:
+	_ensure()
+	return int(_keys.get(action, KEY_NONE))
+
+
+## Human readable key name, e.g. "Q", "Space".
+static func key_name(action: String) -> String:
+	var k = key_for(action)
+	return OS.get_keycode_string(k) if k != KEY_NONE else "未绑定"
+
+
+## Rebind an action. If another action already uses the key they are swapped.
+static func rebind(action: String, keycode: int) -> void:
+	_ensure()
+	if not ACTIONS.has(action):
+		return
+	var old = int(_keys[action])
+	for a in _keys.keys():
+		if a != action and int(_keys[a]) == keycode and not _share_ok(a, action):
+			_keys[a] = old
+	_keys[action] = keycode
+
+
+## Actions that may legitimately share a key (context-dependent).
+static func _share_ok(a: String, b: String) -> bool:
+	var pair = [a, b]
+	pair.sort()
+	return pair == ["scoreboard", "spectate_next"]
+
+
+static func reset_keys() -> void:
+	_ensure()
+	for a in ACTIONS.keys():
+		_keys[a] = int(ACTIONS[a][1])
+
+
+static func reset_all() -> void:
+	_ensure()
+	_data = DEFAULTS.duplicate()
+	reset_keys()
+
+
+## True when `event` is a fresh key press (no echo) bound to `action`.
+static func is_pressed(event: InputEvent, action: String) -> bool:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return false
+	var k = key_for(action)
+	return k != KEY_NONE and (event.keycode == k or event.physical_keycode == k)
