@@ -467,7 +467,7 @@ func host_start() -> String:
 			p["hero"] = h
 			p["is_player"] = int(e["peer"]) == 1
 			p["remote"] = int(e["peer"]) != 1
-			p["auto_learn"] = true
+			p["auto_learn"] = bool(e.get("auto_learn", true))
 		else:
 			e["kind"] = "bot"
 			var h2 = MatchBuilder.pick_bot_hero(rng, taken[t])
@@ -562,6 +562,7 @@ func c_hello(p_name: String, version: int, p_auto_learn: bool) -> void:
 	e["name"] = nm
 	e["hero"] = ""
 	e["ready"] = false
+	e["auto_learn"] = p_auto_learn
 	_peer_slot[id] = slot
 	rpc_id(id, "h_welcome", slot, nm)
 	_after_roster_edit()

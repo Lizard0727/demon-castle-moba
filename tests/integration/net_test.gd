@@ -354,15 +354,20 @@ func _orchestrate() -> void:
 		var proj = ProjectSettings.globalize_path("res://")
 		var p = 24700 + randi() % 500
 		var base = ["--headless", "--path", proj]
+		if shots_dir != "":
+			base = ["--rendering-driver", "opengl3", "--resolution", "1280x720", "--path", proj]
 		for r in ["host", "client"]:
 			DirAccess.remove_absolute("/tmp/net_test_%s.txt" % r)
-		_pids.append(OS.create_process(exe, base + ["--log-file", "/tmp/net_test_host.log", "--script", "res://tests/integration/net_test.gd", "--", "--net-test=host", "--port=%d" % p, "--out=/tmp/net_test_host.txt"]))
+		_pids.append(OS.create_process(exe, base + ["--log-file", "/tmp/net_test_host.log", "--script", "res://tests/integration/net_test.gd", "--", "--net-test=host", "--port=%d" % p, "--out=/tmp/net_test_host.txt", "--shots=" + shots_dir]))
 		_marks["port"] = p
 		_marks["client_launched"] = false
 	if not _marks["client_launched"] and _t - _t0 > 2.0:
 		_marks["client_launched"] = true
 		var proj2 = ProjectSettings.globalize_path("res://")
-		_pids.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", proj2, "--log-file", "/tmp/net_test_client.log", "--script", "res://tests/integration/net_test.gd", "--", "--net-test=client", "--port=%d" % _marks["port"], "--out=/tmp/net_test_client.txt"]))
+		var cbase = ["--headless", "--path", proj2]
+		if shots_dir != "":
+			cbase = ["--rendering-driver", "opengl3", "--resolution", "1280x720", "--path", proj2]
+		_pids.append(OS.create_process(OS.get_executable_path(), cbase + ["--log-file", "/tmp/net_test_client.log", "--script", "res://tests/integration/net_test.gd", "--", "--net-test=client", "--port=%d" % _marks["port"], "--out=/tmp/net_test_client.txt", "--shots=" + shots_dir]))
 	var running = false
 	for pid in _pids:
 		if OS.is_process_running(pid):

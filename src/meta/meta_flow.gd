@@ -182,6 +182,7 @@ func open_practice() -> void:
 func _net_session() -> NetSession:
 	if _net == null:
 		_net = NetSession.shared(get_tree())
+		_net.auto_learn = bool(Settings.get_value("auto_learn"))
 		_net.connected_ok.connect(func(): if state == State.NET_MENU: open_net_lobby())
 		_net.connect_failed.connect(_on_net_connect_failed)
 		_net.session_closed.connect(_on_net_closed)
