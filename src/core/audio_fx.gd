@@ -20,6 +20,7 @@ var _heart_level = 0.0
 var _alert_k = 1.0         # 1 = match music audible, 0 = boss track only
 var _battle_level = 0.0
 var _voice_names = {}
+var net_tap: Callable = Callable()   # set by NetHost on the host's AudioFx
 var _duck = 0.0            # dB offset applied to music (announcer ducking)
 
 
@@ -49,6 +50,8 @@ func play(cue_name, pos = null):
 	if not _cues.has(cue_name):
 		return
 	var cue = _cues[cue_name]
+	if net_tap.is_valid() and not _voice_names.has(cue_name):   # host: mirror positional sfx to online clients
+		net_tap.call("sfx", cue_name, pos)
 	var now = Time.get_ticks_msec() / 1000.0
 	if now - _last_play.get(cue_name, -10.0) < cue["cooldown"]:
 		return

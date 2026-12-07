@@ -79,6 +79,12 @@ func setup(p_arena):
 	arena.notice.connect(_show_notice)
 
 
+## Online matches: the pause menu must not pause the world, and a network status label is added (src/ui/net_status.gd).
+func set_online(on: bool) -> void:
+	if _pause != null:
+		_pause.online = on
+
+
 func _style_theme():
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = Color(0.06, 0.045, 0.09, 0.95)

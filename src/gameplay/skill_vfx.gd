@@ -9,6 +9,8 @@ extends RefCounted
 
 ## p keys: origin (caster pos), dir (unit Vector3), center, radius, from, to, width.
 static func play(arena, style, color, p):
+	if arena.net_tap.is_valid():   # host: mirror this effect to online clients
+		arena.net_tap.call("svfx", style, color, p)
 	match style:
 		"nova":
 			_nova(arena, color, p["center"], p["radius"])

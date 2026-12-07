@@ -6,7 +6,7 @@ extends Node
 ## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
 ## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings>`.
 
-enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT }
+enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY }
 
 signal state_changed(state: int)
 
@@ -30,6 +30,9 @@ var _arena: Node = null
 var _hud: Node = null
 var _result_shown: bool = false
 var _found: MetaMatchFound = null
+var _net: NetSession = null           # online play (src/net/*, docs/netplay.md)
+var _net_host: NetHost = null
+var _online: bool = false
 
 
 func _ready() -> void:
@@ -127,6 +130,7 @@ func goto_menu() -> void:
 	var m = MetaMainMenu.new()
 	m.play_5v5.connect(func(): start_queue("5v5"))
 	m.play_practice.connect(open_practice)
+	m.play_online.connect(open_net_menu)
 	m.open_heroes.connect(open_heroes)
 	m.open_history.connect(open_history)
 	m.open_profile.connect(open_profile)
@@ -171,6 +175,79 @@ func open_practice() -> void:
 	s.start_requested.connect(func(ov: Dictionary): start_draft("practice", ov))
 	_show(s)
 	_set_state(State.PRACTICE_SETUP)
+
+
+# ----------------------------------------------------------------------------- online (peer-to-peer)
+
+func _net_session() -> NetSession:
+	if _net == null:
+		_net = NetSession.shared(get_tree())
+		_net.connected_ok.connect(func(): if state == State.NET_MENU: open_net_lobby())
+		_net.connect_failed.connect(_on_net_connect_failed)
+		_net.session_closed.connect(_on_net_closed)
+		_net.match_starting.connect(_on_net_match_starting)
+	return _net
+
+
+## 联机对战: create / join form.
+func open_net_menu() -> void:
+	_online = false
+	var net = _net_session()
+	net.leave()
+	var s = MetaNetMenuScreen.new()
+	s.default_name = profile.account_name() if profile != null else "玩家"
+	s.back_requested.connect(goto_menu)
+	s.host_requested.connect(func(nm: String, port: int, mp: String):
+		var err = net.host(port, nm, mp)
+		if err != "":
+			s.set_status(err, MetaUI.RED)
+		else:
+			if profile != null:
+				profile.set_last_map(mp)
+			open_net_lobby())
+	s.join_requested.connect(func(nm: String, ip: String, port: int):
+		var err = net.join(ip, port, nm)
+		if err != "":
+			s.set_status(err, MetaUI.RED)
+		else:
+			s.set_busy(true)
+			s.set_status("正在连接 %s:%d …" % [ip.strip_edges(), port], MetaUI.GOLD_HI))
+	_show(s)
+	_set_state(State.NET_MENU)
+
+
+func open_net_lobby() -> void:
+	var net = _net_session()
+	var s = MetaNetLobbyScreen.new()
+	s.session = net
+	s.leave_requested.connect(func():
+		net.leave()
+		open_net_menu())
+	s.back_requested.connect(func(): s.leave_requested.emit())
+	_show(s)
+	_set_state(State.NET_LOBBY)
+
+
+func _on_net_connect_failed(reason: String) -> void:
+	if _screen is MetaNetMenuScreen:
+		(_screen as MetaNetMenuScreen).set_busy(false)
+		(_screen as MetaNetMenuScreen).set_status(reason, MetaUI.RED)
+	else:
+		MetaUI.toast(_root, reason, MetaUI.RED)
+
+
+func _on_net_closed(reason: String) -> void:
+	if state in [State.IN_MATCH, State.LOADING, State.NET_LOBBY]:
+		cleanup_match()
+		open_net_menu()
+		if _screen is MetaNetMenuScreen:
+			(_screen as MetaNetMenuScreen).set_status(reason, MetaUI.RED)
+		MetaUI.toast(_root, reason, MetaUI.RED)
+
+
+func _on_net_match_starting(config: Dictionary) -> void:
+	_online = true
+	start_loading(config)
 
 
 # ----------------------------------------------------------------------------- queue -> draft -> loading
@@ -243,12 +320,25 @@ func start_match(config: Dictionary) -> void:
 		_screen.queue_free()
 		_screen = null
 	_layer.visible = false
-	_arena = load("res://src/gameplay/arena.gd").new()
+	var as_client = _online and _net != null and _net.is_client()
+	_arena = ClientArena.new() if as_client else load("res://src/gameplay/arena.gd").new()
 	host.add_child(_arena)
 	_arena.start(config)
+	if _online and _net != null:
+		if as_client:
+			(_arena as ClientArena).attach_session(_net, 0)
+		else:
+			_net_host = NetHost.new()
+			_arena.add_child(_net_host)
+			_net_host.setup(_arena, _net)
 	_hud = load("res://src/ui/hud.gd").new()
 	host.add_child(_hud)
 	_hud.setup(_arena)
+	if _online:
+		_hud.set_online(true)
+		var ns = NetStatus.new()
+		_hud.add_child(ns)
+		ns.setup(_net, _arena)
 	_hud.quit_requested.connect(func():
 		cleanup_match()
 		goto_menu())
@@ -298,8 +388,11 @@ func _show_result(result: Dictionary, rewards: Dictionary) -> void:
 
 
 func _on_again() -> void:
+	var was_online = _online
 	cleanup_match()
-	if _mode == "practice":
+	if was_online:
+		goto_menu()
+	elif _mode == "practice":
 		open_practice()
 	else:
 		start_queue(_mode)
@@ -308,6 +401,11 @@ func _on_again() -> void:
 ## Frees the arena and HUD (safe to call when no match is running).
 func cleanup_match() -> void:
 	get_tree().paused = false
+	if _online:
+		_online = false
+		if _net != null:
+			_net.leave()
+	_net_host = null
 	if _arena != null and is_instance_valid(_arena):
 		_arena.queue_free()
 	if _hud != null and is_instance_valid(_hud):
@@ -336,6 +434,7 @@ func debug_open(screen_name: String) -> bool:
 		"history": open_history()
 		"profile": open_profile()
 		"practice": open_practice()
+		"netmenu": open_net_menu()
 		"queue": start_queue("5v5")
 		"found":
 			start_queue("5v5")

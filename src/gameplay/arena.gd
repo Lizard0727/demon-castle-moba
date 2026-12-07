@@ -58,6 +58,18 @@ var chat_log = []
 var cam_focus = Vector3.ZERO   # world point the camera looks at (visual culling)
 var _last_kill_time = {}      # slot -> time of the last kill (multikill)
 var _multi = {}               # slot -> current multikill count
+var is_client = false         # true in ClientArena (online replica: no simulation, puppets fed by snapshots)
+var net_tap: Callable = Callable()   # host side: NetHost installs it to mirror vfx/popups/rings to clients (src/net/net_host.gd)
+var _net_next_id = 0          # net ids: structures + heroes get deterministic ids on host and client (same spawn order)
+
+
+## Online hooks (overridden by ClientArena): send an input command to the host / per-frame puppet update.
+func net_send(_cmd):
+	pass
+
+
+func puppet_tick(_u, _delta):
+	pass
 
 
 ## Starts a match. `config_or_hero` is a MatchConfig Dictionary (design/roadmap-v2.md) or a hero id (practice shortcut).
@@ -290,9 +302,13 @@ func _update_camera(delta):
 # ----------------------------------------------------------------- spawning
 
 func _add_unit(u):
+	u.net_id = _net_next_id
+	_net_next_id += 1
 	units.append(u)
 	add_child(u)
 	u.died.connect(_on_unit_died)
+	if net_tap.is_valid():
+		net_tap.call("spawn", u)
 	return u
 
 
@@ -419,6 +435,9 @@ func _make_hero(data, pl):
 	u.display_name = pl.get("name", data["name"])
 	u.ai_level = pl.get("ai_level", "")
 	u.setup_hero(data, int(pl["team"]), pl.get("is_player", false), self)
+	if pl.get("remote", false):
+		u.remote_human = true   # online human on the host: obeys net commands instead of HeroAI (see src/net/net_host.gd)
+		u.remote_auto_learn = bool(pl.get("auto_learn", true))
 	var rng_sp = RandomNumberGenerator.new()
 	rng_sp.seed = int(pl["slot"]) * 7919 + 13
 	for sid in SummonerSpells.fix_choice(pl.get("spells", []), data, rng_sp):
@@ -1016,6 +1035,8 @@ func _build_result(winner):
 func surrender(loser_team):
 	if finished:
 		return
+	if net_tap.is_valid() and not net_tap.call("surrender", loser_team):
+		return   # online: NetHost turns it into a team vote
 	_finale(thrones[loser_team])
 
 
@@ -1245,6 +1266,8 @@ func latest_order(team, secs = 25.0):
 # ---------------------------------------------------------------------- vfx
 
 func spawn_popup(pos, text, color):
+	if net_tap.is_valid():
+		net_tap.call("popup", pos, text, color)
 	if not Settings.get_value("show_damage_numbers") and text.is_valid_int():
 		return
 	var l = Label3D.new()
@@ -1280,6 +1303,8 @@ func tower_threat(tower, target):
 
 
 func spawn_beam(a, b, color):
+	if net_tap.is_valid():
+		net_tap.call("beam", a, b, color)
 	var from = Vector3(a.x, 1.2, a.z)
 	var to = Vector3(b.x, 1.2, b.z)
 	var length = from.distance_to(to)

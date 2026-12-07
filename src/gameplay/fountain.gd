@@ -70,6 +70,8 @@ func _process(delta):
 		return
 	_time += delta
 	_ring_mat.set_shader_parameter("t", _time)
+	if arena.is_client:
+		return   # online replica: heals and shots are host-side, mirrored by snapshots / events
 	_hit_t -= delta
 	_fx_t -= delta
 	var heal_pct = float(_cfg["heal_pct_per_sec"])

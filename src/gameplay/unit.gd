@@ -8,6 +8,11 @@ signal died(unit, killer)
 var kind = "minion"   # hero, minion, ranged_minion, tower, throne, camp, boss
 var team = 0          # 0 defenders (left), 1 invaders (right), -1 neutral
 var is_player = false
+var puppet = false          # online client replica: no simulation, driven by snapshots (src/net/client_arena.gd)
+var net_id = -1             # id shared by host and clients (Arena._add_unit)
+var remote_human = false    # host side: hero of an online human, driven by net commands instead of HeroAI
+var remote_auto_learn = true
+var net_setup = {}          # setup_simple args, so the host can describe this unit to clients
 var arena = null
 var unit_name = ""
 var max_hp = 100.0
@@ -155,6 +160,7 @@ func setup_simple(p_kind, p_team, st, p_arena, color, size, show_name):
 	reward_gold = st.get("gold", 0.0)
 	reward_xp = st.get("xp", 0.0)
 	radius = size.x * 0.5
+	net_setup = {"st": st.duplicate(), "color": color, "size": size, "show": show_name}
 	_build_visual(color, size, show_name)
 
 
@@ -282,6 +288,11 @@ func can_learn(idx):
 
 
 func learn_skill(idx):
+	if puppet:
+		if not can_learn(idx):
+			return false
+		arena.net_send({"t": "learn", "i": int(idx)})
+		return true
 	if not can_learn(idx):
 		return false
 	skills[idx]["level"] = skill_level(idx) + 1
@@ -322,6 +333,9 @@ func max_all_skills():
 # ---------------------------------------------------------------- recall / spells
 
 func start_recall():
+	if puppet:
+		arena.net_send({"t": "recall"})
+		return true
 	if dead or kind != "hero" or recall_left > 0.0 or arena.near_base(self) or stun_left > 0.0:
 		return false
 	recall_left = float(arena.balance["hero"]["recall_secs"])
@@ -351,6 +365,9 @@ func _tick_recall(delta):
 
 
 func cast_spell(idx, point):
+	if puppet:
+		arena.net_send({"t": "spell", "i": int(idx), "p": point})
+		return true
 	var ok = SummonerSpells.cast(self, idx, point)
 	if ok:
 		cancel_recall()
@@ -845,6 +862,8 @@ func try_attack(target):
 	cancel_recall()
 	atk_timer = attack_interval()
 	_swing = 0.3
+	if arena.net_tap.is_valid():
+		arena.net_tap.call("anim", self, "swing", target.global_position)
 	arena.audio.play("shot" if atk_range > 3.0 else "swing", global_position)
 	_atk_dir = 1.0 if target.global_position.x >= global_position.x else -1.0
 	face_point(target.global_position)
@@ -913,9 +932,14 @@ func on_scored_kill(victim):
 
 
 func cast_skill(idx, point):
+	if puppet:
+		arena.net_send({"t": "cast", "i": int(idx), "p": point})
+		return true
 	var ok = Skills.cast(self, idx, point)
 	if ok:
 		cancel_recall()
+		if arena.net_tap.is_valid():
+			arena.net_tap.call("anim", self, "cast", point)
 		if idx == 3 and arena.announcer != null:
 			arena.announcer.hero_voice(self, "ult")
 		_cast = 0.45
@@ -924,6 +948,11 @@ func cast_skill(idx, point):
 
 
 func _process(delta):
+	if puppet:
+		if arena != null and arena.running:
+			arena.puppet_tick(self, delta)
+			_update_visual(delta)
+		return
 	if arena == null or not arena.running or dead:
 		return
 	atk_timer = max(0.0, atk_timer - delta)
@@ -950,7 +979,7 @@ func _process(delta):
 		for sp in spells:
 			sp["cd_left"] = maxf(0.0, sp["cd_left"] - delta)
 		_tick_recall(delta)
-		if skill_points() > 0 and (not is_player or Settings.get_value("auto_learn")):
+		if skill_points() > 0 and (remote_auto_learn if remote_human else (not is_player or Settings.get_value("auto_learn"))):
 			auto_learn()
 		for s in skills:
 			s["cd_left"] = max(0.0, s["cd_left"] - delta * cd_rate)
@@ -984,7 +1013,7 @@ func _process(delta):
 		return
 	match kind:
 		"hero":
-			if is_player:
+			if is_player or remote_human:
 				_player_update(delta)
 			else:
 				HeroAI.update(self, delta)

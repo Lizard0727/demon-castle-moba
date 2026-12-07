@@ -1,0 +1,751 @@
+class_name NetSession
+extends Node
+## Peer-to-peer online session (ENetMultiplayerPeer, no dedicated server): one player HOSTS, others JOIN by IP:port.
+## Owns the connection, the lobby roster, hero picks, MatchConfig distribution, the RPC transport and ping.
+## The node always lives at /root/NetSession so RPC paths match on every peer (see NetSession.shared()).
+## Match-time logic lives in NetHost (host side) and ClientArena (client side); this class only transports.
+## Design: docs/netplay.md.
+
+enum Role { NONE, HOST, CLIENT }
+
+signal connected_ok                      ## client: handshake finished, we have a slot
+signal connect_failed(reason: String)    ## client: could not join
+signal session_closed(reason: String)    ## client: lost the host / kicked; host: never
+signal roster_changed
+signal match_starting(config: Dictionary)
+signal command_received(slot: int, cmd: Dictionary)   ## host: a validated-by-rate-limit client command (NetHost checks semantics)
+signal peer_left(slot: int)              ## host: a human dropped (lobby: slot reopened; match: NetHost hands the hero to AI)
+signal match_ready_changed               ## host: a client reported its replica is built
+signal snapshot_received(bytes: PackedByteArray)
+signal events_received(events: Array)
+signal match_end_received(result: Dictionary)
+signal notice_received(text: String)
+signal lobby_chat(who: String, text: String)
+
+const NODE_NAME := "NetSession"
+const TEAM_SIZE := 5
+
+var role: int = Role.NONE
+var my_name: String = "玩家"
+var my_slot: int = -1
+var map_id: String = "classic"
+var state: String = "idle"          ## idle | lobby | match
+var roster: Array = []              ## 10 dicts: slot, team, kind (open|bot|human), peer, name, hero, ready, ping
+var ping_ms: int = -1               ## client: round trip to the host; host: worst client ping
+var auto_learn: bool = true
+var last_error: String = ""
+var violations: Dictionary = {}     ## peer -> rate-limit violations
+var match_ready: Dictionary = {}    ## host: peer -> true once the client built its replica
+var host_config: Dictionary = {}
+
+var _peer: ENetMultiplayerPeer = null
+var _peer_slot: Dictionary = {}     ## host: peer id -> slot
+var _connecting: bool = false
+var _connect_t: float = 0.0
+var _ping_t: float = 0.0
+var _bucket: Dictionary = {}        ## host: peer -> {tokens, t}
+var _chat_t: Dictionary = {}
+
+
+## The shared instance (created on first use, parented to the root so paths agree between processes).
+static func shared(tree: SceneTree) -> NetSession:
+	var n = tree.root.get_node_or_null(NODE_NAME)
+	if n == null:
+		n = NetSession.new()
+		n.name = NODE_NAME
+		if tree.root.is_node_ready():
+			tree.root.add_child.call_deferred(n)
+		else:
+			tree.root.add_child(n)
+	return n
+
+
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+func is_host() -> bool:
+	return role == Role.HOST
+
+
+func is_client() -> bool:
+	return role == Role.CLIENT
+
+
+func is_active() -> bool:
+	return role != Role.NONE
+
+
+# ------------------------------------------------------------------------------------------------ host / join / leave
+
+static func local_ips() -> Array:
+	var out = []
+	for a in IP.get_local_addresses():
+		var s = str(a)
+		if s.count(".") == 3 and not s.begins_with("127.") and not s.begins_with("169.254."):
+			out.append(s)
+	return out
+
+
+static func sanitize_name(raw: String) -> String:
+	var s = ""
+	for ch in raw.strip_edges():
+		var code = ch.unicode_at(0)
+		if code >= 32 and code != 127 and ch != "[" and ch != "]":
+			s += ch
+	s = s.substr(0, int(NetConfig.value("lobby_name_max", 12)))
+	return s if s != "" else "玩家"
+
+
+## Opens a room. Returns "" on success or an error text.
+func host(port: int, player_name: String, p_map: String = "classic") -> String:
+	leave()
+	_peer = ENetMultiplayerPeer.new()
+	var err = _peer.create_server(port, int(NetConfig.value("max_players", 10)) - 1)
+	if err != OK:
+		_peer = null
+		last_error = "无法监听端口 %d（可能已被占用）" % port
+		return last_error
+	multiplayer.multiplayer_peer = _peer
+	role = Role.HOST
+	state = "lobby"
+	my_name = sanitize_name(player_name)
+	map_id = p_map if MapData.MAPS.has(p_map) else "classic"
+	my_slot = 0
+	_peer_slot.clear()
+	match_ready.clear()
+	violations.clear()
+	roster = []
+	for s in range(TEAM_SIZE * 2):
+		roster.append({"slot": s, "team": s / TEAM_SIZE, "kind": "open", "peer": 0, "name": "", "hero": "", "ready": false, "ping": -1})
+	var me = roster[0]
+	me["kind"] = "human"
+	me["peer"] = 1
+	me["name"] = my_name
+	me["ready"] = true
+	roster_changed.emit()
+	return ""
+
+
+## Joins a room (asynchronous: watch connected_ok / connect_failed).
+func join(ip: String, port: int, player_name: String) -> String:
+	leave()
+	ip = ip.strip_edges()
+	if ip == "" or port <= 0 or port > 65535:
+		last_error = "地址或端口无效"
+		return last_error
+	_peer = ENetMultiplayerPeer.new()
+	var err = _peer.create_client(ip, port)
+	if err != OK:
+		_peer = null
+		last_error = "无法发起连接（%s）" % error_string(err)
+		return last_error
+	multiplayer.multiplayer_peer = _peer
+	role = Role.CLIENT
+	state = "lobby"
+	my_name = sanitize_name(player_name)
+	my_slot = -1
+	_connecting = true
+	_connect_t = 0.0
+	roster = []
+	return ""
+
+
+## Leaves the room / closes it (host). Safe to call in any state.
+func leave() -> void:
+	if _peer != null:
+		_peer.close()
+	_peer = null
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer = null
+	role = Role.NONE
+	state = "idle"
+	_connecting = false
+	my_slot = -1
+	ping_ms = -1
+	roster = []
+	_peer_slot.clear()
+	match_ready.clear()
+	_bucket.clear()
+
+
+func _process(delta: float) -> void:
+	if role == Role.CLIENT:
+		if _connecting:
+			_connect_t += delta
+			if _connect_t > float(NetConfig.value("connect_timeout", 6.0)):
+				_connecting = false
+				var msg = "连接超时：请检查 IP、端口、防火墙或端口转发"
+				leave()
+				connect_failed.emit(msg)
+				return
+		elif _peer != null:
+			_ping_t -= delta
+			if _ping_t <= 0.0:
+				_ping_t = float(NetConfig.value("ping_interval", 1.0))
+				rpc_id(1, "c_ping", Time.get_ticks_msec())
+	elif role == Role.HOST:
+		_ping_t -= delta
+		if _ping_t <= 0.0:
+			_ping_t = float(NetConfig.value("ping_interval", 1.0))
+			_update_host_pings()
+
+
+func _update_host_pings() -> void:
+	var worst = -1
+	var changed = false
+	for e in roster:
+		if e["kind"] == "human" and int(e["peer"]) > 1 and _peer != null:
+			var pp = _peer.get_peer(int(e["peer"]))
+			if pp != null:
+				var rtt = int(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+				if abs(rtt - int(e["ping"])) >= 5:
+					changed = true
+				e["ping"] = rtt
+				worst = maxi(worst, rtt)
+	ping_ms = worst
+	if changed and state == "lobby":
+		_broadcast_roster()
+
+
+# ------------------------------------------------------------------------------------------------ connection callbacks
+
+func _on_peer_connected(id: int) -> void:
+	if role == Role.HOST and _peer != null:
+		var pp = _peer.get_peer(id)
+		if pp != null:
+			pp.set_timeout(32, 4000, int(NetConfig.value("peer_timeout_ms", 8000)))
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if role != Role.HOST:
+		return
+	_bucket.erase(id)
+	match_ready.erase(id)
+	if not _peer_slot.has(id):
+		return
+	var slot = int(_peer_slot[id])
+	_peer_slot.erase(id)
+	var e = roster[slot]
+	if state == "lobby":
+		e["kind"] = "open"
+		e["peer"] = 0
+		e["name"] = ""
+		e["hero"] = ""
+		e["ready"] = false
+		e["ping"] = -1
+	else:
+		e["kind"] = "bot"
+		e["peer"] = 0
+	peer_left.emit(slot)
+	roster_changed.emit()
+	if state == "lobby":
+		_broadcast_roster()
+
+
+func _on_connected_to_server() -> void:
+	_connecting = false
+	if _peer != null:
+		var pp = _peer.get_peer(1)
+		if pp != null:
+			pp.set_timeout(32, 4000, int(NetConfig.value("peer_timeout_ms", 8000)))
+	rpc_id(1, "c_hello", my_name, int(NetConfig.value("protocol_version", 1)), auto_learn)
+
+
+func _on_connection_failed() -> void:
+	_connecting = false
+	leave()
+	connect_failed.emit("连接失败：找不到房主（检查 IP / 端口 / 防火墙）")
+
+
+func _on_server_disconnected() -> void:
+	var was_match = state == "match"
+	leave()
+	session_closed.emit("与房主的连接已断开" + ("，本局无法继续" if was_match else ""))
+
+
+# ------------------------------------------------------------------------------------------------ lobby: host API
+
+func slot_of_peer(peer_id: int) -> int:
+	return int(_peer_slot.get(peer_id, -1))
+
+
+func humans() -> Array:
+	var out = []
+	for e in roster:
+		if e["kind"] == "human":
+			out.append(e)
+	return out
+
+
+func human_count() -> int:
+	return humans().size()
+
+
+func _team_humans(team: int) -> int:
+	var n = 0
+	for e in roster:
+		if e["kind"] == "human" and int(e["team"]) == team:
+			n += 1
+	return n
+
+
+func _first_open_slot() -> int:
+	var order = [0, 1] if _team_humans(0) <= _team_humans(1) else [1, 0]
+	for t in order:
+		for s in range(TEAM_SIZE):
+			if roster[t * TEAM_SIZE + s]["kind"] == "open":
+				return t * TEAM_SIZE + s
+	return -1
+
+
+## Host: toggles an empty slot between 空位 (a human may take it) and 机器人.
+func host_toggle_slot(slot: int) -> void:
+	if role != Role.HOST or state != "lobby" or slot <= 0 or slot >= roster.size():
+		return
+	var e = roster[slot]
+	if e["kind"] == "open":
+		e["kind"] = "bot"
+		e["name"] = ""
+	elif e["kind"] == "bot":
+		e["kind"] = "open"
+	_after_roster_edit()
+
+
+func host_fill_bots() -> void:
+	if role != Role.HOST or state != "lobby":
+		return
+	for e in roster:
+		if e["kind"] == "open":
+			e["kind"] = "bot"
+	_after_roster_edit()
+
+
+func host_kick(slot: int) -> void:
+	if role != Role.HOST or slot <= 0 or slot >= roster.size() or roster[slot]["kind"] != "human":
+		return
+	var pid = int(roster[slot]["peer"])
+	rpc_id(pid, "h_closed", "你被房主移出了房间")
+	if _peer != null:
+		var pp = _peer.get_peer(pid)
+		if pp != null:
+			pp.peer_disconnect_later(0)
+
+
+func host_set_map(id: String) -> void:
+	if role != Role.HOST or state != "lobby" or not MapData.MAPS.has(id):
+		return
+	map_id = id
+	_after_roster_edit()
+
+
+func _after_roster_edit() -> void:
+	roster_changed.emit()
+	_broadcast_roster()
+
+
+func _broadcast_roster() -> void:
+	if role != Role.HOST or _peer == null:
+		return
+	for pid in _peer_slot.keys():
+		if int(pid) > 1:
+			rpc_id(int(pid), "h_roster", roster, map_id, int(_peer_slot[pid]))
+
+
+## Pick my hero (host: applies locally; client: asks the host). Same-team duplicates are refused by the host.
+func set_my_hero(hero_id: String) -> void:
+	if role == Role.HOST:
+		_apply_hero(0, hero_id)
+	elif role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_set_hero", hero_id)
+
+
+func set_my_ready(on: bool) -> void:
+	if role == Role.HOST:
+		roster[0]["ready"] = true
+	elif role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_set_ready", on)
+
+
+func request_slot(slot: int) -> void:
+	if role == Role.HOST:
+		_apply_move(0, slot)
+	elif role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_set_slot", slot)
+
+
+func send_lobby_chat(text: String) -> void:
+	text = text.strip_edges().substr(0, int(NetConfig.ac("max_chat_len", 80)))
+	if text == "":
+		return
+	if role == Role.HOST:
+		_relay_lobby_chat(my_name, text)
+	elif role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_lobby_chat", text)
+
+
+func hero_taken(team: int, hero_id: String, except_slot: int) -> bool:
+	for e in roster:
+		if e["kind"] == "human" and int(e["team"]) == team and int(e["slot"]) != except_slot and e["hero"] == hero_id:
+			return true
+	return false
+
+
+func _apply_hero(slot: int, hero_id: String) -> void:
+	var e = roster[slot]
+	if hero_id != "" and (MetaData.hero(hero_id).is_empty() or hero_taken(int(e["team"]), hero_id, slot)):
+		return
+	e["hero"] = hero_id
+	if slot != 0:
+		e["ready"] = false
+	_after_roster_edit()
+
+
+func _apply_move(slot: int, target: int) -> void:
+	if state != "lobby" or target < 0 or target >= roster.size() or roster[target]["kind"] != "open" or roster[slot]["kind"] != "human":
+		return
+	var src = roster[slot]
+	var dst = roster[target]
+	for k in ["kind", "peer", "name", "hero", "ready", "ping"]:
+		dst[k] = src[k]
+	if int(dst["team"]) != int(src["team"]) and hero_taken(int(dst["team"]), str(dst["hero"]), target):
+		dst["hero"] = ""
+	src["kind"] = "open"
+	src["peer"] = 0
+	src["name"] = ""
+	src["hero"] = ""
+	src["ready"] = false
+	src["ping"] = -1
+	if int(dst["peer"]) == 1:
+		my_slot = target
+	_peer_slot[int(dst["peer"])] = target
+	_after_roster_edit()
+	if int(dst["peer"]) > 1:
+		rpc_id(int(dst["peer"]), "h_roster", roster, map_id, target)
+
+
+func can_start() -> String:
+	if role != Role.HOST or state != "lobby":
+		return "不是房主"
+	if roster[0]["hero"] == "":
+		return "请先选择你的英雄"
+	for e in roster:
+		if e["kind"] == "human" and int(e["peer"]) > 1 and not bool(e["ready"]):
+			return "有玩家尚未准备"
+	return ""
+
+
+## Host: fills empty slots with bots, builds the MatchConfig and tells everyone to start. Returns "" or an error.
+func host_start() -> String:
+	var why = can_start()
+	if why != "":
+		return why
+	var rng = RandomNumberGenerator.new()
+	rng.randomize()
+	var taken = [[], []]
+	for e in roster:
+		if e["kind"] == "human" and e["hero"] != "":
+			taken[int(e["team"])].append(e["hero"])
+	var used = []
+	for e in roster:
+		if e["kind"] == "human":
+			used.append(e["name"])
+	var players = []
+	for e in roster:
+		var t = int(e["team"])
+		var p = {"slot": int(e["slot"]), "team": t, "name": "", "hero": "", "is_player": false, "ai_level": "", "spells": ["flash", "ignite"]}
+		if e["kind"] == "human":
+			p["name"] = str(e["name"])
+			var h = str(e["hero"])
+			if h == "":
+				h = MatchBuilder.pick_bot_hero(rng, taken[t])
+				taken[t].append(h)
+			p["hero"] = h
+			p["is_player"] = int(e["peer"]) == 1
+			p["remote"] = int(e["peer"]) != 1
+			p["auto_learn"] = true
+		else:
+			e["kind"] = "bot"
+			var h2 = MatchBuilder.pick_bot_hero(rng, taken[t])
+			taken[t].append(h2)
+			p["hero"] = h2
+			p["name"] = MatchBuilder.random_name(rng, used)
+			used.append(p["name"])
+			p["ai_level"] = MatchBuilder.weighted_ai_level(rng)
+			p["spells"] = MatchBuilder.random_spells(rng)
+		players.append(p)
+	host_config = {"mode": "5v5", "player_slot": 0, "players": players, "seed": rng.randi(), "map": map_id, "online": true}
+	state = "match"
+	match_ready.clear()
+	for e in roster:
+		if e["kind"] == "human" and int(e["peer"]) > 1:
+			var cfg = client_config(int(e["slot"]))
+			rpc_id(int(e["peer"]), "h_start", cfg)
+	match_starting.emit(host_config)
+	return ""
+
+
+## The MatchConfig a given client receives: only its own slot is_player, no remote flags.
+func client_config(slot: int) -> Dictionary:
+	var cfg = host_config.duplicate(true)
+	cfg["player_slot"] = slot
+	for p in cfg["players"]:
+		p["is_player"] = int(p["slot"]) == slot
+		p.erase("remote")
+		p.erase("auto_learn")
+	return cfg
+
+
+# ------------------------------------------------------------------------------------------------ host -> clients transport
+
+func send_snapshot(bytes: PackedByteArray) -> void:
+	for pid in match_ready.keys():
+		rpc_id(int(pid), "h_snap", bytes)
+
+
+func send_events(events: Array) -> void:
+	for pid in match_ready.keys():
+		rpc_id(int(pid), "h_events", events)
+
+
+func send_notice_to(slot: int, text: String) -> void:
+	for e in roster:
+		if int(e["slot"]) == slot and e["kind"] == "human" and int(e["peer"]) > 1:
+			rpc_id(int(e["peer"]), "h_notice", text)
+
+
+func send_end(result: Dictionary) -> void:
+	for pid in match_ready.keys():
+		rpc_id(int(pid), "h_end", result)
+
+
+func report_match_ready() -> void:
+	if role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_match_ready")
+
+
+func send_command(cmd: Dictionary) -> void:
+	if role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_cmd", cmd)
+
+
+# ------------------------------------------------------------------------------------------------ RPCs: client -> host
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_hello(p_name: String, version: int, p_auto_learn: bool) -> void:
+	if role != Role.HOST:
+		return
+	var id = multiplayer.get_remote_sender_id()
+	if version != int(NetConfig.value("protocol_version", 1)):
+		_reject(id, "版本不一致（房主 v%d，你 v%d）" % [int(NetConfig.value("protocol_version", 1)), version])
+		return
+	if state != "lobby":
+		_reject(id, "比赛已经开始")
+		return
+	if _peer_slot.has(id):
+		return
+	var slot = _first_open_slot()
+	if slot < 0:
+		_reject(id, "房间已满")
+		return
+	var e = roster[slot]
+	var nm = sanitize_name(p_name)
+	for o in roster:
+		if o["kind"] == "human" and o["name"] == nm:
+			nm = sanitize_name(nm.substr(0, 9) + "#%d" % slot)
+	e["kind"] = "human"
+	e["peer"] = id
+	e["name"] = nm
+	e["hero"] = ""
+	e["ready"] = false
+	_peer_slot[id] = slot
+	rpc_id(id, "h_welcome", slot, nm)
+	_after_roster_edit()
+
+
+func _reject(id: int, reason: String) -> void:
+	rpc_id(id, "h_closed", reason)
+	if _peer != null:
+		var pp = _peer.get_peer(id)
+		if pp != null:
+			pp.peer_disconnect_later(0)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_set_hero(hero_id: String) -> void:
+	if role != Role.HOST or state != "lobby":
+		return
+	var slot = slot_of_peer(multiplayer.get_remote_sender_id())
+	if slot > 0:
+		_apply_hero(slot, hero_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_set_ready(on: bool) -> void:
+	if role != Role.HOST or state != "lobby":
+		return
+	var slot = slot_of_peer(multiplayer.get_remote_sender_id())
+	if slot > 0:
+		roster[slot]["ready"] = on and roster[slot]["hero"] != ""
+		_after_roster_edit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_set_slot(target: int) -> void:
+	if role != Role.HOST:
+		return
+	var slot = slot_of_peer(multiplayer.get_remote_sender_id())
+	if slot > 0:
+		_apply_move(slot, target)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_lobby_chat(text: String) -> void:
+	if role != Role.HOST:
+		return
+	var id = multiplayer.get_remote_sender_id()
+	var slot = slot_of_peer(id)
+	var now = Time.get_ticks_msec() / 1000.0
+	if slot < 0 or now - float(_chat_t.get(id, -10.0)) < float(NetConfig.ac("chat_cooldown", 0.6)):
+		return
+	_chat_t[id] = now
+	_relay_lobby_chat(str(roster[slot]["name"]), text.substr(0, int(NetConfig.ac("max_chat_len", 80))))
+
+
+func _relay_lobby_chat(who: String, text: String) -> void:
+	lobby_chat.emit(who, text)
+	for pid in _peer_slot.keys():
+		if int(pid) > 1:
+			rpc_id(int(pid), "h_lobby_chat", who, text)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_match_ready() -> void:
+	if role != Role.HOST:
+		return
+	var id = multiplayer.get_remote_sender_id()
+	if _peer_slot.has(id):
+		match_ready[id] = true
+		match_ready_changed.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_cmd(cmd: Dictionary) -> void:
+	if role != Role.HOST or state != "match":
+		return
+	var id = multiplayer.get_remote_sender_id()
+	var slot = slot_of_peer(id)
+	if slot < 0 or not _take_token(id):
+		return
+	command_received.emit(slot, cmd)
+
+
+## Token bucket per peer: commands above the budget are dropped; persistent spammers are kicked.
+func _take_token(id: int) -> bool:
+	var now = Time.get_ticks_msec() / 1000.0
+	var b = _bucket.get(id, {"tokens": float(NetConfig.ac("cmd_burst", 30)), "t": now})
+	b["tokens"] = minf(float(NetConfig.ac("cmd_burst", 30)), float(b["tokens"]) + (now - float(b["t"])) * float(NetConfig.ac("max_cmds_per_sec", 40.0)))
+	b["t"] = now
+	_bucket[id] = b
+	if float(b["tokens"]) < 1.0:
+		violations[id] = int(violations.get(id, 0)) + 1
+		if int(violations[id]) >= int(NetConfig.ac("violations_before_kick", 60)):
+			var s = slot_of_peer(id)
+			if s > 0:
+				host_kick(s)
+		return false
+	b["tokens"] = float(b["tokens"]) - 1.0
+	return true
+
+
+## Client-reported violation from NetHost (bad command): counts like spam.
+func note_violation(slot: int) -> void:
+	for e in roster:
+		if int(e["slot"]) == slot and e["kind"] == "human":
+			var id = int(e["peer"])
+			violations[id] = int(violations.get(id, 0)) + 1
+			if int(violations[id]) >= int(NetConfig.ac("violations_before_kick", 60)) and id > 1:
+				host_kick(slot)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func c_ping(t: int) -> void:
+	if role == Role.HOST:
+		rpc_id(multiplayer.get_remote_sender_id(), "h_pong", t)
+
+
+# ------------------------------------------------------------------------------------------------ RPCs: host -> client
+
+@rpc("authority", "call_remote", "reliable")
+func h_welcome(slot: int, nm: String) -> void:
+	my_slot = slot
+	my_name = nm
+	connected_ok.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func h_roster(p_roster: Array, p_map: String, p_slot: int) -> void:
+	if role != Role.CLIENT:
+		return
+	roster = p_roster
+	map_id = p_map
+	my_slot = p_slot
+	roster_changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func h_closed(reason: String) -> void:
+	if role != Role.CLIENT:
+		return
+	var joined = my_slot >= 0 and not _connecting
+	leave()
+	if not joined:
+		connect_failed.emit(reason)
+	else:
+		session_closed.emit(reason)
+
+
+@rpc("authority", "call_remote", "reliable")
+func h_lobby_chat(who: String, text: String) -> void:
+	lobby_chat.emit(who, text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func h_start(config: Dictionary) -> void:
+	if role != Role.CLIENT:
+		return
+	state = "match"
+	match_starting.emit(config)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func h_snap(bytes: PackedByteArray) -> void:
+	if role == Role.CLIENT:
+		snapshot_received.emit(bytes)
+
+
+@rpc("authority", "call_remote", "reliable")
+func h_events(events: Array) -> void:
+	if role == Role.CLIENT:
+		events_received.emit(events)
+
+
+@rpc("authority", "call_remote", "reliable")
+func h_end(result: Dictionary) -> void:
+	if role == Role.CLIENT:
+		match_end_received.emit(result)
+
+
+@rpc("authority", "call_remote", "reliable")
+func h_notice(text: String) -> void:
+	if role == Role.CLIENT:
+		notice_received.emit(text)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func h_pong(t: int) -> void:
+	ping_ms = maxi(0, Time.get_ticks_msec() - t)

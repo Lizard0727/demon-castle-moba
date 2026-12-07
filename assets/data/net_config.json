@@ -1,0 +1,27 @@
+{
+  "net": {
+    "protocol_version": 1,
+    "default_port": 24680,
+    "max_players": 10,
+    "snapshot_hz": 15.0,
+    "interp_delay": 0.12,
+    "teleport_snap_dist": 8.0,
+    "connect_timeout": 6.0,
+    "peer_timeout_ms": 8000,
+    "ping_interval": 1.0,
+    "lobby_name_max": 12,
+    "disconnect_ai_level": "normal",
+    "max_vfx_per_tick": 48,
+    "max_sfx_per_tick": 16
+  },
+  "anticheat": {
+    "max_cmds_per_sec": 40.0,
+    "cmd_burst": 30,
+    "max_chat_len": 80,
+    "chat_cooldown": 0.6,
+    "max_cast_distance": 60.0,
+    "max_point_abs": 200.0,
+    "violations_before_kick": 60,
+    "surrender_min_secs": 180.0
+  }
+}
