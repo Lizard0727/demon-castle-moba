@@ -29,6 +29,8 @@ static func play(arena, key: String, pos: Vector3, opts: Dictionary = {}):
 	var info = _info(key)
 	if info == null or arena == null:
 		return null
+	if arena.net_tap.is_valid():   # host: mirror this effect to online clients
+		arena.net_tap.call("px", key, pos, opts)
 	if opts.get("minor", false) and Settings.vfx_quality() == 0:
 		return null
 	if _shader == null:

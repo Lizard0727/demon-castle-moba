@@ -12,6 +12,8 @@ signal quit_requested
 var handle_escape: bool = true
 ## Hides the surrender button (e.g. practice mode may still want it; default shown).
 var allow_surrender: bool = true
+## Online matches never pause the world: the menu just overlays the (still running) game.
+var online: bool = false
 
 var _root: Control
 var _panel: PanelContainer
@@ -70,7 +72,8 @@ func open() -> void:
 		return
 	_open = true
 	_was_paused = get_tree().paused
-	get_tree().paused = true
+	if not online:
+		get_tree().paused = true
 	_surrender_btn.visible = allow_surrender
 	visible = true
 	_panel.pivot_offset = _panel.size * 0.5
@@ -87,7 +90,8 @@ func close() -> void:
 		return
 	_open = false
 	visible = false
-	get_tree().paused = _was_paused
+	if not online:
+		get_tree().paused = _was_paused
 	resumed.emit()
 
 
