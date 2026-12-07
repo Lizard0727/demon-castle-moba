@@ -51,6 +51,7 @@ var orders = {0: [], 1: []}   # player commands for AI teammates, see issue_comm
 var ping_list = []          # recent pings: {pos, type, team, slot, time}
 var _vision_t = 0.0
 var chat_log = []
+var cam_focus = Vector3.ZERO   # world point the camera looks at (visual culling)
 var _last_kill_time = {}      # slot -> time of the last kill (multikill)
 var _multi = {}               # slot -> current multikill count
 
@@ -88,6 +89,9 @@ func start(config_or_hero):
 	_dark_tide_next = balance["dark_tide"]["first"]
 	spectate_target = null
 	running = true
+	game_event.connect(func(t, d):
+		if t == "ai_ack" and hero_by_slot.has(d["slot"]):
+			_ai_say(hero_by_slot[d["slot"]], "ack"))
 	game_event.emit("match_start", {})
 
 
@@ -241,6 +245,7 @@ func _update_camera(delta):
 	if tgt == null:
 		return
 	var offset = Vector3(0, balance["map"]["camera_height"], balance["map"]["camera_back"])
+	cam_focus = tgt.global_position
 	var target = tgt.global_position + offset
 	camera.global_position = camera.global_position.lerp(target, clamp(delta * 8.0, 0.0, 1.0))
 	camera.look_at(camera.global_position - offset)
@@ -591,6 +596,30 @@ func on_damage(attacker, victim, amount):
 			game_event.emit("nexus_attacked", {"team": victim.team})
 
 
+const ACK_LINES = ["收到", "好的", "来了", "马上到", "OK", "走起"]
+const KILL_LINES = ["漂亮", "nice", "拿下", "这个简单"]
+
+
+## AI teammate chat reaction (kind: death, kill, ack). Style depends on the AI level's chat lines.
+func _ai_say(h, kind):
+	if h == null or h.is_player or h.ai_level == "" or h.ai_level == "afk":
+		return
+	var lines
+	match kind:
+		"ack":
+			lines = ACK_LINES
+		"kill":
+			lines = KILL_LINES
+		_:
+			lines = AiLevels.get_level(h.ai_level).get("chat", [])
+	if lines.is_empty():
+		return
+	if elapsed - h.brain.get("last_chat", -100.0) < 12.0:
+		return
+	h.brain["last_chat"] = elapsed
+	send_chat(h.slot, lines[randi() % lines.size()], true)
+
+
 func team_buff_damage(team):
 	return beast_stacks.get(team, 0) * balance["beast"]["stack_dmg"]
 
@@ -711,6 +740,10 @@ func _on_hero_died(unit, killer, kh):
 		if h.team == unit.team and not h.dead:
 			all_dead = false
 	data["ace"] = all_dead and killer_team != -2 and killer_team != unit.team
+	if unit != player and randf() < 0.22:
+		_ai_say(unit, "death")
+	if kh != null and kh != player and randf() < 0.12:
+		_ai_say(kh, "kill")
 	if unit == player:
 		game_event.emit("player_died", {"killer_slot": data["killer_slot"], "respawn": unit.respawn_left})
 		spectate_target = null
@@ -726,7 +759,6 @@ func _on_structure_died(unit, killer, kh):
 			if h.team == other:
 				give_gold(h, balance["hero"]["tower_team_gold"])
 		game_event.emit("tower_destroyed", {"team": unit.team, "lane": lane, "tier": unit.tier, "killer_slot": kh.slot if kh != null else -1})
-		notice.emit("%s防御塔被摧毁" % ("我方" if unit.team == player_team else "敌方"))
 	else:
 		game_event.emit("inhibitor_destroyed", {"team": unit.team, "lane": lane})
 		notice.emit("%s封印被破坏，敌方超级小兵出击" % ("我方" if unit.team == player_team else "敌方"))
@@ -745,7 +777,6 @@ func _on_beast_died(unit, killer, kh):
 		if h.team == team:
 			give_gold(h, balance["beast"]["stack_gold"])
 	game_event.emit("dragon_slain", {"team": team, "stacks": beast_stacks[team]})
-	notice.emit("%s击杀了深渊巨兽（伤害 +%d%%）" % ["我方" if team == player_team else "敌方", int(beast_stacks[team] * balance["beast"]["stack_dmg"] * 100)])
 
 
 func _on_boss_died(unit, killer, kh):
@@ -761,7 +792,6 @@ func _on_boss_died(unit, killer, kh):
 			give_gold(h, 150)
 	empower_left[team] = balance["boss"]["buff_secs"]
 	game_event.emit("boss_slain", {"team": team})
-	notice.emit("%s击杀了魔王，获得增益与强化小兵" % ("我方" if team == player_team else "敌方"))
 
 
 ## Tower/seal collapse: the structure sinks and breaks apart in a dust and ember burst.
@@ -771,7 +801,7 @@ func _collapse(unit):
 	PixelFx.play(self, "dark_explosion", unit.global_position, {"scale": 1.0, "height": 1.0})
 	if atmo != null:
 		atmo.burst(unit.global_position + Vector3(0, 1.5, 0), Color(0.45, 0.4, 0.35), 40, 9.0)
-		atmo.blood_pool(unit.global_position, Color(0.12, 0.1, 0.1), 2.2)
+		atmo.rubble(unit.global_position, 2.0 if unit.kind == "tower" else 1.6)
 	var tw = create_tween()
 	tw.tween_property(unit, "position:y", -4.0, 1.4).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(unit, "rotation:z", 0.25, 1.4)
@@ -924,9 +954,7 @@ func nearest_enemy(u, radius, include_neutral, prefer_kind = ""):
 ## Command entry point for the UI: tries to buy an item for a hero.
 ## Returns "ok", "dead", "far" (not at base) or "poor" (gold or slots).
 func request_buy(hero, item):
-	if hero.dead:
-		return "dead"
-	if not near_base(hero):
+	if not hero.dead and not near_base(hero):
 		return "far"
 	if not hero.buy_item(item):
 		return "poor"
@@ -1034,6 +1062,9 @@ func send_chat(slot, text, team_only = true):
 		chat_log.pop_front()
 	game_event.emit("chat", entry)
 	if player != null and slot == player.slot:
+		for h in heroes:
+			if h.team == team and h != player and randf() < 0.18:
+				get_tree().create_timer(randf_range(0.8, 2.5)).timeout.connect(_ai_say.bind(h, "ack" if parse_chat_command(text) != "" else "death"))
 		var cmd = parse_chat_command(text)
 		if cmd != "":
 			issue_command(team, cmd, null, slot)
@@ -1090,6 +1121,8 @@ func latest_order(team, secs = 25.0):
 # ---------------------------------------------------------------------- vfx
 
 func spawn_popup(pos, text, color):
+	if not Settings.get_value("show_damage_numbers") and text.is_valid_int():
+		return
 	var l = Label3D.new()
 	l.text = text
 	l.font = _font

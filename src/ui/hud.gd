@@ -23,7 +23,12 @@ var _item_bar = null
 var _hp_orb = null
 var _san_orb = null
 var _slots = []
+signal quit_requested   ## emitted when the player chooses 回到大厅 / after the match; MetaFlow listens
+
 var _events = null
+var _pause = null
+var _tip = null
+var _tip_label = null
 var _minimap = null
 var _level_text = null
 
@@ -47,6 +52,12 @@ func setup(p_arena):
 	_build_bottom(root)
 	_build_shop(root)
 	_build_end(root)
+	_build_tip(root)
+	_pause = MetaPauseMenu.new()
+	_pause.handle_escape = false
+	add_child(_pause)
+	_pause.surrender_requested.connect(func(): arena.surrender(arena.player_team))
+	_pause.quit_requested.connect(func(): quit_requested.emit())
 	_events = HudEvents.new()
 	root.add_child(_events)
 	_events.setup(arena, _theme)
@@ -306,6 +317,44 @@ func _show_notice(text):
 	_notice_left = 3.0
 
 
+func _build_tip(root):
+	_tip = PanelContainer.new()
+	_tip.visible = false
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.z_index = 20
+	root.add_child(_tip)
+	_tip_label = RichTextLabel.new()
+	_tip_label.bbcode_enabled = true
+	_tip_label.fit_content = true
+	_tip_label.custom_minimum_size = Vector2(320, 0)
+	_tip_label.scroll_active = false
+	_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(_tip_label)
+
+
+## Shows the hovered skill's description (and passive when hovering the portrait).
+func _update_tip():
+	var mp = get_viewport().get_mouse_position()
+	var text = ""
+	for i in range(_slots.size()):
+		if _slots[i].get_global_rect().has_point(mp):
+			var sk = player.skills[i]["data"]
+			text = "[b][color=#f0cc70]%s  [%s][/color][/b]    冷却 %d 秒\n%s" % [sk["name"], Settings.key_name("skill_%d" % (i + 1)), int(sk["cd"]), sk.get("desc", "")]
+	if text == "" and _portrait_rect().has_point(mp):
+		var ps = player.hero_data.get("passive", null)
+		if ps != null:
+			text = "[b][color=#f0cc70]被动 · %s[/color][/b]\n%s" % [ps.get("name", ""), ps.get("desc", "")]
+	_tip.visible = text != ""
+	if text != "":
+		_tip_label.text = text
+		_tip.reset_size()
+		_tip.position = Vector2(clampf(mp.x - 20, 8, 1280 - _tip.size.x - 8), mp.y - _tip.size.y - 14)
+
+
+func _portrait_rect():
+	return Rect2(16, 576, 124, 124)
+
+
 func _on_minimap_click(pos, button):
 	if button == MOUSE_BUTTON_RIGHT:
 		if not arena.player.dead:
@@ -322,6 +371,12 @@ func _on_match_ended(result):
 
 
 func _unhandled_input(event):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _shop_panel.visible:
+			_shop_panel.visible = false
+		elif not _events.is_map_open() and not _events.is_chat_open() and not arena.finished:
+			_pause.toggle()
+		return
 	if Settings.is_pressed(event, "shop"):
 		_shop_panel.visible = not _shop_panel.visible
 		arena.sfx("click")
@@ -346,6 +401,7 @@ func _process(delta):
 	_san_orb.set_value(player.sanity, san_max, 1.0 if player.sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
 	for i in range(_slots.size()):
 		_slots[i].cd_left = player.skills[i]["cd_left"]
+	_update_tip()
 	var low = arena.balance["sanity"]["low_threshold"]
 	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
 	if player.madness_left > 0.0:

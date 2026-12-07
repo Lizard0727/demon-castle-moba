@@ -26,6 +26,10 @@ var _map = null
 var _cmd = "attack"
 var _cmd_buttons = {}
 var _map_hint = null
+var _score_panel = null
+var _score_grid = null
+var _score_t = 0.0
+var _fps_label = null
 
 const COMMANDS = [["attack", "进攻"], ["retreat", "撤退"], ["gather", "集合"], ["defend", "防守"], ["push", "推塔"], ["objective", "打龙/魔王"], ["farm", "发育"], ["danger", "小心"]]
 
@@ -41,6 +45,7 @@ func setup(p_arena, p_theme):
 	_build_dead()
 	_build_chat()
 	_build_map()
+	_build_scoreboard()
 	announcer = arena.announcer
 	announcer.banner.connect(_on_banner)
 	announcer.feed.connect(_on_feed)
@@ -330,6 +335,10 @@ func toggle_map(v = null):
 	arena.sfx("click")
 
 
+func is_chat_open():
+	return _chat_input.visible
+
+
 func is_map_open():
 	return _map_panel.visible
 
@@ -354,6 +363,64 @@ func _on_map_clicked(pos, button):
 		send_command(pos)
 
 
+# --------------------------------------------------------------- scoreboard
+
+func _build_scoreboard():
+	_score_panel = PanelContainer.new()
+	_score_panel.set_anchors_preset(Control.PRESET_CENTER, true)
+	_score_panel.anchor_left = 0.5
+	_score_panel.anchor_right = 0.5
+	_score_panel.anchor_top = 0.5
+	_score_panel.anchor_bottom = 0.5
+	_score_panel.offset_left = -430
+	_score_panel.offset_right = 430
+	_score_panel.offset_top = -270
+	_score_panel.offset_bottom = 270
+	_score_panel.visible = false
+	_score_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_score_panel)
+	_score_grid = GridContainer.new()
+	_score_grid.columns = 8
+	_score_grid.add_theme_constant_override("h_separation", 14)
+	_score_grid.add_theme_constant_override("v_separation", 4)
+	_score_panel.add_child(_score_grid)
+	_fps_label = Label.new()
+	_fps_label.position = Vector2(10, 40)
+	_fps_label.add_theme_font_size_override("font_size", 14)
+	_fps_label.visible = false
+	add_child(_fps_label)
+
+
+func _refresh_scoreboard():
+	for c in _score_grid.get_children():
+		_score_grid.remove_child(c)
+		c.queue_free()
+	var heads = ["英雄", "玩家", "等级", "击杀/死亡/助攻", "补刀", "金币", "AI 等级", "装备"]
+	for h in heads:
+		var l = Label.new()
+		l.text = h
+		l.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
+		_score_grid.add_child(l)
+	for team in [arena.player_team, 1 - arena.player_team]:
+		var col = Color(0.55, 0.85, 1.0) if team == arena.player_team else Color(1.0, 0.55, 0.5)
+		for h in arena.heroes:
+			if h.team != team:
+				continue
+			var vals = [h.hero_data["cls"], h.display_name, str(h.level), "%d / %d / %d" % [h.stats["kills"], h.stats["deaths"], h.stats["assists"]],
+				str(h.stats["minions"] + h.stats["monsters"]), str(int(h.gold)) if team == arena.player_team else "—",
+				AiLevels.display_name(h.ai_level) if h.ai_level != "" else "玩家", "%d/6" % h.items.size()]
+			for v in vals:
+				var l = Label.new()
+				l.text = v
+				l.add_theme_font_size_override("font_size", 16)
+				l.add_theme_color_override("font_color", col if not h.dead else col.darkened(0.5))
+				_score_grid.add_child(l)
+	var foot = Label.new()
+	foot.text = "击杀 %d : %d     防御塔 %d : %d     深渊巨兽 %d : %d" % [arena.team_kills[arena.player_team], arena.team_kills[1 - arena.player_team],
+		arena.team_towers[arena.player_team], arena.team_towers[1 - arena.player_team], arena.team_dragons[arena.player_team], arena.team_dragons[1 - arena.player_team]]
+	_score_grid.add_child(foot)
+
+
 # ------------------------------------------------------------------ per frame
 
 func _process(delta):
@@ -369,6 +436,16 @@ func _process(delta):
 			if not _banner_queue.is_empty():
 				var q = _banner_queue.pop_front()
 				tw.tween_callback(_show_banner.bind(q[0], q[1], q[2], q[3]))
+	var show_sb = Input.is_key_pressed(Settings.key_for("scoreboard")) and not _chat_input.visible
+	_score_panel.visible = show_sb
+	if show_sb:
+		_score_t -= delta
+		if _score_t <= 0.0:
+			_score_t = 0.4
+			_refresh_scoreboard()
+	_fps_label.visible = Settings.get_value("show_fps")
+	if _fps_label.visible:
+		_fps_label.text = "FPS %d" % Engine.get_frames_per_second()
 	var pl = arena.player
 	var dead = pl.dead and not arena.finished
 	_dead_overlay.visible = dead

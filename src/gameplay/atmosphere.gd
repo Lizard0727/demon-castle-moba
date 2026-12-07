@@ -17,6 +17,7 @@ var _geo = null
 var _env = null
 var _sun = null
 var _dark = 0.0
+var _rubble = []
 
 
 ## Builds all scenery. half = [x, z] half-extents of the playfield.
@@ -399,3 +400,24 @@ func blood_pool(pos, color, radius):
 	if _pools.size() > MAX_POOLS:
 		var old = _pools.pop_front()
 		old.queue_free()
+
+
+## Scatters broken stone chunks where a structure collapsed (kept for the rest of the match, capped).
+func rubble(pos, spread):
+	var rng = RandomNumberGenerator.new()
+	rng.randomize()
+	for i in range(9):
+		var mi = MeshInstance3D.new()
+		var b = BoxMesh.new()
+		var sz = rng.randf_range(0.25, 0.9)
+		b.size = Vector3(sz, sz * rng.randf_range(0.5, 1.0), sz * rng.randf_range(0.6, 1.2))
+		mi.mesh = b
+		mi.material_override = _stone_mat
+		var a = rng.randf() * TAU
+		var r = rng.randf_range(0.3, spread)
+		mi.position = Vector3(pos.x + cos(a) * r, sz * 0.25, pos.z + sin(a) * r)
+		mi.rotation = Vector3(rng.randf() * 0.5, rng.randf() * TAU, rng.randf() * 0.5)
+		add_child(mi)
+		_rubble.append(mi)
+		if _rubble.size() > 120:
+			_rubble.pop_front().queue_free()

@@ -68,6 +68,7 @@ var _disp_left = 0.0
 var _regen_acc = 0.0
 var _fear_dir = Vector3.ZERO
 var last_hit_time = -100.0
+var _visual_skipped = false
 var seen = true               # visible to the player's team (fog of war)
 var velocity = Vector3.ZERO   # measured world velocity (AI target leading)
 var _prev_pos = Vector3.ZERO
@@ -824,6 +825,16 @@ func _tick_sanity(delta):
 
 
 func _update_visual(delta):
+	# Off-screen or fogged units skip shader/bar updates (big saving with 60+ units).
+	if team != arena.player_team and team != -1 and not seen and kind != "tower" and kind != "seal" and kind != "throne":
+		_visual_skipped = true
+		return
+	if arena.cam_focus.distance_squared_to(global_position) > 2025.0:
+		_visual_skipped = true
+		return
+	if _visual_skipped:
+		_visual_skipped = false
+		_last_pos = global_position
 	var key = "n"
 	var state_color = Color.WHITE
 	var amount = 0.0

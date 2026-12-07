@@ -4,63 +4,158 @@
   "name": "阿尔德里克·沃恩",
   "cls": "守夜人",
   "role": "坦克/发起",
+  "lane": "top",
   "color": [
    0.62,
    0.5,
    0.25
   ],
-  "hp": 900,
-  "speed": 5.5,
-  "atk": 45,
+  "hp": 950,
+  "speed": 5.4,
+  "atk": 48,
   "range": 2.5,
   "atk_cd": 1.0,
+  "armor": 18,
+  "lore": "阿尔德里克守了三十年的夜，灯油烧尽那天，他发现自己才是被灯照亮的那个人。他提着最后一盏不灭的提灯，站在队伍最前面，替所有人挡住黑暗。",
+  "tags": [
+   "坦克",
+   "发起",
+   "群体庇护"
+  ],
+  "difficulty": 2,
+  "ai_build": {
+   "hp": 1.0,
+   "armor": 0.8,
+   "cdr": 0.4,
+   "sanity_regen": 0.3
+  },
+  "passive": {
+   "name": "守夜灯火",
+   "type": "aura",
+   "radius": 6.0,
+   "ally_sanity": 1.5,
+   "ally_reduce": 0.06,
+   "self_reduce": 0.1,
+   "desc": "提灯的光芒照亮身边6米：友方英雄（含自己）每秒恢复1.5点理智，友军受到的伤害降低6%，阿尔德里克自己降低10%。"
+  },
   "skills": [
    {
     "key": "Q",
     "name": "挥灯重击",
-    "shape": "self",
-    "radius": 3.5,
-    "damage": 70,
-    "cd": 5,
+    "desc": "挥动提灯向前方扇形重击，造成75点伤害并减速40%持续2秒，自身获得30点护盾。",
+    "cd": 6,
     "sfx": "swing",
-    "vfx": "nova",
-    "vfx_color": "#ffcc66"
+    "vfx": "slash",
+    "vfx_color": "#ffcc66",
+    "action": "burst",
+    "at": "self",
+    "radius": 4.0,
+    "cone": 110,
+    "fx": {
+     "damage": 75,
+     "slow": {
+      "pct": 0.4,
+      "secs": 2.0
+     }
+    },
+    "self_fx": {
+     "shield": 30
+    },
+    "pfx": "hammer_aldric",
+    "pfx_mode": "dir",
+    "pfx_scale": 1.0,
+    "pfx_hit": "hit_blunt"
    },
    {
     "key": "W",
-    "name": "光幕",
-    "shape": "self",
-    "radius": 5,
-    "shield": 120,
-    "sanity_ally": 15,
-    "cd": 12,
-    "sfx": "shield",
-    "vfx": "dome",
-    "vfx_color": "#ffcc66"
+    "name": "铁链钩锁",
+    "desc": "抛出锁链钩住第一个敌人，造成55点伤害并将其向自己拽近6米，减速30%持续1.5秒。",
+    "cd": 11,
+    "sfx": "swing",
+    "vfx": "beam",
+    "vfx_color": "#ffcc66",
+    "action": "projectile",
+    "at": "dir",
+    "range": 9,
+    "width": 1.3,
+    "proj": {
+     "speed": 28,
+     "pull_to_caster": true
+    },
+    "fx": {
+     "damage": 55,
+     "pull": 6,
+     "slow": {
+      "pct": 0.3,
+      "secs": 1.5
+     }
+    },
+    "pfx": "thrust_aldric",
+    "pfx_mode": "dir",
+    "pfx_scale": 0.8,
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "E",
-    "name": "冲锋",
-    "shape": "dash",
-    "dash": 7,
-    "radius": 2,
-    "damage": 50,
-    "cd": 9,
-    "sfx": "dash",
-    "vfx": "trail",
-    "vfx_color": "#ffcc66"
+    "name": "光幕守护",
+    "desc": "展开灯光结界，5米内友方英雄获得110点护盾、受到伤害降低20%持续3秒，并恢复10点理智。",
+    "cd": 13,
+    "sfx": "shield",
+    "vfx": "dome",
+    "vfx_color": "#ffcc66",
+    "action": "burst",
+    "at": "self",
+    "radius": 5,
+    "ally_fx": {
+     "shield": 110,
+     "reduce": {
+      "pct": 0.2,
+      "secs": 3.0
+     },
+     "sanity": 10
+    },
+    "pfx": "shield_aldric",
+    "pfx_mode": "center",
+    "pfx_scale": 1.0,
+    "ai": "buff"
    },
    {
     "key": "R",
     "name": "点亮领域",
-    "shape": "self",
-    "radius": 8,
-    "shield": 80,
-    "sanity_ally": 50,
-    "cd": 40,
+    "desc": "在身边点亮灯塔光域，持续6秒并跟随移动：友方英雄每0.5秒恢复4点理智并受到伤害降低25%，范围内敌人每0.5秒受到14点伤害并减速25%。",
+    "cd": 55,
     "sfx": "cast_light",
     "vfx": "pillar",
-    "vfx_color": "#ffcc66"
+    "vfx_color": "#ffcc66",
+    "action": "zone",
+    "at": "self",
+    "zone": {
+     "radius": 7.0,
+     "duration": 6.0,
+     "tick": 0.5,
+     "follow": true,
+     "fx": {
+      "damage": 14,
+      "slow": {
+       "pct": 0.25,
+       "secs": 0.7
+      }
+     },
+     "ally_fx": {
+      "sanity": 4,
+      "reduce": {
+       "pct": 0.25,
+       "secs": 0.7
+      }
+     },
+     "pfx": "shield_aldric",
+     "pfx_every": 2.0,
+     "pfx_scale": 0.9
+    },
+    "pfx": "pillar_aldric",
+    "pfx_mode": "center",
+    "pfx_scale": 1.1,
+    "ai": "buff"
    }
   ]
  },
@@ -69,67 +164,163 @@
   "name": "瑟琳娜·马洛",
   "cls": "异端审判官",
   "role": "战士/近战",
+  "lane": "top",
   "color": [
    0.6,
    0.15,
    0.15
   ],
-  "hp": 700,
-  "speed": 6.0,
-  "atk": 60,
+  "hp": 760,
+  "speed": 5.9,
+  "atk": 62,
   "range": 2.2,
   "atk_cd": 0.9,
+  "armor": 10,
+  "lore": "曾经审判异端的瑟琳娜，在火刑架前听见了火焰里的低语，从此她以自己的理智为祭，与血誓立约。越是疯狂，她的刀越稳。",
+  "tags": [
+   "战士",
+   "流血",
+   "理智换伤害"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "atk": 1.0,
+   "lifesteal": 0.6,
+   "hp": 0.4,
+   "atk_speed": 0.4
+  },
+  "passive": {
+   "name": "血誓之躯",
+   "type": "sanity_power",
+   "per_missing": 0.004,
+   "desc": "理智越低伤害越高：每损失1点理智，造成的伤害提高0.4%（理智为0时最高提高40%）。"
+  },
   "skills": [
    {
     "key": "Q",
     "name": "锯刃斩",
-    "shape": "circle",
-    "range": 6,
-    "radius": 2.5,
-    "damage": 90,
+    "desc": "向前方锯齿横斩，造成70点伤害并使目标流血，每秒18点，持续4秒。",
     "cd": 6,
     "sfx": "swing",
     "vfx": "slash",
-    "vfx_color": "#ff3344"
+    "vfx_color": "#ff3344",
+    "action": "burst",
+    "at": "self",
+    "radius": 3.6,
+    "cone": 120,
+    "fx": {
+     "damage": 70,
+     "bleed": {
+      "dps": 18,
+      "secs": 4.0
+     }
+    },
+    "pfx": "cleave_selena",
+    "pfx_mode": "dir",
+    "pfx_scale": 1.0,
+    "pfx_hit": "hit_blunt"
    },
    {
     "key": "W",
     "name": "血誓",
-    "shape": "self",
-    "radius": 0,
-    "buff": {
-     "dmg_mult": 1.4,
-     "secs": 5
-    },
-    "sanity_self": -15,
+    "desc": "消耗10点理智立下血誓：接下来3次普攻额外造成80%攻击力的伤害并附加流血，每次回复20点生命，同时获得12%吸血持续5秒并加速20%持续3秒。",
     "cd": 12,
     "sfx": "cast_dark",
     "vfx": "aura",
-    "vfx_color": "#ff3344"
+    "vfx_color": "#ff3344",
+    "action": "buff",
+    "sanity_cost": 10,
+    "self_fx": {
+     "next_attack": {
+      "n": 3,
+      "fx": {
+       "atk_ratio": 0.8,
+       "bleed": {
+        "dps": 20,
+        "secs": 3.0
+       },
+       "heal_self": 20
+      }
+     },
+     "lifesteal": {
+      "pct": 0.12,
+      "secs": 5.0
+     },
+     "speed": {
+      "mult": 1.2,
+      "secs": 3.0
+     }
+    },
+    "pfx": "rage_selena",
+    "pfx_mode": "origin",
+    "pfx_scale": 0.9,
+    "ai": "buff"
    },
    {
     "key": "E",
-    "name": "突刺",
-    "shape": "dash",
-    "dash": 6,
-    "radius": 1.8,
-    "damage": 60,
-    "cd": 8,
+    "name": "追猎突刺",
+    "desc": "向前突进6米，对路径上的敌人造成55点伤害（目标越残血伤害越高，最多+60%）并减速30%持续1.5秒。",
+    "cd": 9,
     "sfx": "dash",
     "vfx": "trail",
-    "vfx_color": "#ff3344"
+    "vfx_color": "#ff3344",
+    "action": "dash",
+    "at": "dir",
+    "radius": 1.8,
+    "dash": {
+     "dist": 6,
+     "speed": 32
+    },
+    "fx": {
+     "damage": 55,
+     "vs_low_hp": 0.6,
+     "slow": {
+      "pct": 0.3,
+      "secs": 1.5
+     }
+    },
+    "pfx": "thrust_selena",
+    "pfx_mode": "line",
+    "pfx_scale": 0.9,
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "R",
-    "name": "狂乱",
-    "shape": "self",
-    "radius": 5,
-    "damage": 150,
-    "sanity_self": -30,
-    "cd": 45,
+    "name": "圣裁狂舞",
+    "desc": "消耗20点理智进入审判狂舞，持续3.5秒且可移动：每0.35秒对周围敌人造成30点伤害，目标生命低于35%时伤害×1.5，期间获得25%吸血。被眩晕或沉默会中断。",
+    "cd": 50,
     "sfx": "cast_dark",
-    "vfx": "nova",
-    "vfx_color": "#ff3344"
+    "vfx": "vortex",
+    "vfx_color": "#ff3344",
+    "action": "channel",
+    "at": "self",
+    "sanity_cost": 20,
+    "zone": {
+     "radius": 3.2,
+     "duration": 3.5,
+     "tick": 0.35,
+     "movable": true,
+     "fx": {
+      "damage": 30,
+      "execute": {
+       "below": 0.35,
+       "mult": 1.5
+      }
+     },
+     "pfx": "spin_selena",
+     "pfx_every": 0.7,
+     "pfx_scale": 1.0
+    },
+    "self_fx": {
+     "lifesteal": {
+      "pct": 0.25,
+      "secs": 4.0
+     }
+    },
+    "pfx": "spin_selena",
+    "pfx_mode": "center",
+    "pfx_scale": 1.2,
+    "pfx_hit": "hit_spark"
    }
   ]
  },
@@ -138,67 +329,172 @@
   "name": "奥瑞恩·塔德",
   "cls": "深潜猎手",
   "role": "刺客",
+  "lane": "jungle",
   "color": [
    0.15,
    0.45,
    0.45
   ],
-  "hp": 550,
-  "speed": 6.8,
-  "atk": 70,
+  "hp": 580,
+  "speed": 6.7,
+  "atk": 68,
   "range": 2.0,
   "atk_cd": 0.8,
+  "armor": 8,
+  "lore": "奥瑞恩曾是潜入沉船的猎手，他在水底看见了不该看的东西，皮肤从此带着海水的颜色。他从不正面作战，只在猎物落单时从黑暗里伸出刀。",
+  "tags": [
+   "刺客",
+   "隐身",
+   "伏击"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "atk": 1.0,
+   "speed": 0.5,
+   "hp": 0.3,
+   "cdr": 0.5
+  },
+  "passive": {
+   "name": "深潜追猎",
+   "type": "on_kill",
+   "cd_refund": 10,
+   "heal": 60,
+   "speed": 0.3,
+   "speed_secs": 2.0,
+   "desc": "击杀英雄后所有技能冷却缩短10秒，回复60点生命并获得30%加速2秒。"
+  },
   "skills": [
    {
     "key": "Q",
-    "name": "钩刃",
-    "shape": "line",
-    "range": 8,
-    "width": 1.5,
-    "damage": 100,
+    "name": "钩刃标记",
+    "desc": "甩出钩刃贯穿直线上的敌人，造成70点伤害并标记5秒，被标记者受到奥瑞恩的伤害提高15%。",
     "cd": 6,
     "sfx": "swing",
     "vfx": "beam",
-    "vfx_color": "#33d6c8"
+    "vfx_color": "#33d6c8",
+    "action": "line",
+    "at": "dir",
+    "range": 7,
+    "width": 1.4,
+    "fx": {
+     "damage": 70,
+     "mark": {
+      "secs": 5.0,
+      "bonus": 0.15
+     }
+    },
+    "pfx": "whip_orrin",
+    "pfx_mode": "line",
+    "pfx_scale": 0.9,
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
-    "name": "潜行",
-    "shape": "self",
-    "radius": 0,
-    "buff": {
-     "speed_mult": 1.5,
-     "secs": 3
-    },
-    "cd": 10,
+    "name": "潜入深渊",
+    "desc": "隐身4秒并加速30%，之后的第一次普攻造成100%攻击力+40点额外伤害（对被标记目标×1.4，对低理智英雄×1.3）。普攻或施法会解除隐身。",
+    "cd": 14,
     "sfx": "cast_abyss",
     "vfx": "aura",
-    "vfx_color": "#33d6c8"
+    "vfx_color": "#33d6c8",
+    "action": "buff",
+    "self_fx": {
+     "stealth": 4.0,
+     "speed": {
+      "mult": 1.3,
+      "secs": 4.0
+     },
+     "next_attack": {
+      "n": 1,
+      "fx": {
+       "atk_ratio": 1.0,
+       "damage": 40,
+       "vs_marked": 1.4,
+       "low_sanity_bonus": 1.3
+      }
+     }
+    },
+    "pfx": "blink_orrin",
+    "pfx_mode": "origin",
+    "pfx_scale": 0.9,
+    "ai": "buff"
    },
    {
     "key": "E",
-    "name": "突袭",
-    "shape": "dash",
-    "dash": 8,
-    "radius": 1.8,
-    "damage": 80,
-    "low_sanity_bonus": 1.5,
-    "cd": 8,
-    "sfx": "dash",
-    "vfx": "trail",
-    "vfx_color": "#33d6c8"
+    "name": "暗潮陷阱",
+    "desc": "在指定位置布下隐形水雷，持续25秒，敌人踩中后受到60点伤害、减速60%持续2秒、被标记5秒并现形。",
+    "cd": 10,
+    "sfx": "cast_abyss",
+    "vfx": "aura",
+    "vfx_color": "#33d6c8",
+    "action": "zone",
+    "at": "point",
+    "range": 7,
+    "zone": {
+     "radius": 2.2,
+     "duration": 25.0,
+     "tick": 0.5,
+     "trap": true,
+     "fx": {
+      "damage": 60,
+      "slow": {
+       "pct": 0.6,
+       "secs": 2.0
+      },
+      "mark": {
+       "secs": 5.0,
+       "bonus": 0.15
+      },
+      "reveal": true
+     },
+     "trigger_vfx": "nova",
+     "trigger_pfx": "claw_orrin",
+     "pfx_scale": 0.9
+    },
+    "ai": "zone"
    },
    {
     "key": "R",
-    "name": "渊流",
-    "shape": "circle",
-    "range": 7,
-    "radius": 4,
-    "damage": 220,
-    "cd": 40,
-    "sfx": "cast_abyss",
-    "vfx": "vortex",
-    "vfx_color": "#33d6c8"
+    "name": "深渊猎杀",
+    "desc": "锁定目标深渊跃击（跃击期间不可被选取）：造成100点+170%攻击力的伤害，目标被标记时×1.4，生命低于30%时再×1.5，落地时对周围造成60点伤害并减速。",
+    "cd": 45,
+    "sfx": "dash",
+    "vfx": "trail",
+    "vfx_color": "#33d6c8",
+    "action": "dash",
+    "at": "target",
+    "range": 9,
+    "radius": 1.8,
+    "dash": {
+     "dist": 9,
+     "speed": 38,
+     "untargetable": true,
+     "land": {
+      "radius": 2.8,
+      "fx": {
+       "damage": 60,
+       "slow": {
+        "pct": 0.4,
+        "secs": 1.5
+       }
+      },
+      "vfx": "nova",
+      "pfx": "whirl_orrin",
+      "pfx_scale": 0.9
+     }
+    },
+    "fx": {
+     "atk_ratio": 1.7,
+     "damage": 100,
+     "vs_marked": 1.4,
+     "execute": {
+      "below": 0.3,
+      "mult": 1.5
+     }
+    },
+    "pfx": "claw_orrin",
+    "pfx_mode": "line",
+    "pfx_scale": 0.9,
+    "pfx_hit": "crit"
    }
   ]
  },
@@ -207,66 +503,154 @@
   "name": "莉拉·艾什",
   "cls": "低语占卜师",
   "role": "法师/控制",
+  "lane": "mid",
   "color": [
    0.45,
    0.25,
    0.65
   ],
-  "hp": 500,
+  "hp": 520,
   "speed": 5.5,
-  "atk": 50,
+  "atk": 48,
   "range": 8.0,
   "atk_cd": 1.1,
+  "armor": 4,
+  "lore": "莉拉能听见别人心里的声音，也因此听见了星辰背后的东西。她把那些低语还给敌人，让他们在自己的脑海里迷失。",
+  "tags": [
+   "法师",
+   "理智",
+   "控制"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "skill_dmg": 1.0,
+   "sanity_regen": 0.8,
+   "cdr": 0.6,
+   "hp": 0.3
+  },
+  "passive": {
+   "name": "耳语侵蚀",
+   "type": "nth_attack",
+   "n": 3,
+   "fx": {
+    "damage": 25,
+    "sanity_enemy": 10
+   },
+   "pfx": "hit_spark",
+   "desc": "每第3次普攻使目标额外受到25点伤害并失去10点理智。"
+  },
   "skills": [
    {
     "key": "Q",
     "name": "低语",
-    "shape": "line",
-    "range": 10,
-    "width": 1.5,
-    "damage": 80,
-    "sanity_enemy": 15,
+    "desc": "发射一道低语弹，命中后造成75点伤害并夺走18点理智，目标处于低理智时伤害×1.35。",
     "cd": 5,
     "sfx": "cast_dark",
     "vfx": "beam",
-    "vfx_color": "#b070ff"
+    "vfx_color": "#b070ff",
+    "action": "projectile",
+    "at": "dir",
+    "range": 11,
+    "width": 1.4,
+    "proj": {
+     "speed": 24
+    },
+    "fx": {
+     "damage": 75,
+     "sanity_enemy": 18,
+     "low_sanity_bonus": 1.35
+    },
+    "pfx": "missiles_lila",
+    "pfx_mode": "dir",
+    "pfx_scale": 0.8,
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
-    "name": "噬语",
-    "shape": "circle",
-    "range": 9,
-    "radius": 3,
-    "damage": 60,
-    "sanity_enemy": 25,
+    "name": "噬语之印",
+    "desc": "在指定位置埋下隐形的噬语之印，持续20秒，敌人踩中后受到60点伤害、失去25点理智并减速40%持续2秒。",
     "cd": 9,
     "sfx": "cast_dark",
-    "vfx": "vortex",
-    "vfx_color": "#b070ff"
+    "vfx": "aura",
+    "vfx_color": "#b070ff",
+    "action": "zone",
+    "at": "point",
+    "range": 9,
+    "zone": {
+     "radius": 2.5,
+     "duration": 20.0,
+     "tick": 0.5,
+     "trap": true,
+     "fx": {
+      "damage": 60,
+      "sanity_enemy": 25,
+      "slow": {
+       "pct": 0.4,
+       "secs": 2.0
+      }
+     },
+     "trigger_vfx": "vortex",
+     "trigger_pfx": "dark_explosion",
+     "pfx_scale": 0.9
+    },
+    "ai": "zone"
    },
    {
     "key": "E",
     "name": "虚步",
-    "shape": "dash",
-    "dash": 5,
-    "radius": 0,
-    "cd": 10,
+    "desc": "消耗10点理智，瞬间向指定方向位移5米，并获得30%加速1.5秒。",
+    "cd": 11,
     "sfx": "cast_abyss",
     "vfx": "trail",
-    "vfx_color": "#b070ff"
+    "vfx_color": "#b070ff",
+    "action": "blink",
+    "at": "dir",
+    "range": 5,
+    "sanity_cost": 10,
+    "ai": "escape",
+    "self_fx": {
+     "haste": {
+      "pct": 0.3,
+      "secs": 1.5
+     }
+    },
+    "pfx": "blinkin_lila",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8
    },
    {
     "key": "R",
     "name": "疯狂降临",
-    "shape": "circle",
-    "range": 9,
-    "radius": 5,
-    "damage": 100,
-    "sanity_enemy": 100,
-    "cd": 50,
+    "desc": "消耗20点理智，在目标区域撕开黑洞，持续3.5秒：不断牵引范围内敌人，每0.25秒造成11点伤害、夺走5点理智、向中心拖拽1.3米并减速30%。理智归零的敌人将陷入疯狂。",
+    "cd": 55,
     "sfx": "cast_abyss",
     "vfx": "vortex",
-    "vfx_color": "#b070ff"
+    "vfx_color": "#b070ff",
+    "action": "zone",
+    "at": "point",
+    "range": 9,
+    "sanity_cost": 20,
+    "zone": {
+     "radius": 4.5,
+     "duration": 3.5,
+     "tick": 0.25,
+     "fx": {
+      "damage": 11,
+      "sanity_enemy": 5,
+      "pull": 1.3,
+      "slow": {
+       "pct": 0.3,
+       "secs": 0.5
+      }
+     },
+     "pfx": "hole_lila",
+     "pfx_every": 1.2,
+     "pfx_scale": 1.2
+    },
+    "pfx": "eclipse_lila",
+    "pfx_mode": "center",
+    "pfx_scale": 1.2,
+    "pfx_hit": "hit_spark"
    }
   ]
  },
@@ -275,64 +659,163 @@
   "name": "哈罗德·皮克",
   "cls": "灯塔射手",
   "role": "远程射手",
+  "lane": "bot",
   "color": [
    0.8,
    0.75,
    0.5
   ],
-  "hp": 520,
+  "hp": 540,
   "speed": 5.5,
-  "atk": 85,
+  "atk": 72,
   "range": 9.0,
   "atk_cd": 0.9,
+  "armor": 6,
+  "lore": "哈罗德是最后一任灯塔看守，他把灯塔的透镜装在了枪上。他相信只要光束足够长，就没有什么能靠近海岸。",
+  "tags": [
+   "射手",
+   "穿透",
+   "持续输出"
+  ],
+  "difficulty": 2,
+  "ai_build": {
+   "atk": 1.0,
+   "atk_speed": 0.8,
+   "lifesteal": 0.3,
+   "hp": 0.3
+  },
+  "passive": {
+   "name": "灯塔聚能",
+   "type": "stacks",
+   "max": 5,
+   "per_stack": 0.06,
+   "secs": 3.0,
+   "desc": "连续普攻同一目标，每层使伤害提高6%（最多5层，+30%），3秒内未继续攻击则层数消失。"
+  },
   "skills": [
    {
     "key": "Q",
-    "name": "聚光",
-    "shape": "line",
-    "range": 12,
-    "width": 1.0,
-    "damage": 120,
-    "cd": 5,
+    "name": "聚光射线",
+    "desc": "射出一道聚焦光线贯穿直线上所有敌人，造成90点+30%攻击力的伤害。",
+    "cd": 5.5,
     "sfx": "shot",
     "vfx": "beam",
-    "vfx_color": "#7df2ff"
+    "vfx_color": "#7df2ff",
+    "action": "line",
+    "at": "dir",
+    "range": 12,
+    "width": 1.0,
+    "fx": {
+     "damage": 90,
+     "atk_ratio": 0.3
+    },
+    "pfx": "laser_harold",
+    "pfx_mode": "line",
+    "pfx_scale": 0.8,
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
-    "name": "闪光",
-    "shape": "circle",
-    "range": 8,
-    "radius": 3,
-    "damage": 40,
-    "stun": 1.0,
-    "cd": 12,
+    "name": "信号照明弹",
+    "desc": "发射照明弹，命中或到达终点后爆开，造成40点伤害并使范围内敌人减速50%持续2秒，并留下3秒光域：敌人减速35%，友方英雄每0.5秒恢复3点理智。",
+    "cd": 11,
     "sfx": "cast_light",
     "vfx": "nova",
-    "vfx_color": "#7df2ff"
+    "vfx_color": "#7df2ff",
+    "action": "projectile",
+    "at": "dir",
+    "range": 9,
+    "width": 1.0,
+    "proj": {
+     "speed": 22,
+     "explode": 2.5,
+     "explode_end": 2.5,
+     "end_zone": {
+      "radius": 3.0,
+      "duration": 3.0,
+      "tick": 0.5,
+      "fx": {
+       "slow": {
+        "pct": 0.35,
+        "secs": 0.8
+       }
+      },
+      "ally_fx": {
+       "sanity": 3
+      },
+      "color": "#aef7ff"
+     }
+    },
+    "fx": {
+     "damage": 40,
+     "slow": {
+      "pct": 0.5,
+      "secs": 2.0
+     }
+    },
+    "pfx": "burst_harold",
+    "pfx_mode": "dir",
+    "pfx_scale": 0.6,
+    "pfx_hit": "burst_harold",
+    "pfx_hit_scale": 0.7
    },
    {
     "key": "E",
-    "name": "后撤",
-    "shape": "dash",
-    "dash": -6,
-    "radius": 0,
-    "cd": 9,
-    "sfx": "dash",
-    "vfx": "trail",
-    "vfx_color": "#7df2ff"
+    "name": "灯塔哨戒",
+    "desc": "在前方4米处架设灯塔哨兵，持续12秒，自动射击射程内的敌人（生命230，攻击力30，攻击间隔0.8秒）。",
+    "cd": 14,
+    "sfx": "cast_light",
+    "vfx": "pillar",
+    "vfx_color": "#7df2ff",
+    "action": "summon",
+    "at": "point",
+    "range": 4,
+    "summon": {
+     "count": 1,
+     "hp": 230,
+     "atk": 30,
+     "range": 8.0,
+     "atk_cd": 0.8,
+     "speed": 0.0,
+     "secs": 12.0,
+     "style": "turret",
+     "ai": "turret",
+     "name": "灯塔哨兵",
+     "armor": 6,
+     "size": 1.0
+    },
+    "pfx": "land_harold",
+    "pfx_mode": "center",
+    "pfx_scale": 0.7,
+    "ai": "summon"
    },
    {
     "key": "R",
     "name": "灯塔光束",
-    "shape": "line",
-    "range": 16,
-    "width": 2.0,
-    "damage": 300,
-    "cd": 45,
+    "desc": "释放灯塔的全部光芒，贯穿长达18米的直线：造成200点+80%攻击力的伤害，减速40%持续2秒并使目标现形。",
+    "cd": 55,
     "sfx": "beam",
     "vfx": "beam",
-    "vfx_color": "#7df2ff"
+    "vfx_color": "#7df2ff",
+    "action": "line",
+    "at": "dir",
+    "range": 18,
+    "width": 2.4,
+    "fx": {
+     "damage": 200,
+     "atk_ratio": 0.8,
+     "slow": {
+      "pct": 0.4,
+      "secs": 2.0
+     },
+     "reveal": true
+    },
+    "shake": 0.3,
+    "pfx": "beam_harold",
+    "pfx_mode": "line",
+    "pfx_scale": 1.0,
+    "pfx_hit": "burst_harold",
+    "pfx_hit_scale": 0.6
    }
   ]
  },
@@ -341,65 +824,1100 @@
   "name": "维奥拉·斯通",
   "cls": "病院医师",
   "role": "治疗/辅助",
+  "lane": "support",
   "color": [
    0.3,
    0.6,
    0.35
   ],
-  "hp": 560,
+  "hp": 570,
   "speed": 5.5,
-  "atk": 35,
+  "atk": 38,
   "range": 7.0,
   "atk_cd": 1.0,
+  "armor": 5,
+  "lore": "维奥拉在疯人院里行医多年，已经分不清病人和医生。她的药剂既能治愈，也能让人沉睡，只看她当时的心情。",
+  "tags": [
+   "治疗",
+   "辅助",
+   "净化"
+  ],
+  "difficulty": 2,
+  "ai_build": {
+   "hp": 0.6,
+   "sanity_regen": 1.0,
+   "cdr": 0.8,
+   "hp_regen": 0.5,
+   "skill_dmg": 0.4
+  },
+  "passive": {
+   "name": "保命针剂",
+   "type": "low_hp",
+   "below": 0.3,
+   "cd": 50.0,
+   "text": "急救针剂!",
+   "self_fx": {
+    "shield": 110,
+    "cleanse": true,
+    "haste": {
+     "pct": 0.3,
+     "secs": 2.5
+    }
+   },
+   "desc": "生命低于30%时自动注射：获得110点护盾、净化控制并加速30%持续2.5秒（冷却50秒）。"
+  },
   "skills": [
    {
     "key": "Q",
-    "name": "手术",
-    "shape": "line",
-    "range": 8,
-    "width": 1.2,
-    "damage": 70,
+    "name": "针剂飞弹",
+    "desc": "射出药剂飞弹：命中敌人造成65点伤害并夺走8点理智；命中友方英雄则回复70点生命与5点理智。",
     "cd": 5,
-    "sfx": "swing",
-    "vfx": "slash",
-    "vfx_color": "#66ff88"
+    "sfx": "shot",
+    "vfx": "beam",
+    "vfx_color": "#66ff88",
+    "action": "projectile",
+    "at": "dir",
+    "range": 9,
+    "width": 1.2,
+    "proj": {
+     "speed": 20,
+     "hit_allies": true
+    },
+    "fx": {
+     "damage": 65,
+     "sanity_enemy": 8
+    },
+    "ally_fx": {
+     "heal": 70,
+     "sanity": 5
+    },
+    "pfx": "slash_viola",
+    "pfx_mode": "dir",
+    "pfx_scale": 0.7,
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
-    "name": "缝合",
-    "shape": "circle",
-    "range": 8,
-    "radius": 3.5,
-    "heal": 120,
-    "sanity_ally": 20,
-    "cd": 8,
+    "name": "愈合力场",
+    "desc": "在目标区域展开愈合力场，持续4.5秒，每0.5秒为范围内友方英雄回复14点生命和2点理智。",
+    "cd": 9,
     "sfx": "heal",
     "vfx": "heal",
-    "vfx_color": "#66ff88"
+    "vfx_color": "#66ff88",
+    "action": "zone",
+    "at": "point",
+    "range": 8,
+    "zone": {
+     "radius": 3.5,
+     "duration": 4.5,
+     "tick": 0.5,
+     "ally_fx": {
+      "heal": 14,
+      "sanity": 2
+     },
+     "pfx": "bloom_viola",
+     "pfx_every": 1.5,
+     "pfx_scale": 0.9
+    },
+    "pfx": "healaoe_viola",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8,
+    "ai": "heal"
    },
    {
     "key": "E",
-    "name": "镇静",
-    "shape": "circle",
-    "range": 8,
-    "radius": 3,
-    "sanity_ally": 40,
-    "cd": 14,
+    "name": "镇静注射",
+    "desc": "对目标区域友方英雄注射镇静剂：净化所有控制与减益，恢复30点理智并加速20%持续2秒。",
+    "cd": 13,
     "sfx": "cast_light",
-    "vfx": "aura",
-    "vfx_color": "#66ff88"
+    "vfx": "nova",
+    "vfx_color": "#66ff88",
+    "action": "burst",
+    "at": "point",
+    "range": 8,
+    "radius": 3.5,
+    "ally_fx": {
+     "cleanse": true,
+     "sanity": 30,
+     "haste": {
+      "pct": 0.2,
+      "secs": 2.0
+     }
+    },
+    "pfx": "heal",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "ai": "shield"
    },
    {
     "key": "R",
-    "name": "药剂",
-    "shape": "self",
-    "radius": 9,
-    "heal": 250,
-    "sanity_ally": 60,
-    "cd": 45,
+    "name": "复苏手术",
+    "desc": "对周围7米内所有友方英雄实施复苏手术：回复160点+12%最大生命，获得100点护盾，恢复40点理智，净化减益并无敌1秒。",
+    "cd": 55,
     "sfx": "heal",
     "vfx": "heal",
-    "vfx_color": "#66ff88"
+    "vfx_color": "#66ff88",
+    "action": "burst",
+    "at": "self",
+    "radius": 7,
+    "ally_fx": {
+     "heal": 160,
+     "heal_pct": 0.12,
+     "shield": 100,
+     "sanity": 40,
+     "cleanse": true,
+     "invuln": 1.0
+    },
+    "pfx": "resurrection_viola",
+    "pfx_mode": "center",
+    "pfx_scale": 1.1,
+    "ai": "heal"
+   }
+  ]
+ },
+ {
+  "id": "gideon",
+  "name": "吉迪恩·克罗",
+  "cls": "渡鸦猎魔人",
+  "role": "刺客/野核",
+  "lane": "jungle",
+  "color": [
+   0.25,
+   0.25,
+   0.38
+  ],
+  "hp": 600,
+  "speed": 6.4,
+  "atk": 66,
+  "range": 2.2,
+  "atk_cd": 0.85,
+  "armor": 8,
+  "lore": "吉迪恩披着渡鸦羽织成的斗篷，追猎那些被魔王污染的人。渡鸦替他标记猎物，他只负责完成最后一刀。",
+  "tags": [
+   "刺客",
+   "标记",
+   "处决",
+   "野区"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "atk": 1.0,
+   "speed": 0.6,
+   "cdr": 0.4,
+   "hp": 0.3
+  },
+  "passive": {
+   "name": "猎魔本能",
+   "type": "nth_attack",
+   "n": 3,
+   "fx": {
+    "atk_ratio": 0.5,
+    "vs_low_hp": 1.0,
+    "mark": {
+     "secs": 4.0,
+     "bonus": 0.1
+    }
+   },
+   "pfx": "crit",
+   "desc": "每第3次普攻额外造成50%攻击力的伤害（目标越残血越高，最多+100%）并标记4秒（受到的伤害+10%）。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "渡鸦俯冲",
+    "desc": "放出渡鸦穿刺直线并飞回，往返都会对敌人造成50点伤害并标记4秒（受到伤害+12%）。",
+    "cd": 6,
+    "sfx": "swing",
+    "vfx": "beam",
+    "vfx_color": "#9a8ac0",
+    "action": "projectile",
+    "at": "dir",
+    "range": 9,
+    "width": 1.3,
+    "proj": {
+     "speed": 26,
+     "boomerang": true
+    },
+    "fx": {
+     "damage": 50,
+     "mark": {
+      "secs": 4.0,
+      "bonus": 0.12
+     }
+    },
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "W",
+    "name": "鸦群盘旋",
+    "desc": "召唤2只渡鸦跟随自己并攻击附近敌人，持续9秒（每只生命80，攻击力24）。",
+    "cd": 12,
+    "sfx": "cast_dark",
+    "vfx": "aura",
+    "vfx_color": "#9a8ac0",
+    "action": "summon",
+    "at": "point",
+    "range": 3,
+    "summon": {
+     "count": 2,
+     "hp": 80,
+     "atk": 24,
+     "range": 1.8,
+     "atk_cd": 0.8,
+     "speed": 8.0,
+     "secs": 9.0,
+     "style": "raven",
+     "ai": "follow",
+     "name": "渡鸦",
+     "armor": 0,
+     "size": 0.6
+    },
+    "pfx": "poof",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8,
+    "ai": "summon"
+   },
+   {
+    "key": "E",
+    "name": "乌羽突进",
+    "desc": "化作羽影向前突进5.5米，对路径上的敌人造成55点伤害并标记4秒。",
+    "cd": 9,
+    "sfx": "dash",
+    "vfx": "trail",
+    "vfx_color": "#9a8ac0",
+    "action": "dash",
+    "at": "dir",
+    "radius": 1.6,
+    "dash": {
+     "dist": 5.5,
+     "speed": 34
+    },
+    "fx": {
+     "damage": 55,
+     "mark": {
+      "secs": 4.0,
+      "bonus": 0.12
+     }
+    },
+    "pfx": "poof",
+    "pfx_mode": "origin",
+    "pfx_scale": 0.8,
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "R",
+    "name": "终末鸦鸣",
+    "desc": "召来渡鸦群处决目标：造成90点+100%攻击力的伤害，被标记的目标×1.3，生命低于40%时再×1.8。",
+    "cd": 45,
+    "sfx": "cast_dark",
+    "vfx": "pillar",
+    "vfx_color": "#9a8ac0",
+    "action": "burst",
+    "at": "target",
+    "range": 9,
+    "radius": 1.6,
+    "fx": {
+     "damage": 90,
+     "atk_ratio": 1.0,
+     "vs_marked": 1.3,
+     "execute": {
+      "below": 0.4,
+      "mult": 1.8
+     }
+    },
+    "pfx": "dark_explosion",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "pfx_hit": "crit"
+   }
+  ]
+ },
+ {
+  "id": "mara",
+  "name": "玛拉·墨痕",
+  "cls": "墨水书记官",
+  "role": "法师/召唤",
+  "lane": "mid",
+  "color": [
+   0.2,
+   0.2,
+   0.42
+  ],
+  "hp": 530,
+  "speed": 5.5,
+  "atk": 45,
+  "range": 7.5,
+  "atk_cd": 1.1,
+  "armor": 4,
+  "lore": "玛拉是禁书馆最后的书记官，她写下的东西会变成真的，擦掉的东西则不复存在。她的墨水里混着不知名的触手，从不干涸。",
+  "tags": [
+   "法师",
+   "区域",
+   "召唤",
+   "沉默"
+  ],
+  "difficulty": 2,
+  "ai_build": {
+   "skill_dmg": 1.0,
+   "cdr": 0.6,
+   "sanity_regen": 0.6,
+   "hp": 0.3
+  },
+  "passive": {
+   "name": "残页",
+   "type": "on_kill",
+   "sanity": 15,
+   "cd_refund": 4,
+   "shield": 50,
+   "desc": "击杀英雄后恢复15点理智，所有技能冷却缩短4秒并获得50点护盾。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "墨线书写",
+    "desc": "射出一道墨线，命中或到达终点后化作墨洼：直接命中造成70点伤害；墨洼持续3秒，每0.5秒造成10点伤害并减速35%。",
+    "cd": 5.5,
+    "sfx": "cast_dark",
+    "vfx": "beam",
+    "vfx_color": "#6a6ae0",
+    "action": "projectile",
+    "at": "dir",
+    "range": 10,
+    "width": 1.3,
+    "proj": {
+     "speed": 22,
+     "end_zone": {
+      "radius": 2.2,
+      "duration": 3.0,
+      "tick": 0.5,
+      "fx": {
+       "damage": 10,
+       "slow": {
+        "pct": 0.35,
+        "secs": 0.8
+       }
+      },
+      "color": "#4a4aa0"
+     }
+    },
+    "fx": {
+     "damage": 70
+    },
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "W",
+    "name": "墨渍成形",
+    "desc": "在前方墨水中塑出2个墨渍仆从，持续8秒，自动追击敌人（每个生命130，攻击力24）。",
+    "cd": 12,
+    "sfx": "cast_dark",
+    "vfx": "nova",
+    "vfx_color": "#6a6ae0",
+    "action": "summon",
+    "at": "point",
+    "range": 4,
+    "summon": {
+     "count": 2,
+     "hp": 130,
+     "atk": 24,
+     "range": 1.6,
+     "atk_cd": 1.0,
+     "speed": 5.5,
+     "secs": 8.0,
+     "style": "ink",
+     "ai": "melee",
+     "name": "墨渍",
+     "armor": 3,
+     "size": 0.9
+    },
+    "pfx": "poof",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8,
+    "ai": "summon"
+   },
+   {
+    "key": "E",
+    "name": "擦除",
+    "desc": "将目标区域的字迹擦除：造成50点伤害、沉默1.2秒，并削减敌人8点护甲持续4秒。",
+    "cd": 10,
+    "sfx": "cast_abyss",
+    "vfx": "nova",
+    "vfx_color": "#6a6ae0",
+    "action": "burst",
+    "at": "point",
+    "range": 7,
+    "radius": 3.0,
+    "fx": {
+     "damage": 50,
+     "silence": 1.2,
+     "shred": {
+      "flat": 8,
+      "secs": 4.0
+     }
+    },
+    "pfx": "shatter",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8,
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "R",
+    "name": "终章·墨潮",
+    "desc": "消耗15点理智，书写终章：目标区域涌出墨潮，持续5秒，每0.5秒造成28点伤害、减速50%并夺走3点理智。",
+    "cd": 55,
+    "sfx": "cast_abyss",
+    "vfx": "vortex",
+    "vfx_color": "#6a6ae0",
+    "action": "zone",
+    "at": "point",
+    "range": 9,
+    "sanity_cost": 15,
+    "zone": {
+     "radius": 5.5,
+     "duration": 5.0,
+     "tick": 0.5,
+     "fx": {
+      "damage": 28,
+      "slow": {
+       "pct": 0.5,
+       "secs": 0.7
+      },
+      "sanity_enemy": 3
+     },
+     "pfx": "dark_explosion",
+     "pfx_every": 1.5,
+     "pfx_scale": 0.9
+    },
+    "pfx": "dark_explosion",
+    "pfx_mode": "center",
+    "pfx_scale": 1.2,
+    "pfx_hit": "hit_spark"
+   }
+  ]
+ },
+ {
+  "id": "thorne",
+  "name": "索恩·默言",
+  "cls": "缄默修士",
+  "role": "坦克/辅助",
+  "lane": "support",
+  "color": [
+   0.45,
+   0.42,
+   0.36
+  ],
+  "hp": 920,
+  "speed": 5.2,
+  "atk": 44,
+  "range": 2.4,
+  "atk_cd": 1.1,
+  "armor": 20,
+  "lore": "索恩缝上了自己的嘴，用铁链与香炉与神明交换沉默。他不再说话，只敲响那口无声的钟，让所有喧嚣为之噤声。",
+  "tags": [
+   "坦克",
+   "沉默",
+   "减伤",
+   "牵引"
+  ],
+  "difficulty": 2,
+  "ai_build": {
+   "hp": 1.0,
+   "armor": 1.0,
+   "cdr": 0.4,
+   "sanity_regen": 0.5
+  },
+  "passive": {
+   "name": "缄默誓言",
+   "type": "low_sanity_armor",
+   "pct": 0.25,
+   "desc": "缄默者无惧疯狂：理智低于30时，受到的伤害降低25%。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "唤钟牵引",
+    "desc": "敲响香炉钟，将周围5米内的敌人向自己牵引3.5米，造成45点伤害并沉默1秒。",
+    "cd": 11,
+    "sfx": "cast_dark",
+    "vfx": "vortex",
+    "vfx_color": "#c8b88a",
+    "action": "burst",
+    "at": "self",
+    "radius": 5,
+    "fx": {
+     "damage": 45,
+     "pull": 3.5,
+     "silence": 1.0
+    },
+    "pfx": "ground_slam",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8,
+    "pfx_hit": "hit_blunt"
+   },
+   {
+    "key": "W",
+    "name": "缄默圣域",
+    "desc": "在目标区域降下缄默圣域，持续4秒：敌人被持续沉默并每0.5秒受到12点伤害，友方英雄受到伤害降低15%。",
+    "cd": 12,
+    "sfx": "cast_dark",
+    "vfx": "dome",
+    "vfx_color": "#c8b88a",
+    "action": "zone",
+    "at": "point",
+    "range": 6,
+    "zone": {
+     "radius": 3.5,
+     "duration": 4.0,
+     "tick": 0.5,
+     "fx": {
+      "damage": 12,
+      "silence": 0.6
+     },
+     "ally_fx": {
+      "reduce": {
+       "pct": 0.15,
+       "secs": 0.7
+      }
+     },
+     "pfx": "shield_block",
+     "pfx_every": 2.0,
+     "pfx_scale": 1.0
+    },
+    "ai": "zone"
+   },
+   {
+    "key": "E",
+    "name": "苦修戒律",
+    "desc": "消耗10点理智进行苦修：5米内友方英雄（含自身）获得60点护盾，受到的伤害降低35%持续3.5秒。",
+    "cd": 14,
+    "sfx": "shield",
+    "vfx": "dome",
+    "vfx_color": "#c8b88a",
+    "action": "burst",
+    "at": "self",
+    "radius": 5,
+    "sanity_cost": 10,
+    "ally_fx": {
+     "shield": 60,
+     "reduce": {
+      "pct": 0.35,
+      "secs": 3.5
+     }
+    },
+    "pfx": "shield_block",
+    "pfx_mode": "center",
+    "pfx_scale": 1.0,
+    "ai": "buff"
+   },
+   {
+    "key": "R",
+    "name": "无声圣钟",
+    "desc": "钟声预警0.6秒后轰然落下：6.5米内敌人受到120点伤害、沉默2秒、减速40%并失去15点理智；友方英雄获得80点护盾并减伤20%持续3秒。",
+    "cd": 55,
+    "sfx": "hit_heavy",
+    "vfx": "nova",
+    "vfx_color": "#c8b88a",
+    "action": "burst",
+    "at": "self",
+    "radius": 6.5,
+    "delay": 0.6,
+    "fx": {
+     "damage": 120,
+     "silence": 2.0,
+     "slow": {
+      "pct": 0.4,
+      "secs": 2.0
+     },
+     "sanity_enemy": 15
+    },
+    "ally_fx": {
+     "shield": 80,
+     "reduce": {
+      "pct": 0.2,
+      "secs": 3.0
+     }
+    },
+    "pfx": "ground_slam",
+    "pfx_mode": "center",
+    "pfx_scale": 1.4,
+    "pfx_hit": "hit_blunt"
+   }
+  ]
+ },
+ {
+  "id": "nyx",
+  "name": "妮可丝·潮语",
+  "cls": "潮语巫女",
+  "role": "法师/控制",
+  "lane": "support",
+  "color": [
+   0.2,
+   0.65,
+   0.6
+  ],
+  "hp": 540,
+  "speed": 5.4,
+  "atk": 42,
+  "range": 7.5,
+  "atk_cd": 1.1,
+  "armor": 5,
+  "lore": "妮可丝是海岸村落里唯一没被潮水带走的巫女，她用珊瑚与珍珠喂养深海的低语。潮水在她脚下起落，仿佛是她的呼吸。",
+  "tags": [
+   "法师",
+   "控制",
+   "减速",
+   "恐惧"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "skill_dmg": 0.8,
+   "cdr": 0.8,
+   "sanity_regen": 0.8,
+   "hp": 0.4
+  },
+  "passive": {
+   "name": "潮声低鸣",
+   "type": "aura",
+   "radius": 6.5,
+   "enemy_sanity": 1.5,
+   "desc": "潮声在耳边回响：6.5米内的敌方英雄每秒失去1.5点理智。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "潮汐浪涌",
+    "desc": "涌出一道贯穿的潮浪，对路径上的敌人造成55点伤害并减速35%持续1.5秒。",
+    "cd": 6,
+    "sfx": "cast_abyss",
+    "vfx": "beam",
+    "vfx_color": "#33c8b8",
+    "action": "projectile",
+    "at": "dir",
+    "range": 10,
+    "width": 2.0,
+    "proj": {
+     "speed": 18,
+     "pierce": true
+    },
+    "fx": {
+     "damage": 55,
+     "slow": {
+      "pct": 0.35,
+      "secs": 1.5
+     }
+    },
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "W",
+    "name": "涨潮领域",
+    "desc": "在目标区域掀起涨潮，持续3.5秒：敌人每0.5秒受到14点伤害并减速45%，友方英雄加速25%。",
+    "cd": 11,
+    "sfx": "cast_abyss",
+    "vfx": "dome",
+    "vfx_color": "#33c8b8",
+    "action": "zone",
+    "at": "point",
+    "range": 8,
+    "zone": {
+     "radius": 3.5,
+     "duration": 3.5,
+     "tick": 0.5,
+     "fx": {
+      "damage": 14,
+      "slow": {
+       "pct": 0.45,
+       "secs": 0.7
+      }
+     },
+     "ally_fx": {
+      "haste": {
+       "pct": 0.25,
+       "secs": 0.7
+      }
+     },
+     "pfx": "slowed",
+     "pfx_every": 1.5,
+     "pfx_scale": 1.1
+    },
+    "ai": "zone"
+   },
+   {
+    "key": "E",
+    "name": "退潮牵引",
+    "desc": "召唤退潮之力，将目标区域的敌人向中心拖拽5米，造成40点伤害并定身0.5秒。",
+    "cd": 10,
+    "sfx": "cast_abyss",
+    "vfx": "vortex",
+    "vfx_color": "#33c8b8",
+    "action": "burst",
+    "at": "point",
+    "range": 8,
+    "radius": 3.5,
+    "fx": {
+     "damage": 40,
+     "pull": 5,
+     "root": 0.5
+    },
+    "pfx": "poof",
+    "pfx_mode": "center",
+    "pfx_scale": 1.0,
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "R",
+    "name": "深海恐惧",
+    "desc": "释放深海的恐惧：0.4秒后范围5.5米内的敌人受到90点伤害、恐惧1.8秒、减速30%并失去30点理智，自身获得70点护盾。",
+    "cd": 55,
+    "sfx": "cast_abyss",
+    "vfx": "vortex",
+    "vfx_color": "#33c8b8",
+    "action": "burst",
+    "at": "self",
+    "radius": 5.5,
+    "delay": 0.4,
+    "fx": {
+     "damage": 90,
+     "fear": 1.8,
+     "slow": {
+      "pct": 0.3,
+      "secs": 2.0
+     },
+     "sanity_enemy": 30
+    },
+    "self_fx": {
+     "shield": 70
+    },
+    "pfx": "dark_explosion",
+    "pfx_mode": "center",
+    "pfx_scale": 1.2,
+    "pfx_hit": "hit_spark"
+   }
+  ]
+ },
+ {
+  "id": "jasper",
+  "name": "贾斯珀·齿轮",
+  "cls": "疯癫机匠",
+  "role": "射手/召唤",
+  "lane": "bot",
+  "color": [
+   0.55,
+   0.6,
+   0.25
+  ],
+  "hp": 540,
+  "speed": 5.5,
+  "atk": 74,
+  "range": 7.5,
+  "atk_cd": 0.85,
+  "armor": 6,
+  "lore": "贾斯珀把自己的手臂换成了一门蒸汽炮，据说那是他最后一次清醒的决定。他的发明会自己行动，有时也会自己决定攻击谁。",
+  "tags": [
+   "射手",
+   "陷阱",
+   "召唤",
+   "爆发"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "atk": 1.0,
+   "atk_speed": 1.0,
+   "cdr": 0.3,
+   "hp": 0.3
+  },
+  "passive": {
+   "name": "磁化弹",
+   "type": "nth_attack",
+   "n": 4,
+   "fx": {
+    "damage": 45,
+    "slow": {
+     "pct": 0.3,
+     "secs": 1.2
+    }
+   },
+   "pfx": "explosion_small",
+   "desc": "每第4发普攻引爆磁化弹，造成45点额外伤害并减速30%持续1.2秒。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "霰弹齿轮",
+    "desc": "近距离喷射5枚扇形齿轮弹，每枚造成30点伤害（全部命中共150点）。",
+    "cd": 7,
+    "sfx": "shot",
+    "vfx": "beam",
+    "vfx_color": "#9acd4a",
+    "action": "projectile",
+    "at": "dir",
+    "range": 7,
+    "width": 0.7,
+    "proj": {
+     "speed": 26,
+     "count": 5,
+     "spread": 36
+    },
+    "fx": {
+     "damage": 30
+    },
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "W",
+    "name": "超频过载",
+    "desc": "消耗12点理智超频：5秒内攻击速度+60%，3秒内移速+15%，接下来3次普攻额外造成45点伤害并减速25%持续1秒。",
+    "cd": 14,
+    "sfx": "cast_abyss",
+    "vfx": "aura",
+    "vfx_color": "#9acd4a",
+    "action": "buff",
+    "sanity_cost": 12,
+    "self_fx": {
+     "atk_speed": {
+      "pct": 0.6,
+      "secs": 5.0
+     },
+     "speed": {
+      "mult": 1.15,
+      "secs": 3.0
+     },
+     "next_attack": {
+      "n": 3,
+      "fx": {
+       "damage": 45,
+       "slow": {
+        "pct": 0.25,
+        "secs": 1.0
+       }
+      }
+     }
+    },
+    "pfx": "explosion_small",
+    "pfx_mode": "origin",
+    "pfx_scale": 0.6,
+    "ai": "buff"
+   },
+   {
+    "key": "E",
+    "name": "弹簧夹陷阱",
+    "desc": "在地面埋设弹簧夹，持续30秒，敌人踩中后受到60点伤害并定身1.5秒。",
+    "cd": 10,
+    "sfx": "cast_dark",
+    "vfx": "aura",
+    "vfx_color": "#9acd4a",
+    "action": "zone",
+    "at": "point",
+    "range": 6,
+    "zone": {
+     "radius": 2.0,
+     "duration": 30.0,
+     "tick": 0.5,
+     "trap": true,
+     "fx": {
+      "damage": 60,
+      "root": 1.5
+     },
+     "trigger_vfx": "nova",
+     "trigger_pfx": "explosion_small",
+     "pfx_scale": 0.9
+    },
+    "ai": "zone"
+   },
+   {
+    "key": "R",
+    "name": "失控巨像",
+    "desc": "启动失控的机械巨像，持续14秒（生命650，护甲15，攻击力38），冲向敌人近身肉搏，自身获得60点护盾。",
+    "cd": 55,
+    "sfx": "cast_dark",
+    "vfx": "pillar",
+    "vfx_color": "#9acd4a",
+    "action": "summon",
+    "at": "point",
+    "range": 4,
+    "self_fx": {
+     "shield": 60
+    },
+    "summon": {
+     "count": 1,
+     "hp": 650,
+     "atk": 38,
+     "range": 2.0,
+     "atk_cd": 1.1,
+     "speed": 4.5,
+     "secs": 14.0,
+     "style": "thrall",
+     "ai": "melee",
+     "name": "机械巨像",
+     "armor": 15,
+     "size": 1.6
+    },
+    "pfx": "explosion_big",
+    "pfx_mode": "center",
+    "pfx_scale": 0.7,
+    "ai": "summon"
+   }
+  ]
+ },
+ {
+  "id": "ezra",
+  "name": "以斯拉·赤诫",
+  "cls": "叛教牧师",
+  "role": "战士/吸血",
+  "lane": "top",
+  "color": [
+   0.7,
+   0.2,
+   0.2
+  ],
+  "hp": 800,
+  "speed": 5.7,
+  "atk": 55,
+  "range": 2.4,
+  "atk_cd": 1.0,
+  "armor": 12,
+  "lore": "以斯拉曾是最虔诚的牧师，直到他发现神龛下面供奉的不是神。他把血当作圣餐，用自己的痛苦换取力量，把背叛的代价还给每个敌人。",
+  "tags": [
+   "战士",
+   "吸血",
+   "流血",
+   "血换理智"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "hp": 0.7,
+   "lifesteal": 1.0,
+   "atk": 0.8,
+   "hp_regen": 0.5,
+   "armor": 0.3
+  },
+  "passive": {
+   "name": "殉道者",
+   "type": "low_hp",
+   "below": 0.4,
+   "cd": 45.0,
+   "text": "殉道!",
+   "self_fx": {
+    "shield": 80,
+    "lifesteal": {
+     "pct": 0.3,
+     "secs": 5.0
+    }
+   },
+   "desc": "生命低于40%时自动获得80点护盾与30%吸血持续5秒（冷却45秒）。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "十字重击",
+    "desc": "挥动十字架重击前方扇形，造成65点伤害并使目标流血（每秒15点，持续4秒），每命中一个敌人回复20点生命。",
+    "cd": 6,
+    "sfx": "swing",
+    "vfx": "slash",
+    "vfx_color": "#d0343c",
+    "action": "burst",
+    "at": "self",
+    "radius": 3.2,
+    "cone": 120,
+    "fx": {
+     "damage": 65,
+     "bleed": {
+      "dps": 15,
+      "secs": 4.0
+     },
+     "heal_self": 20
+    },
+    "pfx_hit": "hit_blunt"
+   },
+   {
+    "key": "W",
+    "name": "血之献祭",
+    "desc": "献祭10%当前生命，恢复30点理智，并在5秒内造成的伤害提高20%。",
+    "cd": 10,
+    "sfx": "cast_dark",
+    "vfx": "aura",
+    "vfx_color": "#d0343c",
+    "action": "buff",
+    "self_fx": {
+     "hp_cost": 0.1,
+     "sanity": 30,
+     "dmg": {
+      "mult": 1.2,
+      "secs": 5.0
+     }
+    },
+    "pfx": "soul_rise",
+    "pfx_mode": "origin",
+    "pfx_scale": 0.8,
+    "ai": "buff"
+   },
+   {
+    "key": "E",
+    "name": "忏悔祷言",
+    "desc": "消耗20点理智祷告：对周围敌人造成40点伤害、流血并减速30%，自身回复70点生命并获得20%吸血持续4秒。",
+    "cd": 12,
+    "sfx": "cast_light",
+    "vfx": "nova",
+    "vfx_color": "#d0343c",
+    "action": "burst",
+    "at": "self",
+    "radius": 3.5,
+    "sanity_cost": 20,
+    "fx": {
+     "damage": 40,
+     "bleed": {
+      "dps": 12,
+      "secs": 3.0
+     },
+     "slow": {
+      "pct": 0.3,
+      "secs": 2.0
+     }
+    },
+    "self_fx": {
+     "heal": 70,
+     "lifesteal": {
+      "pct": 0.2,
+      "secs": 4.0
+     }
+    },
+    "pfx": "heal",
+    "pfx_mode": "origin",
+    "pfx_scale": 0.7,
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "R",
+    "name": "血色圣餐",
+    "desc": "消耗20点理智举行圣餐：对周围敌人造成110点伤害（目标越残血越高，最多+80%）并附加每秒28点的5秒流血，每命中一个敌人回复45点生命；自身获得100点护盾和30%吸血持续6秒。",
+    "cd": 50,
+    "sfx": "cast_dark",
+    "vfx": "pillar",
+    "vfx_color": "#d0343c",
+    "action": "burst",
+    "at": "self",
+    "radius": 4.5,
+    "sanity_cost": 20,
+    "fx": {
+     "damage": 110,
+     "bleed": {
+      "dps": 28,
+      "secs": 5.0
+     },
+     "vs_low_hp": 0.8,
+     "heal_self": 45
+    },
+    "self_fx": {
+     "lifesteal": {
+      "pct": 0.3,
+      "secs": 6.0
+     },
+     "shield": 100
+    },
+    "pfx": "dark_explosion",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "pfx_hit": "hit_blunt"
    }
   ]
  }

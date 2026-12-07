@@ -66,3 +66,20 @@ Mandarin announcer + per-hero voice. Audio: `assets/audio/voice_<id>.ogg` (mono 
   `hero_voice` (hero id -> `pick`/`attack`/`death`/`ult` cue lists; includes the 6 planned heroes) + `hero_voice_rules`, and `priority_rules`
   (interrupt/queue/banner/ducking parameters and the `kill_pick` order used to choose one line per kill).
 - Add a hero: add a `HERO_STYLE` entry in `gen_voice.py` (speaker id, pitch, fx knobs, five short lines), rerun the script, and add its `hero_voice` block.
+
+
+## ai_levels.json — AI skill levels
+`levels[]`: `{id, name, weight, params, chat}`. `weight` = relative chance in matchmaking (normal/good/noob common, others rare).
+`params` (all 0..1 unless noted): `reaction` (secs, higher = slower), `aim_error_deg`, `skill_use`, `dodge`, `retreat_hp` (hp ratio that triggers recall),
+`farm`, `objective`, `follow_commands` (obey player orders), `mistake`, `decision_interval` (secs), `teamfight`, `roam`, `item_quality`.
+Read by `src/ai/hero_ai.gd` through `AiLevels`. `afk` never acts (idles at the fountain). `chat` = lines AI teammates type at that level.
+
+## vfx_pixel.json — PixelFX sprite sheets
+Per effect key (file `assets/vfx/fx_<key>.png`): `cols`, `frames`, `w`,`h` (one frame in px), `pivot` [x,y px], `fps`, `world_width` (world units of a frame at scale 1), `loop`.
+Packed by `tools/asset-pipeline/pack_pixelfx.py` from the MIT-licensed PixelFX project; played by `PixelFx.play(arena, key, pos, opts)`.
+
+## match_balance.json additions (5v5)
+`map.lanes[]` polylines (team 0 end first), `map.tower_s` / `seal_s` (lane fraction of towers/seal from the base), `map.camps[]` (`pos,type,side`),
+`map.beast_pos` / `boss_pos`, `beast` (深渊巨兽: first_spawn, respawn, max_stacks, stack_dmg), `boss`, `camp_buff`, `dark_tide` (first, interval, duration, drain),
+`cannon` / `super_minion` / `seal` / `nexus_tower` stats, `match.first_wave` / `wave_interval` / `cannon_every` / `stagger`, `hero.assist_gold` etc.
+Skills: see docs/skill-schema.md. Settings (user://settings.json): see `src/core/settings.gd`.

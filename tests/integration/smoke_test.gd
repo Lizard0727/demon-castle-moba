@@ -8,6 +8,7 @@ var t = 0.0
 var step = 0
 var limit = 120.0
 var events = {}
+var ended = false
 
 
 func _initialize():
@@ -18,6 +19,11 @@ func _initialize():
 	arena = Arena.new()
 	root.add_child(arena)
 	arena.game_event.connect(func(type, data): events[type] = events.get(type, 0) + 1)
+	arena.match_ended.connect(func(r):
+		ended = true
+		print("MATCH ENDED winner=", r["winner"], " duration=", int(r["duration"]), " kills=", r["team_kills"], " towers=", r["team_towers"], " mvp=", r["mvp_slot"])
+		for p in r["players"]:
+			print("   ", p["slot"], " ", p["hero"], " ", p["ai_level"], " lv", p["level"], " ", p["kills"], "/", p["deaths"], "/", p["assists"], " score ", p["score"]))
 
 
 func _process(delta):
@@ -34,7 +40,7 @@ func _process(delta):
 		step = 2
 		for i in range(4):
 			print("cast ", i, " -> ", p.cast_skill(i, p.global_position + Vector3(5, 0, 0)))
-	if step == 2 and t > limit:
+	if step == 2 and (t > limit or ended):
 		step = 3
 		print("t=", t, " units=", arena.units.size(), " elapsed=", arena.elapsed, " running=", arena.running)
 		for h in arena.heroes:
