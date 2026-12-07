@@ -86,8 +86,8 @@
     "lane_width": 6.0,
     "pillar_count": 45,
     "dark_z": 5.0,
-    "camera_height": 10.0,
-    "camera_back": 6.5,
+    "camera_height": 14.0,
+    "camera_back": 9.0,
     "throne_x": 40.0,
     "tower_x": [
       12.0,

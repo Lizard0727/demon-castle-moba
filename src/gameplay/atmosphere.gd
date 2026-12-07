@@ -12,6 +12,7 @@ var _tentacles = []
 var _pools = []
 var _time = 0.0
 var _balance = null
+var _stone_mat = null
 
 
 ## Builds all scenery. half = [x, z] half-extents of the playfield.
@@ -85,8 +86,9 @@ func _world_mat(tex, scale_v):
 
 func _build_ground(half):
 	var lane_w = float(_balance["map"]["lane_width"])
-	var ground_mat = _world_mat(_noise_texture(11, 0.04, Color(0.07, 0.075, 0.1), Color(0.18, 0.17, 0.22), 256), 0.12)
-	var lane_mat = _world_mat(_noise_texture(5, 0.06, Color(0.2, 0.2, 0.25), Color(0.38, 0.37, 0.42), 256), 0.2)
+	var ground_mat = _world_mat(load("res://assets/art/tex_ground.png"), 0.11)
+	var lane_mat = _world_mat(load("res://assets/art/tex_lane.png"), 0.17)
+	_stone_mat = _world_mat(load("res://assets/art/tex_lane.png"), 0.3)
 	# Tiles keep each mesh near few lights (Compatibility renderer allows 8 lights per mesh).
 	var tile = 8.0
 	var x = -half[0] - 4.0
@@ -196,9 +198,7 @@ func _build_props(half):
 		var b = BoxMesh.new()
 		b.size = Vector3(w, h, w)
 		mi.mesh = b
-		var m = StandardMaterial3D.new()
-		m.albedo_color = stone.lerp(Color(0.3, 0.28, 0.34), rng.randf())
-		mi.material_override = m
+		mi.material_override = _stone_mat
 		mi.position = Vector3(x, h * 0.5, z)
 		mi.rotation.y = rng.randf() * 0.4
 		add_child(mi)
@@ -307,7 +307,8 @@ func blood_pool(pos, color, radius):
 	c.radial_segments = 10
 	mi.mesh = c
 	var m = StandardMaterial3D.new()
-	m.albedo_color = color
+	m.albedo_color = Color(color.r, color.g, color.b, 0.75)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.3
 	mi.material_override = m
 	mi.position = Vector3(pos.x, 0.07, pos.z)

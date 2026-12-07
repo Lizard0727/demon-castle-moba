@@ -78,7 +78,7 @@ func spawn_blood(unit, count, stain):
 	var pos = unit.global_position + Vector3(0, 1.0, 0)
 	atmo.burst(pos, col, count, 6.0 if stain else 4.0)
 	if stain:
-		atmo.blood_pool(unit.global_position, col.darkened(0.3), 0.6 + count * 0.02)
+		atmo.blood_pool(unit.global_position, col.darkened(0.3), 0.3 + count * 0.01)
 
 
 func _build_camera():

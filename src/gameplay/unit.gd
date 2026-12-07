@@ -58,6 +58,9 @@ var _flash = 0.0
 var _madness_dir = Vector3.ZERO
 var _madness_timer = 0.0
 var _bar_width = 1.6
+var _bar_root = null     # bars/labels counter-rotated so they ignore the unit's facing
+var _sprite = null       # Sprite3D painted character (preferred over the primitive model)
+var _sprite_h = 2.0
 var _model = null        # ModelBuilder result {root, groups, mats}
 var _walk_phase = 0.0
 var _swing = 0.0
@@ -133,7 +136,28 @@ func _build_visual(color, size, show_name):
 	_color = color
 	var key = hero_data["id"] if kind == "hero" else kind
 	var specs = GameData.models()
-	if specs.has(key):
+	if specs.has(key) and specs[key].has("sprite"):
+		var sp = specs[key]
+		_sprite_h = sp["height"]
+		size.y = _sprite_h
+		_sprite = Sprite3D.new()
+		_sprite.texture = load(sp["sprite"])
+		_sprite.pixel_size = _sprite_h / float(_sprite.texture.get_height())
+		_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		_sprite.shaded = false
+		_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_sprite.position = Vector3(0, _sprite_h * 0.5, 0)
+		add_child(_sprite)
+		if sp.has("light"):
+			var lc = sp["light"]
+			var l = OmniLight3D.new()
+			l.light_color = Color.html(lc["c"])
+			l.light_energy = lc["energy"]
+			l.omni_range = lc["range"]
+			l.position = Vector3(0, lc["y"], 0.3)
+			add_child(l)
+	elif specs.has(key):
 		var spec = specs[key]
 		var tc = Color(0.8, 0.3, 0.9)
 		if team != -1:
@@ -141,21 +165,24 @@ func _build_visual(color, size, show_name):
 		_model = ModelBuilder.build(spec, tc)
 		_model["root"].scale = Vector3.ONE * (size.y / spec["h"])
 		add_child(_model["root"])
-	if kind == "hero":
+	if kind == "hero" or kind == "minion" or kind == "ranged_minion":
 		var disc = MeshInstance3D.new()
 		var dc = CylinderMesh.new()
-		dc.top_radius = 0.8
-		dc.bottom_radius = 0.8
+		var dr = 0.8 if kind == "hero" else 0.5
+		dc.top_radius = dr
+		dc.bottom_radius = dr
 		dc.height = 0.03
 		disc.mesh = dc
 		var dm = StandardMaterial3D.new()
-		dm.albedo_color = Color(0.35, 0.6, 1.0, 0.45) if team == arena.player_team else Color(1.0, 0.3, 0.3, 0.45)
+		dm.albedo_color = Color(0.35, 0.6, 1.0, 0.5) if team == arena.player_team else Color(1.0, 0.3, 0.3, 0.5)
 		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		disc.material_override = dm
 		disc.position = Vector3(0, 0.04, 0)
 		add_child(disc)
 	var top = size.y + 0.7
+	_bar_root = Node3D.new()
+	add_child(_bar_root)
 	_bar_width = max(1.6, size.x * 1.4)
 	var bg = MeshInstance3D.new()
 	var bg_quad = QuadMesh.new()
@@ -163,7 +190,7 @@ func _build_visual(color, size, show_name):
 	bg.mesh = bg_quad
 	bg.material_override = _bar_material(Color(0, 0, 0, 0.7), 0)
 	bg.position = Vector3(0, top, 0)
-	add_child(bg)
+	_bar_root.add_child(bg)
 	_fg_mesh = QuadMesh.new()
 	_fg_mesh.size = Vector2(_bar_width, 0.16)
 	_fg_mesh.center_offset = Vector3(_bar_width * 0.5, 0, 0)
@@ -174,7 +201,7 @@ func _build_visual(color, size, show_name):
 		bar_color = Color(0.25, 0.8, 0.35) if team == arena.player_team else Color(0.85, 0.2, 0.2)
 	fg.material_override = _bar_material(bar_color, 1)
 	fg.position = Vector3(-_bar_width * 0.5, top, 0.0)
-	add_child(fg)
+	_bar_root.add_child(fg)
 	if is_player:
 		var ring = MeshInstance3D.new()
 		var cyl = CylinderMesh.new()
@@ -193,12 +220,12 @@ func _build_visual(color, size, show_name):
 		var label = Label3D.new()
 		label.text = unit_name
 		label.font = load(GameData.FONT_PATH)
-		label.font_size = 32
+		label.font_size = 26
 		label.pixel_size = 0.01
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
 		label.position = Vector3(0, top + 0.45, 0)
-		add_child(label)
+		_bar_root.add_child(label)
 
 
 func _bar_material(color, priority):
@@ -214,6 +241,7 @@ func _bar_material(color, priority):
 
 
 func _update_bar():
+	_bar_root.rotation.y = -rotation.y
 	var ratio = clamp(hp / max_hp, 0.0, 1.0)
 	_fg_mesh.size = Vector2(_bar_width * ratio + 0.001, 0.16)
 	_fg_mesh.center_offset = Vector3(_bar_width * ratio * 0.5, 0, 0)
@@ -436,6 +464,8 @@ func _update_visual(delta):
 		key = "s"
 		state_color = Color(1, 1, 0.3)
 		amount = 0.5
+	if _sprite != null:
+		_sprite.modulate = Color.WHITE.lerp(state_color, amount)
 	if key != _state_key and _model != null:
 		_state_key = key
 		for m in _model["mats"]:
@@ -445,7 +475,31 @@ func _update_visual(delta):
 	_update_bar()
 
 
+func _animate_sprite(delta):
+	if _anim_time == 0.0:
+		_last_pos = global_position
+	_anim_time += delta
+	var moved = (global_position - _last_pos).length() / max(delta, 0.0001)
+	_last_pos = global_position
+	var moving = clamp(moved / max(speed, 0.1), 0.0, 1.0)
+	_walk_phase += moved * delta * 2.4
+	var hop = abs(sin(_walk_phase)) * 0.16 * moving
+	var idle = sin(_anim_time * 2.0) * 0.02
+	var sx = 1.0
+	var sy = 1.0 + idle
+	if _swing > 0.0:
+		_swing = max(0.0, _swing - delta)
+		var k = sin(PI * (1.0 - _swing / 0.3))
+		sx = 1.0 + 0.18 * k
+		sy = 1.0 - 0.1 * k
+	_sprite.position.y = _sprite_h * 0.5 * sy + hop
+	_sprite.scale = Vector3(sx, sy, 1.0)
+
+
 func _animate(delta):
+	if _sprite != null:
+		_animate_sprite(delta)
+		return
 	if _model == null:
 		return
 	if _anim_time == 0.0:
