@@ -1,0 +1,14 @@
+[
+  {"id": "iron_charm", "name": "铁护符", "cost": 300, "hp": 150},
+  {"id": "heavy_plate", "name": "重甲片", "cost": 600, "hp": 350},
+  {"id": "rusted_blade", "name": "锈蚀短刃", "cost": 300, "atk": 12},
+  {"id": "serrated_edge", "name": "锯齿刃", "cost": 700, "atk": 28},
+  {"id": "fog_boots", "name": "雾行靴", "cost": 350, "speed": 0.6},
+  {"id": "oil_lantern", "name": "油灯", "cost": 400, "sanity_regen": 1.5},
+  {"id": "lighthouse_lens", "name": "灯塔透镜", "cost": 800, "sanity_regen": 3.0, "atk": 10},
+  {"id": "bone_ring", "name": "骨戒", "cost": 450, "hp": 100, "atk": 8},
+  {"id": "ink_vial", "name": "墨瓶", "cost": 500, "skill_dmg": 0.12},
+  {"id": "elder_sign", "name": "古印", "cost": 900, "skill_dmg": 0.2, "sanity_regen": 1.0},
+  {"id": "leech_gland", "name": "吸血腺体", "cost": 650, "lifesteal": 0.1},
+  {"id": "abyss_core", "name": "深渊之核", "cost": 1200, "hp": 300, "atk": 25, "speed": 0.3}
+]
