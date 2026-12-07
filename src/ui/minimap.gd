@@ -27,6 +27,16 @@ func setup(p_arena, p_big = false):
 		size = custom_minimum_size
 
 
+var _portraits = {}
+
+
+func _portrait(hero_id):
+	if not _portraits.has(hero_id):
+		var path = "res://assets/art/portrait_%s.png" % hero_id
+		_portraits[hero_id] = load(path) if ResourceLoader.exists(path) else null
+	return _portraits[hero_id]
+
+
 func _process(_delta):
 	if visible:
 		queue_redraw()
@@ -113,12 +123,27 @@ func _draw():
 		var k = 1.5 if big else 1.0
 		match u.kind:
 			"hero":
-				draw_circle(pt, 6.0 * k, col)
-				draw_arc(pt, 6.0 * k, 0.0, TAU, 20, Color(0, 0, 0, 0.8), 1.5)
+				# portrait icon: you can tell WHICH hero is exposed on the map (enemies only appear while seen)
+				var tex = _portrait(u.hero_data["id"])
+				var half_px = 9.0 * k
+				var rect = Rect2(pt - Vector2(half_px, half_px), Vector2(half_px, half_px) * 2.0)
+				if tex != null:
+					draw_texture_rect(tex, rect, false)
+				else:
+					draw_circle(pt, 6.0 * k, col)
+				var enemy = u.team != arena.player_team
+				if enemy:
+					var pulse = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.008)
+					draw_rect(rect.grow(2.0), Color(1.0, 0.25, 0.2, pulse), false, 2.5)
+				else:
+					draw_rect(rect.grow(1.0), col, false, 2.0)
 				if u.is_player:
-					draw_arc(pt, 9.0 * k, 0.0, TAU, 20, Color(1, 1, 1), 2.0)
-				if big and _font != null:
-					draw_string(_font, pt + Vector2(-5, 5), u.hero_data["name"].substr(0, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0, 0, 0))
+					draw_rect(rect.grow(4.0), Color(1, 1, 1), false, 2.0)
+				# level badge
+				if _font != null:
+					draw_string(_font, rect.position + Vector2(rect.size.x - 8.0 * k, rect.size.y + 1.0), str(u.level), HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), Color(1, 1, 0.7))
+				if enemy and big and _font != null:
+					draw_string(_font, pt + Vector2(-half_px, -half_px - 3.0), u.hero_data["name"].split("·")[0].substr(0, 4), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.7, 0.6))
 			"tower":
 				draw_rect(Rect2(pt - Vector2(3, 3) * k, Vector2(6, 6) * k), col)
 			"seal":
