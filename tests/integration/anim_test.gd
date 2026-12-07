@@ -133,6 +133,25 @@ func _process(_d) -> bool:
 			u.revive(Vector3(0, 0, 0))
 			for i in range(30):
 				u._update_visual(DT)
+		# perf: cost of UnitAnim.update with ~70 live units (the on-screen budget), informational + loose bound
+		var live = []
+		for e in units:
+			e["u"].dead = false
+			e["u"].visible = true
+			e["u"]._anim.was_dead = false
+			live.append(e["u"])
+		var t0 = Time.get_ticks_usec()
+		var n = 0
+		for fr in range(120):
+			for i in range(70):
+				var uu = live[i % live.size()]
+				uu.global_position += Vector3(0.05, 0, 0.0)
+				uu._anim.update(DT)
+				n += 1
+		var us = float(Time.get_ticks_usec() - t0) / float(n)
+		print("UnitAnim.update avg ", snappedf(us, 0.1), " us / unit (", n, " updates)")
+		if us > 250.0:
+			_fail("UnitAnim.update too slow: %f us" % us)
 		print("anim_test done, failures=", failures.size())
 		quit(1 if failures.size() > 0 else 0)
 		phase = 6

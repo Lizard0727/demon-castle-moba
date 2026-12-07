@@ -223,7 +223,7 @@ void vertex() {
 	p.x += ad * H * p_atk1.w * c_thrust * 1.3 * band * frontw;
 	// both arms rise for casting / victory
 	float sides = smoothstep(0.2, 0.8, abs(xs)) * band;
-	float raise_amt = clamp(c_raise + vic * 0.8, 0.0, 1.4);
+	float raise_amt = clamp(c_raise + vic * 0.8, 0.0, 1.0);
 	p.y += raise_amt * p_cast.y * H * sides;
 	p.x += sign(xs) * raise_amt * 0.03 * H * sides;
 

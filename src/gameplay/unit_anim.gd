@@ -89,6 +89,20 @@ var spawn_t0 = 0.0
 var spawn_dur = 0.55
 var was_dead = false
 var _vec_cache = {}
+# cached profile scalars (hot path)
+var _stride = 1.2
+var _a_style = "melee"
+var _a_peak = 0.065
+var _a_wind = 0.16
+var _a_wind_body = 0.6
+var _a_arm_strike = 0.4
+var _a_time = 0.34
+var _hit_time = 0.28
+var _idle_float = 0.0
+var _flip_rate = 9.0
+var _spawn_respawn = 1.1
+var _dust = 0.0
+var _shadow_x = 0.0
 
 
 # ====================================================================== config / profile resolution
@@ -195,6 +209,19 @@ func setup(unit, material: ShaderMaterial, profile: Dictionary, w: float, h: flo
 	spawn_t0 = unit.arena.elapsed if unit.arena != null else 0.0
 	_cd_prev.resize(max(unit.skills.size(), 1))
 	_build_skill_styles()
+	_stride = float(p["walk"]["stride"])
+	_a_style = str(p["attack"].get("style", "melee"))
+	_a_peak = float(p["attack"]["peak"])
+	_a_wind = float(p["attack"]["wind"])
+	_a_wind_body = float(p["attack"].get("wind_body", 0.6))
+	_a_arm_strike = float(p["attack"].get("arm_strike", 0.4))
+	_a_time = float(p["attack"]["time"])
+	_hit_time = float(p["hit"]["time"])
+	_idle_float = float(p["idle"]["float"])
+	_flip_rate = float(p["flip"].get("rate", 9.0))
+	_spawn_respawn = float(p["spawn"].get("respawn_time", 1.1))
+	_dust = float(p["walk"].get("dust", 0.0))
+	_shadow_x = float(p["shadow"].get("x", 0.0))
 	_push_profile()
 	_make_shadow()
 
@@ -312,8 +339,14 @@ func update(delta: float):
 	# ---- respawn after the arena revived a dead hero
 	if was_dead and not u.dead:
 		was_dead = false
+		if u._sprite != null:
+			u._sprite.visible = true
+		if shadow != null:
+			shadow.visible = true
+		if u._bar_root != null:
+			u._bar_root.visible = true
 		spawn_t0 = now
-		spawn_dur = float(p["spawn"].get("respawn_time", 1.1))
+		spawn_dur = _spawn_respawn
 		_atk_on = false
 		_cast_on = false
 		_hit_amp = 0.0
@@ -333,7 +366,7 @@ func update(delta: float):
 	var m_t = clampf(vmag / ref, 0.0, 1.3) if walking else 0.0
 	m_s = lerpf(m_s, m_t, 1.0 - exp(-delta * (14.0 if m_t > m_s else 9.0)))
 	if walking:
-		ph += dist / (sh * float(p["walk"]["stride"])) * TAU
+		ph += dist / (sh * _stride) * TAU
 	var fdx_t = clampf(vx / ref, -1.0, 1.0) if walking else 0.0
 	fdx = lerpf(fdx, fdx_t, 1.0 - exp(-delta * 10.0))
 	var step_i = int(floor(ph / PI))
@@ -364,25 +397,24 @@ func update(delta: float):
 	var c_thrust = 0.0
 	var c_crouch = 0.0
 	var c_shake = 0.0
-	var at = p["attack"]
-	var style = str(at.get("style", "melee"))
+	var style = _a_style
 	var fl_t = 0.0
 	if _atk_on:
 		_atk_t += delta
-		var pk = float(at["peak"])
+		var pk = _a_peak
 		var v = 0.0
 		if _atk_t < pk:
 			v = eo(_atk_t / pk)
 			var start = -_atk_pre0
-			var body_v = lerpf(start * float(at.get("wind_body", 0.6)), 1.0, v)
-			var arm_v = lerpf(start, float(at.get("arm_strike", 0.4)), v)
+			var body_v = lerpf(start * _a_wind_body, 1.0, v)
+			var arm_v = lerpf(start, _a_arm_strike, v)
 			a_body = body_v
 			a_arm = arm_v
 		else:
 			var r = eio((_atk_t - pk) / maxf(_atk_dur - pk, 0.05))
 			v = 1.0 - r
 			a_body = v
-			a_arm = v * float(at.get("arm_strike", 0.4))
+			a_arm = v * _a_arm_strike
 			if _atk_t >= _atk_dur:
 				_atk_on = false
 		fl_t = maxf(0.0, 1.0 - _atk_t / 0.16)
@@ -391,18 +423,19 @@ func update(delta: float):
 			"shoot":
 				a_arm = 0.0
 			"cast":
-				c_thrust = a_arm
-				c_raise = 0.35 * maxf(a_arm, 0.0)
+				var nrm = 1.0 / maxf(_a_arm_strike, 0.1)
+				c_thrust = a_arm * nrm
+				c_raise = 0.6 * maxf(a_arm * nrm, 0.0)
 				a_arm = 0.0
 			"lunge", "pulse":
 				a_arm = 0.0
 	else:
-		var wind = float(at["wind"])
+		var wind = _a_wind
 		var pre_t = 0.0
 		if u.atk_timer > 0.0 and u.atk_timer < wind and u.stun_left <= 0.0 and now - _last_atk_time < u.attack_interval() * 1.6 + 0.3:
 			pre_t = 1.0 - u.atk_timer / wind
 		_pre = lerpf(_pre, pre_t, 1.0 - exp(-delta * (22.0 if pre_t > _pre else 9.0)))
-		a_body = -_pre * float(at.get("wind_body", 0.6))
+		a_body = -_pre * _a_wind_body
 		a_arm = -_pre
 		match style:
 			"shoot":
@@ -435,9 +468,9 @@ func update(delta: float):
 	_hit_t += delta
 	var hv = 0.0
 	if _hit_amp > 0.0:
-		var tau = float(p["hit"]["time"]) * 0.45
+		var tau = _hit_time * 0.45
 		hv = _hit_amp * (1.0 - exp(-_hit_t / 0.025)) * exp(-_hit_t / tau)
-		if _hit_t > float(p["hit"]["time"]) * 3.0:
+		if _hit_t > _hit_time * 3.0:
 			_hit_amp = 0.0
 			hv = 0.0
 
@@ -462,7 +495,7 @@ func update(delta: float):
 		face_dir = want
 	if _native != 0.0:
 		var ft = _native * face_dir
-		flip = move_toward(flip, ft, float(p["flip"].get("rate", 9.0)) * delta)
+		flip = move_toward(flip, ft, _flip_rate * delta)
 
 	# ---- spawn
 	var sp = 1.0
@@ -481,19 +514,16 @@ func update(delta: float):
 
 	# ---- ground shadow: squashes with the steps, shrinks while lifted, follows the spawn
 	if shadow != null:
-		var lift = rw * 0.2 + float(p["idle"]["float"]) * 6.0 * (0.5 + 0.5 * sin(tt * 1.7))
+		var lift = rw * 0.2 * sh + _idle_float * (1.0 + sin(tt * 1.7))
+		lift = lift / sh
 		var sq = 1.0 + 0.1 * absf(sin(ph)) * m_s
 		var k = sq / (1.0 + lift * 0.9) * (0.4 + 0.6 * sp)
 		shadow.scale = Vector3(_shadow_base.x * k, 1.0, _shadow_base.y * k)
-		shadow.position.x = _shadow_off_x()
-
-
-func _shadow_off_x() -> float:
-	return float(p["shadow"].get("x", 0.0))
+		shadow.position.x = _shadow_x
 
 
 func _on_footfall(pos: Vector3, now: float):
-	var dust = float(p["walk"].get("dust", 0.0))
+	var dust = _dust
 	if dust <= 0.0 or m_s < 0.6 or now - _last_dust < 0.22 or not u.visible:
 		return
 	_last_dust = now
@@ -501,12 +531,11 @@ func _on_footfall(pos: Vector3, now: float):
 
 
 func _start_attack(now: float):
-	var at = p["attack"]
 	_atk_on = true
 	_atk_t = 0.0
 	_atk_pre0 = _pre
 	_last_atk_time = now
-	_atk_dur = clampf(float(at["time"]), 0.16, maxf(0.2, u.attack_interval() * 0.9))
+	_atk_dur = clampf(_a_time, 0.16, maxf(0.2, u.attack_interval() * 0.9))
 	face_dir = u._atk_dir
 
 
@@ -760,7 +789,7 @@ class Corpse extends Node3D:
 				dis = clampf(x / 0.95, 0.0, 1.0)
 				stag = sin(clampf(x / 0.2, 0.0, 1.0) * PI * 2.0) * 0.4
 		var mv = m0 * exp(-tm * 9.0)
-		var flash = maxf(0.0, 1.0 - tm / 0.12) * 0.7
+		var flash = maxf(0.0, 1.0 - tm / 0.12) * 0.5
 		m.set_shader_parameter(&"u_a", Vector4(t0 + tm, mv, ph0, fdx0 * exp(-tm * 9.0)))
 		m.set_shader_parameter(&"u_b", Vector4(0.0, hdir, maxf(0.0, 1.0 - tm / 0.18), hdir))
 		m.set_shader_parameter(&"u_c", Vector4(0, 0, 0, 0))

@@ -188,8 +188,8 @@
    "scale": 1.0
   },
   "stun": {
-   "wobble": 0.05,
-   "slump": 0.05
+   "wobble": 0.08,
+   "slump": 0.06
   },
   "death": {
    "style": "fall_back",
@@ -336,13 +336,13 @@
     "wind": 0.12,
     "peak": 0.05,
     "lunge": 0.0,
-    "lean": 0.1,
-    "dip": 0.04,
+    "lean": 0.0,
+    "dip": 0.05,
     "reach": 0.0,
     "rot": 0.17,
     "twist": 0.1,
-    "recoil": 0.075,
-    "kick": 0.025,
+    "recoil": 0.11,
+    "kick": 0.035,
     "wind_body": 0.4
    },
    "cast": {
@@ -607,8 +607,8 @@
     "time": 0.55,
     "wind": 0.32,
     "peak": 0.1,
-    "lunge": 0.05,
-    "lean": 0.1,
+    "lunge": 0.09,
+    "lean": 0.14,
     "dip": 0.08,
     "rot": 0.44,
     "wind_body": 0.7
@@ -1067,7 +1067,7 @@
     "stomp": 0.02
    },
    "attack": {
-    "recoil": 0.09,
+    "recoil": 0.13,
     "time": 0.34
    },
    "cast": {
