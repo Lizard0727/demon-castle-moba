@@ -12,11 +12,13 @@ var _music_cfg = {}
 var _streams = {}
 var _pool = []
 var _last_play = {}
-var _calm = null
-var _battle = null
-var _heart = null
+var _layers = {}           # name -> {p, level, target, db, in, out}
+var _state = ""            # music state: lobby | prep | battle | result | off
+var _boss_alert = false
+var _in_combat = false
+var _heart_level = 0.0
+var _alert_k = 1.0         # 1 = match music audible, 0 = boss track only
 var _battle_level = 0.0
-var _music_on = false
 var _voice_names = {}
 var _duck = 0.0            # dB offset applied to music (announcer ducking)
 
@@ -78,43 +80,105 @@ func _loop_player(file, db):
 	s.loop = true
 	p.stream = s
 	p.volume_db = db
+	if AudioServer.get_bus_index("Music") != -1:
+		p.bus = "Music"      # the Music bus already carries the user's music volume
 	add_child(p)
 	return p
 
 
-## Starts the calm bed; battle and heartbeat layers start silent and are mixed by update_music.
+## Music director. States: "lobby" (menus), "prep" (queue / draft / loading), "battle" (in match: calm bed,
+## battle layer and heartbeat mixed by update_music; `set_boss_alert(true)` cuts in the emergency boss track),
+## "result" (result screen), "off". Tracks crossfade; their files and levels live in audio_cues.json "music".
+func set_music_state(state):
+	if state == _state:
+		return
+	_state = state
+	if state == "battle":
+		_ensure_layer("calm", _music_cfg["calm_file"], _music_cfg["calm_db"], 1.5, 3.0)
+		_ensure_layer("battle", _music_cfg["battle_file"], _music_cfg["battle_db"], 1.5, 3.0)
+		_ensure_layer("heart", _music_cfg["heart_file"], _music_cfg["heart_db"], 0.5, 1.0)
+	var wanted = ["boss"] if state == "battle" else [state]
+	for name in wanted:
+		if _music_cfg["tracks"].has(name):
+			var t = _music_cfg["tracks"][name]
+			_ensure_layer(name, t["file"], t["db"], t["fade_in"], t["fade_out"])
+
+
+## Back-compat: starts the in-match music.
 func start_music():
-	if _music_on:
+	set_music_state("battle")
+
+
+## True while the emergency boss track is cutting in (the match music is ducked away).
+func is_boss_alert():
+	return _boss_alert
+
+
+## Cut the emergency boss-kill track in (true) or return to the match music (false).
+func set_boss_alert(on):
+	_boss_alert = on
+
+
+## Current music state name ("" before the first call).
+func music_state():
+	return _state
+
+
+func _ensure_layer(name, file, db, fade_in, fade_out):
+	if _layers.has(name):
 		return
-	_music_on = true
-	_calm = _loop_player(_music_cfg["calm_file"], _music_cfg["calm_db"])
-	_battle = _loop_player(_music_cfg["battle_file"], -80.0)
-	_heart = _loop_player(_music_cfg["heart_file"], -80.0)
-	_calm.play()
-	_battle.play()
-	_heart.play()
+	var p = _loop_player(file, -80.0)
+	_layers[name] = {"p": p, "level": 0.0, "target": 0.0, "db": db, "in": fade_in, "out": fade_out}
 
 
-## Call every frame: in_combat fades the battle layer, heart_level (0..1) raises the heartbeat.
+## Combat state drives the battle layer; heart_level (0..1) the heartbeat. Cheap: only stores inputs.
 func update_music(delta, in_combat, heart_level):
-	if not _music_on:
+	_in_combat = in_combat
+	_heart_level = heart_level
+	if _state == "":
+		set_music_state("battle")
+
+
+func _process(delta):
+	if _state == "":
 		return
-	var rate = 1.0 / (_music_cfg["battle_fade_in"] if in_combat else _music_cfg["battle_fade_out"])
-	_battle_level = move_toward(_battle_level, 1.0 if in_combat else 0.0, rate * delta)
-	var g = linear_to_db(maxf(Settings.gain("music"), 0.0001)) + _duck
-	_battle.volume_db = _music_cfg["battle_db"] + linear_to_db(max(_battle_level, 0.0001)) + g
-	_calm.volume_db = _music_cfg["calm_db"] + linear_to_db(1.0 - 0.45 * _battle_level) + g
-	_heart.volume_db = _music_cfg["heart_db"] + linear_to_db(max(heart_level, 0.0001)) + g
+	var battle = _state == "battle"
+	var rate = 1.0 / (_music_cfg["battle_fade_in"] if _in_combat else _music_cfg["battle_fade_out"])
+	_battle_level = move_toward(_battle_level, 1.0 if (_in_combat and not _boss_alert) else 0.0, rate * delta)
+	_alert_k = move_toward(_alert_k, 0.0 if _boss_alert else 1.0, delta / maxf(float(_music_cfg.get("alert_fade", 0.7)), 0.05))
+	var want = {}
+	for name in _layers.keys():
+		want[name] = 1.0 if name == _state else 0.0
+	if battle:
+		want["calm"] = (1.0 - 0.45 * _battle_level) * _alert_k
+		want["battle"] = _battle_level * _alert_k
+		want["heart"] = _heart_level * _alert_k
+		want["boss"] = 1.0 if _boss_alert else 0.0
+	var g = _duck
+	for name in _layers.keys():
+		var l = _layers[name]
+		l["target"] = want[name]
+		if battle and name in ["calm", "battle", "heart"]:
+			l["level"] = want[name]        # already smoothed above
+		else:
+			var r = 1.0 / maxf(float(l["in"] if l["target"] > l["level"] else l["out"]), 0.05)
+			l["level"] = move_toward(l["level"], l["target"], r * delta)
+		var p = l["p"]
+		var gain = 0.0 if p.bus == &"Music" else linear_to_db(maxf(Settings.gain("music"), 0.0001))
+		p.volume_db = l["db"] + linear_to_db(maxf(l["level"], 0.0001)) + gain + g
+		if l["level"] <= 0.001 and l["target"] <= 0.0:
+			if p.playing:
+				p.stop()
+		elif not p.playing:
+			p.play()
 
 
-## Fades out and removes the music layers.
+## Fades everything out.
 func stop_music():
-	_music_on = false
-	for p in [_calm, _battle, _heart]:
-		if p != null:
-			var tw = create_tween()
-			tw.tween_property(p, "volume_db", -60.0, 2.0)
-			tw.tween_callback(p.queue_free)
+	_state = "off"
+	_boss_alert = false
+	for name in _layers.keys():
+		_layers[name]["target"] = 0.0
 
 
 ## Duck the music by `db` (negative) — used by the announcer; call with 0 to release.

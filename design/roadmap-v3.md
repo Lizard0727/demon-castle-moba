@@ -58,3 +58,14 @@ assets/data/summoner_spells.json, jungle heroes always carry 猎杀); tower rang
 NOT DONE: see the hand-off list in the chat summary (HUD for skill levels/spells/recall bar, inspect-other-players' items panel,
 skill-info panel K, neutral-buff strip, ShopPanel (categories/recipe tree/sell UI), 8 new heroes (art partly generated), role renames in UI,
 hero dmg_type/skill_order data for existing 12 heroes, draft screen spell picker, docs).
+
+## Music (session 2)
+Five situations, one director (`AudioFx.set_music_state`): lobby (menus) / prep (queue, match found, draft, loading) / battle
+(in match; calm bed + battle layer + heartbeat, adaptive) / boss interlude (cuts in on a boss kill; returns to battle when the
+blessing expires or the shadow lord dies) / result. Tracks: `assets/audio/music_{lobby,prep,boss,result}.ogg` made by
+`tools/asset-pipeline/gen_music.py`; levels/fades in `assets/data/audio_cues.json` ("music"."tracks"). MetaFlow maps its
+state to a track; the arena runs the battle state and `set_boss_alert`. Test: tests/integration/music_test.gd.
+
+## HUD additions (session 2)
+Top-right recommended-item strip (`HudRecommend`, keys 1/2/3 buy, setting `show_recommend`); minimap corner choice
+(`minimap_corner` setting, key N cycles, Settings > Game).

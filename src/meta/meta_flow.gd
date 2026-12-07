@@ -86,15 +86,24 @@ func _route_audio() -> void:
 
 
 func _start_menu_music() -> void:
-	_audio.start_music()
-	for c in _audio.get_children():
-		if c is AudioStreamPlayer and (c as AudioStreamPlayer).stream != null and "loop" in (c as AudioStreamPlayer).stream and (c as AudioStreamPlayer).stream.loop:
-			if AudioServer.get_bus_index("Music") != -1:
-				(c as AudioStreamPlayer).bus = "Music"
+	_audio.set_music_state("lobby")
+
+
+## Music follows the flow: menus = lobby, queue/draft/loading = prep, match = (arena plays its own), result = result.
+func _music_for_state(s: int) -> String:
+	match s:
+		State.QUEUE, State.MATCH_FOUND, State.DRAFT, State.LOADING:
+			return "prep"
+		State.IN_MATCH:
+			return "off"
+		State.RESULT:
+			return "result"
+	return "lobby"
 
 
 func _set_state(s: int) -> void:
 	state = s
+	_audio.set_music_state(_music_for_state(s))
 	state_changed.emit(s)
 
 
@@ -229,7 +238,7 @@ func start_loading(config: Dictionary) -> void:
 func start_match(config: Dictionary) -> void:
 	_config = config
 	_result_shown = false
-	_audio.stop_music()
+	_audio.set_music_state("off")
 	if _screen != null and is_instance_valid(_screen):
 		_screen.queue_free()
 		_screen = null
@@ -294,7 +303,6 @@ func _on_again() -> void:
 		open_practice()
 	else:
 		start_queue(_mode)
-	_start_menu_music()
 
 
 ## Frees the arena and HUD (safe to call when no match is running).
@@ -366,7 +374,6 @@ func show_result_demo(win: bool = true) -> void:
 	demo.data["xp"] = demo.xp_to_next(1) - 25
 	var rewards = demo.add_rewards(result)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://result_demo_profile.json"))
-	_audio.start_music()
 	_show_result(result, rewards)
 
 

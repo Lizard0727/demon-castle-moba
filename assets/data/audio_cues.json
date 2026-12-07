@@ -214,7 +214,34 @@
   "falloff_start": 14.0,
   "falloff_per_unit_db": 0.7,
   "max_hear_distance": 55.0,
-  "sfx_pool": 16
+  "sfx_pool": 16,
+  "tracks": {
+   "lobby": {
+    "file": "music_lobby",
+    "db": -13,
+    "fade_in": 2.0,
+    "fade_out": 1.5
+   },
+   "prep": {
+    "file": "music_prep",
+    "db": -13,
+    "fade_in": 1.5,
+    "fade_out": 1.2
+   },
+   "boss": {
+    "file": "music_boss",
+    "db": -9,
+    "fade_in": 0.35,
+    "fade_out": 2.2
+   },
+   "result": {
+    "file": "music_result",
+    "db": -12,
+    "fade_in": 2.0,
+    "fade_out": 1.5
+   }
+  },
+  "alert_fade": 0.7
  },
  "voice": {
   "voice_welcome": {

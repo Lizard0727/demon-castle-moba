@@ -157,6 +157,22 @@ func _process(delta):
 		if player != null and not player.dead:
 			heart = clamp((low - player.sanity) / low, 0.0, 1.0)
 		audio.update_music(delta, combat_left > 0.0, heart)
+		audio.set_boss_alert(_boss_alert_active())
+
+
+## Boss-kill interlude music: on while a boss blessing is running and its shadow lord still marches; returns to the
+## battle music as soon as either the blessing expires or the shadow lord dies.
+var boss_alerts = []      # [{team, lord}]
+
+
+func _boss_alert_active() -> bool:
+	var live = []
+	for e in boss_alerts:
+		var lord = e["lord"]
+		if empower_left.get(e["team"], 0.0) > 0.0 and lord != null and is_instance_valid(lord) and not lord.dead:
+			live.append(e)
+	boss_alerts = live
+	return not live.is_empty()
 
 
 # ---------------------------------------------------------------- world build
@@ -826,7 +842,8 @@ func _on_boss_died(unit, killer, kh):
 			h.team_buff_left = balance["boss"]["buff_secs"]
 			give_gold(h, 150)
 	empower_left[team] = balance["boss"]["buff_secs"]
-	_spawn_shadow_lord(team, unit.global_position)
+	var lord = _spawn_shadow_lord(team, unit.global_position)
+	boss_alerts.append({"team": team, "lord": lord})
 	notice.emit("%s击败魔王：%s，魔王之影为他们推线！" % ["我方" if team == player_team else "敌方", balance["boss"]["buff_name"]])
 	game_event.emit("boss_slain", {"team": team})
 
@@ -871,6 +888,7 @@ func _spawn_shadow_lord(team, from_pos):
 	PixelFx.play(self, "dark_explosion", pos, {"scale": 1.4})
 	shake(0.3)
 	sfx("boss_roar")
+	return u
 
 
 ## Tower/seal collapse: the structure sinks and breaks apart in a dust and ember burst.
