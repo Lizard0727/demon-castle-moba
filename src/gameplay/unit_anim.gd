@@ -375,14 +375,14 @@ func update(delta: float):
 			v = eo(_atk_t / pk)
 			var start = -_atk_pre0
 			var body_v = lerpf(start * float(at.get("wind_body", 0.6)), 1.0, v)
-			var arm_v = lerpf(start, 1.0, v)
+			var arm_v = lerpf(start, float(at.get("arm_strike", 0.4)), v)
 			a_body = body_v
 			a_arm = arm_v
 		else:
 			var r = eio((_atk_t - pk) / maxf(_atk_dur - pk, 0.05))
 			v = 1.0 - r
 			a_body = v
-			a_arm = v
+			a_arm = v * float(at.get("arm_strike", 0.4))
 			if _atk_t >= _atk_dur:
 				_atk_on = false
 		fl_t = maxf(0.0, 1.0 - _atk_t / 0.16)

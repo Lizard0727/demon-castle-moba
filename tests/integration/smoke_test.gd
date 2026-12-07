@@ -10,6 +10,8 @@ var limit = 120.0
 var events = {}
 var ended = false
 var map_id = "classic"   # --map=canyon
+var ai_player = false     # --ai-player: the player's hero is AI controlled too (fair 5v5 for match length checks)
+var started = false
 var lane_max_prog = [0.0, 0.0, 0.0]   # furthest lane fraction any team-0 minion reached (per lane)
 var lane_min_prog = [1.0, 1.0, 1.0]   # smallest fraction reached by a team-1 minion
 
@@ -19,6 +21,8 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seconds="):
 			limit = float(a.split("=")[1])
+		if a == "--ai-player":
+			ai_player = true
 		if a.begins_with("--map="):
 			map_id = a.split("=")[1]
 	arena = Arena.new()
@@ -32,11 +36,15 @@ func _initialize():
 
 
 func _process(delta):
-	if not arena.running:
+	if not arena.running and not started:
+		started = true
 		arena.heroes_data = GameData.heroes()
 		var cfg = arena._default_config("selena")
 		cfg["map"] = map_id
 		arena.start(cfg)
+		if ai_player:
+			arena.player.is_player = false
+			arena.player.ai_level = "normal"
 		print("ARENA units=", arena.units.size(), " heroes=", arena.heroes.size(), " player=", arena.player.hero_data["id"])
 		return false
 	t += delta
@@ -49,6 +57,8 @@ func _process(delta):
 					lane_max_prog[u.lane] = maxf(lane_max_prog[u.lane], s)
 				else:
 					lane_min_prog[u.lane] = minf(lane_min_prog[u.lane], s)
+	if ai_player and step == 0:
+		step = 2
 	if step == 0 and t > 1.0:
 		step = 1
 		p.move_target = arena.geo.sample(1, 0.3)
