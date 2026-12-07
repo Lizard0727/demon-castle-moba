@@ -1,53 +1,155 @@
 class_name Minimap
 extends Control
-## Corner minimap: draws every living unit as a dot. Display only; reads arena state.
+## Map widget used both as the corner minimap and the large command map (big = true).
+## Draws lanes, structures, objectives, visible units and pings. Clicking emits `clicked(world_pos, button)`.
+
+signal clicked(world_pos, button)
 
 var arena = null
-var _half = [46.0, 26.0]
+var big = false
+var _half = [66.0, 40.0]
+var _font = null
 
 
-func setup(p_arena):
+func setup(p_arena, p_big = false):
 	arena = p_arena
+	big = p_big
 	_half = arena._half()
-	custom_minimum_size = Vector2(230, 140)
-	size = custom_minimum_size
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = load(GameData.FONT_PATH)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	if not big:
+		custom_minimum_size = Vector2(250, 152)
+		size = custom_minimum_size
 
 
 func _process(_delta):
-	queue_redraw()
+	if visible:
+		queue_redraw()
 
 
-func _to_map(p):
+func to_map(p):
 	return Vector2((p.x / _half[0] * 0.5 + 0.5) * size.x, (p.z / _half[1] * 0.5 + 0.5) * size.y)
 
 
+func to_world(m):
+	return Vector3((m.x / size.x - 0.5) * 2.0 * _half[0], 0.0, (m.y / size.y - 0.5) * 2.0 * _half[1])
+
+
+func _gui_input(event):
+	if event is InputEventMouseButton and event.pressed:
+		clicked.emit(to_world(event.position), event.button_index)
+		accept_event()
+
+
 func _draw():
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.03, 0.06, 0.8))
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.8, 0.62, 0.3), false, 2.5)
-	var lane_h = float(arena.balance["map"]["lane_width"]) / (_half[1] * 2.0) * size.y
-	draw_rect(Rect2(0, size.y * 0.5 - lane_h * 0.5, size.x, lane_h), Color(0.25, 0.25, 0.3, 0.8))
 	if arena == null:
 		return
+	var gold = Color(0.8, 0.62, 0.3)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.03, 0.05, 0.92 if big else 0.82))
+	# river
+	var rx0 = to_map(Vector3(-4, 0, 0)).x
+	var rx1 = to_map(Vector3(4, 0, 0)).x
+	draw_rect(Rect2(rx0, 0, rx1 - rx0, size.y), Color(0.1, 0.2, 0.3, 0.55))
+	# jungle tint
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.1, 0.08, 0.25))
+	# lanes
+	var lw = float(arena.balance["map"]["lane_width"]) / (_half[1] * 2.0) * size.y
+	for lane in arena.geo.lanes.size():
+		var pts = PackedVector2Array()
+		for p in arena.geo.lanes[lane]:
+			pts.append(to_map(p))
+		draw_polyline(pts, Color(0.32, 0.3, 0.38, 0.9), maxf(lw, 3.0))
+	var dt = arena.dark_tide_left > 0.0
+	if dt:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.35, 0.1, 0.5, 0.18 + 0.06 * sin(Time.get_ticks_msec() * 0.006)))
+	# neutral objectives
+	for s in arena.slots:
+		var alive = s["unit"] != null and is_instance_valid(s["unit"])
+		var mp = to_map(s["pos"])
+		match s["kind"]:
+			"camp":
+				if alive:
+					draw_circle(mp, 3.0 if big else 2.0, Color(0.7, 0.45, 0.85) if s["type"] == "small" else Color(1.0, 0.8, 0.3))
+			"beast":
+				_objective(mp, alive, Color(0.3, 0.9, 0.9), "兽", s["timer"] if not alive else 0.0)
+			"boss":
+				_objective(mp, alive, Color(0.9, 0.3, 0.85), "魔", s["timer"] if not alive else 0.0)
+	# units
 	for u in arena.units:
-		if not is_instance_valid(u) or u.dead or not u.visible:
+		if not is_instance_valid(u) or u.dead or u.kind == "camp" or u.kind in ["boss", "beast"] or u.kind == "summon":
 			continue
-		var col = Color(0.7, 0.4, 0.9)
-		if u.team != -1:
-			col = Color(0.35, 0.65, 1.0) if u.team == arena.player_team else Color(1.0, 0.3, 0.3)
-		var r = 2.0
+		if not u.seen and u.team != arena.player_team:
+			continue
+		var col = Color(0.35, 0.65, 1.0) if u.team == arena.player_team else Color(1.0, 0.3, 0.3)
+		var pt = to_map(u.global_position)
+		var k = 1.5 if big else 1.0
 		match u.kind:
 			"hero":
-				r = 5.0
+				draw_circle(pt, 6.0 * k, col)
+				draw_arc(pt, 6.0 * k, 0.0, TAU, 20, Color(0, 0, 0, 0.8), 1.5)
+				if u.is_player:
+					draw_arc(pt, 9.0 * k, 0.0, TAU, 20, Color(1, 1, 1), 2.0)
+				if big and _font != null:
+					draw_string(_font, pt + Vector2(-5, 5), u.hero_data["name"].substr(0, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0, 0, 0))
 			"tower":
-				r = 4.0
+				draw_rect(Rect2(pt - Vector2(3, 3) * k, Vector2(6, 6) * k), col)
+			"seal":
+				draw_colored_polygon(PackedVector2Array([pt + Vector2(0, -4) * k, pt + Vector2(4, 0) * k, pt + Vector2(0, 4) * k, pt + Vector2(-4, 0) * k]), col)
 			"throne":
-				r = 7.0
-			"boss":
-				r = 6.0
-			"camp":
-				r = 3.0
-		var pt = _to_map(u.global_position)
-		draw_circle(pt, r, col)
-		if u.is_player:
-			draw_arc(pt, r + 3.0, 0.0, TAU, 16, Color(1, 1, 1), 1.5)
+				draw_circle(pt, 8.0 * k, col)
+				draw_arc(pt, 8.0 * k, 0.0, TAU, 20, gold, 2.0)
+			_:
+				draw_circle(pt, 1.6 * k, col)
+	# pings
+	for p in arena.ping_list:
+		var age = arena.elapsed - p["time"]
+		if age > 6.0:
+			continue
+		var pp = to_map(p["pos"])
+		var col2 = Color(0.4, 0.8, 1.0) if p["team"] == arena.player_team else Color(1.0, 0.45, 0.4)
+		var r = 5.0 + fmod(age * 14.0, 16.0)
+		draw_arc(pp, r, 0.0, TAU, 20, Color(col2.r, col2.g, col2.b, 1.0 - age / 6.0), 2.0)
+		if big and _font != null:
+			draw_string(_font, pp + Vector2(8, -6), _ping_name(p["type"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col2)
+	# camera box
+	if arena.camera != null and not big:
+		var c = arena.camera_target()
+		if c != null:
+			var cp = to_map(c.global_position)
+			var bw = 40.0 / (_half[0] * 2.0) * size.x
+			var bh = 24.0 / (_half[1] * 2.0) * size.y
+			draw_rect(Rect2(cp - Vector2(bw, bh) * 0.5, Vector2(bw, bh)), Color(1, 1, 1, 0.5), false, 1.0)
+	draw_rect(Rect2(Vector2.ZERO, size), gold, false, 2.5)
+
+
+func _objective(mp, alive, col, letter, timer):
+	var r = 8.0 if big else 6.0
+	if alive:
+		draw_circle(mp, r, col)
+		draw_arc(mp, r, 0.0, TAU, 20, Color(0, 0, 0, 0.8), 2.0)
+	else:
+		draw_arc(mp, r, 0.0, TAU, 20, Color(col.r, col.g, col.b, 0.45), 2.0)
+	if _font != null and (big or alive):
+		var txt = letter
+		if not alive and timer > 0.0:
+			txt = "%d:%02d" % [int(timer) / 60, int(timer) % 60]
+		draw_string(_font, mp + Vector2(-r * 0.6, 4), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11 if not big else 14, Color(0, 0, 0) if alive else col)
+
+
+func _ping_name(t):
+	match t:
+		"attack":
+			return "进攻"
+		"retreat":
+			return "撤退"
+		"gather":
+			return "集合"
+		"defend":
+			return "防守"
+		"danger":
+			return "小心"
+		"objective":
+			return "目标"
+		"push":
+			return "推进"
+	return "信号"

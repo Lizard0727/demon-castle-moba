@@ -1,0 +1,369 @@
+class_name MetaFlow
+extends Node
+## Out-of-match flow state machine:
+## MAIN_MENU -> (PRACTICE_SETUP | QUEUE -> MATCH_FOUND) -> DRAFT -> LOADING -> IN_MATCH -> RESULT -> MAIN_MENU.
+## Also hosts HEROES / HISTORY / PROFILE sub-screens and the shared SettingsPanel.
+## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
+## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings>`.
+
+enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT }
+
+signal state_changed(state: int)
+
+var profile: ProfileStore
+var state: int = State.MAIN_MENU
+## Node that receives the Arena and Hud (defaults to this node's parent, like the old main.gd).
+var host: Node = null
+
+var _layer: CanvasLayer
+var _root: Control
+var _screen: MetaScreen = null
+var _audio: AudioFx
+var _settings: SettingsPanel
+var _fps_layer: CanvasLayer
+var _fps_label: Label
+var _mode: String = "5v5"
+var _overrides: Dictionary = {}
+var _config: Dictionary = {}
+var _arena: Node = null
+var _hud: Node = null
+var _result_shown: bool = false
+var _found: MetaMatchFound = null
+
+
+func _ready() -> void:
+	if host == null:
+		host = get_parent() if get_parent() != null else self
+	Settings.apply_all()
+	profile = ProfileStore.shared()
+	_audio = AudioFx.new()
+	add_child(_audio)
+	MetaUI.audio = _audio
+	_route_audio()
+	_layer = CanvasLayer.new()
+	_layer.layer = 50
+	add_child(_layer)
+	_root = Control.new()
+	_root.theme = MetaUI.theme()
+	MetaUI.fill(_root)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_root)
+	var base = ColorRect.new()
+	base.color = MetaUI.BG
+	MetaUI.fill(base)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(base)
+	_settings = SettingsPanel.new()
+	_root.add_child(_settings)
+	_fps_layer = CanvasLayer.new()
+	_fps_layer.layer = 128
+	add_child(_fps_layer)
+	_fps_label = MetaUI.label("", 14, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_RIGHT)
+	_fps_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_fps_label.add_theme_constant_override("outline_size", 4)
+	_fps_label.anchor_left = 1.0
+	_fps_label.anchor_right = 1.0
+	_fps_label.offset_left = -110
+	_fps_label.offset_right = -8
+	_fps_label.offset_top = 4
+	_fps_layer.add_child(_fps_label)
+	if not _handle_debug_args():
+		goto_menu()
+
+
+func _process(_delta: float) -> void:
+	var show = bool(Settings.get_value("show_fps"))
+	_fps_label.visible = show
+	if show:
+		_fps_label.text = "FPS %d" % int(Engine.get_frames_per_second())
+
+
+func _route_audio() -> void:
+	for c in _audio.get_children():
+		if c is AudioStreamPlayer and AudioServer.get_bus_index("SFX") != -1:
+			(c as AudioStreamPlayer).bus = "SFX"
+
+
+func _start_menu_music() -> void:
+	_audio.start_music()
+	for c in _audio.get_children():
+		if c is AudioStreamPlayer and (c as AudioStreamPlayer).stream != null and "loop" in (c as AudioStreamPlayer).stream and (c as AudioStreamPlayer).stream.loop:
+			if AudioServer.get_bus_index("Music") != -1:
+				(c as AudioStreamPlayer).bus = "Music"
+
+
+func _set_state(s: int) -> void:
+	state = s
+	state_changed.emit(s)
+
+
+## Swaps the active screen (the old one is freed; the new one fades in).
+func _show(screen: MetaScreen) -> void:
+	if _screen != null and is_instance_valid(_screen):
+		_screen.queue_free()
+	_screen = screen
+	screen.profile = profile
+	_root.add_child(screen)
+	_root.move_child(screen, 1)   # keep SettingsPanel and overlays on top of screens
+	MetaUI.fade_in(screen, 0.22)
+
+
+# ----------------------------------------------------------------------------- menu
+
+## Returns to the main menu.
+func goto_menu() -> void:
+	_layer.visible = true
+	_start_menu_music()
+	var m = MetaMainMenu.new()
+	m.play_5v5.connect(func(): start_queue("5v5"))
+	m.play_practice.connect(open_practice)
+	m.open_heroes.connect(open_heroes)
+	m.open_history.connect(open_history)
+	m.open_profile.connect(open_profile)
+	m.open_settings.connect(func(): _settings.open())
+	m.quit_game.connect(func(): get_tree().quit())
+	_show(m)
+	_set_state(State.MAIN_MENU)
+
+
+func open_heroes() -> void:
+	var s = MetaHeroScreen.new()
+	s.back_requested.connect(goto_menu)
+	_show(s)
+	_set_state(State.HEROES)
+
+
+func open_history() -> void:
+	var s = MetaHistoryScreen.new()
+	s.back_requested.connect(goto_menu)
+	s.open_match.connect(func(entry: Dictionary):
+		var res: Dictionary = entry.get("result", {})
+		var r = MetaResultScreen.new()
+		r.result = MatchBuilder.normalize_result(res, {"players": res.get("players", []), "player_slot": res.get("player_slot", 0), "mode": entry.get("mode", "5v5")})
+		r.review = true
+		r.to_lobby.connect(open_history)
+		_show(r)
+		_set_state(State.RESULT))
+	_show(s)
+	_set_state(State.HISTORY)
+
+
+func open_profile() -> void:
+	var s = MetaProfileScreen.new()
+	s.back_requested.connect(goto_menu)
+	_show(s)
+	_set_state(State.PROFILE)
+
+
+func open_practice() -> void:
+	var s = MetaPracticeScreen.new()
+	s.back_requested.connect(goto_menu)
+	s.start_requested.connect(func(ov: Dictionary): start_draft("practice", ov))
+	_show(s)
+	_set_state(State.PRACTICE_SETUP)
+
+
+# ----------------------------------------------------------------------------- queue -> draft -> loading
+
+## Enters the matchmaking queue for a mode ("5v5").
+func start_queue(mode: String) -> void:
+	_mode = mode
+	_overrides = {}
+	var q = MetaQueueScreen.new()
+	q.mode_text = "5v5 匹配对战"
+	q.cancelled.connect(goto_menu)
+	q.back_requested.connect(goto_menu)
+	q.match_found.connect(_on_match_found)
+	_show(q)
+	_set_state(State.QUEUE)
+
+
+func _on_match_found() -> void:
+	_set_state(State.MATCH_FOUND)
+	_found = MetaMatchFound.new()
+	_root.add_child(_found)
+	_found.accepted.connect(func():
+		_found.queue_free()
+		_found = null
+		start_draft(_mode, {}))
+	_found.declined.connect(func(reason: String):
+		_found.queue_free()
+		_found = null
+		goto_menu()
+		MetaUI.toast(_root, reason, MetaUI.RED))
+
+
+## Opens champion select for `mode` with optional practice overrides.
+func start_draft(mode: String, overrides: Dictionary = {}) -> void:
+	_mode = mode
+	_overrides = overrides
+	var lobby = MatchBuilder.make_lobby(mode, randi(), profile.account_name(), overrides)
+	var d = MetaDraftScreen.new()
+	d.lobby = lobby
+	d.finished.connect(start_loading)
+	d.back_requested.connect(goto_menu)
+	_show(d)
+	_set_state(State.DRAFT)
+
+
+## Shows the loading screen for a finished MatchConfig, then starts the match.
+func start_loading(config: Dictionary) -> void:
+	_config = config
+	var l = MetaLoadingScreen.new()
+	l.config = config
+	l.finished.connect(func(): start_match(config))
+	_show(l)
+	_set_state(State.LOADING)
+
+
+# ----------------------------------------------------------------------------- match
+
+## Creates Arena + Hud for a MatchConfig (same wiring as the legacy main.gd) and hides the menu UI.
+func start_match(config: Dictionary) -> void:
+	_config = config
+	_result_shown = false
+	_audio.stop_music()
+	if _screen != null and is_instance_valid(_screen):
+		_screen.queue_free()
+		_screen = null
+	_layer.visible = false
+	_arena = load("res://src/gameplay/arena.gd").new()
+	host.add_child(_arena)
+	_arena.start(config)
+	_hud = load("res://src/ui/hud.gd").new()
+	host.add_child(_hud)
+	_hud.setup(_arena)
+	_arena.match_ended.connect(_on_match_ended)
+	_set_state(State.IN_MATCH)
+
+
+## Legacy entry (smoke test / old callers): starts a practice match with `hero_id` and random bots, skipping all menus.
+func quick_start(hero_id: String) -> void:
+	var lobby = MatchBuilder.make_lobby("practice", randi(), profile.account_name() if profile != null else "你")
+	var taken = [[], []]
+	lobby["players"][0]["hero"] = hero_id
+	taken[0].append(hero_id)
+	var rng = RandomNumberGenerator.new()
+	rng.randomize()
+	for p in lobby["players"]:
+		if bool(p["is_player"]):
+			continue
+		var h = MatchBuilder.pick_bot_hero(rng, taken[int(p["team"])])
+		p["hero"] = h
+		taken[int(p["team"])].append(h)
+	start_match(MatchBuilder.finalize(lobby))
+
+
+func _on_match_ended(raw) -> void:
+	if _result_shown:
+		return
+	_result_shown = true
+	var delay = float(MetaData.config().get("result", {}).get("delay_after_match", 2.5))
+	await get_tree().create_timer(delay).timeout
+	var result = MatchBuilder.normalize_result(raw, _config)
+	var rewards = profile.add_rewards(result)
+	_show_result(result, rewards)
+
+
+func _show_result(result: Dictionary, rewards: Dictionary) -> void:
+	_layer.visible = true
+	var r = MetaResultScreen.new()
+	r.result = result
+	r.rewards = rewards
+	r.again.connect(_on_again)
+	r.to_lobby.connect(func():
+		cleanup_match()
+		goto_menu())
+	_show(r)
+	_set_state(State.RESULT)
+
+
+func _on_again() -> void:
+	cleanup_match()
+	if _mode == "practice":
+		open_practice()
+	else:
+		start_queue(_mode)
+	_start_menu_music()
+
+
+## Frees the arena and HUD (safe to call when no match is running).
+func cleanup_match() -> void:
+	get_tree().paused = false
+	if _arena != null and is_instance_valid(_arena):
+		_arena.queue_free()
+	if _hud != null and is_instance_valid(_hud):
+		_hud.queue_free()
+	_arena = null
+	_hud = null
+
+
+# ----------------------------------------------------------------------------- debug
+
+func _handle_debug_args() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--result-demo"):
+			show_result_demo(not (a.find("lose") != -1 or a.find("defeat") != -1))
+			return true
+		if a.begins_with("--meta-demo="):
+			return debug_open(a.get_slice("=", 1))
+	return false
+
+
+## Opens a screen directly for demos / screenshots.
+func debug_open(screen_name: String) -> bool:
+	match screen_name:
+		"menu": goto_menu()
+		"heroes": open_heroes()
+		"history": open_history()
+		"profile": open_profile()
+		"practice": open_practice()
+		"queue": start_queue("5v5")
+		"found":
+			start_queue("5v5")
+			_on_match_found()
+		"draft": start_draft("5v5", {})
+		"loading":
+			var lobby = MatchBuilder.make_lobby("5v5", randi(), profile.account_name())
+			_fill_heroes(lobby)
+			start_loading(MatchBuilder.finalize(lobby))
+		"settings":
+			goto_menu()
+			_settings.open()
+		_:
+			return false
+	return true
+
+
+func _fill_heroes(lobby: Dictionary) -> void:
+	var rng = RandomNumberGenerator.new()
+	rng.randomize()
+	var taken = [[], []]
+	for p in lobby["players"]:
+		var h = MatchBuilder.pick_bot_hero(rng, taken[int(p["team"])])
+		p["hero"] = h
+		taken[int(p["team"])].append(h)
+
+
+## Shows the result screen with fake data (debug: `--result-demo`). Uses a throwaway profile file.
+func show_result_demo(win: bool = true) -> void:
+	var lobby = MatchBuilder.make_lobby("5v5", 4242, profile.account_name())
+	_fill_heroes(lobby)
+	var config = MatchBuilder.finalize(lobby)
+	_config = config
+	var result = MatchBuilder.normalize_result(MatchBuilder.fake_result(config, 0 if win else 1, 11), config)
+	var demo = ProfileStore.new("user://result_demo_profile.json", false)
+	demo.data["xp"] = demo.xp_to_next(1) - 25
+	var rewards = demo.add_rewards(result)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://result_demo_profile.json"))
+	_audio.start_music()
+	_show_result(result, rewards)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _settings.visible or _screen == null or not _layer.visible:
+			return
+		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT]:
+			get_viewport().set_input_as_handled()
+			_screen.on_escape()

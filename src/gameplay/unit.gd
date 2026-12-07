@@ -23,6 +23,11 @@ var reward_xp = 0.0
 var dead = false
 var home = Vector3.ZERO
 var shielded_by = null   # towers/thrones are untargetable until this unit dies
+var req_any = []         # untargetable until at least one of these units is dead (nexus towers need a seal down)
+var req_all = []         # untargetable until all of these units are dead (throne needs its guard towers down)
+var tier = 0             # tower tier (1 outer, 2 inner, 3 nexus)
+var model_key = ""        # overrides the unit_models.json key (camps, summons)
+var buff_kind = ""        # camp monsters: buff granted to the killer ("" none)
 var last_attacker = null
 
 # Hero state
@@ -40,7 +45,32 @@ var move_target = null
 var attack_target = null
 var kills = 0
 var base_stats = {}
-var item_bonus = {"hp": 0.0, "atk": 0.0, "speed": 0.0, "sanity_regen": 0.0, "skill_dmg": 0.0, "lifesteal": 0.0}
+var item_bonus = {"hp": 0.0, "atk": 0.0, "speed": 0.0, "sanity_regen": 0.0, "skill_dmg": 0.0, "lifesteal": 0.0,
+	"armor": 0.0, "cdr": 0.0, "atk_speed": 0.0, "hp_regen": 0.0}
+var armor = 0.0
+var status = {}            # status effects: name -> {left: secs, ...data}, see add_status
+var stats = {"kills": 0, "deaths": 0, "assists": 0, "gold_earned": 0.0, "damage_dealt": 0.0, "damage_taken": 0.0,
+	"healing": 0.0, "minions": 0, "monsters": 0, "towers": 0, "streak": 0, "best_streak": 0}
+var slot = -1              # match slot (0..9) for heroes
+var display_name = ""      # player/bot name
+var ai_level = ""          # AI skill level id (ai_levels.json) for AI heroes
+var brain = {}             # per-AI scratch state (see HeroAI)
+var lane = 1               # lane index for minions / assigned lane for AI heroes (0 top, 1 mid, 2 bottom)
+var wp_index = 0           # next lane waypoint for minions
+var summon_owner = null
+var summon_ai = "melee"    # melee | turret | follow
+var life_left = -1.0       # summons: seconds left
+var next_attack = {}       # empowered basic attacks: {n, fx, secs}
+var passive_state = {}
+var _damage_log = {}       # attacker instance id -> elapsed time of last damage (assists)
+var _disp_vel = Vector3.ZERO
+var _disp_left = 0.0
+var _regen_acc = 0.0
+var _fear_dir = Vector3.ZERO
+var last_hit_time = -100.0
+var seen = true               # visible to the player's team (fog of war)
+var velocity = Vector3.ZERO   # measured world velocity (AI target leading)
+var _prev_pos = Vector3.ZERO
 
 # Timers and buffs
 var atk_timer = 0.0
@@ -88,10 +118,12 @@ func setup_hero(data, p_team, p_is_player, p_arena):
 	is_player = p_is_player
 	arena = p_arena
 	unit_name = data["cls"]
-	base_stats = {"hp": data["hp"], "atk": data["atk"], "speed": data["speed"], "range": data["range"], "atk_cd": data["atk_cd"]}
+	display_name = data["name"]
+	base_stats = {"hp": data["hp"], "atk": data["atk"], "speed": data["speed"], "range": data["range"], "atk_cd": data["atk_cd"], "armor": data.get("armor", 0.0)}
 	for s in data["skills"]:
 		skills.append({"data": s, "cd_left": 0.0})
 	gold = arena.balance["match"]["start_gold"]
+	stats["gold_earned"] = 0.0
 	sanity = arena.balance["sanity"]["max"]
 	radius = 0.6
 	recalc_stats()
@@ -100,18 +132,19 @@ func setup_hero(data, p_team, p_is_player, p_arena):
 	_build_visual(Color(c[0], c[1], c[2]), Vector3(1.0, 1.8, 1.0), true)
 
 
-func setup_simple(p_kind, p_team, stats, p_arena, color, size, show_name):
+func setup_simple(p_kind, p_team, st, p_arena, color, size, show_name):
 	kind = p_kind
 	team = p_team
 	arena = p_arena
-	max_hp = stats["hp"]
+	max_hp = st["hp"]
 	hp = max_hp
-	atk = stats.get("atk", 0.0)
-	atk_range = stats.get("range", 0.0)
-	atk_cd = stats.get("atk_cd", 1.0)
-	speed = stats.get("speed", 0.0)
-	reward_gold = stats.get("gold", 0.0)
-	reward_xp = stats.get("xp", 0.0)
+	atk = st.get("atk", 0.0)
+	atk_range = st.get("range", 0.0)
+	atk_cd = st.get("atk_cd", 1.0)
+	speed = st.get("speed", 0.0)
+	armor = st.get("armor", 0.0)
+	reward_gold = st.get("gold", 0.0)
+	reward_xp = st.get("xp", 0.0)
 	radius = size.x * 0.5
 	_build_visual(color, size, show_name)
 
@@ -123,6 +156,7 @@ func recalc_stats():
 	max_hp = (base_stats["hp"] + item_bonus["hp"]) * mult
 	atk = (base_stats["atk"] + item_bonus["atk"]) * mult
 	speed = base_stats["speed"] + item_bonus["speed"]
+	armor = base_stats.get("armor", 0.0) + item_bonus["armor"] + level * 1.5
 	atk_range = base_stats["range"]
 	atk_cd = base_stats["atk_cd"]
 	hp = min(max_hp, hp + max(0.0, max_hp - old_max))
@@ -140,12 +174,32 @@ func buy_item(item):
 	return true
 
 
+func _resolve_spec(specs, key):
+	if not specs.has(key):
+		return null
+	var sp = specs[key]
+	if sp.has("alias") and specs.has(sp["alias"]):
+		var base = specs[sp["alias"]].duplicate(true)
+		base["height"] = base["height"] * sp.get("scale", 1.0)
+		base["bar_width"] = base.get("bar_width", 1.6) * sp.get("scale", 1.0)
+		for k in sp.keys():
+			if k != "alias" and k != "scale":
+				base[k] = sp[k]
+		return base
+	return sp
+
+
 func _build_visual(color, size, show_name):
 	_color = color
-	var key = hero_data["id"] if kind == "hero" else kind
+	var key = hero_data["id"] if kind == "hero" else (model_key if model_key != "" else kind)
 	var specs = GameData.models()
-	if specs.has(key) and specs[key].has("sprite"):
-		var sp = specs[key]
+	var spec_r = _resolve_spec(specs, key)
+	if spec_r == null and model_key != "":
+		spec_r = _resolve_spec(specs, kind)
+		if spec_r == null:
+			spec_r = _resolve_spec(specs, "summon_wisp")
+	if spec_r != null and spec_r.has("sprite"):
+		var sp = spec_r
 		_sprite_h = sp["height"]
 		size.y = _sprite_h
 		var tex = load(sp["sprite"])
@@ -174,15 +228,15 @@ func _build_visual(color, size, show_name):
 			l.omni_range = lc["range"]
 			l.position = Vector3(0, lc["y"], 0.3)
 			add_child(l)
-	elif specs.has(key):
-		var spec = specs[key]
+	elif spec_r != null:
+		var spec = spec_r
 		var tc = Color(0.8, 0.3, 0.9)
 		if team != -1:
 			tc = Color(0.35, 0.6, 1.0) if team == arena.player_team else Color(1.0, 0.3, 0.3)
 		_model = ModelBuilder.build(spec, tc)
 		_model["root"].scale = Vector3.ONE * (size.y / spec["h"])
 		add_child(_model["root"])
-	if kind == "hero" or kind == "minion" or kind == "ranged_minion":
+	if kind in ["hero", "minion", "ranged_minion", "super_minion", "cannon", "summon"]:
 		var disc = MeshInstance3D.new()
 		var dc = CylinderMesh.new()
 		var dr = 0.6 if kind == "hero" else 0.4
@@ -202,7 +256,7 @@ func _build_visual(color, size, show_name):
 	_bar_root = Node3D.new()
 	add_child(_bar_root)
 	var bar_h = 0.3 if kind == "hero" else 0.16
-	_bar_width = specs[key].get("bar_width", 1.6) if specs.has(key) else 1.6
+	_bar_width = spec_r.get("bar_width", 1.6) if spec_r != null else 1.6
 	var bar_quad = QuadMesh.new()
 	bar_quad.size = Vector2(_bar_width, bar_h)
 	_bar_mat = ShaderMaterial.new()
@@ -217,7 +271,7 @@ func _build_visual(color, size, show_name):
 	var segs = 0
 	if kind == "hero":
 		segs = clamp(int(round(max_hp / 100.0)), 4, 14)
-	elif kind == "tower" or kind == "boss" or kind == "throne":
+	elif kind in ["tower", "boss", "throne", "beast", "seal"]:
 		segs = 8
 	_bar_mat.set_shader_parameter("seg", float(segs))
 	var bar = MeshInstance3D.new()
@@ -287,11 +341,83 @@ func _update_bar(delta):
 func is_targetable():
 	if dead:
 		return false
-	if shielded_by == null:
+	if shielded_by != null and is_instance_valid(shielded_by) and not shielded_by.dead:
+		return false
+	if not req_any.is_empty():
+		var any = false
+		for u in req_any:
+			if not is_instance_valid(u) or u.dead:
+				any = true
+		if not any:
+			return false
+	for u in req_all:
+		if is_instance_valid(u) and not u.dead:
+			return false
+	return not has_status("invuln")
+
+
+## True when `viewer` (an enemy) can see/target this unit (stealth reveals within a short range).
+func visible_to(viewer):
+	if not status.has("stealth"):
 		return true
-	if not is_instance_valid(shielded_by):
-		return true
-	return shielded_by.dead
+	return viewer == null or viewer.team == team or distance_to(viewer) < 3.0
+
+
+## Adds or refreshes a status effect. `data` carries effect numbers (e.g. {"pct": 0.3}); stronger values win.
+## Names: slow{pct}, root, silence, fear{from: Vector3}, stealth, invuln, mark{bonus}, bleed{dps}, shred{pct},
+## vulnerable{pct}, haste{pct}, reduce{pct} (damage taken), atk_speed{pct}, empower, channel.
+func add_status(sname, secs, data = {}):
+	if dead:
+		return
+	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable"]:
+		return
+	var st = status.get(sname, null)
+	if st == null:
+		st = {"left": secs}
+		status[sname] = st
+	else:
+		st["left"] = maxf(st["left"], secs)
+	for k in data.keys():
+		if k in ["pct", "dps", "bonus"] and st.has(k):
+			st[k] = maxf(st[k], data[k])
+		else:
+			st[k] = data[k]
+
+
+func has_status(sname):
+	return status.has(sname)
+
+
+func status_val(sname, key, default = 0.0):
+	if status.has(sname):
+		return status[sname].get(key, default)
+	return default
+
+
+func clear_status(names = null):
+	if names == null:
+		names = ["slow", "root", "silence", "fear", "bleed", "mark", "shred", "vulnerable"]
+		stun_left = 0.0
+	for n in names:
+		status.erase(n)
+
+
+func _tick_status(delta):
+	for sname in status.keys():
+		var st = status[sname]
+		st["left"] -= delta
+		if sname == "bleed":
+			var dps = st.get("dps", 10.0)
+			take_damage(dps * delta, st.get("by", null), true, true)
+		if st["left"] <= 0.0:
+			status.erase(sname)
+
+
+## Pushes the unit smoothly: total displacement `vec` over `secs`.
+func displace(vec, secs = 0.2):
+	vec.y = 0.0
+	_disp_left = maxf(secs, 0.02)
+	_disp_vel = vec / _disp_left
 
 
 func get_damage_mult():
@@ -302,56 +428,113 @@ func get_damage_mult():
 		m *= arena.balance["sanity"]["frenzy_dmg"]
 	if team_buff_left > 0.0:
 		m *= arena.balance["boss"]["buff_dmg"]
+	m *= 1.0 + arena.team_buff_damage(team)
+	if status.has("fury"):
+		m *= 1.15
+	var ps = hero_data.get("passive", null)
+	if ps != null:
+		if ps["type"] == "sanity_power":
+			m *= 1.0 + ps["per_missing"] * (arena.balance["sanity"]["max"] - sanity)
+		elif ps["type"] == "stacks":
+			m *= 1.0 + ps["per_stack"] * passive_state.get("stacks", 0)
 	return m
 
 
 func current_speed():
+	var sp = speed
 	if speed_buff_left > 0.0:
-		return speed * speed_buff_mult
-	return speed
+		sp *= speed_buff_mult
+	if status.has("haste"):
+		sp *= 1.0 + status["haste"].get("pct", 0.3)
+	if status.has("slow"):
+		sp *= 1.0 - clampf(status["slow"].get("pct", 0.3), 0.0, 0.85)
+	if status.has("root") or status.has("channel_root"):
+		return 0.0
+	return sp
 
 
-func deal_damage(target, amount):
+## Effective seconds between basic attacks (attack-speed items and buffs applied).
+func attack_interval():
+	var asp = item_bonus["atk_speed"]
+	if status.has("atk_speed"):
+		asp += status["atk_speed"].get("pct", 0.3)
+	return atk_cd / (1.0 + asp)
+
+
+func can_act():
+	return stun_left <= 0.0 and not status.has("fear")
+
+
+func deal_damage(target, amount, true_dmg = false):
 	var total = amount * get_damage_mult()
-	target.take_damage(total, self)
-	if item_bonus["lifesteal"] > 0.0:
-		heal(total * item_bonus["lifesteal"])
+	var dealt = target.take_damage(total, self, true_dmg)
+	if item_bonus["lifesteal"] > 0.0 and dealt > 0.0:
+		heal(dealt * item_bonus["lifesteal"] * (0.5 if kind != "hero" else 1.0))
+	if status.has("lifesteal") and dealt > 0.0:
+		heal(dealt * status["lifesteal"].get("pct", 0.2))
+	return dealt
 
 
-func take_damage(amount, source):
+## Applies damage after armor / reductions / shields. Returns the damage actually taken (hp lost).
+func take_damage(amount, source, true_dmg = false, silent = false):
 	if dead or not is_targetable():
-		return
+		return 0.0
+	if not true_dmg:
+		amount *= 100.0 / (100.0 + armor + status_val("shred", "flat", 0.0))
+		amount *= 1.0 - clampf(status_val("reduce", "pct", 0.0), 0.0, 0.9)
+		amount *= 1.0 + status_val("vulnerable", "pct", 0.0)
+		if status.has("mark") and source != null and is_instance_valid(source) and status["mark"].get("by", null) == source:
+			amount *= 1.0 + status["mark"].get("bonus", 0.2)
+	if hero_data.get("passive", {}).get("type", "") == "low_sanity_armor" and sanity < arena.balance["sanity"]["low_threshold"]:
+		amount *= 1.0 - hero_data["passive"]["pct"]
+	var shield_absorbed = 0.0
 	if shield > 0.0:
-		var absorbed = min(shield, amount)
-		shield -= absorbed
-		amount -= absorbed
+		shield_absorbed = min(shield, amount)
+		shield -= shield_absorbed
+		amount -= shield_absorbed
+	var before = hp
 	hp -= amount
 	last_attacker = source
-	_flash = 0.1
-	_hit = 1.0
-	arena.note_combat(global_position)
-	match kind:
-		"tower", "throne":
-			arena.audio.play("tower_hit", global_position)
-		"camp", "boss":
-			arena.audio.play("hit_wet", global_position)
-		_:
-			arena.audio.play("hit_heavy" if amount >= 100.0 else "hit", global_position)
-	arena.spawn_blood(self, 6 if kind == "hero" else 3, false)
-	if is_player:
-		arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
-	if amount >= 1.0 and (kind == "hero" or amount >= 60.0):
-		arena.spawn_popup(global_position + Vector3(0, 2.6, 0), str(int(amount)), Color(1.0, 0.85, 0.5))
+	last_hit_time = arena.elapsed
+	if source != null and is_instance_valid(source):
+		var attacker = source
+		if source.kind == "summon" and Unit.valid(source.summon_owner):
+			attacker = source.summon_owner
+		_damage_log[attacker.get_instance_id()] = arena.elapsed
+		attacker.stats["damage_dealt"] += amount + shield_absorbed
+		arena.on_damage(attacker, self, amount + shield_absorbed)
+	stats["damage_taken"] += amount
+	if not silent:
+		_flash = 0.1
+		_hit = 1.0
+		arena.note_combat(global_position)
+		match kind:
+			"tower", "throne", "seal":
+				arena.audio.play("tower_hit", global_position)
+			"camp", "boss", "beast":
+				arena.audio.play("hit_wet", global_position)
+			_:
+				arena.audio.play("hit_heavy" if amount >= 100.0 else "hit", global_position)
+		arena.spawn_blood(self, 6 if kind == "hero" else 3, false)
+		if amount >= 1.0:
+			PixelFx.play(arena, "hit_blunt" if amount >= 100.0 else "hit_spark", global_position, {"height": 1.0, "scale": 0.45 if kind in ["minion", "ranged_minion"] else 0.7, "minor": true})
+		if is_player:
+			arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
+		if amount >= 1.0 and (kind == "hero" or amount >= 60.0):
+			arena.spawn_popup(global_position + Vector3(0, 2.6, 0), str(int(amount)), Color(1.0, 0.85, 0.5))
 	if hp <= 0.0:
 		hp = 0.0
 		dead = true
 		died.emit(self, source)
+	return before - hp if hp < before else 0.0
 
 
 func heal(amount):
 	if dead:
 		return
+	var before = hp
 	hp = min(max_hp, hp + amount)
+	stats["healing"] += hp - before
 
 
 func change_sanity(delta):
@@ -380,9 +563,19 @@ func revive(pos):
 	madness_left = 0.0
 	frenzy_left = 0.0
 	stun_left = 0.0
+	status.clear()
+	_disp_left = 0.0
 	move_target = null
 	attack_target = null
+	next_attack = {}
 	global_position = pos
+	brain = {}
+
+
+func distance_to_point(p):
+	var d = p - global_position
+	d.y = 0.0
+	return d.length()
 
 
 func distance_to(other):
@@ -407,6 +600,8 @@ func move_toward_point(p, delta):
 	d.y = 0.0
 	var dist = d.length()
 	var step = current_speed() * delta
+	if step <= 0.0:
+		return false
 	if dist <= step:
 		global_position = arena.clamp_point(Vector3(p.x, 0, p.z))
 		return true
@@ -425,22 +620,81 @@ func madness_move(delta):
 
 
 func try_attack(target):
-	if atk_timer > 0.0 or stun_left > 0.0 or not in_reach(target):
+	if atk_timer > 0.0 or not can_act() or not in_reach(target) or not Unit.valid(target):
 		return false
-	atk_timer = atk_cd
+	if not target.visible_to(self):
+		return false
+	atk_timer = attack_interval()
 	_swing = 0.3
 	arena.audio.play("shot" if atk_range > 3.0 else "swing", global_position)
 	_atk_dir = 1.0 if target.global_position.x >= global_position.x else -1.0
 	face_point(target.global_position)
-	deal_damage(target, atk)
+	if status.has("stealth"):
+		status.erase("stealth")
+	var dmg = atk
+	var extra = null
+	if not next_attack.is_empty():
+		extra = next_attack.get("fx", null)
+		next_attack["n"] -= 1
+		if next_attack["n"] <= 0:
+			next_attack = {}
+	deal_damage(target, dmg)
 	if atk_range > 3.0:
 		arena.spawn_beam(global_position, target.global_position, _color)
+	if extra != null and Unit.valid(target):
+		Skills.apply_enemy_fx(self, extra, target, 1.0 + arena.balance["hero"]["stat_per_level"] * (level - 1), {"origin": global_position})
+	_passive_on_attack(target)
+	if kind == "hero" and arena.announcer != null:
+		arena.announcer.hero_voice(self, "attack")
 	return true
+
+
+func _passive_on_attack(target):
+	var ps = hero_data.get("passive", null)
+	if ps == null:
+		return
+	match ps["type"]:
+		"nth_attack":
+			passive_state["n"] = passive_state.get("n", 0) + 1
+			if passive_state["n"] >= int(ps["n"]):
+				passive_state["n"] = 0
+				if Unit.valid(target):
+					Skills.apply_enemy_fx(self, ps["fx"], target, 1.0 + arena.balance["hero"]["stat_per_level"] * (level - 1), {"origin": global_position})
+				if ps.has("self_fx"):
+					Skills.apply_self_fx(self, ps["self_fx"])
+				if ps.has("pfx"):
+					PixelFx.play(arena, ps["pfx"], target.global_position, {"height": 1.0, "scale": 0.8})
+		"stacks":
+			if passive_state.get("target", null) != target:
+				passive_state["stacks"] = 0
+				passive_state["target"] = target
+			passive_state["stacks"] = mini(int(ps["max"]), passive_state.get("stacks", 0) + 1)
+			passive_state["stack_left"] = ps.get("secs", 4.0)
+
+
+## Called by the arena when this unit scores a kill (passives like cooldown refund / heal).
+func on_scored_kill(victim):
+	var ps = hero_data.get("passive", null)
+	if ps == null or ps["type"] != "on_kill":
+		return
+	if ps.has("heal"):
+		heal(ps["heal"])
+	if ps.has("sanity"):
+		change_sanity(ps["sanity"])
+	if ps.has("cd_refund"):
+		for sk in skills:
+			sk["cd_left"] = maxf(0.0, sk["cd_left"] - ps["cd_refund"])
+	if ps.has("shield"):
+		shield += ps["shield"]
+	if ps.has("speed"):
+		add_status("haste", ps.get("speed_secs", 2.0), {"pct": ps["speed"]})
 
 
 func cast_skill(idx, point):
 	var ok = Skills.cast(self, idx, point)
 	if ok:
+		if idx == 3 and arena.announcer != null:
+			arena.announcer.hero_voice(self, "ult")
 		_cast = 0.45
 		_atk_dir = 1.0 if point.x >= global_position.x else -1.0
 	return ok
@@ -454,13 +708,45 @@ func _process(delta):
 	dmg_buff_left = max(0.0, dmg_buff_left - delta)
 	speed_buff_left = max(0.0, speed_buff_left - delta)
 	team_buff_left = max(0.0, team_buff_left - delta)
+	_tick_status(delta)
+	if dead:
+		return
+	velocity = (global_position - _prev_pos) / maxf(delta, 0.0001) if _prev_pos != Vector3.ZERO else Vector3.ZERO
+	_prev_pos = global_position
+	if _disp_left > 0.0:
+		var step = minf(delta, _disp_left)
+		_disp_left -= step
+		global_position = arena.clamp_point(global_position + _disp_vel * step)
+	if life_left > 0.0:
+		life_left -= delta
+		if life_left <= 0.0:
+			arena.remove_summon(self)
+			return
 	if kind == "hero":
+		var cd_rate = 1.0 + item_bonus["cdr"] + (0.12 if status.has("clarity") else 0.0)
 		for s in skills:
-			s["cd_left"] = max(0.0, s["cd_left"] - delta)
+			s["cd_left"] = max(0.0, s["cd_left"] - delta * cd_rate)
+			if s.get("recast_left", 0.0) > 0.0:
+				s["recast_left"] -= delta
 		gold += arena.balance["hero"]["gold_per_sec"] * delta
+		stats["gold_earned"] += arena.balance["hero"]["gold_per_sec"] * delta
 		_tick_sanity(delta)
+		_tick_passive(delta)
+		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0)
+		if arena.elapsed - last_hit_time > 5.0 or arena.near_base(self):
+			regen += 2.0 + max_hp * 0.004
+			if arena.near_base(self):
+				regen += max_hp * 0.05
+		hp = min(max_hp, hp + regen * delta)
 	_update_visual(delta)
 	if stun_left > 0.0:
+		return
+	if status.has("fear"):
+		var away = global_position - status["fear"].get("from", global_position)
+		away.y = 0.0
+		if away.length() < 0.1:
+			away = Vector3(randf() - 0.5, 0, randf() - 0.5)
+		global_position = arena.clamp_point(global_position + away.normalized() * current_speed() * 0.9 * delta)
 		return
 	match kind:
 		"hero":
@@ -468,12 +754,50 @@ func _process(delta):
 				_player_update(delta)
 			else:
 				HeroAI.update(self, delta)
-		"minion", "ranged_minion":
+		"minion", "ranged_minion", "super_minion", "cannon":
 			MinionAI.update(self, delta)
-		"tower":
+		"summon":
+			MinionAI.update_summon(self, delta)
+		"tower", "seal", "throne":
 			_tower_update()
-		"camp", "boss":
+		"camp", "boss", "beast":
 			_monster_update(delta)
+
+
+func _tick_passive(delta):
+	var ps = hero_data.get("passive", null)
+	if ps == null:
+		return
+	match ps["type"]:
+		"stacks":
+			if passive_state.get("stacks", 0) > 0:
+				passive_state["stack_left"] = passive_state.get("stack_left", 0.0) - delta
+				if passive_state["stack_left"] <= 0.0:
+					passive_state["stacks"] = 0
+		"aura":
+			passive_state["tick"] = passive_state.get("tick", 0.0) - delta
+			if passive_state["tick"] <= 0.0:
+				passive_state["tick"] = 0.5
+				for u in arena.units:
+					if u.dead or u.kind != "hero":
+						continue
+					if distance_to(u) > ps["radius"]:
+						continue
+					if u.team == team:
+						if ps.has("ally_sanity"):
+							u.change_sanity(ps["ally_sanity"] * 0.5)
+						if ps.has("ally_reduce") and u != self:
+							u.add_status("reduce", 0.7, {"pct": ps["ally_reduce"]})
+						if ps.has("self_reduce") and u == self:
+							u.add_status("reduce", 0.7, {"pct": ps["self_reduce"]})
+					elif ps.has("enemy_sanity"):
+						u.change_sanity(-ps["enemy_sanity"] * 0.5)
+		"low_hp":
+			passive_state["cd"] = maxf(0.0, passive_state.get("cd", 0.0) - delta)
+			if passive_state["cd"] <= 0.0 and hp / max_hp < ps["below"]:
+				passive_state["cd"] = ps["cd"]
+				Skills.apply_self_fx(self, ps["self_fx"])
+				arena.spawn_popup(global_position + Vector3(0, 3.0, 0), ps.get("text", "触发"), Color(1, 0.9, 0.4))
 
 
 func _tick_sanity(delta):
@@ -491,8 +815,9 @@ func _tick_sanity(delta):
 		rate += s["regen_near_tower"]
 	if arena.near_boss(self):
 		rate -= s["drain_near_boss"]
-	if arena.in_dark(self):
-		rate -= s["drain_dark"]
+	rate -= arena.dark_drain(self)
+	if status.has("clarity"):
+		rate += 3.0
 	sanity = clamp(sanity + rate * delta, 0.0, s["max"])
 	if sanity <= 0.0:
 		_enter_madness()
@@ -518,8 +843,31 @@ func _update_visual(delta):
 		key = "s"
 		state_color = Color(1, 1, 0.3)
 		amount = 0.5
+	elif status.has("slow"):
+		key = "l"
+		state_color = Color(0.5, 0.8, 1.0)
+		amount = 0.35
+	elif status.has("root") or status.has("silence"):
+		key = "o"
+		state_color = Color(0.6, 0.9, 0.5)
+		amount = 0.3
+	var alpha = 1.0
+	var stealthed = status.has("stealth")
+	if stealthed:
+		var seen = team == arena.player_team or visible_to(arena.player)
+		alpha = 0.4 if seen else 0.0
+		if _bar_root != null:
+			_bar_root.visible = seen
+	elif _bar_root != null and not _bar_root.visible:
+		_bar_root.visible = true
+	if stun_left > 0.0 and fmod(_anim_time, 0.9) < delta:
+		PixelFx.play(arena, "stunned", global_position, {"height": _sprite_h + 0.3, "scale": 0.5, "minor": true})
+	if team != arena.player_team and team != -1 and kind in ["hero", "minion", "ranged_minion", "super_minion", "cannon", "summon"] and not dead:
+		visible = seen
 	if _sprite != null:
-		_sprite_mat.set_shader_parameter("tint", Color.WHITE.lerp(state_color, amount * (0.0 if key == "f" else 1.0)))
+		var tc = Color.WHITE.lerp(state_color, amount * (0.0 if key == "f" else 1.0))
+		tc.a = alpha
+		_sprite_mat.set_shader_parameter("tint", tc)
 	if key != _state_key and _model != null:
 		_state_key = key
 		for m in _model["mats"]:
@@ -596,7 +944,11 @@ func _player_update(delta):
 	if madness_left > 0.0:
 		madness_move(delta)
 		return
+	if status.has("channel_root"):
+		return
 	if attack_target != null and not Unit.valid(attack_target):
+		attack_target = null
+	if attack_target != null and not attack_target.visible_to(self):
 		attack_target = null
 	if attack_target != null:
 		if in_reach(attack_target):
@@ -610,16 +962,20 @@ func _player_update(delta):
 
 
 func _tower_update():
+	if kind == "seal":
+		return
 	var target = arena.nearest_enemy(self, atk_range + 1.0, false, "minion")
 	if target != null:
 		try_attack(target)
 
 
 func _monster_update(delta):
-	var leash = arena.balance["camp"]["leash"]
+	var leash = arena.balance["camp"]["leash"] if kind == "camp" else 12.0
 	var target = null
 	if Unit.valid(last_attacker) and last_attacker.global_position.distance_to(home) < leash + 4.0:
 		target = last_attacker
+		if target.kind == "summon" and Unit.valid(target.summon_owner):
+			target = target.summon_owner
 	else:
 		last_attacker = null
 		var near = arena.nearest_enemy(self, 4.0, false)

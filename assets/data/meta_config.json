@@ -1,0 +1,71 @@
+{
+  "_doc": "Meta game (lobby / shop / queue / draft / results) tuning. Read by src/meta/*. Hero prices by role tier, xp curves, reward formulas, timers, summoner spells.",
+  "currency": { "gold": "旧印", "essence": "精粹" },
+  "account": { "default_name": "无名旅人", "start_gold": 2000, "start_essence": 40 },
+  "xp": { "base": 120, "per_level": 55, "level_cap": 60 },
+  "mastery": { "base": 90, "per_level": 45, "level_cap": 10 },
+  "free_rotation": { "count": 6, "rotate_weekly": false },
+  "default_price": 1350,
+  "hero_price_override": {},
+  "role_tabs": [
+    { "id": "tank", "name": "坦克", "keywords": ["坦克"], "price": 1350 },
+    { "id": "fighter", "name": "战士", "keywords": ["战士"], "price": 1350 },
+    { "id": "assassin", "name": "刺客", "keywords": ["刺客"], "price": 3150 },
+    { "id": "mage", "name": "法师", "keywords": ["法师", "控制"], "price": 3150 },
+    { "id": "marksman", "name": "射手", "keywords": ["射手"], "price": 1350 },
+    { "id": "support", "name": "辅助", "keywords": ["辅助", "治疗"], "price": 450 }
+  ],
+  "rewards": {
+    "mode_mult": { "5v5": 1.0, "practice": 0.5 },
+    "xp": { "base": 40, "win_bonus": 35, "per_minute": 4, "per_kill": 2, "per_assist": 1, "cap_minutes": 45 },
+    "gold": { "base": 60, "win_bonus": 50, "per_minute": 3, "per_kill": 4, "per_assist": 2, "per_tower": 6, "cap_minutes": 45 },
+    "essence": { "win": 5, "loss": 2, "mvp_bonus": 4 },
+    "mastery_xp": { "base": 30, "win_bonus": 20, "per_minute": 3, "per_kill": 2, "cap_minutes": 45 }
+  },
+  "grades": [ [9.0, "S+"], [8.0, "S"], [6.5, "A"], [5.0, "B"], [3.5, "C"], [0.0, "D"] ],
+  "queue": { "min_wait": 4.0, "max_wait": 8.0, "estimated": "约 0:20", "accept_secs": 10.0, "bot_accept_min": 0.5, "bot_accept_max": 7.0 },
+  "draft": { "pick_secs": 30.0, "bot_pick_min": 3.0, "bot_pick_max": 20.0, "preset_pick_max": 2.0, "chat_min": 4.0, "chat_max": 10.0, "finish_delay": 1.2 },
+  "loading": { "min_secs": 4.5, "speed_min": 0.18, "speed_max": 0.45 },
+  "result": { "delay_after_match": 2.5 },
+  "spells": [
+    { "id": "flash", "name": "闪现", "icon": "闪", "color": "#e8d36a", "desc": "瞬间向指针方向位移一段距离。" },
+    { "id": "ignite", "name": "点燃", "icon": "燃", "color": "#e8603a", "desc": "点燃目标敌人，持续造成真实伤害。" },
+    { "id": "heal", "name": "治疗", "icon": "疗", "color": "#6fd08c", "desc": "为自己和附近的友军恢复生命。" },
+    { "id": "cleanse", "name": "净化", "icon": "净", "color": "#7fc4e8", "desc": "移除身上的控制效果。" },
+    { "id": "exhaust", "name": "疲弱", "icon": "疲", "color": "#a07ad8", "desc": "削弱目标敌人的移速与伤害。" },
+    { "id": "smite", "name": "惩戒", "icon": "惩", "color": "#d89a4a", "desc": "对野怪或小兵造成真实伤害。" }
+  ],
+  "ai_level_colors": {
+    "afk": "#6b6b6b", "noob": "#a8a89a", "pig": "#d88aa8", "normal": "#e8e0d0", "good": "#7fd08c",
+    "strong": "#6fb0f0", "expert": "#b07af0", "terrifying": "#f08040", "pro": "#f0c040"
+  },
+  "bot_names": {
+    "prefix": ["迷雾", "深渊", "低语", "灯塔", "沉默", "潮汐", "古印", "残月", "黑潮", "星坠", "鸦羽", "枯井", "无光", "苍白", "余烬", "盐蚀"],
+    "suffix": ["旅人", "守夜人", "信徒", "行者", "学徒", "猎手", "祭司", "幸存者", "拾骨人", "画师", "钟匠", "抄写员", "渡鸦", "疯人", "看门人", "遗孤"]
+  },
+  "tips": [
+    "理智会在黑暗与魔王附近下降，站在灯光下可以缓慢恢复。",
+    "理智归零会陷入短暂疯狂，随后获得狂暴增益，这是一场赌博。",
+    "击败魔王可为整队带来增益，但要小心对面趁机推塔。",
+    "三条兵线的防御塔倒下后，才能攻击魔王城的王座。",
+    "巨龙可为全队提供持续增益，开龙前先探视野。",
+    "死亡会有复活等待时间，等级越高越久。",
+    "在基地内按 B 打开商店，合理出装比盲目推进更重要。",
+    "AI 队友会根据水平做出不同决策，高水平对手会躲技能、会抓人。",
+    "同时作战时请注意站位，脆皮英雄躲在坦克后面输出。",
+    "信号标记可以让 AI 队友前来支援。",
+    "英雄熟练度会随着对局提升，熟练度越高奖励越多。",
+    "每周免费轮换的英雄可直接使用，其他英雄用旧印解锁。"
+  ],
+  "news": [
+    { "title": "游戏规则", "lines": [
+      "两队各五人，沿三条兵线推进，摧毁敌方防御塔与王座即可获胜。",
+      "理智系统：黑暗、魔王附近会让理智下降；归零后短暂疯狂，随后进入狂暴。",
+      "野区有巨龙与魔王，击败后为全队提供增益。"
+    ] },
+    { "title": "新手提示", "lines": [
+      "先在练习模式熟悉技能，再去匹配对局。",
+      "旧印可在英雄页解锁新英雄，精粹用于后续的装饰与符文。"
+    ] }
+  ]
+}

@@ -1,0 +1,400 @@
+class_name HudEvents
+extends Control
+## In-match event presentation: announcer banner, kill feed, death/spectate overlay, team chat
+## (log + text input) and the large command map with pings / orders to AI teammates.
+
+var arena = null
+var announcer = null
+var _theme = null
+var _font = null
+var _banner_box = null
+var _banner_title = null
+var _banner_sub = null
+var _banner_left = 0.0
+var _banner_prio = 0
+var _banner_queue = []
+var _feed_box = null
+var _dead_overlay = null
+var _dead_title = null
+var _dead_timer = null
+var _dead_hint = null
+var _chat_log = null
+var _chat_input = null
+var _chat_lines = []
+var _map_panel = null
+var _map = null
+var _cmd = "attack"
+var _cmd_buttons = {}
+var _map_hint = null
+
+const COMMANDS = [["attack", "进攻"], ["retreat", "撤退"], ["gather", "集合"], ["defend", "防守"], ["push", "推塔"], ["objective", "打龙/魔王"], ["farm", "发育"], ["danger", "小心"]]
+
+
+func setup(p_arena, p_theme):
+	arena = p_arena
+	_theme = p_theme
+	_font = load(GameData.FONT_PATH)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_banner()
+	_build_feed()
+	_build_dead()
+	_build_chat()
+	_build_map()
+	announcer = arena.announcer
+	announcer.banner.connect(_on_banner)
+	announcer.feed.connect(_on_feed)
+	arena.game_event.connect(_on_game_event)
+
+
+# ------------------------------------------------------------------- banner
+
+func _build_banner():
+	_banner_box = VBoxContainer.new()
+	_banner_box.set_anchors_preset(Control.PRESET_CENTER_TOP, true)
+	_banner_box.anchor_left = 0.5
+	_banner_box.anchor_right = 0.5
+	_banner_box.offset_left = -400
+	_banner_box.offset_right = 400
+	_banner_box.offset_top = 96
+	_banner_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner_box.modulate.a = 0.0
+	add_child(_banner_box)
+	_banner_title = Label.new()
+	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_title.add_theme_font_size_override("font_size", 54)
+	_banner_title.add_theme_constant_override("outline_size", 12)
+	_banner_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_banner_box.add_child(_banner_title)
+	_banner_sub = Label.new()
+	_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_sub.add_theme_font_size_override("font_size", 22)
+	_banner_sub.add_theme_constant_override("outline_size", 8)
+	_banner_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_banner_box.add_child(_banner_sub)
+
+
+func _on_banner(text, sub, color, prio):
+	if _banner_left > 0.0 and prio < _banner_prio:
+		if _banner_queue.size() < 2:
+			_banner_queue.append([text, sub, color, prio])
+		return
+	_show_banner(text, sub, color, prio)
+
+
+func _show_banner(text, sub, color, prio):
+	_banner_title.text = text
+	_banner_title.add_theme_color_override("font_color", color)
+	_banner_sub.text = sub
+	_banner_sub.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.5))
+	_banner_prio = prio
+	_banner_left = [1.5, 2.0, 2.5, 3.0, 4.0][clampi(prio - 1, 0, 4)]
+	_banner_box.pivot_offset = Vector2(400, 40)
+	_banner_box.scale = Vector2(1.5, 1.5)
+	_banner_box.modulate.a = 0.0
+	var tw = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_banner_box, "scale", Vector2.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(_banner_box, "modulate:a", 1.0, 0.12)
+
+
+# ---------------------------------------------------------------- kill feed
+
+func _build_feed():
+	_feed_box = VBoxContainer.new()
+	_feed_box.set_anchors_preset(Control.PRESET_TOP_RIGHT, true)
+	_feed_box.anchor_left = 1.0
+	_feed_box.anchor_right = 1.0
+	_feed_box.offset_left = -430
+	_feed_box.offset_right = -14
+	_feed_box.offset_top = 64
+	_feed_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feed_box.add_theme_constant_override("separation", 3)
+	add_child(_feed_box)
+
+
+func _on_feed(text, color):
+	var pc = PanelContainer.new()
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.02, 0.05, 0.78)
+	sb.border_color = Color(color.r, color.g, color.b, 0.9)
+	sb.border_width_left = 3
+	sb.set_content_margin_all(5)
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var l = Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.35))
+	pc.add_child(l)
+	_feed_box.add_child(pc)
+	while _feed_box.get_child_count() > 6:
+		_feed_box.get_child(0).queue_free()
+		_feed_box.remove_child(_feed_box.get_child(0))
+	var tw = create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(pc, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(pc.queue_free)
+
+
+# ------------------------------------------------------------ death overlay
+
+func _build_dead():
+	_dead_overlay = Control.new()
+	_dead_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dead_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dead_overlay.visible = false
+	add_child(_dead_overlay)
+	var shade = ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.02, 0.0, 0.03, 0.52)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dead_overlay.add_child(shade)
+	var box = VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER, true)
+	box.anchor_left = 0.5
+	box.anchor_right = 0.5
+	box.anchor_top = 0.28
+	box.anchor_bottom = 0.28
+	box.offset_top = 0
+	box.offset_bottom = 160
+	box.offset_left = -300
+	box.offset_right = 300
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dead_overlay.add_child(box)
+	_dead_title = Label.new()
+	_dead_title.text = "你已阵亡"
+	_dead_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dead_title.add_theme_font_size_override("font_size", 50)
+	_dead_title.add_theme_color_override("font_color", Color(0.9, 0.2, 0.25))
+	_dead_title.add_theme_constant_override("outline_size", 10)
+	_dead_title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	box.add_child(_dead_title)
+	_dead_timer = Label.new()
+	_dead_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dead_timer.add_theme_font_size_override("font_size", 34)
+	_dead_timer.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
+	box.add_child(_dead_timer)
+	_dead_hint = Label.new()
+	_dead_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dead_hint.add_theme_font_size_override("font_size", 18)
+	_dead_hint.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
+	box.add_child(_dead_hint)
+
+
+# --------------------------------------------------------------------- chat
+
+func _build_chat():
+	_chat_log = VBoxContainer.new()
+	_chat_log.set_anchors_preset(Control.PRESET_BOTTOM_LEFT, true)
+	_chat_log.anchor_top = 1.0
+	_chat_log.anchor_bottom = 1.0
+	_chat_log.offset_left = 12
+	_chat_log.offset_right = 430
+	_chat_log.offset_top = -330
+	_chat_log.offset_bottom = -150
+	_chat_log.alignment = BoxContainer.ALIGNMENT_END
+	_chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chat_log.add_theme_constant_override("separation", 2)
+	add_child(_chat_log)
+	_chat_input = LineEdit.new()
+	_chat_input.placeholder_text = "输入聊天或指令（进攻 / 撤退 / 集合 / 防守 / 推塔 / 打龙 / 发育），回车发送，Esc 取消"
+	_chat_input.set_anchors_preset(Control.PRESET_BOTTOM_LEFT, true)
+	_chat_input.anchor_top = 1.0
+	_chat_input.anchor_bottom = 1.0
+	_chat_input.offset_left = 12
+	_chat_input.offset_right = 520
+	_chat_input.offset_top = -144
+	_chat_input.offset_bottom = -112
+	_chat_input.visible = false
+	_chat_input.max_length = 60
+	_chat_input.text_submitted.connect(_on_chat_submit)
+	_chat_input.gui_input.connect(_on_chat_key)
+	add_child(_chat_input)
+
+
+func _on_chat_key(event):
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_close_chat()
+		get_viewport().set_input_as_handled()
+
+
+func _open_chat():
+	_chat_input.visible = true
+	_chat_input.text = ""
+	_chat_input.grab_focus()
+
+
+func _close_chat():
+	_chat_input.release_focus()
+	_chat_input.visible = false
+
+
+func _on_chat_submit(text):
+	_close_chat()
+	if arena.player != null:
+		arena.send_chat(arena.player.slot, text, true)
+
+
+func _on_game_event(type, d):
+	if type == "chat":
+		if d["team"] != arena.player_team and d["team_only"]:
+			return
+		var nm = _name_of(d["slot"])
+		var l = Label.new()
+		l.text = "[%s] %s" % [nm, d["text"]]
+		l.add_theme_font_size_override("font_size", 16)
+		l.add_theme_constant_override("outline_size", 6)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		l.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0) if d["team"] == arena.player_team else Color(1.0, 0.5, 0.45))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_chat_log.add_child(l)
+		while _chat_log.get_child_count() > 8:
+			var old = _chat_log.get_child(0)
+			_chat_log.remove_child(old)
+			old.queue_free()
+		var tw = create_tween()
+		tw.tween_interval(9.0)
+		tw.tween_property(l, "modulate:a", 0.0, 1.0)
+		tw.tween_callback(l.queue_free)
+	elif type == "ping":
+		pass
+
+
+func _name_of(slot):
+	if arena.hero_by_slot.has(slot):
+		var h = arena.hero_by_slot[slot]
+		return h.display_name if h.display_name != "" else h.unit_name
+	return "?"
+
+
+# -------------------------------------------------------------- command map
+
+func _build_map():
+	_map_panel = PanelContainer.new()
+	_map_panel.set_anchors_preset(Control.PRESET_CENTER, true)
+	_map_panel.anchor_left = 0.5
+	_map_panel.anchor_right = 0.5
+	_map_panel.anchor_top = 0.5
+	_map_panel.anchor_bottom = 0.5
+	_map_panel.offset_left = -480
+	_map_panel.offset_right = 480
+	_map_panel.offset_top = -330
+	_map_panel.offset_bottom = 330
+	_map_panel.visible = false
+	add_child(_map_panel)
+	var vb = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_map_panel.add_child(vb)
+	var title = Label.new()
+	title.text = "战术地图 · 点击地图向 AI 队友发出指令"
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
+	vb.add_child(title)
+	_map = Minimap.new()
+	_map.setup(arena, true)
+	_map.custom_minimum_size = Vector2(936, 520)
+	_map.clicked.connect(_on_map_clicked)
+	vb.add_child(_map)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	vb.add_child(row)
+	for c in COMMANDS:
+		var b = Button.new()
+		b.text = c[1]
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(100, 34)
+		b.pressed.connect(_select_cmd.bind(c[0]))
+		row.add_child(b)
+		_cmd_buttons[c[0]] = b
+	_map_hint = Label.new()
+	_map_hint.add_theme_font_size_override("font_size", 15)
+	_map_hint.add_theme_color_override("font_color", Color(0.75, 0.75, 0.85))
+	_map_hint.text = "M / Esc 关闭 · 选择指令后点击地图位置 · 也可在聊天中输入指令词（如“打龙”“撤退”）"
+	vb.add_child(_map_hint)
+	_select_cmd("attack")
+
+
+func _select_cmd(c):
+	_cmd = c
+	for k in _cmd_buttons.keys():
+		_cmd_buttons[k].button_pressed = k == c
+
+
+func toggle_map(v = null):
+	_map_panel.visible = (not _map_panel.visible) if v == null else v
+	arena.sfx("click")
+
+
+func is_map_open():
+	return _map_panel.visible
+
+
+## Sends the selected command at a world position (also used by the corner minimap).
+func send_command(pos, cmd = ""):
+	if cmd == "":
+		cmd = _cmd
+	var pl = arena.player
+	if pl == null:
+		return
+	var lane = arena.geo.nearest_lane(pos) if arena.geo.dist_to_lanes(pos) < 14.0 else -1
+	arena.add_ping(pos, cmd, pl.team, pl.slot)
+	if cmd != "danger":
+		arena.issue_command(pl.team, cmd, pos, pl.slot, lane)
+	var names = {"attack": "进攻", "retreat": "撤退", "gather": "集合", "defend": "防守", "push": "推塔", "objective": "打目标", "farm": "发育", "danger": "小心"}
+	arena.send_chat(pl.slot, "【信号】%s" % names.get(cmd, cmd), true)
+
+
+func _on_map_clicked(pos, button):
+	if button == MOUSE_BUTTON_LEFT:
+		send_command(pos)
+
+
+# ------------------------------------------------------------------ per frame
+
+func _process(delta):
+	if arena == null or arena.player == null:
+		return
+	if size != get_viewport_rect().size:
+		size = get_viewport_rect().size
+	if _banner_left > 0.0:
+		_banner_left -= delta
+		if _banner_left <= 0.0:
+			var tw = create_tween()
+			tw.tween_property(_banner_box, "modulate:a", 0.0, 0.25)
+			if not _banner_queue.is_empty():
+				var q = _banner_queue.pop_front()
+				tw.tween_callback(_show_banner.bind(q[0], q[1], q[2], q[3]))
+	var pl = arena.player
+	var dead = pl.dead and not arena.finished
+	_dead_overlay.visible = dead
+	if dead:
+		_dead_timer.text = "复活倒计时  %d" % int(ceil(pl.respawn_left))
+		var tgt = arena.camera_target()
+		var nm = ""
+		if tgt != null and tgt != pl:
+			nm = tgt.display_name if tgt.display_name != "" else tgt.unit_name
+		_dead_hint.text = "观战中：%s      [%s] 切换观战目标" % [nm, Settings.key_name("spectate_next")]
+
+
+func _unhandled_input(event):
+	if arena == null:
+		return
+	if Settings.is_pressed(event, "map"):
+		toggle_map()
+		get_viewport().set_input_as_handled()
+	elif _map_panel.visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		toggle_map(false)
+		get_viewport().set_input_as_handled()
+	elif Settings.is_pressed(event, "chat") and not _chat_input.visible:
+		_open_chat()
+		get_viewport().set_input_as_handled()
+	elif Settings.is_pressed(event, "ping") and arena.player != null:
+		var gp = arena.ground_point()
+		if gp != null:
+			send_command(gp, "danger")
+		get_viewport().set_input_as_handled()

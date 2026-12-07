@@ -1,0 +1,345 @@
+class_name ProfileStore
+extends RefCounted
+## Persistent player profile (user://profile.json): account, level/xp, currencies, owned heroes,
+## hero mastery, match history (last 30) and lifetime stats. No scene dependencies.
+## Use `ProfileStore.shared()` in the game; tests create `ProfileStore.new("user://x.json")`.
+## Currencies: gold = "旧印", essence = "精粹". Settings are delegated to the Settings class.
+
+signal changed
+
+const DEFAULT_PATH := "user://profile.json"
+const HISTORY_MAX := 30
+const VERSION := 1
+
+var path: String = DEFAULT_PATH
+var data: Dictionary = {}
+## Optional config override (tests); defaults to meta_config.json.
+var config_override: Dictionary = {}
+
+static var _shared = null
+
+
+## Process-wide profile instance (loaded from DEFAULT_PATH on first use).
+static func shared() -> ProfileStore:
+	if _shared == null:
+		_shared = ProfileStore.new(DEFAULT_PATH)
+	return _shared
+
+
+func _init(p_path: String = DEFAULT_PATH, auto_load: bool = true) -> void:
+	path = p_path
+	data = default_data()
+	if auto_load:
+		load_profile()
+
+
+func cfg() -> Dictionary:
+	return config_override if not config_override.is_empty() else MetaData.config()
+
+
+## Fresh profile content.
+func default_data() -> Dictionary:
+	var c = cfg()
+	var acc = c.get("account", {})
+	return {
+		"version": VERSION,
+		"name": str(acc.get("default_name", "无名旅人")),
+		"xp": 0,
+		"gold": int(acc.get("start_gold", 0)),
+		"essence": int(acc.get("start_essence", 0)),
+		"heroes": [],
+		"mastery": {},
+		"history": [],
+		"stats": {"matches": 0, "wins": 0, "kills": 0, "deaths": 0, "assists": 0, "seconds": 0,
+			"minions": 0, "damage": 0, "healing": 0, "towers": 0, "mvps": 0},
+		"created": int(Time.get_unix_time_from_system()),
+	}
+
+
+## Loads from disk; returns false (and keeps defaults) when the file is missing or invalid.
+func load_profile() -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var f = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed = JSON.parse_string(f.get_as_text())
+	if not (parsed is Dictionary):
+		return false
+	var base = default_data()
+	for k in base.keys():
+		if parsed.has(k) and typeof(parsed[k]) == typeof(base[k]):
+			base[k] = parsed[k]
+	# JSON gives floats; normalise integer fields.
+	for k in ["xp", "gold", "essence"]:
+		base[k] = int(base[k])
+	var st = base["stats"]
+	for k in st.keys():
+		st[k] = int(st[k])
+	var defaults_stats = default_data()["stats"]
+	for k in defaults_stats.keys():
+		if not st.has(k):
+			st[k] = 0
+	data = base
+	return true
+
+
+## Writes to disk; returns success.
+func save() -> bool:
+	var f = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data, "\t"))
+	return true
+
+
+## Resets to a fresh profile (does not touch settings).
+func reset() -> void:
+	data = default_data()
+	save()
+	changed.emit()
+
+
+# ----------------------------------------------------------------------------- account
+
+func account_name() -> String:
+	return str(data["name"])
+
+
+func set_account_name(n: String) -> void:
+	var clean = n.strip_edges().substr(0, 12)
+	if clean == "":
+		return
+	data["name"] = clean
+	save()
+	changed.emit()
+
+
+func gold() -> int:
+	return int(data["gold"])
+
+
+func essence() -> int:
+	return int(data["essence"])
+
+
+func xp_total() -> int:
+	return int(data["xp"])
+
+
+# ----------------------------------------------------------------------------- level curve
+
+## XP needed to go from `lvl` to `lvl + 1`.
+func xp_to_next(lvl: int) -> int:
+	var c = cfg().get("xp", {})
+	return int(c.get("base", 100)) + int(c.get("per_level", 50)) * (lvl - 1)
+
+
+func level_cap() -> int:
+	return int(cfg().get("xp", {}).get("level_cap", 60))
+
+
+## Account level for a total xp amount.
+func level_for_xp(total: int) -> int:
+	return level_progress(total)["level"]
+
+
+## {level, into, need, frac}: progress inside the current level (need = 0 at the cap).
+func level_progress(total: int) -> Dictionary:
+	var lvl = 1
+	var left = total
+	var cap = level_cap()
+	while lvl < cap and left >= xp_to_next(lvl):
+		left -= xp_to_next(lvl)
+		lvl += 1
+	if lvl >= cap:
+		return {"level": lvl, "into": 0, "need": 0, "frac": 1.0}
+	var need = xp_to_next(lvl)
+	return {"level": lvl, "into": left, "need": need, "frac": float(left) / float(need)}
+
+
+func level() -> int:
+	return level_for_xp(xp_total())
+
+
+# ----------------------------------------------------------------------------- heroes
+
+## True when the hero is in the free rotation or has been bought.
+func owns(id: String) -> bool:
+	if MetaData.free_rotation_ids().has(id):
+		return true
+	return (data["heroes"] as Array).has(id)
+
+
+func is_free(id: String) -> bool:
+	return MetaData.free_rotation_ids().has(id)
+
+
+func hero_price(id: String) -> int:
+	return MetaData.hero_price(id)
+
+
+func can_afford(id: String) -> bool:
+	return gold() >= hero_price(id)
+
+
+## Buys a hero with gold. False if unknown, already owned or too expensive.
+func buy_hero(id: String) -> bool:
+	if MetaData.hero(id).is_empty() or owns(id):
+		return false
+	var price = hero_price(id)
+	if gold() < price:
+		return false
+	data["gold"] = gold() - price
+	(data["heroes"] as Array).append(id)
+	save()
+	changed.emit()
+	return true
+
+
+## Ids the player may pick in champion select.
+func owned_ids() -> Array:
+	var out = []
+	for id in MetaData.hero_ids():
+		if owns(id):
+			out.append(id)
+	return out
+
+
+# ----------------------------------------------------------------------------- mastery
+
+func mastery_to_next(lvl: int) -> int:
+	var c = cfg().get("mastery", {})
+	return int(c.get("base", 80)) + int(c.get("per_level", 40)) * (lvl - 1)
+
+
+## {level, xp, into, need, frac} for a hero.
+func hero_mastery(id: String) -> Dictionary:
+	var total = int((data["mastery"] as Dictionary).get(id, 0))
+	var cap = int(cfg().get("mastery", {}).get("level_cap", 10))
+	var lvl = 1
+	var left = total
+	while lvl < cap and left >= mastery_to_next(lvl):
+		left -= mastery_to_next(lvl)
+		lvl += 1
+	if lvl >= cap:
+		return {"level": lvl, "xp": total, "into": 0, "need": 0, "frac": 1.0}
+	var need = mastery_to_next(lvl)
+	return {"level": lvl, "xp": total, "into": left, "need": need, "frac": float(left) / float(need)}
+
+
+# ----------------------------------------------------------------------------- rewards
+
+## Finds the player's entry in a MatchResult. `player_slot` defaults to result["player_slot"] or 0.
+static func player_entry(result: Dictionary) -> Dictionary:
+	var slot = int(result.get("player_slot", 0))
+	for p in result.get("players", []):
+		if int(p.get("slot", -1)) == slot:
+			return p
+	return {}
+
+
+## Pure reward computation for a MatchResult (no mutation). Mode comes from result["mode"] ("5v5" default).
+func compute_rewards(result: Dictionary) -> Dictionary:
+	var rw = cfg().get("rewards", {})
+	var p = player_entry(result)
+	var team = int(p.get("team", result.get("player_team", 0)))
+	var win = int(result.get("winner", -1)) == team
+	var mode = str(result.get("mode", "5v5"))
+	var mult = float(rw.get("mode_mult", {}).get(mode, 1.0))
+	var kills = int(p.get("kills", 0))
+	var assists = int(p.get("assists", 0))
+	var towers = int(p.get("towers", 0))
+	var dur = float(result.get("duration", 0.0))
+	var xc = rw.get("xp", {})
+	var gc = rw.get("gold", {})
+	var ec = rw.get("essence", {})
+	var mc = rw.get("mastery_xp", {})
+	var mins_x = minf(dur / 60.0, float(xc.get("cap_minutes", 45)))
+	var mins_g = minf(dur / 60.0, float(gc.get("cap_minutes", 45)))
+	var mins_m = minf(dur / 60.0, float(mc.get("cap_minutes", 45)))
+	var xp = float(xc.get("base", 0)) + (float(xc.get("win_bonus", 0)) if win else 0.0) + mins_x * float(xc.get("per_minute", 0)) + kills * float(xc.get("per_kill", 0)) + assists * float(xc.get("per_assist", 0))
+	var gold = float(gc.get("base", 0)) + (float(gc.get("win_bonus", 0)) if win else 0.0) + mins_g * float(gc.get("per_minute", 0)) + kills * float(gc.get("per_kill", 0)) + assists * float(gc.get("per_assist", 0)) + towers * float(gc.get("per_tower", 0))
+	var ess = float(ec.get("win", 0)) if win else float(ec.get("loss", 0))
+	var is_mvp = int(result.get("mvp_slot", -2)) == int(p.get("slot", -3))
+	if is_mvp:
+		ess += float(ec.get("mvp_bonus", 0))
+	var mas = float(mc.get("base", 0)) + (float(mc.get("win_bonus", 0)) if win else 0.0) + mins_m * float(mc.get("per_minute", 0)) + kills * float(mc.get("per_kill", 0))
+	return {
+		"win": win, "mode": mode, "mvp": is_mvp,
+		"xp": int(floor(xp * mult)), "gold": int(floor(gold * mult)),
+		"essence": int(round(ess * mult)), "mastery_xp": int(floor(mas * mult)),
+		"hero": str(p.get("hero", "")),
+	}
+
+
+## Applies the rewards of a finished match: xp, currencies, hero mastery, stats and history.
+## Returns the reward summary plus xp / level before and after (for the result screen animation).
+func add_rewards(result: Dictionary) -> Dictionary:
+	var rw = compute_rewards(result)
+	var before = level_progress(xp_total())
+	var mastery_before = hero_mastery(rw["hero"]) if rw["hero"] != "" else {}
+	data["xp"] = xp_total() + int(rw["xp"])
+	data["gold"] = gold() + int(rw["gold"])
+	data["essence"] = essence() + int(rw["essence"])
+	if rw["hero"] != "":
+		var m = data["mastery"] as Dictionary
+		m[rw["hero"]] = int(m.get(rw["hero"], 0)) + int(rw["mastery_xp"])
+	var after = level_progress(xp_total())
+	var p = player_entry(result)
+	var st = data["stats"] as Dictionary
+	st["matches"] = int(st["matches"]) + 1
+	st["wins"] = int(st["wins"]) + (1 if rw["win"] else 0)
+	st["kills"] = int(st["kills"]) + int(p.get("kills", 0))
+	st["deaths"] = int(st["deaths"]) + int(p.get("deaths", 0))
+	st["assists"] = int(st["assists"]) + int(p.get("assists", 0))
+	st["seconds"] = int(st["seconds"]) + int(result.get("duration", 0))
+	st["minions"] = int(st["minions"]) + int(p.get("minions", 0)) + int(p.get("monsters", 0))
+	st["damage"] = int(st["damage"]) + int(p.get("damage_dealt", 0))
+	st["healing"] = int(st["healing"]) + int(p.get("healing", 0))
+	st["towers"] = int(st["towers"]) + int(p.get("towers", 0))
+	st["mvps"] = int(st["mvps"]) + (1 if rw["mvp"] else 0)
+	rw["xp_before"] = before
+	rw["xp_after"] = after
+	rw["leveled_up"] = int(after["level"]) > int(before["level"])
+	rw["mastery_before"] = mastery_before
+	rw["mastery_after"] = hero_mastery(rw["hero"]) if rw["hero"] != "" else {}
+	_push_history(result, rw)
+	save()
+	changed.emit()
+	return rw
+
+
+func _push_history(result: Dictionary, rw: Dictionary) -> void:
+	var entry = {"time": int(Time.get_unix_time_from_system()), "mode": rw["mode"], "win": rw["win"],
+		"hero": rw["hero"], "rewards": {"xp": rw["xp"], "gold": rw["gold"], "essence": rw["essence"], "mastery_xp": rw["mastery_xp"]},
+		"result": JSON.parse_string(JSON.stringify(result))}
+	var h = data["history"] as Array
+	h.push_front(entry)
+	while h.size() > HISTORY_MAX:
+		h.pop_back()
+
+
+func history() -> Array:
+	return data["history"]
+
+
+func stats() -> Dictionary:
+	return data["stats"]
+
+
+## Win rate 0..1 over recorded matches (0 when none).
+func win_rate() -> float:
+	var m = int(data["stats"]["matches"])
+	return float(data["stats"]["wins"]) / float(m) if m > 0 else 0.0
+
+
+# ----------------------------------------------------------------------------- settings (delegated)
+
+func get_setting(key: String):
+	return Settings.get_value(key)
+
+
+func set_setting(key: String, value) -> void:
+	Settings.set_value(key, value)
+	Settings.save()

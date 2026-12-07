@@ -149,3 +149,45 @@ static func is_pressed(event: InputEvent, action: String) -> bool:
 		return false
 	var k = key_for(action)
 	return k != KEY_NONE and (event.keycode == k or event.physical_keycode == k)
+
+
+# ----------------------------------------------------------------------------- apply helpers
+
+## Creates the 'Music', 'SFX' and 'Voice' buses under Master when missing (idempotent).
+static func ensure_buses() -> void:
+	for bus_name in ["Music", "SFX", "Voice"]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			AudioServer.add_bus()
+			var idx = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+
+
+## Applies the saved volumes to the audio buses (creating them first if needed). Call at startup and after edits.
+static func apply_audio() -> void:
+	ensure_buses()
+	var map = {"Master": "master", "Music": "music", "SFX": "sfx", "Voice": "voice"}
+	for bus_name in map.keys():
+		var idx = AudioServer.get_bus_index(bus_name)
+		if idx == -1:
+			continue
+		var v = clamp(volume(map[bus_name]), 0.0, 1.0)
+		AudioServer.set_bus_volume_db(idx, linear_to_db(max(v, 0.0001)))
+		AudioServer.set_bus_mute(idx, v <= 0.001)
+
+
+## Applies display settings (fullscreen) to the main window.
+static func apply_display() -> void:
+	var want = bool(get_value("fullscreen"))
+	var mode = DisplayServer.window_get_mode()
+	var is_full = mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if want and not is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif not want and is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## Applies audio and display settings.
+static func apply_all() -> void:
+	apply_audio()
+	apply_display()

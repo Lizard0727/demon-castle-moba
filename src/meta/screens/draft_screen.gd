@@ -1,0 +1,531 @@
+class_name MetaDraftScreen
+extends MetaScreen
+## Champion select: two team lists, hero grid, pick timer ring, hover preview, summoner spells,
+## staggered bot picks and a chat strip. Emits `finished(config)` with the final MatchConfig.
+
+signal finished(config: Dictionary)
+
+var lobby: Dictionary = {}
+var _cfg: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+var _slot_cards: Array = []
+var _bot_lock_time: Dictionary = {}     # slot -> seconds
+var _elapsed: float = 0.0
+var _pick_secs: float = 30.0
+var _player_slot: int = 0
+var _selected: String = ""
+var _hover: String = ""
+var _locked_heroes: Array = [{}, {}]    # per team: hero_id -> slot
+var _player_locked: bool = false
+var _finished: bool = false
+var _finish_timer: float = -1.0
+var _ring: MetaRing
+var _phase_label: Label
+var _hint_label: Label
+var _status_label: Label
+var _lock_btn: MetaButton
+var _grid: GridContainer
+var _cards: Dictionary = {}
+var _filter: String = "all"
+var _search: String = ""
+var _tab_buttons: Dictionary = {}
+var _preview_box: PanelContainer
+var _preview_id: String = ""
+var _spell_buttons: Dictionary = {}
+var _spells: Array = []
+var _chat_box: VBoxContainer
+var _chat_next: float = 5.0
+var _cycle_t: float = 0.0
+
+
+func _build() -> void:
+	_cfg = MetaData.config().get("draft", {})
+	_rng.randomize()
+	_pick_secs = float(_cfg.get("pick_secs", 30.0))
+	_player_slot = int(lobby.get("player_slot", 0))
+	add_background(Color(0.25, 0.1, 0.35), Color(0.08, 0.22, 0.3), 0.3)
+	var margin = MarginContainer.new()
+	MetaUI.fill(margin)
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	add_child(margin)
+	var root = MetaUI.vbox(6)
+	margin.add_child(root)
+	_build_top(root)
+	var body = MetaUI.hbox(12)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+	body.add_child(_build_team_col(0))
+	body.add_child(_build_center())
+	body.add_child(_build_team_col(1))
+	_build_bottom(root)
+	_init_slots()
+	_chat_add("系统", "英雄选择开始，请在 %d 秒内锁定英雄。" % int(_pick_secs), MetaUI.DIM)
+	_refresh_grid()
+	_set_preview(_selected if _selected != "" else (MetaData.hero_ids()[0] if not MetaData.hero_ids().is_empty() else ""))
+
+
+# ----------------------------------------------------------------------------- layout
+
+func _build_top(root: Control) -> void:
+	var top = MetaUI.hbox(12)
+	top.custom_minimum_size = Vector2(0, 64)
+	root.add_child(top)
+	var leave = MetaButton.new("◀ 离开", MetaButton.Kind.NORMAL, Vector2(100, 38))
+	leave.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	leave.pressed.connect(_on_leave)
+	top.add_child(leave)
+	var mode_txt = "练习模式" if str(lobby.get("mode", "5v5")) == "practice" else "5v5 匹配对战"
+	var ml = MetaUI.label(mode_txt, 16, MetaUI.DIM)
+	ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(ml)
+	top.add_child(MetaUI.spacer())
+	var mid = MetaUI.vbox(0)
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	_phase_label = MetaUI.label("选择你的英雄", 26, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
+	mid.add_child(_phase_label)
+	_hint_label = MetaUI.label("点选英雄，设置召唤师技能，然后锁定", 14, MetaUI.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	mid.add_child(_hint_label)
+	top.add_child(mid)
+	_ring = MetaRing.new(60)
+	_ring.font_size = 24
+	_ring.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_ring)
+	top.add_child(MetaUI.spacer())
+	var pad = Control.new()
+	pad.custom_minimum_size = Vector2(160, 0)
+	top.add_child(pad)
+
+
+func _build_team_col(team: int) -> Control:
+	var col = MetaUI.vbox(6)
+	col.custom_minimum_size = Vector2(250, 0)
+	var hl = MetaUI.label("我方 · 守军" if team == 0 else "敌方 · 入侵者", 15, MetaUI.TEAM_COLORS[team], HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(hl)
+	for p in lobby["players"]:
+		if int(p["team"]) != team:
+			continue
+		var card = MetaDraftSlot.new(p)
+		col.add_child(card)
+		_slot_cards.append(card)
+	return col
+
+
+func _build_center() -> Control:
+	var v = MetaUI.vbox(8)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# filters
+	var row = MetaUI.hbox(6)
+	v.add_child(row)
+	var all_btn = MetaButton.new("全部", MetaButton.Kind.TAB, Vector2(60, 32))
+	all_btn.button_pressed = true
+	all_btn.pressed.connect(_set_filter.bind("all"))
+	row.add_child(all_btn)
+	_tab_buttons["all"] = all_btn
+	for t in MetaData.role_tabs_in_use():
+		var b = MetaButton.new(str(t["name"]), MetaButton.Kind.TAB, Vector2(60, 32))
+		b.pressed.connect(_set_filter.bind(str(t["id"])))
+		row.add_child(b)
+		_tab_buttons[str(t["id"])] = b
+	row.add_child(MetaUI.spacer())
+	var search = LineEdit.new()
+	search.placeholder_text = "搜索…"
+	search.custom_minimum_size = Vector2(130, 32)
+	search.clear_button_enabled = true
+	search.text_changed.connect(func(t: String):
+		_search = t.strip_edges().to_lower()
+		_refresh_grid())
+	row.add_child(search)
+	# grid
+	var gp = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.85), MetaUI.GOLD_DIM, 1, 4, 6)
+	gp.custom_minimum_size = Vector2(0, 252)
+	v.add_child(gp)
+	var scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	gp.add_child(scroll)
+	_grid = GridContainer.new()
+	_grid.columns = 7
+	_grid.add_theme_constant_override("h_separation", 8)
+	_grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(_grid)
+	# preview
+	_preview_box = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.9), MetaUI.GOLD_DIM, 2, 5, 8)
+	_preview_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(_preview_box)
+	return v
+
+
+func _build_bottom(root: Control) -> void:
+	var bottom = MetaUI.hbox(12)
+	bottom.custom_minimum_size = Vector2(0, 100)
+	root.add_child(bottom)
+	# chat
+	var chat = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.9), MetaUI.GOLD_DIM, 1, 4, 6)
+	chat.custom_minimum_size = Vector2(250, 100)
+	chat.clip_contents = true
+	bottom.add_child(chat)
+	_chat_box = MetaUI.vbox(1)
+	_chat_box.size_flags_vertical = Control.SIZE_SHRINK_END
+	chat.add_child(_chat_box)
+	# spells + lock
+	var mid = MetaUI.hbox(14)
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.add_child(mid)
+	var sp_col = MetaUI.vbox(4)
+	sp_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_child(sp_col)
+	sp_col.add_child(MetaUI.label("召唤师技能（选择 2 个）", 14, MetaUI.DIM))
+	var sp_row = MetaUI.hbox(6)
+	sp_col.add_child(sp_row)
+	var player_spells: Array = (lobby["players"][_player_slot]["spells"] as Array).duplicate()
+	_spells = player_spells
+	for s in MetaData.spells():
+		var id = str(s["id"])
+		var b = MetaButton.new(str(s["icon"]), MetaButton.Kind.TAB, Vector2(50, 50))
+		b.add_theme_font_size_override("font_size", 24)
+		var c = Color.from_string(str(s["color"]), MetaUI.CREAM)
+		b.add_theme_color_override("font_color", c)
+		b.add_theme_color_override("font_pressed_color", c)
+		b.add_theme_color_override("font_hover_color", c)
+		b.add_theme_color_override("font_hover_pressed_color", c)
+		b.tooltip_text = "%s\n%s" % [s["name"], s["desc"]]
+		b.pressed.connect(_on_spell.bind(id))
+		sp_row.add_child(b)
+		_spell_buttons[id] = b
+	_sync_spells()
+	_lock_btn = MetaButton.new("锁定英雄", MetaButton.Kind.PRIMARY, Vector2(220, 60))
+	_lock_btn.disabled = true
+	_lock_btn.pressed.connect(_on_lock)
+	mid.add_child(_lock_btn)
+	# status
+	var st = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.9), MetaUI.GOLD_DIM, 1, 4, 10)
+	st.custom_minimum_size = Vector2(250, 100)
+	bottom.add_child(st)
+	var sv = MetaUI.vbox(4)
+	sv.alignment = BoxContainer.ALIGNMENT_CENTER
+	st.add_child(sv)
+	_status_label = MetaUI.label("", 16, MetaUI.ESSENCE, HORIZONTAL_ALIGNMENT_CENTER)
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sv.add_child(_status_label)
+
+
+# ----------------------------------------------------------------------------- setup of slots / bots
+
+func _init_slots() -> void:
+	for card in _slot_cards:
+		var p: Dictionary = card.player
+		var slot = int(p["slot"])
+		if bool(p.get("is_player", false)):
+			card.set_state("picking")
+			continue
+		card.set_state("picking")
+		var preset = str(p.get("preset_hero", ""))
+		var t = 0.0
+		if preset != "":
+			t = _rng.randf_range(0.5, float(_cfg.get("preset_pick_max", 2.0)))
+		else:
+			var lo = float(_cfg.get("bot_pick_min", 3.0))
+			var hi = minf(float(_cfg.get("bot_pick_max", 20.0)), _pick_secs - 4.0)
+			t = _rng.randf_range(lo, maxf(lo + 0.5, hi))
+		_bot_lock_time[slot] = t
+
+
+func _player_dict(slot: int) -> Dictionary:
+	return lobby["players"][slot]
+
+
+func _card_for(slot: int) -> MetaDraftSlot:
+	for c in _slot_cards:
+		if int(c.player["slot"]) == slot:
+			return c
+	return null
+
+
+# ----------------------------------------------------------------------------- grid / preview
+
+func _set_filter(id: String) -> void:
+	_filter = id
+	for k in _tab_buttons.keys():
+		(_tab_buttons[k] as Button).button_pressed = (k == id)
+	_refresh_grid()
+
+
+func _taken_in_my_team(exclude_slot: int = -1) -> Array:
+	var out = []
+	var my_team = int(_player_dict(_player_slot)["team"])
+	for hid in (_locked_heroes[my_team] as Dictionary).keys():
+		if int(_locked_heroes[my_team][hid]) != exclude_slot:
+			out.append(hid)
+	return out
+
+
+func _refresh_grid() -> void:
+	for c in _grid.get_children():
+		c.queue_free()
+	_cards.clear()
+	var taken = _taken_in_my_team()
+	for h in MetaData.heroes():
+		var id = str(h["id"])
+		if _filter != "all" and MetaData.role_category(h) != _filter:
+			continue
+		if _search != "":
+			var hay = ("%s %s %s" % [h.get("name", ""), h.get("cls", ""), id]).to_lower()
+			if hay.find(_search) == -1:
+				continue
+		var card = MetaHeroCard.new(id, true)
+		card.locked = profile != null and not profile.owns(id)
+		card.disabled = taken.has(id) or _player_locked
+		card.selected = id == _selected
+		card.pressed.connect(_on_pick_hero)
+		card.hovered.connect(func(hid: String): _set_preview(hid))
+		card.blocked.connect(func(hid: String):
+			if _player_locked:
+				return
+			MetaUI.toast(self, "该英雄已被队友选择", MetaUI.RED))
+		card.mouse_exited.connect(func(): _set_preview(_selected if _selected != "" else id))
+		_grid.add_child(card)
+		card.refresh()
+		_cards[id] = card
+
+
+func _on_pick_hero(id: String) -> void:
+	if _player_locked:
+		return
+	if profile != null and not profile.owns(id):
+		MetaUI.toast(self, "尚未拥有该英雄，可在「英雄」页解锁", MetaUI.RED)
+		return
+	_selected = id
+	for k in _cards.keys():
+		(_cards[k] as MetaHeroCard).selected = (k == id)
+	_set_preview(id)
+	var me = _card_for(_player_slot)
+	if me != null:
+		me.set_hero(id, false)
+	_lock_btn.disabled = false
+
+
+func _set_preview(id: String) -> void:
+	if id == "" or id == _preview_id:
+		return
+	_preview_id = id
+	for c in _preview_box.get_children():
+		c.queue_free()
+	var h = MetaData.hero(id)
+	if h.is_empty():
+		return
+	var row = MetaUI.hbox(14)
+	_preview_box.add_child(row)
+	var art = MetaPortrait.new(id, Vector2(150, 200))
+	art.use_concept = true
+	art.border = MetaUI.GOLD
+	art.custom_minimum_size = Vector2(150, 200)
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(art)
+	var col = MetaUI.vbox(4)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var head = MetaUI.hbox(10)
+	col.add_child(head)
+	head.add_child(MetaUI.label(str(h["name"]), 24, MetaUI.GOLD_HI))
+	head.add_child(MetaUI.label("%s · %s" % [h.get("cls", ""), h.get("role", "")], 15, MetaUI.DIM))
+	if profile != null and not profile.owns(id):
+		head.add_child(MetaUI.label("未拥有  %d 旧印" % MetaData.hero_price(id), 15, MetaUI.RED))
+	col.add_child(MetaUI.label("生命 %d    攻击 %d    射程 %.1f    移速 %.1f" % [int(h["hp"]), int(h["atk"]), float(h["range"]), float(h["speed"])], 14, MetaUI.CREAM))
+	col.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
+	for sk in h.get("skills", []):
+		var r = MetaUI.hbox(8)
+		r.add_child(MetaSkillIcon.new(id, str(sk.get("key", "Q")), 34))
+		var tv = MetaUI.vbox(0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.add_child(MetaUI.label(str(sk.get("name", "")), 14, MetaUI.CREAM))
+		var d = MetaUI.label(MetaData.skill_desc(sk), 12, MetaUI.DIM)
+		d.clip_text = true
+		tv.add_child(d)
+		r.add_child(tv)
+		col.add_child(r)
+
+
+# ----------------------------------------------------------------------------- spells
+
+func _on_spell(id: String) -> void:
+	if _player_locked:
+		_sync_spells()
+		return
+	if _spells.has(id):
+		_sync_spells()
+		return
+	_spells.pop_front()
+	_spells.append(id)
+	_player_dict(_player_slot)["spells"] = _spells.duplicate()
+	var me = _card_for(_player_slot)
+	if me != null:
+		me.player["spells"] = _spells.duplicate()
+	_sync_spells()
+
+
+func _sync_spells() -> void:
+	for id in _spell_buttons.keys():
+		(_spell_buttons[id] as Button).button_pressed = _spells.has(id)
+
+
+# ----------------------------------------------------------------------------- locking
+
+func _on_lock() -> void:
+	if _player_locked or _selected == "":
+		return
+	var my_team = int(_player_dict(_player_slot)["team"])
+	if (_locked_heroes[my_team] as Dictionary).has(_selected):
+		MetaUI.toast(self, "该英雄已被队友选择", MetaUI.RED)
+		_selected = ""
+		_lock_btn.disabled = true
+		_refresh_grid()
+		return
+	_lock_player(_selected)
+
+
+func _lock_player(id: String) -> void:
+	_player_locked = true
+	_selected = id
+	var p = _player_dict(_player_slot)
+	p["hero"] = id
+	(_locked_heroes[int(p["team"])] as Dictionary)[id] = _player_slot
+	var me = _card_for(_player_slot)
+	if me != null:
+		me.set_hero(id, true)
+	_lock_btn.disabled = true
+	_lock_btn.text = "已锁定"
+	_phase_label.text = "已锁定：%s" % MetaData.hero_short_name(id)
+	_hint_label.text = "等待其他玩家锁定…"
+	MetaUI.sfx("buy")
+	for b in _spell_buttons.values():
+		(b as Button).disabled = true
+	_refresh_grid()
+
+
+func _lock_bot(slot: int) -> void:
+	var p = _player_dict(slot)
+	var team = int(p["team"])
+	var pick = str(p.get("preset_hero", ""))
+	var taken = (_locked_heroes[team] as Dictionary).keys().duplicate()
+	if pick == "" or taken.has(pick):
+		# avoid duplicates inside the team, including heroes reserved by other bots' presets
+		var reserved = taken.duplicate()
+		for q in lobby["players"]:
+			if int(q["team"]) == team and int(q["slot"]) != slot and str(q.get("preset_hero", "")) != "":
+				reserved.append(str(q["preset_hero"]))
+		pick = MatchBuilder.pick_bot_hero(_rng, reserved)
+		if pick == "":
+			pick = MatchBuilder.pick_bot_hero(_rng, taken)
+	p["hero"] = pick
+	(_locked_heroes[team] as Dictionary)[pick] = slot
+	var card = _card_for(slot)
+	if card != null:
+		card.set_hero(pick, true)
+	if team == int(_player_dict(_player_slot)["team"]):
+		var was_selected = _selected == pick and not _player_locked
+		_refresh_grid()
+		if was_selected:
+			_selected = ""
+			_lock_btn.disabled = true
+			var me = _card_for(_player_slot)
+			if me != null:
+				me.set_hero("", false)
+				me.set_state("picking")
+			MetaUI.toast(self, "队友选择了「%s」，请重新选择" % MetaData.hero_short_name(pick), MetaUI.GOLD_HI)
+
+
+func _on_leave() -> void:
+	var d = MetaDialog.ask(self, "离开英雄选择", "确定离开？本局将作废。", "离开", "留下", true)
+	d.confirmed.connect(func(): back_requested.emit())
+
+
+func on_escape() -> void:
+	_on_leave()
+
+
+# ----------------------------------------------------------------------------- chat
+
+func _chat_add(who: String, text: String, color: Color = MetaUI.CREAM) -> void:
+	var l = MetaUI.label("%s: %s" % [who, text] if who != "" else text, 13, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(230, 0)
+	_chat_box.add_child(l)
+	while _chat_box.get_child_count() > 6:
+		_chat_box.get_child(0).free()
+	# trim by height: remove oldest while overflowing
+	await get_tree().process_frame
+	while _chat_box.get_child_count() > 1 and _chat_box.size.y > 88.0:
+		_chat_box.get_child(0).free()
+		await get_tree().process_frame
+
+
+func _maybe_chat() -> void:
+	var mates = []
+	for p in lobby["players"]:
+		if int(p["team"]) == int(_player_dict(_player_slot)["team"]) and not bool(p["is_player"]):
+			mates.append(p)
+	if mates.is_empty():
+		return
+	var p = mates[_rng.randi() % mates.size()]
+	var lines: Array = MetaData.ai_level(str(p["ai_level"])).get("chat", [])
+	if lines.is_empty():
+		return
+	_chat_add(str(p["name"]), str(lines[_rng.randi() % lines.size()]), MetaData.ai_level_color(str(p["ai_level"])))
+
+
+# ----------------------------------------------------------------------------- loop
+
+func _process(delta: float) -> void:
+	if _ring == null or _finished:
+		return
+	_elapsed += delta
+	var left = maxf(_pick_secs - _elapsed, 0.0)
+	_ring.progress = left / _pick_secs
+	_ring.text = str(int(ceil(left)))
+	# bots
+	for slot in _bot_lock_time.keys():
+		var card = _card_for(int(slot))
+		if card != null and card.state != "locked" and _elapsed >= float(_bot_lock_time[slot]):
+			_lock_bot(int(slot))
+	# picking animation: unlocked bots cycle through hero previews
+	_cycle_t += delta
+	if _cycle_t > 0.5:
+		_cycle_t = 0.0
+		var ids = MetaData.hero_ids()
+		for card in _slot_cards:
+			if card.state == "picking" and not bool(card.player.get("is_player", false)) and not ids.is_empty():
+				card.set_hero(ids[_rng.randi() % ids.size()], false)
+				card.set_state("picking")
+	# chat
+	if _elapsed >= _chat_next:
+		_chat_next = _elapsed + _rng.randf_range(float(_cfg.get("chat_min", 4.0)), float(_cfg.get("chat_max", 10.0)))
+		_maybe_chat()
+	# player timeout -> auto lock
+	if not _player_locked and left <= 0.0:
+		var pick = _selected
+		if pick == "" or (_locked_heroes[int(_player_dict(_player_slot)["team"])] as Dictionary).has(pick):
+			var pool = []
+			var owned_ids = profile.owned_ids() if profile != null else MetaData.hero_ids()
+			for id in owned_ids:
+				if not _taken_in_my_team().has(id):
+					pool.append(id)
+			pick = pool[_rng.randi() % pool.size()] if not pool.is_empty() else MetaData.hero_ids()[0]
+		_lock_player(pick)
+	# status
+	var n = 0
+	for card in _slot_cards:
+		if card.state == "locked":
+			n += 1
+	_status_label.text = "已锁定 %d / 10" % n if not (n >= 10) else "全员就绪"
+	if n >= 10 and _finish_timer < 0.0:
+		_finish_timer = float(_cfg.get("finish_delay", 1.2))
+		_phase_label.text = "对局即将开始"
+		_hint_label.text = "愿你在黑暗中保持清醒"
+	if _finish_timer >= 0.0:
+		_finish_timer -= delta
+		if _finish_timer <= 0.0:
+			_finished = true
+			finished.emit(MatchBuilder.finalize(lobby))

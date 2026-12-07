@@ -23,6 +23,8 @@ var _item_bar = null
 var _hp_orb = null
 var _san_orb = null
 var _slots = []
+var _events = null
+var _minimap = null
 var _level_text = null
 
 
@@ -45,6 +47,10 @@ func setup(p_arena):
 	_build_bottom(root)
 	_build_shop(root)
 	_build_end(root)
+	_events = HudEvents.new()
+	root.add_child(_events)
+	_events.setup(arena, _theme)
+	_minimap.clicked.connect(_on_minimap_click)
 	arena.match_ended.connect(_on_match_ended)
 	arena.notice.connect(_show_notice)
 
@@ -79,6 +85,7 @@ func _build_post(root):
 
 func _build_minimap(root):
 	var mm = Minimap.new()
+	_minimap = mm
 	root.add_child(mm)
 	mm.setup(arena)
 	mm.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -87,9 +94,9 @@ func _build_minimap(root):
 	mm.anchor_right = 1.0
 	mm.anchor_top = 1.0
 	mm.anchor_bottom = 1.0
-	mm.offset_left = -240
+	mm.offset_left = -262
 	mm.offset_right = -10
-	mm.offset_top = -270
+	mm.offset_top = -284
 	mm.offset_bottom = -130
 
 
@@ -216,10 +223,18 @@ func _build_bottom(root):
 
 func _item_summary(item):
 	var parts = []
-	var names = {"hp": "生命", "atk": "攻击", "speed": "移速", "sanity_regen": "理智回复", "skill_dmg": "技能伤害", "lifesteal": "吸血"}
+	var names = {"hp": "生命", "atk": "攻击", "armor": "护甲", "speed": "移速", "atk_speed": "攻速", "cdr": "冷却缩减", "sanity_regen": "理智回复",
+		"hp_regen": "生命回复", "skill_dmg": "技能伤害", "lifesteal": "吸血"}
+	var pct = ["atk_speed", "cdr", "skill_dmg", "lifesteal"]
 	for k in names.keys():
 		if item.has(k):
-			parts.append(names[k] + " +" + ("%d" % int(item[k]) if float(item[k]) == floor(float(item[k])) else "%.2g" % float(item[k])))
+			var v = float(item[k])
+			if k in pct:
+				parts.append("%s +%d%%" % [names[k], int(round(v * 100.0))])
+			elif v == floor(v):
+				parts.append("%s +%d" % [names[k], int(v)])
+			else:
+				parts.append("%s +%s" % [names[k], String.num(v, 1)])
 	return " ".join(parts)
 
 
@@ -291,7 +306,17 @@ func _show_notice(text):
 	_notice_left = 3.0
 
 
-func _on_match_ended(winner):
+func _on_minimap_click(pos, button):
+	if button == MOUSE_BUTTON_RIGHT:
+		if not arena.player.dead:
+			arena.player.attack_target = null
+			arena.player.move_target = arena.clamp_point(pos)
+	elif button == MOUSE_BUTTON_LEFT:
+		_events.send_command(pos, "danger")
+
+
+func _on_match_ended(result):
+	var winner = result["winner"] if result is Dictionary else result
 	_end_label.text = "胜利！" if winner == arena.player_team else "失败……"
 	_end_panel.visible = true
 
@@ -306,7 +331,7 @@ func _process(delta):
 	if player == null:
 		return
 	var t = int(arena.elapsed)
-	_timer_label.text = "%02d:%02d  ·  击杀 %d" % [t / 60, t % 60, player.kills]
+	_timer_label.text = "%02d:%02d  ·  击杀 %d" % [t / 60, t % 60, player.stats["kills"]]
 	_info_label.text = "%s·%s    金币 %d    装备 %d/6" % [player.hero_data["name"], player.unit_name, int(player.gold), player.items.size()]
 	if player.dead:
 		_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))

@@ -17,11 +17,18 @@ var _battle = null
 var _heart = null
 var _battle_level = 0.0
 var _music_on = false
+var _voice_names = {}
+var _duck = 0.0            # dB offset applied to music (announcer ducking)
 
 
 func _ready():
 	var data = GameData.load_json(GameData.AUDIO_PATH)
-	_cues = data["sfx"]
+	_cues = data["sfx"].duplicate()
+	_voice_names = {}
+	if data.has("voice"):
+		for k in data["voice"].keys():
+			_cues[k] = data["voice"][k]
+			_voice_names[k] = true
 	_music_cfg = data["music"]
 	for i in range(int(_music_cfg["sfx_pool"])):
 		var p = AudioStreamPlayer.new()
@@ -44,6 +51,7 @@ func play(cue_name, pos = null):
 	if now - _last_play.get(cue_name, -10.0) < cue["cooldown"]:
 		return
 	var vol = cue["volume_db"]
+	vol += linear_to_db(maxf(Settings.gain("voice" if _voice_names.has(cue_name) else "sfx"), 0.0001))
 	if pos != null and listener != null and is_instance_valid(listener):
 		var d = listener.global_position.distance_to(pos)
 		if d > _music_cfg["max_hear_distance"]:
@@ -93,9 +101,10 @@ func update_music(delta, in_combat, heart_level):
 		return
 	var rate = 1.0 / (_music_cfg["battle_fade_in"] if in_combat else _music_cfg["battle_fade_out"])
 	_battle_level = move_toward(_battle_level, 1.0 if in_combat else 0.0, rate * delta)
-	_battle.volume_db = _music_cfg["battle_db"] + linear_to_db(max(_battle_level, 0.0001))
-	_calm.volume_db = _music_cfg["calm_db"] + linear_to_db(1.0 - 0.45 * _battle_level)
-	_heart.volume_db = _music_cfg["heart_db"] + linear_to_db(max(heart_level, 0.0001))
+	var g = linear_to_db(maxf(Settings.gain("music"), 0.0001)) + _duck
+	_battle.volume_db = _music_cfg["battle_db"] + linear_to_db(max(_battle_level, 0.0001)) + g
+	_calm.volume_db = _music_cfg["calm_db"] + linear_to_db(1.0 - 0.45 * _battle_level) + g
+	_heart.volume_db = _music_cfg["heart_db"] + linear_to_db(max(heart_level, 0.0001)) + g
 
 
 ## Fades out and removes the music layers.
@@ -106,3 +115,16 @@ func stop_music():
 			var tw = create_tween()
 			tw.tween_property(p, "volume_db", -60.0, 2.0)
 			tw.tween_callback(p.queue_free)
+
+
+## Duck the music by `db` (negative) — used by the announcer; call with 0 to release.
+func set_duck(db):
+	_duck = db
+
+
+## Length in seconds of a cue's first file (for announcer queueing); 0 if unknown.
+func cue_length(cue_name):
+	if not _cues.has(cue_name):
+		return 0.0
+	var st = _stream(_cues[cue_name]["files"][0])
+	return st.get_length() if st != null else 0.0

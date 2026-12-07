@@ -68,6 +68,6 @@ void fragment() {
 	vec3 col = c.rgb * (1.0 + glow) * tint.rgb;
 	col = mix(col, vec3(1.0), whiten);
 	ALBEDO = col;
-	ALPHA = c.a * (1.0 - dead_fade);
+	ALPHA = c.a * tint.a * (1.0 - dead_fade);
 	ALPHA_SCISSOR_THRESHOLD = 0.08;
 }

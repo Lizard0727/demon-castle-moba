@@ -13,16 +13,26 @@ var _pools = []
 var _time = 0.0
 var _balance = null
 var _stone_mat = null
+var _geo = null
+var _env = null
+var _sun = null
+var _dark = 0.0
 
 
 ## Builds all scenery. half = [x, z] half-extents of the playfield.
-func build(balance, half):
+func build(balance, half, geo):
 	_balance = balance
+	_geo = geo
 	_build_environment()
 	_build_ground(half)
 	_build_fog(half)
 	_build_torches(half)
 	_build_props(half)
+
+
+## Dark Tide event: 0 = normal, 1 = darkest. Smoothly applied in _process.
+func set_darkness(v):
+	_dark = v
 
 
 func _build_environment():
@@ -51,11 +61,13 @@ func _build_environment():
 	env.adjustment_saturation = 0.9
 	var we = WorldEnvironment.new()
 	we.environment = env
+	_env = env
 	add_child(we)
 	var sun = DirectionalLight3D.new()
 	sun.light_color = Color(0.5, 0.6, 0.95)
 	sun.light_energy = 0.75
 	sun.rotation_degrees = Vector3(-60, -30, 0)
+	_sun = sun
 	add_child(sun)
 
 
@@ -86,11 +98,12 @@ func _world_mat(tex, scale_v):
 
 func _build_ground(half):
 	var lane_w = float(_balance["map"]["lane_width"])
-	var ground_mat = _world_mat(load("res://assets/art/tex_ground.png"), 0.11)
+	var jungle_tex = "res://assets/art/tex_jungle.png" if ResourceLoader.exists("res://assets/art/tex_jungle.png") else "res://assets/art/tex_ground.png"
+	var ground_mat = _world_mat(load(jungle_tex), 0.1)
 	var lane_mat = _world_mat(load("res://assets/art/tex_lane.png"), 0.17)
 	_stone_mat = _world_mat(load("res://assets/art/tex_lane.png"), 0.3)
 	# Tiles keep each mesh near few lights (Compatibility renderer allows 8 lights per mesh).
-	var tile = 8.0
+	var tile = 10.0
 	var x = -half[0] - 4.0
 	while x < half[0] + 4.0:
 		var z = -half[1] - 4.0
@@ -98,10 +111,32 @@ func _build_ground(half):
 			_plane(Vector3(x + tile * 0.5, -0.02, z + tile * 0.5), Vector2(tile, tile), ground_mat)
 			z += tile
 		x += tile
-	x = -half[0]
-	while x < half[0]:
-		_plane(Vector3(x + tile * 0.5, 0.03, 0), Vector2(tile, lane_w), lane_mat)
-		x += tile
+	# river across the middle (x ~ 0)
+	if ResourceLoader.exists("res://assets/art/tex_river.png"):
+		var river_mat = _world_mat(load("res://assets/art/tex_river.png"), 0.1)
+		var rz = -half[1] - 4.0
+		while rz < half[1] + 4.0:
+			_plane(Vector3(0, 0.0, rz + tile * 0.5), Vector2(8.0, tile), river_mat)
+			rz += tile
+	# lanes as stone strips along their polylines
+	for lane in _geo.lanes.size():
+		var pts = _geo.lanes[lane]
+		for i in range(pts.size() - 1):
+			var a = pts[i]
+			var b = pts[i + 1]
+			var len_ab = a.distance_to(b)
+			var mi = MeshInstance3D.new()
+			var pm = PlaneMesh.new()
+			pm.size = Vector2(len_ab + lane_w * 0.4, lane_w)
+			mi.mesh = pm
+			mi.material_override = lane_mat
+			mi.position = (a + b) * 0.5 + Vector3(0, 0.03 + lane * 0.002, 0)
+			mi.rotation.y = -atan2(b.z - a.z, b.x - a.x)
+			add_child(mi)
+	# base courtyards
+	for side in [-1.0, 1.0]:
+		var bx = side * float(_balance["map"]["throne_x"] - 2.0)
+		_plane(Vector3(bx, 0.035, 0), Vector2(18.0, 24.0), lane_mat)
 
 
 func _plane(pos, size, mat):
@@ -146,51 +181,63 @@ func _build_fog(half):
 
 func _build_torches(half):
 	var lane_w = float(_balance["map"]["lane_width"])
-	for tx in [-30.0, -10.0, 10.0, 30.0]:
-		for side in [-1.0, 1.0]:
-			var pos = Vector3(tx, 0, side * (lane_w * 0.5 + 0.6))
-			var pole = MeshInstance3D.new()
-			var b = CylinderMesh.new()
-			b.top_radius = 0.08
-			b.bottom_radius = 0.12
-			b.height = 1.8
-			pole.mesh = b
-			var pm = StandardMaterial3D.new()
-			pm.albedo_color = Color(0.2, 0.15, 0.12)
-			pole.material_override = pm
-			pole.position = pos + Vector3(0, 0.9, 0)
-			add_child(pole)
-			var flame = MeshInstance3D.new()
-			var s = SphereMesh.new()
-			s.radius = 0.2
-			s.height = 0.5
-			flame.mesh = s
-			var fm = StandardMaterial3D.new()
-			fm.albedo_color = Color(1.0, 0.6, 0.2)
-			fm.emission_enabled = true
-			fm.emission = Color(1.0, 0.5, 0.15)
-			fm.emission_energy_multiplier = 3.0
-			flame.material_override = fm
-			flame.position = pos + Vector3(0, 2.0, 0)
-			add_child(flame)
-			var l = OmniLight3D.new()
-			l.light_color = Color(1.0, 0.6, 0.3)
-			l.light_energy = 1.3
-			l.omni_range = 9.0
-			l.position = pos + Vector3(0, 2.2, 0)
-			add_child(l)
-			_torches.append({"light": l, "flame": flame, "phase": randf() * TAU})
+	for lane in _geo.lanes.size():
+		for k in range(1, 10):
+			var f = k / 10.0
+			var c = _geo.sample(lane, f)
+			var c2 = _geo.sample(lane, minf(f + 0.02, 1.0))
+			var dirv = (c2 - c)
+			dirv.y = 0.0
+			var normal = Vector3(-dirv.z, 0, dirv.x).normalized()
+			if normal == Vector3.ZERO:
+				normal = Vector3(0, 0, 1)
+			var pos = c + normal * (lane_w * 0.5 + 0.6) * (1.0 if k % 2 == 0 else -1.0)
+			_torch_at(pos, lane_w)
+
+
+func _torch_at(pos, lane_w):
+	var pole = MeshInstance3D.new()
+	var b = CylinderMesh.new()
+	b.top_radius = 0.08
+	b.bottom_radius = 0.12
+	b.height = 1.8
+	pole.mesh = b
+	var pm = StandardMaterial3D.new()
+	pm.albedo_color = Color(0.2, 0.15, 0.12)
+	pole.material_override = pm
+	pole.position = pos + Vector3(0, 0.9, 0)
+	add_child(pole)
+	var flame = MeshInstance3D.new()
+	var s = SphereMesh.new()
+	s.radius = 0.2
+	s.height = 0.5
+	flame.mesh = s
+	var fm = StandardMaterial3D.new()
+	fm.albedo_color = Color(1.0, 0.6, 0.2)
+	fm.emission_enabled = true
+	fm.emission = Color(1.0, 0.5, 0.15)
+	fm.emission_energy_multiplier = 3.0
+	flame.material_override = fm
+	flame.position = pos + Vector3(0, 2.0, 0)
+	add_child(flame)
+	var l = OmniLight3D.new()
+	l.light_color = Color(1.0, 0.6, 0.3)
+	l.light_energy = 1.3
+	l.omni_range = 9.0
+	l.position = pos + Vector3(0, 2.2, 0)
+	add_child(l)
+	_torches.append({"light": l, "flame": flame, "phase": randf() * TAU})
 
 
 func _build_props(half):
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 1234
-	var dark_z = float(_balance["map"]["dark_z"])
-	var stone = Color(0.2, 0.2, 0.25)
+	var clear = float(_balance["map"]["lane_width"]) * 0.5 + 2.5
 	for i in range(int(_balance["map"]["pillar_count"])):
 		var x = rng.randf_range(-half[0], half[0])
 		var z = rng.randf_range(-half[1], half[1])
-		if abs(z) < dark_z + 0.5:
+		var p = Vector3(x, 0, z)
+		if _geo.dist_to_lanes(p) < clear + 1.0 or abs(x) > half[0] - 8.0:
 			continue
 		var h = rng.randf_range(2.0, 7.0)
 		var w = rng.randf_range(0.8, 1.8)
@@ -202,7 +249,6 @@ func _build_props(half):
 		mi.position = Vector3(x, h * 0.5, z)
 		mi.rotation.y = rng.randf() * 0.4
 		add_child(mi)
-		# glowing rune facing the lane
 		var rune = MeshInstance3D.new()
 		var rb = BoxMesh.new()
 		rb.size = Vector3(w * 0.3, h * 0.25, 0.04)
@@ -213,14 +259,44 @@ func _build_props(half):
 		rm.emission = Color(0.2, 0.8, 0.7)
 		rm.emission_energy_multiplier = 2.0
 		rune.material_override = rm
-		var face = -sign(z)
-		rune.position = Vector3(0, h * 0.15, face * (w * 0.5 + 0.02))
+		rune.position = Vector3(0, h * 0.15, w * 0.5 + 0.02)
 		mi.add_child(rune)
-	for i in range(16):
-		var side = 1.0 if i % 2 == 0 else -1.0
-		var x = rng.randf_range(-half[0], half[0])
-		var z = side * rng.randf_range(dark_z + 2.0, half[1])
-		_build_tentacle(Vector3(x, 0, z), rng)
+	# billboard prop sprites (trees, bones, ruins...) in the jungle
+	var props = ["prop_tree_dead", "prop_rock_cluster", "prop_bones", "prop_ruin_pillar", "prop_coral_spire", "prop_gravestone", "prop_brazier"]
+	for i in range(70):
+		var p = Vector3(rng.randf_range(-half[0] + 6.0, half[0] - 6.0), 0, rng.randf_range(-half[1] + 2.0, half[1] - 2.0))
+		if _geo.dist_to_lanes(p) < clear or abs(p.x) < 5.0:
+			continue
+		var name = props[rng.randi() % props.size()]
+		var path = "res://assets/art/%s.png" % name
+		if not ResourceLoader.exists(path):
+			continue
+		_prop_sprite(path, p, rng.randf_range(1.6, 3.6) if name != "prop_brazier" else 1.8)
+	for i in range(24):
+		var p = Vector3(rng.randf_range(-half[0] + 6.0, half[0] - 6.0), 0, rng.randf_range(-half[1] + 2.0, half[1] - 2.0))
+		if _geo.dist_to_lanes(p) < clear + 1.5 or abs(p.x) < 6.0:
+			continue
+		_build_tentacle(p, rng)
+
+
+func _prop_sprite(path, pos, height):
+	var tex = load(path)
+	var aspect = float(tex.get_width()) / float(tex.get_height())
+	var mi = MeshInstance3D.new()
+	var q = QuadMesh.new()
+	q.size = Vector2(height * aspect, height)
+	q.center_offset = Vector3(0, height * 0.5, 0)
+	mi.mesh = q
+	var m = StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 1.0
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 func _build_tentacle(pos, rng):
@@ -255,6 +331,12 @@ func _build_tentacle(pos, rng):
 
 func _process(delta):
 	_time += delta
+	if _env != null:
+		var target_amb = 1.4 - 0.85 * _dark
+		_env.ambient_light_energy = lerpf(_env.ambient_light_energy, target_amb, clampf(delta * 1.5, 0.0, 1.0))
+		_env.fog_density = lerpf(_env.fog_density, 0.014 + 0.012 * _dark, clampf(delta * 1.5, 0.0, 1.0))
+		if _sun != null:
+			_sun.light_energy = lerpf(_sun.light_energy, 0.75 - 0.5 * _dark, clampf(delta * 1.5, 0.0, 1.0))
 	for f in _fog_layers:
 		f["mat"].uv1_offset += Vector3(f["speed"].x, f["speed"].y, 0) * delta
 	for t in _torches:

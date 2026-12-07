@@ -1,0 +1,161 @@
+class_name SkillZone
+extends Node3D
+## A lingering skill area: damage/slow/heal ticks, traps, channels, lantern fields, black holes...
+## Spec (skill["zone"]): radius, duration, tick (secs between applications), fx (enemy), ally_fx, follow (stick to caster),
+## trap (invisible, triggers once when an enemy enters), channel (ends if caster is stunned), pull (continuous suction),
+## pfx (PixelFx key replayed each second), color override via skill vfx_color.
+
+var arena = null
+var caster = null
+var z = {}
+var radius = 3.0
+var duration = 3.0
+var tick = 0.5
+var power = 1.0
+var age = 0.0
+var _tick_left = 0.0
+var _pfx_left = 0.0
+var _color = Color.WHITE
+var _mat = null
+var _ring_mat = null
+var _fx = {}
+var _afx = {}
+var _trap = false
+var _sk = {}
+
+
+static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
+	var zone = SkillZone.new()
+	zone.arena = p_arena
+	zone.caster = p_caster
+	zone.z = p_z
+	zone.radius = p_z.get("radius", 3.0)
+	zone.duration = p_z.get("duration", 3.0)
+	zone.tick = p_z.get("tick", 0.5)
+	zone.power = p_power
+	zone._sk = p_sk
+	zone._fx = p_z.get("fx", {})
+	zone._afx = p_z.get("ally_fx", {})
+	zone._trap = p_z.get("trap", false)
+	zone._color = Color.html(p_z.get("color", p_sk.get("vfx_color", "#ffffff")))
+	p_arena.add_child(zone)
+	zone.global_position = Vector3(center.x, 0.0, center.z)
+	zone._build()
+	return zone
+
+
+func _disc(r, alpha, y):
+	var mi = MeshInstance3D.new()
+	var cyl = CylinderMesh.new()
+	cyl.top_radius = r
+	cyl.bottom_radius = r
+	cyl.height = 0.02
+	cyl.radial_segments = 40
+	mi.mesh = cyl
+	var m = StandardMaterial3D.new()
+	m.albedo_color = Color(_color.r, _color.g, _color.b, alpha)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.render_priority = -4
+	mi.material_override = m
+	mi.position = Vector3(0, y, 0)
+	add_child(mi)
+	return m
+
+
+func _build():
+	var ta = 0.06 if _trap else 0.16
+	_mat = _disc(radius, ta, 0.05)
+	_ring_mat = _disc(radius * 1.0, ta * 2.2, 0.06)
+	# inner hole turns the second disc into a ring
+	var inner = _disc(radius * 0.93, 0.0, 0.07)
+	inner.albedo_color = Color(0, 0, 0, 0)
+	if not _trap:
+		var ps = CPUParticles3D.new()
+		ps.amount = int(clampf(radius * 6.0, 10, 60))
+		ps.lifetime = 1.4
+		ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		ps.emission_sphere_radius = radius * 0.8
+		ps.gravity = Vector3(0, 1.2, 0)
+		ps.initial_velocity_min = 0.1
+		ps.initial_velocity_max = 0.5
+		var qm = QuadMesh.new()
+		qm.size = Vector2(0.16, 0.16)
+		var qmat = StandardMaterial3D.new()
+		qmat.albedo_color = Color(_color.r, _color.g, _color.b, 0.7)
+		qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		qmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		qm.material = qmat
+		ps.mesh = qm
+		ps.position = Vector3(0, 0.2, 0)
+		add_child(ps)
+		var l = OmniLight3D.new()
+		l.light_color = _color
+		l.light_energy = 0.9
+		l.omni_range = radius + 3.0
+		l.position = Vector3(0, 1.5, 0)
+		add_child(l)
+
+
+func _process(delta):
+	if not arena.running:
+		return
+	age += delta
+	if z.get("follow", false) and Unit.valid(caster):
+		global_position = Vector3(caster.global_position.x, 0, caster.global_position.z)
+	if age >= duration or (z.get("channel", false) and (not Unit.valid(caster) or caster.stun_left > 0.0 or caster.has_status("silence"))):
+		if z.get("channel", false) and is_instance_valid(caster):
+			caster.status.erase("channel_root")
+		queue_free()
+		return
+	var fade = clampf((duration - age) / 0.5, 0.0, 1.0)
+	if _mat != null:
+		_mat.albedo_color.a = (0.06 if _trap else 0.16) * fade
+	if z.has("pfx"):
+		_pfx_left -= delta
+		if _pfx_left <= 0.0:
+			_pfx_left = z.get("pfx_every", 1.0)
+			PixelFx.play(arena, z["pfx"], global_position, {"scale": z.get("pfx_scale", 1.0), "minor": true})
+	if _trap:
+		for u in Skills.units_in_circle(arena, global_position, radius):
+			if u.team != caster.team and u.visible_to(caster) and u.kind in ["hero", "minion", "ranged_minion", "super_minion", "camp", "summon"]:
+				_trigger()
+				return
+		return
+	if z.has("pull") and not z["pull"].is_empty():
+		for u in Skills.units_in_circle(arena, global_position, radius):
+			if u.team != caster.team and u.kind in ["hero", "minion", "ranged_minion", "super_minion", "summon"]:
+				var to_c = global_position - u.global_position
+				to_c.y = 0.0
+				if to_c.length() > 0.5:
+					u.global_position = arena.clamp_point(u.global_position + to_c.normalized() * z["pull"] * delta)
+	_tick_left -= delta
+	if _tick_left <= 0.0:
+		_tick_left = tick
+		_apply()
+
+
+func _apply():
+	if not Unit.valid(caster) and not z.get("persist_dead_caster", false):
+		pass
+	var col = _color
+	for u in Skills.units_in_circle(arena, global_position, radius):
+		if u.team != caster.team:
+			if _fx.is_empty() or not u.visible_to(caster):
+				continue
+			if _sk.has("pfx_hit") and u.kind == "hero":
+				PixelFx.play(arena, _sk["pfx_hit"], u.global_position, {"height": 1.0, "scale": 0.5, "minor": true})
+			Skills.apply_enemy_fx(caster, _fx, u, power, {"origin": global_position})
+		elif not _afx.is_empty() and (u.kind == "hero" or z.get("ally_all", false)):
+			Skills.apply_self_fx(u, _afx, power, caster)
+
+
+func _trigger():
+	SkillVfx.play(arena, z.get("trigger_vfx", "nova"), _color, {"center": global_position, "radius": radius, "origin": global_position, "dir": Vector3.FORWARD})
+	if z.has("trigger_pfx"):
+		PixelFx.play(arena, z["trigger_pfx"], global_position, {"scale": z.get("pfx_scale", 1.0)})
+	arena.audio.play("hit_heavy", global_position)
+	_apply()
+	queue_free()

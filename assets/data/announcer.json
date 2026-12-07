@@ -1,0 +1,681 @@
+{
+ "_doc": "Announcer lineup. Lookup: events[key] / multikill[n] / streak[n] / hero_voice[hero][slot]. 'cue' is a key of audio_cues.json group 'voice' (play via the voice group; bus hint 'Voice'). priority 1..5 (5 highest). cooldown = seconds before the same event key may re-trigger. text = banner headline, sub = optional banner sub-line with {placeholders}.",
+ "event_map": {
+  "match_start": [
+   "match_start"
+  ],
+  "minions_spawn": [
+   "minions_spawn"
+  ],
+  "dragon_spawn_soon": [
+   "beast_spawn_soon"
+  ],
+  "dragon_spawned": [
+   "beast_spawned"
+  ],
+  "dragon_slain": [
+   "beast_slain_ally",
+   "beast_slain_enemy"
+  ],
+  "boss_spawned": [
+   "boss_spawned"
+  ],
+  "boss_slain": [
+   "boss_slain_ally",
+   "boss_slain_enemy"
+  ],
+  "tower_destroyed": [
+   "tower_ally_destroyed",
+   "tower_enemy_destroyed"
+  ],
+  "inhibitor_destroyed": [
+   "inhibitor_ally_destroyed",
+   "inhibitor_enemy_destroyed"
+  ],
+  "nexus_destroyed": [
+   "victory",
+   "defeat"
+  ],
+  "player_died": [
+   "kill_you_slain"
+  ],
+  "player_revived": [
+   "player_revived"
+  ],
+  "kill": "ace > penta(multikill 5) > shutdown > quadra > triple > first_blood > streak 7..3 > double > you_slain/you_slew > ally_slain/enemy_slain; pick ONE per kill event (see priority_rules.kill_pick)",
+  "_timers": "countdown_30 and battle_begin are fired by the HUD from the pre-game timer (30s before gates open / when they open)"
+ },
+ "events": {
+  "match_start": {
+   "cue": "voice_welcome",
+   "text": "欢迎来到魔王城",
+   "color": "#ffcc66",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "决战即将开始",
+   "when": "match_start"
+  },
+  "countdown_30": {
+   "cue": "voice_countdown_30",
+   "text": "三十秒后，战斗开始",
+   "color": "#e8e0d0",
+   "priority": 2,
+   "cooldown": 0,
+   "banner": true
+  },
+  "battle_begin": {
+   "cue": "voice_battle_begin",
+   "text": "战斗开始",
+   "color": "#ff4040",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true
+  },
+  "minions_spawn": {
+   "cue": "voice_minions_spawn",
+   "text": "黑潮将至，小兵即将出击",
+   "color": "#e8e0d0",
+   "priority": 1,
+   "cooldown": 20,
+   "banner": false,
+   "kill_feed": false
+  },
+  "victory": {
+   "cue": "voice_victory",
+   "text": "胜利",
+   "color": "#ffcc66",
+   "priority": 5,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "魔王城属于你们",
+   "interrupt_all": true
+  },
+  "defeat": {
+   "cue": "voice_defeat",
+   "text": "失败",
+   "color": "#ff4040",
+   "priority": 5,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "黑暗吞没了一切",
+   "interrupt_all": true
+  },
+  "kill_first_blood": {
+   "cue": "voice_first_blood",
+   "text": "第一滴血",
+   "color": "#ff4040",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer} 夺得先机"
+  },
+  "kill_you_slain": {
+   "cue": "voice_you_slain",
+   "text": "你被击杀了",
+   "color": "#ff4040",
+   "priority": 2,
+   "cooldown": 3,
+   "banner": true,
+   "sub": "{killer} 击杀了你"
+  },
+  "kill_you_slew": {
+   "cue": "voice_you_slew",
+   "text": "你击杀了敌人",
+   "color": "#ffcc66",
+   "priority": 2,
+   "cooldown": 1,
+   "banner": false
+  },
+  "kill_ally_slain": {
+   "cue": "voice_ally_slain",
+   "text": "我方英雄被击杀",
+   "color": "#ff4040",
+   "priority": 1,
+   "cooldown": 2,
+   "banner": false
+  },
+  "kill_enemy_slain": {
+   "cue": "voice_enemy_slain",
+   "text": "敌方英雄被击杀",
+   "color": "#60a8ff",
+   "priority": 1,
+   "cooldown": 2,
+   "banner": false
+  },
+  "kill_shutdown": {
+   "cue": "voice_shutdown",
+   "text": "终结连杀",
+   "color": "#c080ff",
+   "priority": 4,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer} 终结了 {victim} 的 {streak} 连杀"
+  },
+  "kill_ace": {
+   "cue": "voice_ace",
+   "text": "团灭",
+   "color": "#ff4040",
+   "priority": 5,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{team} 全员阵亡",
+   "interrupt_all": false
+  },
+  "tower_ally_destroyed": {
+   "cue": "voice_ally_tower_destroyed",
+   "text": "我方防御塔被摧毁",
+   "color": "#ff4040",
+   "priority": 3,
+   "cooldown": 4,
+   "banner": true
+  },
+  "tower_enemy_destroyed": {
+   "cue": "voice_enemy_tower_destroyed",
+   "text": "敌方防御塔被摧毁",
+   "color": "#ffcc66",
+   "priority": 3,
+   "cooldown": 4,
+   "banner": true
+  },
+  "inhibitor_ally_destroyed": {
+   "cue": "voice_ally_inhibitor_destroyed",
+   "text": "我方封印被破坏",
+   "color": "#ff4040",
+   "priority": 4,
+   "cooldown": 4,
+   "banner": true
+  },
+  "inhibitor_enemy_destroyed": {
+   "cue": "voice_enemy_inhibitor_destroyed",
+   "text": "敌方封印被破坏",
+   "color": "#ffcc66",
+   "priority": 4,
+   "cooldown": 4,
+   "banner": true
+  },
+  "throne_attack": {
+   "cue": "voice_throne_attack",
+   "text": "王座正在遭受攻击",
+   "color": "#ff4040",
+   "priority": 4,
+   "cooldown": 15,
+   "banner": true,
+   "sub": "守住王座"
+  },
+  "beast_spawn_soon": {
+   "cue": "voice_beast_spawn_soon",
+   "text": "深渊巨兽即将现身",
+   "color": "#c080ff",
+   "priority": 2,
+   "cooldown": 0,
+   "banner": false
+  },
+  "beast_spawned": {
+   "cue": "voice_beast_spawned",
+   "text": "深渊巨兽已经降临",
+   "color": "#c080ff",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true
+  },
+  "beast_slain_ally": {
+   "cue": "voice_beast_slain_ally",
+   "text": "我方击杀了深渊巨兽",
+   "color": "#ffcc66",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true
+  },
+  "beast_slain_enemy": {
+   "cue": "voice_beast_slain_enemy",
+   "text": "敌方击杀了深渊巨兽",
+   "color": "#ff4040",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true
+  },
+  "boss_spawned": {
+   "cue": "voice_boss_spawned",
+   "text": "魔王已经苏醒",
+   "color": "#c080ff",
+   "priority": 4,
+   "cooldown": 0,
+   "banner": true
+  },
+  "boss_slain_ally": {
+   "cue": "voice_boss_slain_ally",
+   "text": "我方击杀了魔王",
+   "color": "#ffcc66",
+   "priority": 5,
+   "cooldown": 0,
+   "banner": true
+  },
+  "boss_slain_enemy": {
+   "cue": "voice_boss_slain_enemy",
+   "text": "敌方击杀了魔王",
+   "color": "#ff4040",
+   "priority": 5,
+   "cooldown": 0,
+   "banner": true
+  },
+  "player_revived": {
+   "cue": "voice_you_revived",
+   "text": "你已复活",
+   "color": "#58e0c0",
+   "priority": 1,
+   "cooldown": 3,
+   "banner": false
+  },
+  "enemy_revived": {
+   "cue": "voice_enemy_revived",
+   "text": "敌人已复活",
+   "color": "#60a8ff",
+   "priority": 1,
+   "cooldown": 3,
+   "banner": false
+  }
+ },
+ "multikill": {
+  "2": {
+   "cue": "voice_double_kill",
+   "text": "双杀",
+   "color": "#ffcc66",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer}"
+  },
+  "3": {
+   "cue": "voice_triple_kill",
+   "text": "三杀",
+   "color": "#ff9040",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer}"
+  },
+  "4": {
+   "cue": "voice_quadra_kill",
+   "text": "四杀",
+   "color": "#ff6030",
+   "priority": 4,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer}"
+  },
+  "5": {
+   "cue": "voice_penta_kill",
+   "text": "五杀",
+   "color": "#ff4040",
+   "priority": 5,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer}",
+   "fx": "shake"
+  }
+ },
+ "streak": {
+  "3": {
+   "cue": "voice_killing_spree",
+   "text": "大杀特杀",
+   "color": "#ffcc66",
+   "priority": 2,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer} 连续击杀 3 人"
+  },
+  "4": {
+   "cue": "voice_rampage",
+   "text": "杀人如麻",
+   "color": "#ff9040",
+   "priority": 2,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer} 连续击杀 4 人"
+  },
+  "5": {
+   "cue": "voice_unstoppable",
+   "text": "势不可挡",
+   "color": "#ff6030",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer} 连续击杀 5 人"
+  },
+  "6": {
+   "cue": "voice_godlike",
+   "text": "接近神了",
+   "color": "#ff4040",
+   "priority": 3,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer} 连续击杀 6 人"
+  },
+  "7": {
+   "cue": "voice_legendary",
+   "text": "超越神了",
+   "color": "#c080ff",
+   "priority": 4,
+   "cooldown": 0,
+   "banner": true,
+   "sub": "{killer} 连续击杀 7 人及以上"
+  }
+ },
+ "kill_feed": {
+  "kill": "{killer} 击杀了 {victim}",
+  "kill_assist": "{killer} 击杀了 {victim}（助攻：{assists}）",
+  "first_blood": "{killer} 拿下第一滴血，击杀了 {victim}",
+  "shutdown": "{killer} 终结了 {victim} 的 {streak} 连杀",
+  "multikill": {
+   "2": "{killer} 完成双杀",
+   "3": "{killer} 完成三杀",
+   "4": "{killer} 完成四杀",
+   "5": "{killer} 完成五杀"
+  },
+  "streak": {
+   "3": "{killer} 大杀特杀",
+   "4": "{killer} 杀人如麻",
+   "5": "{killer} 势不可挡",
+   "6": "{killer} 接近神了",
+   "7": "{killer} 超越神了"
+  },
+  "ace": "{team} 被团灭",
+  "tower_destroyed": "{team}的{lane}路 {tier} 防御塔被摧毁",
+  "inhibitor_destroyed": "{team}的{lane}路封印被破坏",
+  "dragon_slain": "{team} 击杀了深渊巨兽",
+  "boss_slain": "{team} 击杀了魔王",
+  "player_died": "你被 {killer} 击杀了",
+  "player_revived": "你已复活",
+  "lanes": {
+   "top": "上",
+   "mid": "中",
+   "bot": "下"
+  },
+  "team_names": {
+   "ally": "我方",
+   "enemy": "敌方"
+  },
+  "colors": {
+   "ally": "#60a8ff",
+   "enemy": "#ff4040",
+   "neutral": "#e8e0d0",
+   "gold": "#ffcc66"
+  }
+ },
+ "hero_voice": {
+  "aldric": {
+   "note": "沉稳男声",
+   "pick": [
+    "voice_aldric_pick"
+   ],
+   "attack": [
+    "voice_aldric_atk1",
+    "voice_aldric_atk2",
+    "voice_aldric_atk3"
+   ],
+   "death": [
+    "voice_aldric_death"
+   ],
+   "ult": [
+    "voice_aldric_ult"
+   ],
+   "in_roster": true
+  },
+  "selena": {
+   "note": "凌厉女声",
+   "pick": [
+    "voice_selena_pick"
+   ],
+   "attack": [
+    "voice_selena_atk1",
+    "voice_selena_atk2",
+    "voice_selena_atk3"
+   ],
+   "death": [
+    "voice_selena_death"
+   ],
+   "ult": [
+    "voice_selena_ult"
+   ],
+   "in_roster": true
+  },
+  "orrin": {
+   "note": "阴沉男",
+   "pick": [
+    "voice_orrin_pick"
+   ],
+   "attack": [
+    "voice_orrin_atk1",
+    "voice_orrin_atk2",
+    "voice_orrin_atk3"
+   ],
+   "death": [
+    "voice_orrin_death"
+   ],
+   "ult": [
+    "voice_orrin_ult"
+   ],
+   "in_roster": true
+  },
+  "lila": {
+   "note": "空灵少女",
+   "pick": [
+    "voice_lila_pick"
+   ],
+   "attack": [
+    "voice_lila_atk1",
+    "voice_lila_atk2",
+    "voice_lila_atk3"
+   ],
+   "death": [
+    "voice_lila_death"
+   ],
+   "ult": [
+    "voice_lila_ult"
+   ],
+   "in_roster": true
+  },
+  "harold": {
+   "note": "低沉老者",
+   "pick": [
+    "voice_harold_pick"
+   ],
+   "attack": [
+    "voice_harold_atk1",
+    "voice_harold_atk2",
+    "voice_harold_atk3"
+   ],
+   "death": [
+    "voice_harold_death"
+   ],
+   "ult": [
+    "voice_harold_ult"
+   ],
+   "in_roster": true
+  },
+  "viola": {
+   "note": "温柔女",
+   "pick": [
+    "voice_viola_pick"
+   ],
+   "attack": [
+    "voice_viola_atk1",
+    "voice_viola_atk2",
+    "voice_viola_atk3"
+   ],
+   "death": [
+    "voice_viola_death"
+   ],
+   "ult": [
+    "voice_viola_ult"
+   ],
+   "in_roster": true
+  },
+  "gideon": {
+   "note": "冷峻男",
+   "pick": [
+    "voice_gideon_pick"
+   ],
+   "attack": [
+    "voice_gideon_atk1",
+    "voice_gideon_atk2",
+    "voice_gideon_atk3"
+   ],
+   "death": [
+    "voice_gideon_death"
+   ],
+   "ult": [
+    "voice_gideon_ult"
+   ],
+   "in_roster": false
+  },
+  "mara": {
+   "note": "轻柔书记官女",
+   "pick": [
+    "voice_mara_pick"
+   ],
+   "attack": [
+    "voice_mara_atk1",
+    "voice_mara_atk2",
+    "voice_mara_atk3"
+   ],
+   "death": [
+    "voice_mara_death"
+   ],
+   "ult": [
+    "voice_mara_ult"
+   ],
+   "in_roster": false
+  },
+  "thorne": {
+   "note": "低沉僧侣男",
+   "pick": [
+    "voice_thorne_pick"
+   ],
+   "attack": [
+    "voice_thorne_atk1",
+    "voice_thorne_atk2",
+    "voice_thorne_atk3"
+   ],
+   "death": [
+    "voice_thorne_death"
+   ],
+   "ult": [
+    "voice_thorne_ult"
+   ],
+   "in_roster": false
+  },
+  "nyx": {
+   "note": "迷幻女",
+   "pick": [
+    "voice_nyx_pick"
+   ],
+   "attack": [
+    "voice_nyx_atk1",
+    "voice_nyx_atk2",
+    "voice_nyx_atk3"
+   ],
+   "death": [
+    "voice_nyx_death"
+   ],
+   "ult": [
+    "voice_nyx_ult"
+   ],
+   "in_roster": false
+  },
+  "jasper": {
+   "note": "疯癫男",
+   "pick": [
+    "voice_jasper_pick"
+   ],
+   "attack": [
+    "voice_jasper_atk1",
+    "voice_jasper_atk2",
+    "voice_jasper_atk3"
+   ],
+   "death": [
+    "voice_jasper_death"
+   ],
+   "ult": [
+    "voice_jasper_ult"
+   ],
+   "in_roster": false
+  },
+  "ezra": {
+   "note": "沙哑男",
+   "pick": [
+    "voice_ezra_pick"
+   ],
+   "attack": [
+    "voice_ezra_atk1",
+    "voice_ezra_atk2",
+    "voice_ezra_atk3"
+   ],
+   "death": [
+    "voice_ezra_death"
+   ],
+   "ult": [
+    "voice_ezra_ult"
+   ],
+   "in_roster": false
+  }
+ },
+ "hero_voice_rules": {
+  "pick": "play once when the hero card is chosen / loading screen reveal",
+  "attack": {
+   "chance": 0.22,
+   "cooldown": 3.5,
+   "variants": "random of the 3 atk cues, never the same twice in a row; only for heroes within 25 units of the camera/player"
+  },
+  "death": {
+   "chance": 1.0,
+   "cooldown": 0.0,
+   "note": "play at the hero's position; also for allies/enemies in view"
+  },
+  "ult": {
+   "chance": 1.0,
+   "cooldown": 0.0,
+   "note": "on R cast; plays over announcer without ducking it"
+  },
+  "volume": "hero voice cues are ~-20 LUFS, announcer ~-16 LUFS; positional hero voice via AudioFx.play(cue, pos) semantics"
+ },
+ "priority_rules": {
+  "summary": "Single announcer channel, 1 line at a time. Each event has priority 1..5. A new line interrupts the current line only if its priority is strictly higher AND the current line has played more than interrupt_min_play seconds; otherwise it is queued (queue_max 3, lowest priority dropped first, entries older than queue_ttl seconds are discarded). priority 5 lines (victory/defeat/ace/penta/boss kill) are never dropped. Banner shows only when banner=true; at most 1 banner on screen, higher priority replaces lower, same priority stacks in a queue of 2. Kill events: pick the single best line by kill_pick order; a multikill replaces a plain kill line of the same kill, streak and multikill on the same kill play multikill first and streak is queued (priority 2-4) unless it is >= 5 kills.",
+  "interrupt_min_play": 0.6,
+  "queue_max": 3,
+  "queue_ttl": 4.0,
+  "banner_time": {
+   "1": 1.5,
+   "2": 2.0,
+   "3": 2.5,
+   "4": 3.0,
+   "5": 4.0
+  },
+  "kill_pick": [
+   "kill_ace",
+   "multikill.5",
+   "kill_shutdown",
+   "multikill.4",
+   "multikill.3",
+   "kill_first_blood",
+   "streak.7",
+   "streak.6",
+   "streak.5",
+   "multikill.2",
+   "streak.4",
+   "streak.3",
+   "kill_you_slain",
+   "kill_you_slew",
+   "kill_ally_slain",
+   "kill_enemy_slain"
+  ],
+  "duck": {
+   "music_db": -6,
+   "sfx_db": -3,
+   "attack_ms": 80,
+   "release_ms": 500,
+   "min_priority": 3
+  }
+ }
+}

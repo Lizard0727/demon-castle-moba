@@ -1,68 +1,139 @@
 class_name Arena
 extends Node3D
-## The single-lane map and match rules (see design/game-brief.md).
+## The 5v5 three-lane map and match rules (see design/game-brief.md, design/roadmap-v2.md).
 ## Builds the world in code from assets/data so the scene file stays trivial.
+## Contracts: start(MatchConfig), signal match_ended(MatchResult), signal game_event(type, data).
 
-signal match_ended(winner_team)
+signal match_ended(result)
 signal notice(text)
+signal game_event(type, data)
 
 var balance = {}
 var heroes_data = []
 var items_data = []
 var units = []
 var heroes = []
+var hero_by_slot = {}
 var running = false
+var finished = false
 var player = null
 var player_team = 0
+var match_config: Dictionary = {}
 var camera = null
+var geo = null            # MapGeo
 var elapsed = 0.0
-var wave_timer = 0.0
-var towers = {0: [], 1: []}
+var towers = {0: [], 1: []}       # lane towers + nexus towers still standing
+var seals = {0: {}, 1: {}}        # lane index -> seal unit
 var thrones = {}
-var slots = []   # neutral respawn slots: {kind, pos, unit, timer}
+var slots = []   # neutral slots: {kind, type, pos, unit, timer, warned}
 var _font = null
 var atmo = null   # Atmosphere: scenery, particles, blood pools
 var _shake = 0.0
 var audio = null   # AudioFx
+var announcer = null   # Announcer (voice + banners)
 var combat_left = 0.0   # seconds of 'combat music' remaining
+var wave_timer = 0.0
+var wave_count = 0
+var _spawn_queue = []
+var beast_stacks = {0: 0, 1: 0}
+var empower_left = {0: 0.0, 1: 0.0}   # boss buff: empowered minions for this team
+var dark_tide_left = 0.0
+var _dark_tide_next = 0.0
+var _dark_tide_warned = false
+var team_kills = [0, 0]
+var team_towers = [0, 0]
+var team_dragons = [0, 0]
+var team_bosses = [0, 0]
+var first_blood_slot = -1
+var spectate_target = null
+var cam_free = false
+var orders = {0: [], 1: []}   # player commands for AI teammates, see issue_command()
+var ping_list = []          # recent pings: {pos, type, team, slot, time}
+var _vision_t = 0.0
+var chat_log = []
+var _last_kill_time = {}      # slot -> time of the last kill (multikill)
+var _multi = {}               # slot -> current multikill count
 
 
-## Starts a match with the chosen hero id for the player.
-func start(player_hero_id):
+## Starts a match. `config_or_hero` is a MatchConfig Dictionary (design/roadmap-v2.md) or a hero id (practice shortcut).
+func start(config_or_hero):
 	balance = GameData.load_json(GameData.BALANCE_PATH)
 	heroes_data = GameData.load_json(GameData.HERO_PATH)
 	items_data = GameData.load_json(GameData.ITEM_PATH)
+	if config_or_hero is Dictionary:
+		match_config = config_or_hero
+	else:
+		match_config = _default_config(config_or_hero)
+	player_team = 0
+	for pl in match_config["players"]:
+		if pl.get("is_player", false):
+			player_team = int(pl["team"])
 	_font = load(GameData.FONT_PATH)
+	geo = MapGeo.new(balance["map"])
 	audio = AudioFx.new()
 	add_child(audio)
 	audio.start_music()
+	announcer = Announcer.new()
+	add_child(announcer)
+	announcer.setup(self, audio)
 	atmo = Atmosphere.new()
 	add_child(atmo)
-	atmo.build(balance, _half())
+	atmo.build(balance, _half(), geo)
 	_build_camera()
 	_spawn_structures()
-	_spawn_heroes(player_hero_id)
+	_spawn_heroes()
 	audio.listener = player
-	_spawn_neutrals()
-	wave_timer = 3.0
+	_setup_neutrals()
+	wave_timer = balance["match"]["first_wave"]
+	_dark_tide_next = balance["dark_tide"]["first"]
+	spectate_target = null
 	running = true
+	game_event.emit("match_start", {})
+
+
+## Builds a default 5v5 config: chosen hero for the player, random heroes and AI levels for everyone else.
+func _default_config(hero_id):
+	var pool = []
+	for h in heroes_data:
+		if h["id"] != hero_id:
+			pool.append(h["id"])
+	pool.shuffle()
+	var players = []
+	var n = 0
+	for team in [0, 1]:
+		for i in 5:
+			var is_pl = team == 0 and i == 0
+			var hid = hero_id if is_pl else pool[(n) % pool.size()]
+			if not is_pl:
+				n += 1
+			players.append({"slot": team * 5 + i, "team": team, "name": "你" if is_pl else "旅人%d" % (team * 5 + i), "hero": hid,
+				"is_player": is_pl, "ai_level": "" if is_pl else AiLevels.pick(), "spells": []})
+	return {"mode": "practice", "player_slot": 0, "players": players, "seed": 0}
 
 
 func _process(delta):
+	if finished and camera != null:
+		_update_camera(delta)
+		return
 	if not running:
 		return
 	elapsed += delta
-	wave_timer -= delta
-	if wave_timer <= 0.0:
-		wave_timer = balance["match"]["wave_interval"]
-		_spawn_wave()
+	_tick_waves(delta)
+	_tick_neutrals(delta)
 	_tick_respawns(delta)
+	_tick_events(delta)
+	_vision_t -= delta
+	if _vision_t <= 0.0:
+		_vision_t = 0.2
+		update_vision()
 	_update_camera(delta)
 	combat_left = max(0.0, combat_left - delta)
+	for t in empower_left.keys():
+		empower_left[t] = max(0.0, empower_left[t] - delta)
 	if audio != null:
 		var low = balance["sanity"]["low_threshold"]
 		var heart = 0.0
-		if player != null:
+		if player != null and not player.dead:
 			heart = clamp((low - player.sanity) / low, 0.0, 1.0)
 		audio.update_music(delta, combat_left > 0.0, heart)
 
@@ -92,18 +163,18 @@ func _death_sound(unit):
 	match unit.kind:
 		"hero":
 			cue = "death_hero"
-		"tower", "throne":
+		"tower", "throne", "seal":
 			cue = "tower_fall"
-		"boss":
+		"boss", "beast":
 			cue = "boss_roar"
 	if audio != null:
 		audio.play(cue, unit.global_position)
 	note_combat(unit.global_position)
 
 
-## Adds camera shake (world units, decays quickly). Called when the player is hit.
+## Adds camera shake (world units, decays quickly). Scaled by the player's screen-shake setting.
 func shake(amount):
-	_shake = min(_shake + amount, 0.8)
+	_shake = min(_shake + amount * float(Settings.get_value("screen_shake")), 0.8)
 
 
 ## Blood/ichor burst and stain for a hit or kill. Neutral monsters bleed dark green.
@@ -113,7 +184,7 @@ func spawn_blood(unit, count, stain):
 	var col = Color(0.55, 0.04, 0.06)
 	if unit.team == -1:
 		col = Color(0.2, 0.45, 0.25)
-	elif unit.kind == "tower" or unit.kind == "throne":
+	elif unit.kind in ["tower", "throne", "seal"]:
 		col = Color(0.5, 0.45, 0.4)
 	var pos = unit.global_position + Vector3(0, 1.0, 0)
 	atmo.burst(pos, col, count, 6.0 if stain else 4.0)
@@ -124,17 +195,53 @@ func spawn_blood(unit, count, stain):
 func _build_camera():
 	camera = Camera3D.new()
 	camera.fov = 45.0
-	camera.far = 200.0
+	camera.far = 260.0
 	add_child(camera)
 	camera.global_position = Vector3(0, 20, 14)
 	camera.look_at(Vector3.ZERO)
 
 
+## The unit the camera follows: the player, or (while dead / spectating) an ally.
+func camera_target():
+	if player != null and is_instance_valid(player) and not player.dead and spectate_target == null:
+		return player
+	if spectate_target != null and is_instance_valid(spectate_target) and not spectate_target.dead:
+		return spectate_target
+	spectate_target = null
+	if player != null and is_instance_valid(player) and not player.dead:
+		return player
+	return _pick_spectate(0)
+
+
+func _pick_spectate(dirn):
+	var list = []
+	for h in heroes:
+		if h.team == player_team and not h.dead and h != player:
+			list.append(h)
+	if list.is_empty():
+		for h in heroes:
+			if not h.dead and h != player:
+				list.append(h)
+	if list.is_empty():
+		return player
+	var idx = list.find(spectate_target)
+	if idx == -1:
+		return list[0]
+	return list[(idx + dirn + list.size()) % list.size()]
+
+
+## Switch the spectated hero (dirn +1 / -1). Used by the HUD while the player is dead.
+func cycle_spectate(dirn = 1):
+	spectate_target = _pick_spectate(dirn)
+	return spectate_target
+
+
 func _update_camera(delta):
-	if player == null:
+	var tgt = camera_target()
+	if tgt == null:
 		return
 	var offset = Vector3(0, balance["map"]["camera_height"], balance["map"]["camera_back"])
-	var target = player.global_position + offset
+	var target = tgt.global_position + offset
 	camera.global_position = camera.global_position.lerp(target, clamp(delta * 8.0, 0.0, 1.0))
 	camera.look_at(camera.global_position - offset)
 	if _shake > 0.0:
@@ -151,6 +258,15 @@ func _add_unit(u):
 	return u
 
 
+func _light(parent, color, energy, rng, y):
+	var light = OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = rng
+	light.position = Vector3(0, y, 0)
+	parent.add_child(light)
+
+
 func _spawn_structures():
 	var m = balance["map"]
 	for team in [0, 1]:
@@ -161,154 +277,515 @@ func _spawn_structures():
 		throne.position = Vector3(side * m["throne_x"], 0, 0)
 		_add_unit(throne)
 		thrones[team] = throne
-		var prev = null
-		for x in m["tower_x"]:
-			var tower = Unit.new()
-			tower.unit_name = "防御塔"
-			tower.setup_simple("tower", team, balance["tower"], self, Color(0.45, 0.4, 0.3), Vector3(1.4, 5.0, 1.4), false)
-			tower.position = Vector3(side * x, 0, 0)
-			tower.shielded_by = prev
-			_add_unit(tower)
-			towers[team].append(tower)
-			var light = OmniLight3D.new()
-			light.light_color = Color(1.0, 0.7, 0.35)
-			light.light_energy = 1.4
-			light.omni_range = 10.0
-			light.position = Vector3(0, 5.2, 0)
-			tower.add_child(light)
-			prev = tower
-		throne.shielded_by = prev
-		var glow = OmniLight3D.new()
-		glow.light_color = Color(0.6, 0.4, 0.9)
-		glow.light_energy = 1.6
-		glow.omni_range = 12.0
-		glow.position = Vector3(0, 3.5, 0)
-		throne.add_child(glow)
+		_light(throne, Color(0.6, 0.4, 0.9), 1.6, 12.0, 3.5)
+		var nexus = []
+		for np in m["nexus_towers"]:
+			var nt = Unit.new()
+			nt.unit_name = "祭坛卫塔"
+			nt.setup_simple("tower", team, balance["nexus_tower"], self, Color(0.45, 0.4, 0.3), Vector3(1.4, 5.0, 1.4), false)
+			nt.tier = 3
+			nt.position = Vector3(side * np[0], 0, np[1])
+			_add_unit(nt)
+			towers[team].append(nt)
+			nexus.append(nt)
+			_light(nt, Color(1.0, 0.7, 0.35), 1.4, 10.0, 5.2)
+		throne.req_all = nexus
+		for lane in geo.lanes.size():
+			var prev = null
+			var lane_seal = null
+			# seal (inhibitor) deepest, then inner and outer tower
+			var s_list = [m["seal_s"], m["tower_s"][1], m["tower_s"][0]]
+			for ti in s_list.size():
+				var frac = s_list[ti]
+				var f = frac if team == 0 else 1.0 - frac
+				var pos = geo.sample(lane, f)
+				var u = Unit.new()
+				if ti == 0:
+					u.unit_name = "封印"
+					u.setup_simple("seal", team, balance["seal"], self, Color(0.5, 0.3, 0.6), Vector3(1.6, 3.4, 1.6), false)
+					u.set_meta("lane", lane)
+					seals[team][lane] = u
+					lane_seal = u
+					_light(u, Color(0.7, 0.4, 1.0), 1.2, 9.0, 2.5)
+				else:
+					u.unit_name = "防御塔"
+					u.setup_simple("tower", team, balance["tower"], self, Color(0.45, 0.4, 0.3), Vector3(1.4, 5.0, 1.4), false)
+					u.tier = 3 - ti
+					towers[team].append(u)
+					_light(u, Color(1.0, 0.7, 0.35), 1.4, 10.0, 5.2)
+				u.position = pos
+				u.set_meta("lane", lane)
+				# outer tower first, inner needs outer dead, seal needs inner dead
+				u.shielded_by = prev if ti > 0 else null
+				_add_unit(u)
+				if ti == 0:
+					pass
+				prev = u
+			# chain: outer (ti=2) has no shield; inner (ti=1) shielded by outer; seal (ti=0) shielded by inner
+			var outer = null
+			var inner = null
+			for t in towers[team]:
+				if t.get_meta("lane", -1) == lane and t.tier == 1:
+					outer = t
+				if t.get_meta("lane", -1) == lane and t.tier == 2:
+					inner = t
+			if outer != null:
+				outer.shielded_by = null
+			if inner != null:
+				inner.shielded_by = outer
+			lane_seal.shielded_by = inner
+		# nexus towers need any seal dead
+		var seal_list = seals[team].values()
+		for nt in nexus:
+			nt.req_any = seal_list
 
 
 func spawn_point(team, index):
 	var side = -1.0 if team == 0 else 1.0
-	return Vector3(side * balance["map"]["spawn_x"], 0, (index - 1) * 2.5)
+	return Vector3(side * balance["map"]["spawn_x"], 0, (index - 2) * 2.4)
 
 
-func _spawn_heroes(player_hero_id):
-	var pool = []
-	var chosen = null
-	for h in heroes_data:
-		if h["id"] == player_hero_id:
-			chosen = h
-		else:
-			pool.append(h)
-	pool.shuffle()
-	var hero_index = 0
-	player = _make_hero(chosen, player_team, true, hero_index)
-	for i in range(2):
-		hero_index += 1
-		_make_hero(pool.pop_back(), player_team, false, hero_index)
-	for i in range(3):
-		_make_hero(pool.pop_back(), 1 - player_team, false, i)
+func _spawn_heroes():
+	var by_team = {0: [], 1: []}
+	for pl in match_config["players"]:
+		var data = null
+		for h in heroes_data:
+			if h["id"] == pl["hero"]:
+				data = h
+		if data == null:
+			data = heroes_data[0]
+		var u = _make_hero(data, pl)
+		by_team[int(pl["team"])].append(u)
+		if pl.get("is_player", false):
+			player = u
+	for team in [0, 1]:
+		_assign_lanes(by_team[team])
 
 
-func _make_hero(data, team, is_player, index):
+## Lane assignment for a team: heroes' preferred lane (roster key "lane": top/mid/bot/jungle/support).
+func _assign_lanes(list):
+	var free = ["top", "jungle", "mid", "bot", "support"]
+	var order = list.duplicate()
+	order.sort_custom(func(a, b): return a.is_player and not b.is_player)
+	for u in order:
+		var pref = u.hero_data.get("lane", "mid")
+		var pick = pref if pref in free else free[0]
+		free.erase(pick)
+		u.brain["role"] = pick
+		u.lane = {"top": 0, "mid": 1, "bot": 2, "support": 2, "jungle": 1}[pick]
+		var idx = {"top": 0, "jungle": 1, "mid": 2, "bot": 3, "support": 4}[pick]
+		u.set_meta("spawn_index", idx)
+		u.position = spawn_point(u.team, idx)
+
+
+func _make_hero(data, pl):
 	var u = Unit.new()
-	u.setup_hero(data, team, is_player, self)
-	u.position = spawn_point(team, index)
-	u.set_meta("spawn_index", index)
+	u.slot = int(pl["slot"])
+	u.display_name = pl.get("name", data["name"])
+	u.ai_level = pl.get("ai_level", "")
+	u.setup_hero(data, int(pl["team"]), pl.get("is_player", false), self)
+	u.set_meta("spawn_index", int(pl["slot"]) % 5)
+	u.position = spawn_point(u.team, int(pl["slot"]) % 5)
 	_add_unit(u)
 	heroes.append(u)
+	hero_by_slot[u.slot] = u
 	return u
 
 
-func _spawn_wave():
+# ------------------------------------------------------------- minion waves
+
+func _tick_waves(delta):
+	wave_timer -= delta
+	if wave_timer <= 0.0:
+		wave_timer = balance["match"]["wave_interval"]
+		wave_count += 1
+		_queue_wave()
+	var stag = balance["match"]["stagger"]
+	for q in _spawn_queue:
+		q["delay"] -= delta
+	while not _spawn_queue.is_empty() and _spawn_queue[0]["delay"] <= 0.0:
+		var q = _spawn_queue.pop_front()
+		_spawn_minion(q["team"], q["lane"], q["kind"])
+	if wave_count == 0 and wave_timer <= 2.0 and not _warned_wave:
+		_warned_wave = true
+		game_event.emit("minions_soon", {})
+
+
+var _warned_wave = false
+
+
+func _queue_wave():
 	sfx("horn")
+	game_event.emit("minions_spawn", {"wave": wave_count})
 	var cfg = balance["match"]
 	for team in [0, 1]:
-		for i in range(int(cfg["wave_size"])):
-			var ranged = i == cfg["wave_size"] - 1
-			var u = Unit.new()
-			var stats = balance["ranged_minion"] if ranged else balance["minion"]
-			var shade = Color(0.3, 0.55, 0.35) if team == player_team else Color(0.6, 0.25, 0.25)
-			var size = Vector3(0.5, 1.2, 0.5) if ranged else Vector3(0.8, 1.0, 0.8)
-			u.setup_simple("ranged_minion" if ranged else "minion", team, stats, self, shade, size, false)
-			var p = spawn_point(team, 1)
-			var side = -1.0 if team == 0 else 1.0
-			u.position = Vector3(p.x - side * i * 1.5, 0, (i - 1) * 1.2)
-			_add_unit(u)
+		for lane in geo.lanes.size():
+			var kinds = []
+			for i in int(cfg["wave_size"]):
+				kinds.append("minion")
+			kinds.append("ranged_minion")
+			if wave_count % int(cfg["cannon_every"]) == 0:
+				kinds.append("cannon")
+			var enemy_seal = seals[1 - team].get(lane, null)
+			if not is_instance_valid(enemy_seal) or enemy_seal.dead:
+				kinds.append("super_minion")
+			if empower_left[team] > 0.0:
+				kinds.append("super_minion")
+			var d = 0.0
+			for k in kinds:
+				_spawn_queue.append({"team": team, "lane": lane, "kind": k, "delay": d})
+				d += cfg["stagger"]
+	_spawn_queue.sort_custom(func(a, b): return a["delay"] < b["delay"])
 
 
-func _spawn_neutrals():
-	var m = balance["map"]
-	for pos in m["camp_positions"]:
-		slots.append({"kind": "camp", "pos": Vector3(pos[0], 0, pos[1]), "unit": null, "timer": 0.0})
-	slots.append({"kind": "boss", "pos": Vector3(m["boss_pos"][0], 0, m["boss_pos"][1]), "unit": null, "timer": 0.0})
-	for s in slots:
-		_spawn_slot(s)
-
-
-func _spawn_slot(slot):
+func _spawn_minion(team, lane, kind):
 	var u = Unit.new()
-	if slot["kind"] == "boss":
-		u.unit_name = "沉眠魔王"
-		u.setup_simple("boss", -1, balance["boss"], self, Color(0.4, 0.1, 0.35), Vector3(3.0, 3.6, 3.0), true)
-	else:
-		u.unit_name = "异种"
-		u.setup_simple("camp", -1, balance["camp"], self, Color(0.5, 0.2, 0.45), Vector3(1.4, 1.4, 1.4), false)
-	u.position = slot["pos"]
-	u.home = slot["pos"]
+	var st = balance[kind].duplicate()
+	var scale_w = 1.0 + 0.04 * wave_count
+	st["hp"] *= scale_w
+	st["atk"] *= 1.0 + 0.03 * wave_count
+	if empower_left[team] > 0.0 and kind != "super_minion":
+		st["hp"] *= 1.3
+		st["atk"] *= 1.3
+	var shade = Color(0.3, 0.55, 0.35) if team == player_team else Color(0.6, 0.25, 0.25)
+	var size = Vector3(0.8, 1.0, 0.8)
+	if kind == "ranged_minion":
+		size = Vector3(0.5, 1.2, 0.5)
+	elif kind == "super_minion":
+		size = Vector3(1.1, 1.6, 1.1)
+	elif kind == "cannon":
+		size = Vector3(0.9, 1.3, 0.9)
+	u.setup_simple(kind, team, st, self, shade, size, false)
+	u.lane = lane
+	var pos = geo.sample(lane, balance["map"]["minion_s"] if team == 0 else 1.0 - balance["map"]["minion_s"])
+	u.position = pos + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
+	u.wp_index = 1
 	_add_unit(u)
-	slot["unit"] = u
 
 
-func _tick_respawns(delta):
+## Spawns a skill summon (see Skills._summon): spec {hp, atk, range, atk_cd, speed, secs, style, ai, count}.
+func spawn_summon(owner_unit, spec, pos, power):
+	var u = Unit.new()
+	var st = {"hp": spec.get("hp", 300.0) * power, "atk": spec.get("atk", 30.0) * power, "range": spec.get("range", 2.0),
+		"atk_cd": spec.get("atk_cd", 1.0), "speed": spec.get("speed", 5.0), "armor": spec.get("armor", 0.0), "gold": 0.0, "xp": 0.0}
+	u.unit_name = spec.get("name", "召唤物")
+	u.summon_owner = owner_unit
+	u.summon_ai = spec.get("ai", "melee")
+	u.life_left = spec.get("secs", 10.0)
+	u.model_key = "summon_" + spec.get("style", "wisp")
+	var hs = spec.get("size", 1.0)
+	u.setup_simple("summon", owner_unit.team, st, self, Color(0.7, 0.5, 1.0), Vector3(0.8 * hs, 1.2 * hs, 0.8 * hs), false)
+	u.position = clamp_point(pos)
+	_add_unit(u)
+	PixelFx.play(self, "poof", u.position, {"scale": 0.6})
+	return u
+
+
+func remove_summon(u):
+	units.erase(u)
+	if is_instance_valid(u):
+		PixelFx.play(self, "poof", u.global_position, {"scale": 0.5, "minor": true})
+		u.queue_free()
+
+
+# ---------------------------------------------------------------- neutrals
+
+func _setup_neutrals():
+	var m = balance["map"]
+	for c in m["camps"]:
+		slots.append({"kind": "camp", "type": c["type"], "side": c.get("side", -1), "pos": Vector3(c["pos"][0], 0, c["pos"][1]),
+			"unit": null, "timer": 25.0, "warned": false})
+	slots.append({"kind": "beast", "type": "beast", "pos": Vector3(m["beast_pos"][0], 0, m["beast_pos"][1]), "unit": null,
+		"timer": balance["beast"]["first_spawn"], "warned": false})
+	slots.append({"kind": "boss", "type": "boss", "pos": Vector3(m["boss_pos"][0], 0, m["boss_pos"][1]), "unit": null,
+		"timer": balance["boss"]["first_spawn"], "warned": false})
+
+
+func _tick_neutrals(delta):
 	for s in slots:
 		if s["unit"] == null:
 			s["timer"] -= delta
+			if s["kind"] in ["beast", "boss"] and not s["warned"] and s["timer"] <= balance[s["kind"]]["warn_secs"]:
+				s["warned"] = true
+				game_event.emit("dragon_spawn_soon" if s["kind"] == "beast" else "boss_spawn_soon", {"secs": int(maxf(s["timer"], 0.0))})
 			if s["timer"] <= 0.0:
 				_spawn_slot(s)
+
+
+func _spawn_slot(s):
+	var u = Unit.new()
+	match s["kind"]:
+		"boss":
+			u.unit_name = "沉眠魔王"
+			u.setup_simple("boss", -1, balance["boss"], self, Color(0.4, 0.1, 0.35), Vector3(3.0, 3.6, 3.0), true)
+			game_event.emit("boss_spawned", {})
+			notice.emit("魔王苏醒了！")
+		"beast":
+			u.unit_name = "深渊巨兽"
+			u.setup_simple("beast", -1, balance["beast"], self, Color(0.1, 0.4, 0.45), Vector3(2.8, 3.2, 2.8), true)
+			game_event.emit("dragon_spawned", {})
+			notice.emit("深渊巨兽浮出水面！")
+		_:
+			if s["type"] == "small":
+				u.unit_name = "异种"
+				u.model_key = "camp_small_a" if (int(s["pos"].x + s["pos"].z) % 2 == 0) else "camp_small_b"
+				u.setup_simple("camp", -1, balance["camp"], self, Color(0.5, 0.2, 0.45), Vector3(1.2, 1.2, 1.2), false)
+			else:
+				u.unit_name = "灯魂守卫" if s["type"] == "buff_light" else "血怒兽"
+				u.model_key = "camp_" + s["type"]
+				u.buff_kind = "clarity" if s["type"] == "buff_light" else "fury"
+				u.setup_simple("camp", -1, balance["camp_buff"], self, Color(0.3, 0.5, 0.7) if s["type"] == "buff_light" else Color(0.7, 0.2, 0.2), Vector3(1.6, 1.6, 1.6), true)
+	u.position = s["pos"]
+	u.home = s["pos"]
+	_add_unit(u)
+	s["unit"] = u
+	s["warned"] = false
+
+
+func _tick_respawns(delta):
 	for h in heroes:
 		if h.dead:
 			h.respawn_left -= delta
 			if h.respawn_left <= 0.0:
-				h.revive(spawn_point(h.team, h.get_meta("spawn_index")))
+				h.revive(spawn_point(h.team, int(h.get_meta("spawn_index"))))
+				PixelFx.play(self, "respawn", h.global_position, {"scale": 0.9})
+				if h == player:
+					spectate_target = null
+					game_event.emit("player_revived", {})
+					sfx("buy")
+				else:
+					game_event.emit("hero_revived", {"slot": h.slot, "team": h.team})
+
+
+func _tick_events(delta):
+	var dt = balance["dark_tide"]
+	if dark_tide_left > 0.0:
+		dark_tide_left -= delta
+		if dark_tide_left <= 0.0:
+			dark_tide_left = 0.0
+			game_event.emit("dark_tide_end", {})
+			_dark_tide_next = elapsed + dt["interval"]
+			_dark_tide_warned = false
+			if atmo != null:
+				atmo.set_darkness(0.0)
+	else:
+		if not _dark_tide_warned and elapsed >= _dark_tide_next - dt["warn_secs"]:
+			_dark_tide_warned = true
+			game_event.emit("dark_tide_soon", {"secs": int(dt["warn_secs"])})
+		if elapsed >= _dark_tide_next:
+			dark_tide_left = dt["duration"]
+			game_event.emit("dark_tide_start", {})
+			notice.emit("黑潮来袭：黑暗中的理智流失加剧！")
+			if atmo != null:
+				atmo.set_darkness(1.0)
 
 
 # ------------------------------------------------------------------ events
 
+## Hook for Unit.take_damage: attacker is already resolved to a hero for summons.
+func on_damage(attacker, victim, amount):
+	if victim.kind == "throne" and attacker.team != victim.team:
+		var t = float(victim.get_meta("warn_t", -100.0))
+		if elapsed - t > 25.0:
+			victim.set_meta("warn_t", elapsed)
+			game_event.emit("nexus_attacked", {"team": victim.team})
+
+
+func team_buff_damage(team):
+	return beast_stacks.get(team, 0) * balance["beast"]["stack_dmg"]
+
+
+func give_gold(h, amount):
+	if h == null or not is_instance_valid(h) or h.kind != "hero":
+		return
+	h.gold += amount
+	h.stats["gold_earned"] += amount
+
+
+func _credit_hero(killer):
+	if killer == null or not is_instance_valid(killer):
+		return null
+	if killer.kind == "summon" and killer.summon_owner != null and is_instance_valid(killer.summon_owner):
+		killer = killer.summon_owner
+	return killer if killer.kind == "hero" else null
+
+
 func _on_unit_died(unit, killer):
 	_death_sound(unit)
-	spawn_blood(unit, 24 if unit.kind in ["hero", "boss", "camp"] else 12, true)
-	var hero_cfg = balance["hero"]
+	spawn_blood(unit, 24 if unit.kind in ["hero", "boss", "beast", "camp"] else 12, true)
+	var kh = _credit_hero(killer)
 	if unit.kind == "hero":
-		unit.visible = false
-		unit.respawn_left = balance["match"]["respawn_base"] + balance["match"]["respawn_per_level"] * unit.level
-		if Unit.valid(killer) and killer.kind == "hero":
-			killer.kills += 1
-			killer.gold += hero_cfg["gold_kill"]
-			_grant_xp(killer, hero_cfg["xp_kill"])
+		_on_hero_died(unit, killer, kh)
 		return
-	_reward_for(unit, killer)
-	if unit.kind == "throne":
-		_end_match(1 - unit.team)
+	if unit.kind == "summon":
+		units.erase(unit)
+		unit.queue_free()
 		return
-	if unit.kind == "boss":
-		_give_boss_buff(killer)
+	_reward_for(unit, killer, kh)
+	if kh != null:
+		if unit.kind in ["minion", "ranged_minion", "super_minion", "cannon"]:
+			kh.stats["minions"] += 1
+		elif unit.team == -1:
+			kh.stats["monsters"] += 1
+		elif unit.kind == "tower":
+			kh.stats["towers"] += 1
+	match unit.kind:
+		"throne":
+			units.erase(unit)
+			_finale(unit)
+			return
+		"tower", "seal":
+			_on_structure_died(unit, killer, kh)
+		"beast":
+			_on_beast_died(unit, killer, kh)
+		"boss":
+			_on_boss_died(unit, killer, kh)
+		"camp":
+			if unit.buff_kind != "" and kh != null:
+				kh.add_status(unit.buff_kind, balance["camp_buff"]["buff_secs"])
+				spawn_popup(kh.global_position + Vector3(0, 3.2, 0), "获得 " + unit.unit_name + " 之力", Color(0.6, 0.9, 1.0))
 	for s in slots:
 		if s["unit"] == unit:
 			s["unit"] = null
-			s["timer"] = balance[unit.kind]["respawn"]
+			var key = "camp_buff" if (s["kind"] == "camp" and s["type"] != "small") else s["kind"]
+			s["timer"] = balance[key]["respawn"]
+			s["warned"] = false
 	units.erase(unit)
 	if unit.kind == "tower":
 		towers[unit.team].erase(unit)
-	unit.queue_free()
+	if unit.kind == "minion" or unit.kind == "ranged_minion" or unit.kind == "camp" or unit.kind == "cannon" or unit.kind == "super_minion":
+		PixelFx.play(self, "poof", unit.global_position, {"scale": 0.7, "minor": true})
+		unit.queue_free()
+	else:
+		_collapse(unit)
 
 
-func _reward_for(unit, killer):
+func _on_hero_died(unit, killer, kh):
+	var hc = balance["hero"]
+	var victim_streak = unit.stats["streak"]
+	unit.stats["deaths"] += 1
+	unit.stats["streak"] = 0
+	unit.visible = false
+	unit.respawn_left = minf(balance["match"]["respawn_max"], balance["match"]["respawn_base"] + balance["match"]["respawn_per_level"] * unit.level + elapsed / 60.0 * 1.5)
+	PixelFx.play(self, "shatter", unit.global_position, {"scale": 1.0, "height": 0.6})
+	PixelFx.play(self, "soul_rise", unit.global_position, {"scale": 0.9})
+	announcer.hero_voice(unit, "death")
+	var killer_team = -2
+	if killer != null and is_instance_valid(killer):
+		killer_team = killer.team
+	var data = {"victim_slot": unit.slot, "victim_team": unit.team, "killer_slot": -1, "killer_team": killer_team, "assists": [],
+		"streak": 0, "multikill": 0, "first_blood": false, "shutdown": false, "ace": false, "killer_kind": killer.kind if killer != null and is_instance_valid(killer) else ""}
+	if killer_team != -2 and killer_team != unit.team:
+		team_kills[killer_team] += 1
+	if kh != null and kh.team != unit.team:
+		kh.stats["kills"] += 1
+		kh.stats["streak"] += 1
+		kh.stats["best_streak"] = max(kh.stats["best_streak"], kh.stats["streak"])
+		var bounty = hc["gold_kill"] + hc["streak_gold"] * min(victim_streak, 5)
+		if victim_streak >= 3:
+			bounty += hc["shutdown_gold"]
+			data["shutdown"] = true
+		give_gold(kh, bounty)
+		_grant_xp(kh, hc["xp_kill"])
+		kh.on_scored_kill(unit)
+		data["killer_slot"] = kh.slot
+		data["streak"] = kh.stats["streak"]
+		if first_blood_slot == -1:
+			first_blood_slot = kh.slot
+			data["first_blood"] = true
+		var last = _last_kill_time.get(kh.slot, -100.0)
+		_multi[kh.slot] = (_multi.get(kh.slot, 0) + 1) if elapsed - last <= hc["multikill_window"] else 1
+		_last_kill_time[kh.slot] = elapsed
+		data["multikill"] = _multi[kh.slot]
+		for h in heroes:
+			if h == kh or h.team != kh.team:
+				continue
+			if unit._damage_log.has(h.get_instance_id()) and elapsed - unit._damage_log[h.get_instance_id()] <= hc["assist_window"]:
+				h.stats["assists"] += 1
+				give_gold(h, hc["assist_gold"])
+				_grant_xp(h, hc["xp_kill"] * 0.5)
+				data["assists"].append(h.slot)
+		spawn_popup(unit.global_position + Vector3(0, 3.4, 0), "击杀！", Color(1.0, 0.35, 0.3))
+	var all_dead = true
+	for h in heroes:
+		if h.team == unit.team and not h.dead:
+			all_dead = false
+	data["ace"] = all_dead and killer_team != -2 and killer_team != unit.team
+	if unit == player:
+		game_event.emit("player_died", {"killer_slot": data["killer_slot"], "respawn": unit.respawn_left})
+		spectate_target = null
+	game_event.emit("kill", data)
+
+
+func _on_structure_died(unit, killer, kh):
+	var other = 1 - unit.team
+	var lane = int(unit.get_meta("lane", -1))
+	if unit.kind == "tower":
+		team_towers[other] += 1
+		for h in heroes:
+			if h.team == other:
+				give_gold(h, balance["hero"]["tower_team_gold"])
+		game_event.emit("tower_destroyed", {"team": unit.team, "lane": lane, "tier": unit.tier, "killer_slot": kh.slot if kh != null else -1})
+		notice.emit("%s防御塔被摧毁" % ("我方" if unit.team == player_team else "敌方"))
+	else:
+		game_event.emit("inhibitor_destroyed", {"team": unit.team, "lane": lane})
+		notice.emit("%s封印被破坏，敌方超级小兵出击" % ("我方" if unit.team == player_team else "敌方"))
+		seals[unit.team].erase(lane)
+
+
+func _on_beast_died(unit, killer, kh):
+	var team = killer.team if killer != null and is_instance_valid(killer) and killer.team >= 0 else -1
+	if team < 0 and kh != null:
+		team = kh.team
+	if team < 0:
+		return
+	beast_stacks[team] = mini(int(balance["beast"]["max_stacks"]), beast_stacks[team] + 1)
+	team_dragons[team] += 1
+	for h in heroes:
+		if h.team == team:
+			give_gold(h, balance["beast"]["stack_gold"])
+	game_event.emit("dragon_slain", {"team": team, "stacks": beast_stacks[team]})
+	notice.emit("%s击杀了深渊巨兽（伤害 +%d%%）" % ["我方" if team == player_team else "敌方", int(beast_stacks[team] * balance["beast"]["stack_dmg"] * 100)])
+
+
+func _on_boss_died(unit, killer, kh):
+	var team = killer.team if killer != null and is_instance_valid(killer) and killer.team >= 0 else -1
+	if team < 0 and kh != null:
+		team = kh.team
+	if team < 0:
+		return
+	team_bosses[team] += 1
+	for h in heroes:
+		if h.team == team:
+			h.team_buff_left = balance["boss"]["buff_secs"]
+			give_gold(h, 150)
+	empower_left[team] = balance["boss"]["buff_secs"]
+	game_event.emit("boss_slain", {"team": team})
+	notice.emit("%s击杀了魔王，获得增益与强化小兵" % ("我方" if team == player_team else "敌方"))
+
+
+## Tower/seal collapse: the structure sinks and breaks apart in a dust and ember burst.
+func _collapse(unit):
+	shake(0.35 if unit.kind == "tower" else 0.5)
+	PixelFx.play(self, "explosion_big", unit.global_position, {"scale": 1.3 if unit.kind == "tower" else 1.0})
+	PixelFx.play(self, "dark_explosion", unit.global_position, {"scale": 1.0, "height": 1.0})
+	if atmo != null:
+		atmo.burst(unit.global_position + Vector3(0, 1.5, 0), Color(0.45, 0.4, 0.35), 40, 9.0)
+		atmo.blood_pool(unit.global_position, Color(0.12, 0.1, 0.1), 2.2)
+	var tw = create_tween()
+	tw.tween_property(unit, "position:y", -4.0, 1.4).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(unit, "rotation:z", 0.25, 1.4)
+	tw.tween_callback(unit.queue_free)
+	for c in unit.get_children():
+		if c is OmniLight3D:
+			c.queue_free()
+
+
+func _reward_for(unit, killer, kh):
 	if unit.reward_gold <= 0.0 and unit.reward_xp <= 0.0:
 		return
 	var team = -2
-	if Unit.valid(killer):
-		team = killer.team
-	elif killer != null and is_instance_valid(killer):
+	if killer != null and is_instance_valid(killer):
 		team = killer.team
 	var near = []
 	for h in heroes:
@@ -316,11 +793,11 @@ func _reward_for(unit, killer):
 			near.append(h)
 	for h in near:
 		_grant_xp(h, unit.reward_xp / near.size())
-	if Unit.valid(killer) and killer.kind == "hero":
-		killer.gold += unit.reward_gold
+	if kh != null and kh.team != unit.team:
+		give_gold(kh, unit.reward_gold)
 	else:
 		for h in near:
-			h.gold += unit.reward_gold * 0.5 / near.size()
+			give_gold(h, unit.reward_gold * 0.5 / near.size())
 
 
 func _grant_xp(hero, amount):
@@ -331,25 +808,88 @@ func _grant_xp(hero, amount):
 		hero.level += 1
 		hero.recalc_stats()
 		spawn_popup(hero.global_position + Vector3(0, 3.2, 0), "升级 " + str(hero.level), Color(1, 1, 0.4))
+		PixelFx.play(self, "level_up", hero.global_position, {"scale": 0.8, "minor": true})
 		if hero.is_player:
 			sfx("level_up")
 
 
-func _give_boss_buff(killer):
-	if killer == null or not is_instance_valid(killer):
-		return
-	for h in heroes:
-		if h.team == killer.team:
-			h.team_buff_left = balance["boss"]["buff_secs"]
-	notice.emit("魔王倒下了，击杀方获得增益")
-
-
-func _end_match(winner):
+## Final sequence: nexus collapse with chained explosions, then the result is published.
+func _finale(throne):
 	running = false
+	finished = true
+	var winner = 1 - throne.team
+	game_event.emit("nexus_destroyed", {"team": throne.team})
 	if audio != null:
 		audio.stop_music()
-	sfx("victory" if winner == player_team else "defeat")
-	match_ended.emit(winner)
+	sfx("tower_fall", throne.global_position)
+	spectate_target = null
+	for i in range(8):
+		get_tree().create_timer(i * 0.35).timeout.connect(func():
+			if not is_instance_valid(throne):
+				return
+			var off = Vector3(randf_range(-2.5, 2.5), randf_range(0.0, 3.5), randf_range(-2.5, 2.5))
+			PixelFx.play(self, "explosion_big" if i % 2 == 0 else "dark_explosion", throne.global_position + off, {"scale": randf_range(0.9, 1.5)})
+			shake(0.45)
+			sfx("tower_hit", throne.global_position))
+	var tw = create_tween()
+	tw.tween_interval(2.4)
+	tw.tween_property(throne, "position:y", -6.0, 1.2).set_ease(Tween.EASE_IN)
+	for h in heroes:
+		if h.team == throne.team:
+			h.add_status("stun", 0.0)
+	get_tree().create_timer(3.6).timeout.connect(func():
+		if is_instance_valid(throne):
+			throne.queue_free()
+		sfx("victory" if winner == player_team else "defeat")
+		for t in towers[throne.team]:
+			pass
+		match_ended.emit(_build_result(winner)))
+
+
+## Rating 0..10 from KDA, damage share, objectives and economy.
+func _score(h, team_dmg, winner):
+	var st = h.stats
+	var kda = (st["kills"] + st["assists"] * 0.6) / maxf(1.0, st["deaths"])
+	var s = 3.2 + clampf(kda, 0.0, 9.0) * 0.42
+	s += clampf(st["damage_dealt"] / maxf(team_dmg, 1.0) * 5.0, 0.0, 2.2)
+	s += st["towers"] * 0.25 + st["monsters"] * 0.03 + st["minions"] * 0.008
+	s += clampf(st["healing"] / 4000.0, 0.0, 0.8)
+	s -= st["deaths"] * 0.12
+	if h.team == winner:
+		s += 0.7
+	return clampf(s, 0.0, 10.0)
+
+
+func _build_result(winner):
+	var team_dmg = [0.0, 0.0]
+	for h in heroes:
+		team_dmg[h.team] += h.stats["damage_dealt"]
+	var players = []
+	var best = {0: -1, 1: -1}
+	var best_score = {0: -1.0, 1: -1.0}
+	for h in heroes:
+		var sc = _score(h, team_dmg[h.team], winner)
+		var item_ids = []
+		for it in h.items:
+			item_ids.append(it["id"])
+		players.append({"slot": h.slot, "team": h.team, "name": h.display_name if h.display_name != "" else h.unit_name, "hero": h.hero_data["id"],
+			"ai_level": h.ai_level, "level": h.level, "kills": h.stats["kills"], "deaths": h.stats["deaths"], "assists": h.stats["assists"],
+			"gold_earned": int(h.stats["gold_earned"]), "damage_dealt": int(h.stats["damage_dealt"]), "damage_taken": int(h.stats["damage_taken"]),
+			"healing": int(h.stats["healing"]), "minions": h.stats["minions"], "monsters": h.stats["monsters"], "towers": h.stats["towers"],
+			"items": item_ids, "score": snappedf(sc, 0.1), "best_streak": h.stats["best_streak"]})
+		if sc > best_score[h.team]:
+			best_score[h.team] = sc
+			best[h.team] = h.slot
+	return {"winner": winner, "duration": elapsed, "player_team": player_team, "players": players, "team_kills": team_kills.duplicate(),
+		"team_towers": team_towers.duplicate(), "dragons": team_dragons.duplicate(), "bosses": team_bosses.duplicate(),
+		"mvp_slot": best[winner], "svp_slot": best[1 - winner], "first_blood_slot": first_blood_slot}
+
+
+## Ends the match immediately for `loser_team` (surrender).
+func surrender(loser_team):
+	if finished:
+		return
+	_finale(thrones[loser_team])
 
 
 # ------------------------------------------------------------------ queries
@@ -367,7 +907,7 @@ func nearest_enemy(u, radius, include_neutral, prefer_kind = ""):
 			continue
 		if e.team == -1 and not include_neutral and u.team != -1:
 			continue
-		if not e.is_targetable():
+		if not e.is_targetable() or not e.visible_to(u):
 			continue
 		var d = u.distance_to(e) - e.radius
 		if d > radius:
@@ -398,7 +938,7 @@ func pick_enemy(player_unit, point):
 	var best = null
 	var best_d = balance["ai"]["click_pick_radius"]
 	for e in units:
-		if e.dead or not is_enemy(player_unit, e) or not e.is_targetable():
+		if e.dead or not is_enemy(player_unit, e) or not e.is_targetable() or not e.visible_to(player_unit):
 			continue
 		var d = Vector3(e.global_position.x - point.x, 0, e.global_position.z - point.z).length() - e.radius
 		if d < best_d:
@@ -417,11 +957,12 @@ func throne_point(team):
 
 
 func base_point(team):
-	return spawn_point(team, 1)
+	return spawn_point(team, 2)
 
 
 func near_base(u):
-	return u.global_position.distance_to(thrones[u.team].global_position) <= balance["map"]["shop_radius"]
+	return u.global_position.distance_to(thrones[u.team].global_position) <= balance["map"]["shop_radius"] + 3.0 \
+		or u.global_position.distance_to(base_point(u.team)) <= balance["map"]["shop_radius"]
 
 
 func near_friendly_light(u):
@@ -436,31 +977,114 @@ func near_friendly_light(u):
 
 func near_boss(u):
 	for s in slots:
-		if s["kind"] == "boss" and s["unit"] != null and u.distance_to(s["unit"]) <= balance["map"]["boss_aura"]:
+		if s["kind"] == "boss" and s["unit"] != null and is_instance_valid(s["unit"]) and u.distance_to(s["unit"]) <= balance["map"]["boss_aura"]:
 			return true
 	return false
 
 
+## True in the jungle / river (far from every lane) and not under a friendly light.
 func in_dark(u):
-	return abs(u.global_position.z) > balance["map"]["dark_z"] and not near_friendly_light(u)
+	return geo.dist_to_lanes(u.global_position) > balance["map"]["lane_width"] * 0.5 + balance["map"]["lane_dark_margin"] and not near_friendly_light(u)
 
 
-## Where an AI hero should stand: just behind its own front-line minion, else its outer tower.
-func lane_goal(u):
-	var front = null
-	for e in units:
-		if e.dead or e.team != u.team or (e.kind != "minion" and e.kind != "ranged_minion"):
+## Sanity drained per second by darkness at this unit's position (jungle plus the Dark Tide event).
+func dark_drain(u):
+	var d = 0.0
+	if in_dark(u):
+		d += balance["sanity"]["drain_dark"]
+	if dark_tide_left > 0.0 and not near_friendly_light(u):
+		d += balance["dark_tide"]["drain"]
+	return d
+
+
+# ------------------------------------------------------------ vision / chat
+
+## Fog of war: an enemy unit is `seen` when within sight range of any living allied unit or structure.
+func update_vision():
+	var sight = balance["map"].get("vision", 15.0)
+	var allies = []
+	for u in units:
+		if u.team == player_team and not u.dead:
+			allies.append(u.global_position)
+	for u in units:
+		if u.team == player_team:
+			u.seen = true
 			continue
-		if front == null or (u.team == 0 and e.global_position.x > front) or (u.team == 1 and e.global_position.x < front):
-			front = e.global_position.x
-	if front == null:
-		if towers[u.team].is_empty():
-			front = thrones[u.team].global_position.x
-		else:
-			front = towers[u.team][0].global_position.x
-	var back = -balance["ai"]["follow_gap"] if u.team == 0 else balance["ai"]["follow_gap"]
-	var idx = u.get_meta("spawn_index") if u.has_meta("spawn_index") else 1
-	return Vector3(front + back, 0, (idx - 1) * 1.5)
+		if u.kind in ["tower", "seal", "throne"]:
+			u.seen = true
+			continue
+		var p = u.global_position
+		var vis = false
+		for a in allies:
+			if Vector2(a.x - p.x, a.z - p.z).length_squared() <= sight * sight:
+				vis = true
+				break
+		u.seen = vis
+
+
+## Sends a chat line from `slot` (the player's slot for typed messages) to team chat; AI teammates may
+## react to command keywords (进攻 / 撤退 / 集合 / 防守 / 推塔 / 打龙 / 打魔王 / 发育) from the player.
+func send_chat(slot, text, team_only = true):
+	if text.strip_edges() == "":
+		return
+	var team = hero_by_slot[slot].team if hero_by_slot.has(slot) else player_team
+	var entry = {"slot": slot, "team": team, "text": text, "time": elapsed, "team_only": team_only}
+	chat_log.append(entry)
+	if chat_log.size() > 60:
+		chat_log.pop_front()
+	game_event.emit("chat", entry)
+	if player != null and slot == player.slot:
+		var cmd = parse_chat_command(text)
+		if cmd != "":
+			issue_command(team, cmd, null, slot)
+
+
+const CHAT_COMMANDS = {
+	"进攻": "attack", "冲": "attack", "打团": "attack", "开团": "attack", "撤退": "retreat", "撤": "retreat", "回城": "retreat",
+	"集合": "gather", "集合了": "gather", "防守": "defend", "回防": "defend", "守塔": "defend", "推塔": "push", "推线": "push",
+	"推": "push", "打龙": "objective", "打魔王": "objective", "打大龙": "objective", "打巨兽": "objective", "发育": "farm", "farm": "farm"}
+
+
+func parse_chat_command(text):
+	for k in CHAT_COMMANDS.keys():
+		if text.find(k) != -1:
+			return CHAT_COMMANDS[k]
+	return ""
+
+
+## Drops a ping on the map for a team (minimap + world marker + chat line).
+func add_ping(pos, type, team, slot = -1):
+	var p = {"pos": pos, "type": type, "team": team, "slot": slot, "time": elapsed}
+	ping_list.append(p)
+	if ping_list.size() > 12:
+		ping_list.pop_front()
+	var col = Color(0.4, 0.7, 1.0) if team == player_team else Color(1.0, 0.4, 0.4)
+	spawn_ring(pos, 2.0, col)
+	PixelFx.play(self, "level_up", pos, {"scale": 0.7, "tint": col, "minor": true})
+	game_event.emit("ping", p)
+
+
+# --------------------------------------------------------------- commands
+
+## Player order to AI teammates. type: attack, retreat, gather, defend, objective, push, farm.
+## pos: world point (or null), lane: lane index (or -1). Returned order is read by HeroAI.
+func issue_command(team, type, pos, from_slot = -1, lane = -1):
+	var o = {"type": type, "pos": pos, "lane": lane, "time": elapsed, "from": from_slot}
+	orders[team].append(o)
+	if orders[team].size() > 8:
+		orders[team].pop_front()
+	game_event.emit("command", {"team": team, "type": type, "slot": from_slot})
+	return o
+
+
+## Most recent order for a team that has not expired (secs), else null.
+func latest_order(team, secs = 25.0):
+	if orders[team].is_empty():
+		return null
+	var o = orders[team][orders[team].size() - 1]
+	if elapsed - o["time"] > secs:
+		return null
+	return o
 
 
 # ---------------------------------------------------------------------- vfx
@@ -538,12 +1162,17 @@ func ground_point(screen_pos = null):
 
 
 func _unhandled_input(event):
-	if not running or player == null or player.dead:
+	if not running or player == null:
+		return
+	if player.dead:
+		if Settings.is_pressed(event, "spectate_next"):
+			cycle_spectate(1)
 		return
 	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_LEFT):
+		if get_viewport().gui_get_hovered_control() != null:
+			return
 		var p = ground_point(event.position)
 		if p == null:
-			notice.emit("点击没有落在地面上")
 			return
 		if player.madness_left > 0.0:
 			return
@@ -551,12 +1180,10 @@ func _unhandled_input(event):
 		if target != null:
 			player.attack_target = target
 			player.move_target = null
-			notice.emit("攻击 " + target.unit_name)
 		else:
 			player.attack_target = null
 			player.move_target = clamp_point(p)
 			spawn_ring(p, 0.6, Color(0.9, 0.9, 0.9))
-			notice.emit("移动到 (%d, %d)" % [int(p.x), int(p.z)])
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var idx = -1
 		for i in 4:

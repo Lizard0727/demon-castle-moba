@@ -1600,5 +1600,305 @@
    "wave_speed": 1.6,
    "pulse": 0.35
   }
+ },
+ "seal": {
+  "sprite": "res://assets/art/sprite_seal.png",
+  "height": 3.3,
+  "bar_width": 1.5,
+  "anim": {
+   "bob": 0,
+   "sway": 0,
+   "breath": 0.01,
+   "lean_move": 0,
+   "atk_lunge": 0,
+   "atk_lean": 0,
+   "atk_squash": 0.05,
+   "wave": 0.004,
+   "pulse": 0.6
+  },
+  "light": {
+   "c": "#b070ff",
+   "energy": 1.1,
+   "range": 7.0,
+   "y": 1.2
+  }
+ },
+ "beast": {
+  "sprite": "res://assets/art/sprite_beast.png",
+  "height": 4.2,
+  "bar_width": 2.8,
+  "anim": {
+   "bob": 0.03,
+   "sway": 0.01,
+   "sway_speed": 1.0,
+   "breath": 0.03,
+   "lean_move": 0.04,
+   "atk_lunge": 0.1,
+   "atk_lean": 0.15,
+   "atk_squash": 0.06,
+   "wave": 0.012,
+   "wave_speed": 1.5,
+   "pulse": 0.45
+  },
+  "light": {
+   "c": "#40e0d0",
+   "energy": 1.2,
+   "range": 9.0,
+   "y": 2.0
+  }
+ },
+ "cannon": {
+  "sprite": "res://assets/art/sprite_cannon.png",
+  "height": 1.5,
+  "bar_width": 1.0,
+  "anim": {
+   "bob": 0.05,
+   "sway": 0.02,
+   "sway_speed": 2.0,
+   "breath": 0.01,
+   "lean_move": 0.1,
+   "atk_lunge": -0.1,
+   "atk_lean": -0.1,
+   "atk_squash": 0.05,
+   "wave": 0.01,
+   "pulse": 0.4
+  }
+ },
+ "super_minion": {
+  "sprite": "res://assets/art/sprite_super_minion.png",
+  "height": 1.9,
+  "bar_width": 1.3,
+  "anim": {
+   "bob": 0.1,
+   "sway": 0.04,
+   "sway_speed": 3.0,
+   "breath": 0.02,
+   "lean_move": 0.15,
+   "atk_lunge": 0.3,
+   "atk_lean": 0.3,
+   "atk_squash": 0.1,
+   "wave": 0.008
+  }
+ },
+ "camp_buff_light": {
+  "sprite": "res://assets/art/sprite_camp_buff_light.png",
+  "height": 2.2,
+  "bar_width": 1.5,
+  "anim": {
+   "bob": 0.02,
+   "sway": 0.04,
+   "sway_speed": 1.8,
+   "breath": 0.02,
+   "float_amp": 0.12,
+   "lean_move": 0.15,
+   "atk_lunge": 0.15,
+   "atk_lean": 0.2,
+   "atk_squash": 0.06,
+   "wave": 0.02,
+   "wave_speed": 2.5,
+   "pulse": 0.6
+  },
+  "light": {
+   "c": "#60d0ff",
+   "energy": 1.3,
+   "range": 7.0,
+   "y": 1.3
+  }
+ },
+ "camp_buff_fury": {
+  "sprite": "res://assets/art/sprite_camp_buff_fury.png",
+  "height": 2.0,
+  "bar_width": 1.5,
+  "anim": {
+   "bob": 0.12,
+   "sway": 0.03,
+   "sway_speed": 2.5,
+   "breath": 0.05,
+   "lean_move": 0.18,
+   "atk_lunge": 0.35,
+   "atk_lean": 0.3,
+   "atk_squash": 0.15,
+   "wave": 0.02,
+   "wave_speed": 3.0,
+   "pulse": 0.3
+  },
+  "light": {
+   "c": "#ff3030",
+   "energy": 0.8,
+   "range": 5.0,
+   "y": 1.0
+  }
+ },
+ "camp_small_a": {
+  "sprite": "res://assets/art/sprite_camp_small_a.png",
+  "height": 1.2,
+  "bar_width": 1.0,
+  "anim": {
+   "bob": 0.05,
+   "sway": 0.05,
+   "sway_speed": 1.8,
+   "breath": 0.06,
+   "lean_move": 0.05,
+   "atk_lunge": 0.2,
+   "atk_lean": 0.1,
+   "atk_squash": 0.15,
+   "wave": 0.04,
+   "wave_speed": 2.5
+  }
+ },
+ "camp_small_b": {
+  "sprite": "res://assets/art/sprite_camp_small_b.png",
+  "height": 1.0,
+  "bar_width": 1.0,
+  "anim": {
+   "bob": 0.15,
+   "sway": 0.02,
+   "sway_speed": 3.0,
+   "breath": 0.03,
+   "lean_move": 0.2,
+   "atk_lunge": 0.3,
+   "atk_lean": 0.1,
+   "atk_squash": 0.12,
+   "wave": 0.02
+  }
+ },
+ "summon_wisp": {
+  "sprite": "res://assets/art/sprite_summon_wisp.png",
+  "height": 1.3,
+  "bar_width": 0.9,
+  "anim": {
+   "bob": 0.02,
+   "sway": 0.04,
+   "sway_speed": 1.8,
+   "breath": 0.02,
+   "float_amp": 0.12,
+   "lean_move": 0.15,
+   "atk_lunge": 0.15,
+   "atk_lean": 0.2,
+   "atk_squash": 0.06,
+   "wave": 0.02,
+   "wave_speed": 2.5,
+   "pulse": 0.6
+  },
+  "light": {
+   "c": "#a0c0ff",
+   "energy": 0.9,
+   "range": 5.0,
+   "y": 0.9
+  }
+ },
+ "summon_turret": {
+  "sprite": "res://assets/art/sprite_summon_turret.png",
+  "height": 1.4,
+  "bar_width": 0.9,
+  "anim": {
+   "bob": 0,
+   "sway": 0,
+   "breath": 0.01,
+   "lean_move": 0,
+   "atk_lunge": 0,
+   "atk_lean": 0,
+   "atk_squash": 0.05,
+   "wave": 0.004,
+   "pulse": 0.6
+  },
+  "light": {
+   "c": "#ffd080",
+   "energy": 0.9,
+   "range": 5.0,
+   "y": 1.0
+  }
+ },
+ "summon_raven": {
+  "sprite": "res://assets/art/sprite_summon_raven.png",
+  "height": 1.2,
+  "bar_width": 0.9,
+  "anim": {
+   "bob": 0.04,
+   "sway": 0.04,
+   "sway_speed": 4.0,
+   "breath": 0.02,
+   "float_amp": 0.25,
+   "lean_move": 0.2,
+   "atk_lunge": 0.35,
+   "atk_lean": 0.3,
+   "atk_squash": 0.05,
+   "wave": 0.02
+  }
+ },
+ "summon_tentacle": {
+  "sprite": "res://assets/art/sprite_summon_tentacle.png",
+  "height": 1.8,
+  "bar_width": 0.9,
+  "anim": {
+   "bob": 0,
+   "sway": 0.05,
+   "sway_speed": 2.2,
+   "breath": 0.03,
+   "lean_move": 0,
+   "atk_lunge": 0.2,
+   "atk_lean": 0.3,
+   "atk_squash": 0.12,
+   "wave": 0.06,
+   "wave_speed": 3.0
+  }
+ },
+ "summon_ink": {
+  "sprite": "res://assets/art/sprite_summon_ink.png",
+  "height": 1.3,
+  "bar_width": 0.9,
+  "anim": {
+   "bob": 0.08,
+   "sway": 0.03,
+   "sway_speed": 2.5,
+   "breath": 0.05,
+   "lean_move": 0.15,
+   "atk_lunge": 0.25,
+   "atk_lean": 0.2,
+   "atk_squash": 0.2,
+   "wave": 0.05,
+   "wave_speed": 3.5
+  }
+ },
+ "summon_thrall": {
+  "sprite": "res://assets/art/sprite_summon_thrall.png",
+  "height": 1.5,
+  "bar_width": 0.9,
+  "anim": {
+   "bob": 0.1,
+   "sway": 0.05,
+   "sway_speed": 2.0,
+   "breath": 0.02,
+   "lean_move": 0.25,
+   "atk_lunge": 0.3,
+   "atk_lean": 0.3,
+   "atk_squash": 0.08,
+   "wave": 0.01
+  }
+ },
+ "summon": {
+  "sprite": "res://assets/art/sprite_summon_wisp.png",
+  "height": 1.3,
+  "bar_width": 0.9,
+  "anim": {
+   "bob": 0.02,
+   "sway": 0.04,
+   "sway_speed": 1.8,
+   "breath": 0.02,
+   "float_amp": 0.12,
+   "lean_move": 0.15,
+   "atk_lunge": 0.15,
+   "atk_lean": 0.2,
+   "atk_squash": 0.06,
+   "wave": 0.02,
+   "wave_speed": 2.5,
+   "pulse": 0.6
+  },
+  "light": {
+   "c": "#a0c0ff",
+   "energy": 0.9,
+   "range": 5.0,
+   "y": 0.9
+  }
  }
 }

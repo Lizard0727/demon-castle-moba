@@ -215,5 +215,1087 @@
   "falloff_per_unit_db": 0.7,
   "max_hear_distance": 55.0,
   "sfx_pool": 16
+ },
+ "voice": {
+  "voice_welcome": {
+   "files": [
+    "voice_welcome"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "欢迎来到魔王城"
+  },
+  "voice_minions_spawn": {
+   "files": [
+    "voice_minions_spawn"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "黑潮将至，小兵即将出击"
+  },
+  "voice_countdown_30": {
+   "files": [
+    "voice_countdown_30"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "三十秒后，战斗开始"
+  },
+  "voice_battle_begin": {
+   "files": [
+    "voice_battle_begin"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "战斗开始"
+  },
+  "voice_victory": {
+   "files": [
+    "voice_victory"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "胜利"
+  },
+  "voice_defeat": {
+   "files": [
+    "voice_defeat"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "失败"
+  },
+  "voice_first_blood": {
+   "files": [
+    "voice_first_blood"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "第一滴血"
+  },
+  "voice_double_kill": {
+   "files": [
+    "voice_double_kill"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "双杀"
+  },
+  "voice_triple_kill": {
+   "files": [
+    "voice_triple_kill"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "三杀"
+  },
+  "voice_quadra_kill": {
+   "files": [
+    "voice_quadra_kill"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "四杀"
+  },
+  "voice_penta_kill": {
+   "files": [
+    "voice_penta_kill"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "五杀"
+  },
+  "voice_killing_spree": {
+   "files": [
+    "voice_killing_spree"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "大杀特杀"
+  },
+  "voice_rampage": {
+   "files": [
+    "voice_rampage"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "杀人如麻"
+  },
+  "voice_unstoppable": {
+   "files": [
+    "voice_unstoppable"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "势不可挡"
+  },
+  "voice_godlike": {
+   "files": [
+    "voice_godlike"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "接近神了"
+  },
+  "voice_legendary": {
+   "files": [
+    "voice_legendary"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "超越神了"
+  },
+  "voice_shutdown": {
+   "files": [
+    "voice_shutdown"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "终结连杀"
+  },
+  "voice_ace": {
+   "files": [
+    "voice_ace"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "团灭"
+  },
+  "voice_you_slain": {
+   "files": [
+    "voice_you_slain"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "你被击杀了"
+  },
+  "voice_you_slew": {
+   "files": [
+    "voice_you_slew"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "你击杀了敌人"
+  },
+  "voice_ally_slain": {
+   "files": [
+    "voice_ally_slain"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "我方英雄被击杀"
+  },
+  "voice_enemy_slain": {
+   "files": [
+    "voice_enemy_slain"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "敌方英雄被击杀"
+  },
+  "voice_ally_tower_destroyed": {
+   "files": [
+    "voice_ally_tower_destroyed"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "我方防御塔被摧毁"
+  },
+  "voice_enemy_tower_destroyed": {
+   "files": [
+    "voice_enemy_tower_destroyed"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "敌方防御塔被摧毁"
+  },
+  "voice_ally_inhibitor_destroyed": {
+   "files": [
+    "voice_ally_inhibitor_destroyed"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "我方封印被破坏"
+  },
+  "voice_enemy_inhibitor_destroyed": {
+   "files": [
+    "voice_enemy_inhibitor_destroyed"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "敌方封印被破坏"
+  },
+  "voice_throne_attack": {
+   "files": [
+    "voice_throne_attack"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "王座正在遭受攻击"
+  },
+  "voice_beast_spawn_soon": {
+   "files": [
+    "voice_beast_spawn_soon"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "深渊巨兽即将现身"
+  },
+  "voice_beast_spawned": {
+   "files": [
+    "voice_beast_spawned"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "深渊巨兽已经降临"
+  },
+  "voice_beast_slain_ally": {
+   "files": [
+    "voice_beast_slain_ally"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "我方击杀了深渊巨兽"
+  },
+  "voice_beast_slain_enemy": {
+   "files": [
+    "voice_beast_slain_enemy"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "敌方击杀了深渊巨兽"
+  },
+  "voice_boss_spawned": {
+   "files": [
+    "voice_boss_spawned"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "魔王已经苏醒"
+  },
+  "voice_boss_slain_ally": {
+   "files": [
+    "voice_boss_slain_ally"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "我方击杀了魔王"
+  },
+  "voice_boss_slain_enemy": {
+   "files": [
+    "voice_boss_slain_enemy"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "敌方击杀了魔王"
+  },
+  "voice_you_revived": {
+   "files": [
+    "voice_you_revived"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "你已复活"
+  },
+  "voice_enemy_revived": {
+   "files": [
+    "voice_enemy_revived"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 0.5,
+   "bus": "Voice",
+   "text": "敌人已复活"
+  },
+  "voice_aldric_pick": {
+   "files": [
+    "voice_aldric_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "守夜，开始。"
+  },
+  "voice_aldric_atk1": {
+   "files": [
+    "voice_aldric_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "喝！"
+  },
+  "voice_aldric_atk2": {
+   "files": [
+    "voice_aldric_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈！"
+  },
+  "voice_aldric_atk3": {
+   "files": [
+    "voice_aldric_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嗯！"
+  },
+  "voice_aldric_death": {
+   "files": [
+    "voice_aldric_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "光……熄了……"
+  },
+  "voice_aldric_ult": {
+   "files": [
+    "voice_aldric_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "以灯之名！"
+  },
+  "voice_selena_pick": {
+   "files": [
+    "voice_selena_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "异端，当诛。"
+  },
+  "voice_selena_atk1": {
+   "files": [
+    "voice_selena_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈！"
+  },
+  "voice_selena_atk2": {
+   "files": [
+    "voice_selena_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘿！"
+  },
+  "voice_selena_atk3": {
+   "files": [
+    "voice_selena_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "呀！"
+  },
+  "voice_selena_death": {
+   "files": [
+    "voice_selena_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "呃啊……"
+  },
+  "voice_selena_ult": {
+   "files": [
+    "voice_selena_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "血誓成立！"
+  },
+  "voice_orrin_pick": {
+   "files": [
+    "voice_orrin_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "深渊，在看着你。"
+  },
+  "voice_orrin_atk1": {
+   "files": [
+    "voice_orrin_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘿。"
+  },
+  "voice_orrin_atk2": {
+   "files": [
+    "voice_orrin_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哼！"
+  },
+  "voice_orrin_atk3": {
+   "files": [
+    "voice_orrin_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "呵。"
+  },
+  "voice_orrin_death": {
+   "files": [
+    "voice_orrin_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "我……沉下去了……"
+  },
+  "voice_orrin_ult": {
+   "files": [
+    "voice_orrin_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "沉入深渊！"
+  },
+  "voice_lila_pick": {
+   "files": [
+    "voice_lila_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "它们在低语……"
+  },
+  "voice_lila_atk1": {
+   "files": [
+    "voice_lila_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘻。"
+  },
+  "voice_lila_atk2": {
+   "files": [
+    "voice_lila_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "呀！"
+  },
+  "voice_lila_atk3": {
+   "files": [
+    "voice_lila_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嗯！"
+  },
+  "voice_lila_death": {
+   "files": [
+    "voice_lila_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "啊……"
+  },
+  "voice_lila_ult": {
+   "files": [
+    "voice_lila_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "疯狂，降临吧！"
+  },
+  "voice_harold_pick": {
+   "files": [
+    "voice_harold_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "灯塔，还亮着。"
+  },
+  "voice_harold_atk1": {
+   "files": [
+    "voice_harold_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嗯！"
+  },
+  "voice_harold_atk2": {
+   "files": [
+    "voice_harold_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈！"
+  },
+  "voice_harold_atk3": {
+   "files": [
+    "voice_harold_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "喝！"
+  },
+  "voice_harold_death": {
+   "files": [
+    "voice_harold_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "灯……灭了……"
+  },
+  "voice_harold_ult": {
+   "files": [
+    "voice_harold_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "光啊，穿透一切！"
+  },
+  "voice_viola_pick": {
+   "files": [
+    "voice_viola_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "别怕，我在这里。"
+  },
+  "voice_viola_atk1": {
+   "files": [
+    "voice_viola_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嗯！"
+  },
+  "voice_viola_atk2": {
+   "files": [
+    "voice_viola_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "呀！"
+  },
+  "voice_viola_atk3": {
+   "files": [
+    "voice_viola_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "唔！"
+  },
+  "voice_viola_death": {
+   "files": [
+    "voice_viola_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "对不起……"
+  },
+  "voice_viola_ult": {
+   "files": [
+    "voice_viola_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "药剂，生效。"
+  },
+  "voice_gideon_pick": {
+   "files": [
+    "voice_gideon_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "秩序，不容破坏。"
+  },
+  "voice_gideon_atk1": {
+   "files": [
+    "voice_gideon_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "喝！"
+  },
+  "voice_gideon_atk2": {
+   "files": [
+    "voice_gideon_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈！"
+  },
+  "voice_gideon_atk3": {
+   "files": [
+    "voice_gideon_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘿！"
+  },
+  "voice_gideon_death": {
+   "files": [
+    "voice_gideon_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "秩序……崩塌……"
+  },
+  "voice_gideon_ult": {
+   "files": [
+    "voice_gideon_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "宣判！"
+  },
+  "voice_mara_pick": {
+   "files": [
+    "voice_mara_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "记录在案。"
+  },
+  "voice_mara_atk1": {
+   "files": [
+    "voice_mara_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嗯。"
+  },
+  "voice_mara_atk2": {
+   "files": [
+    "voice_mara_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "呀！"
+  },
+  "voice_mara_atk3": {
+   "files": [
+    "voice_mara_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘿！"
+  },
+  "voice_mara_death": {
+   "files": [
+    "voice_mara_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "墨……干了……"
+  },
+  "voice_mara_ult": {
+   "files": [
+    "voice_mara_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "此页，翻过。"
+  },
+  "voice_thorne_pick": {
+   "files": [
+    "voice_thorne_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "愿虚空宽恕你。"
+  },
+  "voice_thorne_atk1": {
+   "files": [
+    "voice_thorne_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嗯！"
+  },
+  "voice_thorne_atk2": {
+   "files": [
+    "voice_thorne_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "喝！"
+  },
+  "voice_thorne_atk3": {
+   "files": [
+    "voice_thorne_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈！"
+  },
+  "voice_thorne_death": {
+   "files": [
+    "voice_thorne_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "归于虚空……"
+  },
+  "voice_thorne_ult": {
+   "files": [
+    "voice_thorne_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "虚空，听我号令！"
+  },
+  "voice_nyx_pick": {
+   "files": [
+    "voice_nyx_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "梦，才刚开始。"
+  },
+  "voice_nyx_atk1": {
+   "files": [
+    "voice_nyx_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘻。"
+  },
+  "voice_nyx_atk2": {
+   "files": [
+    "voice_nyx_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "呀！"
+  },
+  "voice_nyx_atk3": {
+   "files": [
+    "voice_nyx_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嗯！"
+  },
+  "voice_nyx_death": {
+   "files": [
+    "voice_nyx_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "醒来……"
+  },
+  "voice_nyx_ult": {
+   "files": [
+    "voice_nyx_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "坠入幻梦！"
+  },
+  "voice_jasper_pick": {
+   "files": [
+    "voice_jasper_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈哈哈，来玩吧！"
+  },
+  "voice_jasper_atk1": {
+   "files": [
+    "voice_jasper_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘿嘿！"
+  },
+  "voice_jasper_atk2": {
+   "files": [
+    "voice_jasper_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈！"
+  },
+  "voice_jasper_atk3": {
+   "files": [
+    "voice_jasper_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "嘻！"
+  },
+  "voice_jasper_death": {
+   "files": [
+    "voice_jasper_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈哈……哈……"
+  },
+  "voice_jasper_ult": {
+   "files": [
+    "voice_jasper_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "全都，疯掉吧！"
+  },
+  "voice_ezra_pick": {
+   "files": [
+    "voice_ezra_pick"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "别吵醒它们。"
+  },
+  "voice_ezra_atk1": {
+   "files": [
+    "voice_ezra_atk1"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "喝！"
+  },
+  "voice_ezra_atk2": {
+   "files": [
+    "voice_ezra_atk2"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哼！"
+  },
+  "voice_ezra_atk3": {
+   "files": [
+    "voice_ezra_atk3"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "哈！"
+  },
+  "voice_ezra_death": {
+   "files": [
+    "voice_ezra_death"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "咳……"
+  },
+  "voice_ezra_ult": {
+   "files": [
+    "voice_ezra_ult"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.25,
+   "bus": "Voice",
+   "text": "烧个干净！"
+  }
  }
 }
