@@ -21,6 +21,9 @@ signal events_received(events: Array)
 signal match_end_received(result: Dictionary)
 signal notice_received(text: String)
 signal lobby_chat(who: String, text: String)
+signal room_phase(text: String)          ## room-code mode: connection phase text for the UI
+signal room_ready(code: String)          ## host: room registered, share the code
+signal room_failed(msg: String)          ## room-code mode: could not create / reach the room
 
 const NODE_NAME := "NetSession"
 const TEAM_SIZE := 5
@@ -38,6 +41,9 @@ var violations: Dictionary = {}     ## peer -> rate-limit violations
 var match_ready: Dictionary = {}    ## host: peer -> true once the client built its replica
 var host_config: Dictionary = {}
 
+var room: RoomLink = null           ## room-code rendezvous (STUN + signaling + hole punching), see room_link.gd
+var room_code: String = ""
+var _via_room: bool = false
 var _peer: ENetMultiplayerPeer = null
 var _peer_slot: Dictionary = {}     ## host: peer id -> slot
 var _connecting: bool = false
@@ -104,6 +110,67 @@ static func sanitize_name(raw: String) -> String:
 ## Opens a room. Returns "" on success or an error text.
 func host(port: int, player_name: String, p_map: String = "classic") -> String:
 	leave()
+	return _host_enet(port, player_name, p_map)
+
+
+## Opens a room reachable by ROOM CODE across NATs (asynchronous: room_phase / room_ready / room_failed).
+func host_room(port: int, player_name: String, p_map: String = "classic") -> String:
+	leave()
+	_via_room = true
+	room = RoomLink.new()
+	room.phase.connect(func(t: String): room_phase.emit(t))
+	room.failed.connect(_on_room_failed)
+	room.host_ready.connect(func(code: String):
+		room.release_socket()          # ENet must own the port that STUN measured
+		var err = _host_enet(room.port, player_name, p_map)
+		if err != "":
+			room.stop()
+			_on_room_failed(err)
+			return
+		room_code = code
+		room.enet_host = _peer.host
+		room_ready.emit(code))
+	var e = room.start_host(port)
+	if e != "":
+		room = null
+		_via_room = false
+		last_error = e
+	return e
+
+
+## Joins by ROOM CODE across NATs (asynchronous: room_phase, then connected_ok / connect_failed).
+func join_room(code: String, player_name: String) -> String:
+	leave()
+	_via_room = true
+	room = RoomLink.new()
+	room.phase.connect(func(t: String): room_phase.emit(t))
+	room.failed.connect(_on_room_failed)
+	room.join_ready.connect(func(ip: String, port: int, local_port: int):
+		var err = _join_enet(ip, port, player_name, local_port)
+		if err != "":
+			_on_room_failed(err)
+		else:
+			room_phase.emit("打洞中 / 握手中 …"))
+	var e = room.start_join(code)
+	if e != "":
+		room = null
+		_via_room = false
+		last_error = e
+	return e
+
+
+func _on_room_failed(msg: String) -> void:
+	last_error = msg
+	var was_host = (room != null and room.is_host) or role == Role.HOST
+	leave()
+	if was_host:
+		room_failed.emit(msg)
+	else:
+		connect_failed.emit(msg)
+		room_failed.emit(msg)
+
+
+func _host_enet(port: int, player_name: String, p_map: String) -> String:
 	_peer = ENetMultiplayerPeer.new()
 	var err = _peer.create_server(port, int(NetConfig.value("max_players", 10)) - 1)
 	if err != OK:
@@ -134,12 +201,16 @@ func host(port: int, player_name: String, p_map: String = "classic") -> String:
 ## Joins a room (asynchronous: watch connected_ok / connect_failed).
 func join(ip: String, port: int, player_name: String) -> String:
 	leave()
+	return _join_enet(ip, port, player_name, 0)
+
+
+func _join_enet(ip: String, port: int, player_name: String, local_port: int) -> String:
 	ip = ip.strip_edges()
 	if ip == "" or port <= 0 or port > 65535:
 		last_error = "地址或端口无效"
 		return last_error
 	_peer = ENetMultiplayerPeer.new()
-	var err = _peer.create_client(ip, port)
+	var err = _peer.create_client(ip, port, 0, 0, 0, local_port)
 	if err != OK:
 		_peer = null
 		last_error = "无法发起连接（%s）" % error_string(err)
@@ -157,6 +228,11 @@ func join(ip: String, port: int, player_name: String) -> String:
 
 ## Leaves the room / closes it (host). Safe to call in any state.
 func leave() -> void:
+	if room != null:
+		room.stop()
+	room = null
+	room_code = ""
+	_via_room = false
 	if _peer != null:
 		_peer.close()
 	_peer = null
@@ -174,12 +250,16 @@ func leave() -> void:
 
 
 func _process(delta: float) -> void:
+	if room != null:
+		room.poll(delta)
 	if role == Role.CLIENT:
 		if _connecting:
 			_connect_t += delta
-			if _connect_t > float(NetConfig.value("connect_timeout", 6.0)):
+			if _connect_t > float(NetConfig.value("room_connect_timeout", 14.0) if _via_room else NetConfig.value("connect_timeout", 6.0)):
 				_connecting = false
 				var msg = "连接超时：请检查 IP、端口、防火墙或端口转发"
+				if _via_room:
+					msg = "打洞超时：对方网络可能是对称型 NAT / 运营商大内网，建议使用 Tailscale 或 IP 直连"
 				leave()
 				connect_failed.emit(msg)
 				return
@@ -249,6 +329,8 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	_connecting = false
+	if _via_room:
+		room_phase.emit("已连接")
 	if _peer != null:
 		var pp = _peer.get_peer(1)
 		if pp != null:
@@ -259,7 +341,7 @@ func _on_connected_to_server() -> void:
 func _on_connection_failed() -> void:
 	_connecting = false
 	leave()
-	connect_failed.emit("连接失败：找不到房主（检查 IP / 端口 / 防火墙）")
+	connect_failed.emit("打洞失败：对方网络可能是对称型 NAT / 运营商大内网，建议使用 Tailscale 或 IP 直连" if _via_room else "连接失败：找不到房主（检查 IP / 端口 / 防火墙）")
 
 
 func _on_server_disconnected() -> void:

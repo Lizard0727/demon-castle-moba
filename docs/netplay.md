@@ -1,8 +1,35 @@
 # Online play (peer-to-peer)
 
-One player hosts, others join by direct `IP:port` (ENetMultiplayerPeer, UDP, default port 24680, up to 10 humans, empty slots are AI).
-There is **no relay and no matchmaking**: it works on a LAN, through a router port-forward (UDP), or over a VPN such as Tailscale / ZeroTier.
-It has only been tested on 127.0.0.1 (two processes). Behaviour on the real internet (NAT, jitter, packet loss) is untested.
+One player hosts, others join either by **room code** (NAT traversal, no port forwarding) or by direct `IP:port` (advanced fallback).
+Transport is always ENetMultiplayerPeer (UDP, up to 10 humans, empty slots are AI); room-code mode only changes how the two UDP endpoints find each other.
+There is **no relay (no TURN) and no matchmaking server of our own**. Everything has only been tested on 127.0.0.1 (see "Room-code mode: what is tested").
+
+## Room-code mode (STUN + PeerJS signaling + UDP hole punching)
+
+Why not WebRTC: the plan was godot-webrtc-native (GDExtension) + PeerJS like graffibots. That extension could not be obtained in the build sandbox
+(GitHub release binaries are blocked there; only a source build for Linux would have been possible, no Windows/macOS binaries), so it is **not** bundled.
+Instead (`src/net/room_link.gd`, `stun_client.gd`, `signaling_peerjs.gd`):
+
+1. Both sides bind a UDP socket and ask public STUN servers (`assets/data/net_config.json` -> `room.stun_servers`, no secrets) for their public `ip:port` (RFC 5389).
+   Two servers answering with different ports = symmetric NAT (warned about).
+2. They exchange endpoints over the free public PeerJS signaling server (`wss://0.peerjs.com/peerjs`, WebSocket JSON `OFFER` / `ANSWER` relayed by peer id `dcm-<CODE>`).
+   No game data goes through it. Room code = 5 chars from an unambiguous alphabet.
+3. The host closes the STUN socket and starts its ENet server on the same port, then fires small datagrams at the client's public endpoint from the ENet socket
+   (`ENetConnection.socket_send`) while the client starts ENet from the local port STUN measured. Same public IP (same LAN) uses the host's LAN address instead.
+4. Everything after that (lobby, snapshots, commands) is the unchanged ENet path.
+
+UI phases: 连接信令服务器 / 交换地址 / 打洞中 / 已连接. Timeouts show a Chinese error recommending Tailscale or IP direct.
+
+### Limits (honest)
+* Works for cone NATs (full / restricted / port-restricted) on both sides. **Symmetric NAT and carrier-grade NAT (many mobile / campus / ISP networks) usually fail**; there is no TURN relay.
+* Depends on the public PeerJS server and Google/Cloudflare STUN being up; availability is not guaranteed (the URL and STUN list are in `net_config.json`).
+* The room code only identifies the host on the signaling server; anyone who knows it can attempt to join (no password).
+* Hairpin NAT (two players behind one router) is handled by using the LAN address, not by punching.
+
+### Room-code mode: what is tested
+`tests/integration/net_code_test.gd` runs host + client processes on localhost against a local stand-in (`tools/dev_signaling.gd`: PeerJS-protocol WebSocket stub + STUN responder).
+It verifies room creation, code, wrong-code error, join by code, lobby roster sync and ping over the punched ENet link.
+**Not tested:** the real public PeerJS server, real STUN servers, any real NAT (the sandbox has no access to them). Treat real-internet success as unverified.
 
 ## Design choice: host-authoritative, thin replica
 
@@ -44,6 +71,7 @@ no reconnect; no mid-match join; hero pick is a simple grid in the lobby rather 
 
 ## Testing
 
+`godot --headless --path . --script res://tests/integration/net_code_test.gd` tests room-code mode (above).
 `godot --headless --path . --script res://tests/integration/net_test.gd` spawns a host and a client process on 127.0.0.1 and checks connection, lobby,
 match start, movement, buy/move/learn/cast/attack/recall/chat, rejected malformed commands, kill events, disconnect -> AI.
 Manual 2-player test: run the game twice, 联机对战 -> 创建房间 in one, 加入房间 `127.0.0.1` in the other, pick heroes, 准备, 开始游戏.

@@ -12,7 +12,9 @@
     "lobby_name_max": 12,
     "disconnect_ai_level": "normal",
     "max_vfx_per_tick": 48,
-    "max_sfx_per_tick": 16
+    "max_sfx_per_tick": 16,
+    "room_connect_timeout": 14.0,
+    "room_signal_timeout": 8.0
   },
   "anticheat": {
     "max_cmds_per_sec": 40.0,
@@ -23,5 +25,16 @@
     "max_point_abs": 200.0,
     "violations_before_kick": 60,
     "surrender_min_secs": 180.0
+  },
+  "room": {
+    "signaling_url": "wss://0.peerjs.com/peerjs",
+    "signaling_key": "peerjs",
+    "stun_servers": [
+      "stun.l.google.com:19302",
+      "stun1.l.google.com:19302",
+      "stun.cloudflare.com:3478"
+    ],
+    "code_length": 5,
+    "punch_secs": 10.0
   }
 }

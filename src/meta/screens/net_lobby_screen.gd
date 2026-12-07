@@ -55,6 +55,21 @@ func _build() -> void:
 func _build_center() -> Control:
 	var v = MetaUI.vbox(6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if session.room_code != "":
+		var cr = MetaUI.hbox(10)
+		v.add_child(cr)
+		cr.add_child(MetaUI.label("房间码", 16, MetaUI.DIM))
+		var big = MetaUI.label(session.room_code, 44, MetaUI.GOLD_HI)
+		big.name = "RoomCode"
+		cr.add_child(big)
+		var cp = MetaButton.new("复制", MetaButton.Kind.NORMAL, Vector2(80, 40))
+		cp.pressed.connect(func():
+			DisplayServer.clipboard_set(session.room_code)
+			cp.text = "已复制")
+		cr.add_child(cp)
+		var rh = MetaUI.label("把房间码发给朋友，在“加入房间”里输入即可（无需端口转发）。", 13, MetaUI.DIM)
+		rh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(rh)
 	v.add_child(MetaUI.label("选择你的英雄", 20, MetaUI.GOLD_HI))
 	_my_hero_label = MetaUI.label("", 15, MetaUI.CREAM)
 	v.add_child(_my_hero_label)

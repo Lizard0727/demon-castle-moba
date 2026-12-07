@@ -26,3 +26,13 @@ static func value(key: String, default = 0.0):
 
 static func ac(key: String, default = 0.0):
 	return anticheat().get(key, default)
+
+
+## Test / dev overrides for the room-code settings (e.g. a local signaling stub): key -> value, wins over the json.
+static var overrides: Dictionary = {}
+
+
+static func room(key: String, default = null):
+	if overrides.has(key):
+		return overrides[key]
+	return _data().get("room", {}).get(key, default)

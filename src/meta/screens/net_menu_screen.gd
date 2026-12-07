@@ -5,10 +5,15 @@ extends MetaScreen
 
 signal host_requested(player_name: String, port: int, map_id: String)
 signal join_requested(player_name: String, ip: String, port: int)
+signal host_room_requested(player_name: String, port: int, map_id: String)   ## room-code mode (NAT traversal)
+signal join_room_requested(player_name: String, code: String)
 
 var _name_edit: LineEdit
 var _port_edit: LineEdit
 var _ip_edit: LineEdit
+var _code_edit: LineEdit
+var _create_room_btn: MetaButton
+var _join_room_btn: MetaButton
 var _map_cycler: MetaCycler
 var _status: Label
 var _create_btn: MetaButton
@@ -22,7 +27,7 @@ func _build() -> void:
 	add_content(true, "联机对战")
 	var v = MetaUI.vbox(10)
 	_content.add_child(v)
-	var intro = MetaUI.label("点对点联机：一人创建房间，其他人输入房主的 IP 与端口加入。无需服务器，但需要局域网 / 端口转发 / Tailscale 等虚拟局域网（没有中继）。", 15, MetaUI.DIM)
+	var intro = MetaUI.label("点对点联机：推荐“房间码”——房主创建房间得到房间码，朋友输入即可跨网络加入（自动打洞，无需端口转发；对称型 NAT / 运营商大内网可能失败）。也可用 IP:端口直连（局域网 / 端口转发 / Tailscale）。", 15, MetaUI.DIM)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(intro)
 	var name_row = MetaUI.hbox(10)
@@ -82,7 +87,10 @@ func _build_create() -> Control:
 	h.custom_minimum_size = Vector2(360, 0)
 	v.add_child(h)
 	v.add_child(MetaUI.spacer(false))
-	_create_btn = MetaButton.new("创建房间", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+	_create_room_btn = MetaButton.new("创建房间（房间码）", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+	_create_room_btn.pressed.connect(func(): host_room_requested.emit(_name_edit.text, _port_edit.text.to_int(), _map_cycler.current_id()))
+	v.add_child(_create_room_btn)
+	_create_btn = MetaButton.new("创建房间（IP 直连）", MetaButton.Kind.NORMAL, Vector2(0, 40))
 	_create_btn.pressed.connect(_on_create)
 	v.add_child(_create_btn)
 	return p
@@ -95,6 +103,18 @@ func _build_join() -> Control:
 	p.add_child(v)
 	v.add_child(MetaUI.label("加入房间", 26, MetaUI.GOLD_HI))
 	v.add_child(MetaUI.hsep(MetaUI.GOLD))
+	var cr = MetaUI.hbox(10)
+	v.add_child(cr)
+	cr.add_child(_lbl("房间码", 90))
+	_code_edit = _edit("", 160)
+	_code_edit.placeholder_text = "如 K7P2M"
+	_code_edit.max_length = 8
+	_code_edit.add_theme_font_size_override("font_size", 24)
+	cr.add_child(_code_edit)
+	_join_room_btn = MetaButton.new("用房间码加入", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+	_join_room_btn.pressed.connect(func(): join_room_requested.emit(_name_edit.text, _code_edit.text))
+	v.add_child(_join_room_btn)
+	v.add_child(MetaUI.label("高级：IP:端口直连", 14, MetaUI.DIM))
 	var ir = MetaUI.hbox(10)
 	v.add_child(ir)
 	ir.add_child(_lbl("房主 IP", 90))
@@ -111,7 +131,7 @@ func _build_join() -> Control:
 	h.custom_minimum_size = Vector2(360, 0)
 	v.add_child(h)
 	v.add_child(MetaUI.spacer(false))
-	_join_btn = MetaButton.new("加入房间", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+	_join_btn = MetaButton.new("IP 直连加入", MetaButton.Kind.NORMAL, Vector2(0, 40))
 	_join_btn.pressed.connect(_on_join)
 	v.add_child(_join_btn)
 	return p
@@ -130,6 +150,8 @@ func set_busy(on: bool) -> void:
 	if _create_btn != null:
 		_create_btn.disabled = on
 		_join_btn.disabled = on
+		_create_room_btn.disabled = on
+		_join_room_btn.disabled = on
 
 
 func set_status(text: String, color: Color = MetaUI.GOLD_HI) -> void:

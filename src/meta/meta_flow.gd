@@ -185,6 +185,14 @@ func _net_session() -> NetSession:
 		_net.auto_learn = bool(Settings.get_value("auto_learn"))
 		_net.connected_ok.connect(func(): if state == State.NET_MENU: open_net_lobby())
 		_net.connect_failed.connect(_on_net_connect_failed)
+		_net.room_phase.connect(func(t: String):
+			if _screen is MetaNetMenuScreen:
+				(_screen as MetaNetMenuScreen).set_status(t, MetaUI.GOLD_HI))
+		_net.room_ready.connect(func(_c: String): if state == State.NET_MENU: open_net_lobby())
+		_net.room_failed.connect(func(m: String):
+			if _screen is MetaNetMenuScreen:
+				(_screen as MetaNetMenuScreen).set_busy(false)
+				(_screen as MetaNetMenuScreen).set_status(m, MetaUI.RED))
 		_net.session_closed.connect(_on_net_closed)
 		_net.match_starting.connect(_on_net_match_starting)
 	return _net
@@ -213,6 +221,22 @@ func open_net_menu() -> void:
 		else:
 			s.set_busy(true)
 			s.set_status("正在连接 %s:%d …" % [ip.strip_edges(), port], MetaUI.GOLD_HI))
+	s.host_room_requested.connect(func(nm: String, port: int, mp: String):
+		var err = net.host_room(port, nm, mp)
+		if err != "":
+			s.set_status(err, MetaUI.RED)
+			return
+		s.set_busy(true)
+		s.set_status("正在创建房间 …", MetaUI.GOLD_HI)
+		if profile != null:
+			profile.set_last_map(mp))
+	s.join_room_requested.connect(func(nm: String, code: String):
+		var err = net.join_room(code, nm)
+		if err != "":
+			s.set_status(err, MetaUI.RED)
+		else:
+			s.set_busy(true)
+			s.set_status("连接信令服务器 …", MetaUI.GOLD_HI))
 	_show(s)
 	_set_state(State.NET_MENU)
 
