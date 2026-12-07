@@ -22,6 +22,6 @@ for uid, rows in units.items():
         for c, f in enumerate(files):
             im = Image.open(f).convert("RGB").resize((w, h), Image.LANCZOS)
             sheet.paste(im, (70 + c * w, r * h))
-    p = os.path.join(dst, "sheet_%s.png" % uid)
-    sheet.save(p)
+    p = os.path.join(dst, "sheet_%s.jpg" % uid)
+    sheet.save(p, quality=78)
     print(p, sheet.size)

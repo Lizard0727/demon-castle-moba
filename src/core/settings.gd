@@ -17,6 +17,10 @@ const ACTIONS := {
 	"spell_2": ["召唤师技能 2", KEY_F],
 	"recall": ["回城", KEY_B],
 	"shop": ["商店", KEY_P],
+	"buy_rec_1": ["购买推荐装备 1", KEY_1],
+	"buy_rec_2": ["购买推荐装备 2", KEY_2],
+	"buy_rec_3": ["购买推荐装备 3", KEY_3],
+	"minimap_pos": ["小地图换位置", KEY_N],
 	"skill_info": ["技能说明 / 加点", KEY_K],
 	"inspect": ["查看装备（按住）", KEY_C],
 	"map": ["大地图 / 指挥", KEY_M],
@@ -42,6 +46,8 @@ const DEFAULTS := {
 	"announcer": true,
 	"tower_range": true,     # show tower attack-range rings and threat colours
 	"auto_learn": true,     # spend skill points automatically
+	"show_recommend": true, # top-right recommended items strip (press 1/2/3 to buy)
+	"minimap_corner": 3,    # 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
 }
 
 static var _data: Dictionary = {}

@@ -165,6 +165,23 @@ func _toggle_row(text: String, key: String, on_change: Callable = Callable()) ->
 	return row
 
 
+func _corner_row() -> Control:
+	var row = MetaUI.hbox(10)
+	row.add_child(_row_label("小地图位置"))
+	var names = ["左上", "右上", "左下", "右下"]
+	var btns = []
+	for i in range(4):
+		var b = MetaButton.new(names[i], MetaButton.Kind.TAB, Vector2(78, 38))
+		b.button_pressed = int(Settings.get_value("minimap_corner")) == i
+		b.pressed.connect(func():
+			Settings.set_value("minimap_corner", i)
+			for k in range(4):
+				(btns[k] as Button).button_pressed = (k == i))
+		btns.append(b)
+		row.add_child(b)
+	return row
+
+
 func _build_audio() -> void:
 	for a in AUDIO_KEYS:
 		_content.add_child(_slider_row(a[1], "volume_" + a[0], func(): Settings.apply_audio()))
@@ -197,6 +214,8 @@ func _build_video() -> void:
 
 func _build_game() -> void:
 	_content.add_child(_toggle_row("语音播报（解说）", "announcer"))
+	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
+	_content.add_child(_corner_row())
 	_content.add_child(MetaUI.label("关闭后仍保留音效，仅关闭战局语音提示。", 14, MetaUI.DIM))
 
 

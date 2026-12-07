@@ -112,7 +112,7 @@ func _build_feed():
 	_feed_box.anchor_right = 1.0
 	_feed_box.offset_left = -430
 	_feed_box.offset_right = -14
-	_feed_box.offset_top = 64
+	_feed_box.offset_top = 104
 	_feed_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feed_box.add_theme_constant_override("separation", 3)

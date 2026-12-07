@@ -32,6 +32,7 @@ var _buffs = null        # HudBuffs (neutral buff strip + codex)
 var _skill_panel = null  # HudSkillPanel (K)
 var _inspect = null      # HudInspect (hold C / click scoreboard row)
 var _minimap = null
+var _recommend = null    # HudRecommend (top-right next items, keys 1/2/3 buy)
 var _level_text = null
 var _portrait = null
 
@@ -57,6 +58,10 @@ func setup(p_arena):
 	_build_end(root)
 	_build_widgets(root)
 	_build_shop_panel(root)
+	_recommend = HudRecommend.new()
+	root.add_child(_recommend)
+	_recommend.setup(arena, _shop_panel, _tip)
+	_recommend.buy_pressed.connect(_on_recommend_buy)
 	root.add_child(_tip)
 	_pause = MetaPauseMenu.new()
 	_pause.handle_escape = false
@@ -107,16 +112,45 @@ func _build_minimap(root):
 	_minimap = mm
 	root.add_child(mm)
 	mm.setup(arena)
-	mm.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	mm.position = Vector2(1280 - 240, 720 - 130 - 140)
-	mm.anchor_left = 1.0
-	mm.anchor_right = 1.0
-	mm.anchor_top = 1.0
-	mm.anchor_bottom = 1.0
-	mm.offset_left = -262
-	mm.offset_right = -10
-	mm.offset_top = -284
-	mm.offset_bottom = -130
+	apply_minimap_corner()
+
+
+## Puts the minimap in the corner chosen in Settings (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right).
+func apply_minimap_corner() -> void:
+	var mm = _minimap
+	var corner = clampi(int(Settings.get_value("minimap_corner")), 0, 3)
+	var w = mm.size.x if mm.size.x > 50.0 else 252.0
+	var h = mm.size.y if mm.size.y > 50.0 else 154.0
+	var right = corner == 1 or corner == 3
+	var bottom = corner >= 2
+	mm.anchor_left = 1.0 if right else 0.0
+	mm.anchor_right = mm.anchor_left
+	mm.anchor_top = 1.0 if bottom else 0.0
+	mm.anchor_bottom = mm.anchor_top
+	mm.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
+	mm.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+	var mx = 10.0
+	# right column: below the kill feed / recommendation strip at the top, above the bottom bar at the bottom
+	var my_top = 8.0 if not right else 104.0
+	var my_bottom = 138.0
+	mm.offset_left = -(mx + w) if right else mx
+	mm.offset_right = -mx if right else mx + w
+	mm.offset_top = (-(my_bottom + h)) if bottom else my_top
+	mm.offset_bottom = -my_bottom if bottom else my_top + h
+	if _minimap_hint_ready:
+		_show_notice("小地图位置：%s" % ["左上", "右上", "左下", "右下"][corner], 1.5)
+
+
+var _minimap_hint_ready := false
+
+
+func cycle_minimap_corner() -> void:
+	var order = [3, 2, 0, 1]
+	var cur = clampi(int(Settings.get_value("minimap_corner")), 0, 3)
+	Settings.set_value("minimap_corner", order[(order.find(cur) + 1) % 4])
+	Settings.save()
+	_minimap_hint_ready = true
+	apply_minimap_corner()
 
 
 func _bar(color):
@@ -302,6 +336,16 @@ func _on_buy_requested(item_id):
 			_shop_panel.set_notice("不在泉水/基地范围内，无法购买")
 
 
+func _on_recommend_buy(item):
+	var result = arena.request_buy(player, item)
+	if result == "far":
+		_show_notice("不在泉水/基地范围内：回城（%s）或回基地后再按键购买" % Settings.key_name("recall"), 2.5)
+	elif result == "poor":
+		_show_notice("金币或装备栏不足", 1.5)
+	elif result == "" or result == "ok":
+		arena.sfx("buy")
+
+
 func _on_replace_requested(slot_index, item_id):
 	var item = _find_item(item_id)
 	if item != null:
@@ -332,7 +376,7 @@ func _wire_shop_build():
 
 func _show_build_toast():
 	if _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n按 %s 打开商店，可在「我的出装」自定义" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("shop")], 8.0)
+		_show_notice("%s\n右上角按 %s/%s/%s 购买推荐装备；按 %s 打开商店可自定义，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("buy_rec_2"), Settings.key_name("buy_rec_3"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
 
 
 func _build_end(root):
@@ -393,6 +437,8 @@ func _unhandled_input(event):
 	if Settings.is_pressed(event, "shop"):
 		_shop_panel.toggle()
 		arena.sfx("click")
+	elif Settings.is_pressed(event, "minimap_pos"):
+		cycle_minimap_corner()
 	elif Settings.is_pressed(event, "skill_info"):
 		_skill_panel.open_panel()
 		arena.sfx("click")
