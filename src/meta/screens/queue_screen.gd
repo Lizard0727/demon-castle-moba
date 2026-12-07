@@ -5,8 +5,10 @@ extends MetaScreen
 
 signal match_found
 signal cancelled
+signal map_changed(map_id: String)   # map picker (经典 / 峡谷)
 
 var mode_text: String = "5v5 匹配对战"
+var map_id: String = "classic"
 var _elapsed: float = 0.0
 var _wait: float = 6.0
 var _done: bool = false
@@ -42,6 +44,21 @@ func _build() -> void:
 	v.add_child(MetaUI.label("预计等待 " + str(q.get("estimated", "约 0:20")), 16, MetaUI.DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	_found_label = MetaUI.label("已集结 0 / 10", 16, MetaUI.ESSENCE, HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(_found_label)
+	var map_row = MetaUI.hbox(8)
+	map_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(map_row)
+	var map_label = MetaUI.label("地图：", 16, MetaUI.DIM)
+	map_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	map_row.add_child(map_label)
+	var map_cycler = MetaCycler.new(120)
+	map_row.add_child(map_cycler)
+	var map_opts = []
+	for m in MapData.list_maps():
+		map_opts.append({"id": str(m["id"]), "text": str(m["name"])})
+	map_cycler.set_options(map_opts, map_id)
+	map_cycler.changed.connect(func(id: String):
+		map_id = id
+		map_changed.emit(id))
 	var cancel = MetaButton.new("取消排队", MetaButton.Kind.NORMAL, Vector2(180, 44))
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cancel.pressed.connect(func(): cancelled.emit())

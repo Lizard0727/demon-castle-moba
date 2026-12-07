@@ -87,7 +87,8 @@ static func make_lobby(mode: String, seed_value: int, player_name: String, overr
 			if h != "" and not MetaData.hero(h).is_empty():
 				p["preset_hero"] = h
 		players.append(p)
-	return {"mode": mode, "player_slot": 0, "players": players, "seed": seed_value}
+	var map_id = str(overrides.get("map", "classic"))
+	return {"mode": mode, "player_slot": 0, "players": players, "seed": seed_value, "map": map_id if MapData.MAPS.has(map_id) else "classic"}
 
 
 ## Converts a finished lobby (every `hero` set) into the MatchConfig handed to Arena.start().
@@ -96,7 +97,9 @@ static func finalize(lobby: Dictionary) -> Dictionary:
 	for p in lobby["players"]:
 		players.append({"slot": int(p["slot"]), "team": int(p["team"]), "name": str(p["name"]), "hero": str(p["hero"]),
 			"is_player": bool(p["is_player"]), "ai_level": str(p["ai_level"]), "spells": (p["spells"] as Array).duplicate()})
-	return {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0))}
+	var map_id = str(lobby.get("map", "classic"))
+	return {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0)),
+		"map": map_id if MapData.MAPS.has(map_id) else "classic"}
 
 
 ## Returns a list of problems with a MatchConfig (empty when valid).

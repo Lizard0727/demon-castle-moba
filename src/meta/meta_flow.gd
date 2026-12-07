@@ -11,6 +11,7 @@ enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_F
 signal state_changed(state: int)
 
 var profile: ProfileStore
+var _queue_map: String = "classic"   # map chosen on the queue screen
 var state: int = State.MAIN_MENU
 ## Node that receives the Arena and Hud (defaults to this node's parent, like the old main.gd).
 var host: Node = null
@@ -169,8 +170,14 @@ func open_practice() -> void:
 func start_queue(mode: String) -> void:
 	_mode = mode
 	_overrides = {}
+	_queue_map = profile.last_map() if profile != null else "classic"
 	var q = MetaQueueScreen.new()
 	q.mode_text = "5v5 匹配对战"
+	q.map_id = _queue_map
+	q.map_changed.connect(func(id: String):
+		_queue_map = id
+		if profile != null:
+			profile.set_last_map(id))
 	q.cancelled.connect(goto_menu)
 	q.back_requested.connect(goto_menu)
 	q.match_found.connect(_on_match_found)
@@ -185,7 +192,7 @@ func _on_match_found() -> void:
 	_found.accepted.connect(func():
 		_found.queue_free()
 		_found = null
-		start_draft(_mode, {}))
+		start_draft(_mode, {"map": _queue_map}))
 	_found.declined.connect(func(reason: String):
 		_found.queue_free()
 		_found = null

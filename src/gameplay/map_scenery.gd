@@ -50,6 +50,7 @@ func _run(lane_mat, river_mat) -> void:
 	_build_river(river_mat)
 	_build_bridges(lane_mat)
 	_build_pits()
+	_build_camp_rings()
 	_scatter(sc)
 	_flush()
 
@@ -153,6 +154,50 @@ func _build_pits() -> void:
 			_add_prop("prop_ruin_pillar" if k % 2 == 0 else "prop_coral_spire", p, 1.0 + _rng.randf() * 0.25)
 
 
+## A dirt decal and a broken ring of small props around every camp so the jungle camps read at a glance.
+func _build_camp_rings() -> void:
+	var decals = {}
+	for c in _map.camps():
+		var typ: String = c["type"]
+		var pos: Vector3 = c["pos"]
+		var is_buff = typ != "small"
+		var col = Color(0.3, 0.2, 0.28)
+		if typ == "buff_light":
+			col = Color(0.25, 0.4, 0.6)
+		elif typ == "buff_fury":
+			col = Color(0.6, 0.2, 0.18)
+		var mi = MeshInstance3D.new()
+		var cyl = CylinderMesh.new()
+		var r = 4.6 if is_buff else 3.6
+		cyl.top_radius = r
+		cyl.bottom_radius = r
+		cyl.height = 0.02
+		cyl.radial_segments = 20
+		mi.mesh = cyl
+		var m = StandardMaterial3D.new()
+		m.albedo_color = Color(col.r * 0.45, col.g * 0.45, col.b * 0.45, 0.55)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.emission_enabled = is_buff
+		m.emission = col
+		m.emission_energy_multiplier = 0.3
+		mi.material_override = m
+		mi.position = Vector3(pos.x, 0.05, pos.z)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_parent.add_child(mi)
+		# which way is the nearest lane? keep a gap there
+		var lane = _geo.nearest_lane(pos)
+		var q = _geo.sample(lane, _geo.project(lane, pos))
+		var to_lane = Vector2(q.x - pos.x, q.z - pos.z).normalized()
+		var n = 7
+		for k in range(n):
+			var a = TAU * k / n + _rng.randf() * 0.4
+			var dir2 = Vector2(cos(a), sin(a))
+			if dir2.dot(to_lane) > 0.8:
+				continue
+			var names = ["prop_rock_cluster", "prop_bones", "prop_gravestone", "prop_coral_spire"] if not is_buff else ["prop_ruin_pillar", "prop_brazier", "prop_rock_cluster"]
+			_add_prop(names[_rng.randi() % names.size()], pos + Vector3(dir2.x, 0, dir2.y) * (r + 1.2), _rng.randf_range(0.7, 1.0))
+
+
 # ---------------------------------------------------------------- walls and scatter
 
 func _is_clear(p: Vector3, sc: Dictionary, camps: Array, lane_pts: Array) -> bool:
@@ -232,7 +277,7 @@ func _scatter(sc: Dictionary) -> void:
 		if prop_count >= budget:
 			break
 		_place_wall_prop(p)
-		if _rng.randf() < 0.12:
+		if _rng.randf() < float(sc.get("cliff_chance", 0.0)):
 			_add_box(p + Vector3(_rng.randf_range(-0.6, 0.6), 0, _rng.randf_range(-0.6, 0.6)))
 			boxes += 1
 	# sparse jungle interior and river banks

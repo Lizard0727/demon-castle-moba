@@ -12,17 +12,7 @@
   "height": 2.1,
   "bar_width": 1.7,
   "anim": {
-   "bob": 0.1,
-   "sway": 0.01,
-   "sway_speed": 1.8,
-   "breath": 0.014,
-   "lean_move": 0.08,
-   "atk_lunge": 0.1,
-   "atk_lean": 0.25,
-   "atk_squash": 0.07,
-   "cast_rise": 0.06,
-   "wave": 0.01,
-   "wave_speed": 2.0,
+   "archetype": "humanoid_heavy",
    "pulse": 0.2
   },
   "light": {
@@ -45,17 +35,7 @@
   "height": 2.1,
   "bar_width": 1.7,
   "anim": {
-   "bob": 0.1,
-   "sway": 0.012,
-   "sway_speed": 1.6,
-   "breath": 0.014,
-   "lean_move": 0.05,
-   "atk_lunge": 0.08,
-   "atk_lean": 0.3,
-   "atk_squash": 0.07,
-   "cast_rise": 0.05,
-   "wave": 0.008,
-   "wave_speed": 2.0,
+   "archetype": "humanoid_heavy",
    "pulse": 0.25
   },
   "light": {
@@ -78,19 +58,9 @@
   "height": 2.1,
   "bar_width": 1.7,
   "anim": {
-   "bob": 0.03,
-   "sway": 0.02,
-   "sway_speed": 1.2,
-   "breath": 0.012,
-   "float_amp": 0.11,
-   "lean_move": 0.06,
-   "atk_lunge": -0.04,
-   "atk_lean": -0.08,
-   "atk_squash": 0.02,
-   "cast_rise": 0.12,
-   "wave": 0.03,
-   "wave_speed": 2.2,
-   "pulse": 0.35
+   "archetype": "caster",
+   "pulse": 0.35,
+   "float_amp": 0.11
   },
   "light": {
    "c": "#e0b050",
@@ -112,17 +82,7 @@
   "height": 2.1,
   "bar_width": 1.7,
   "anim": {
-   "bob": 0.07,
-   "sway": 0.025,
-   "sway_speed": 1.8,
-   "breath": 0.014,
-   "lean_move": 0.08,
-   "atk_lunge": 0.15,
-   "atk_lean": 0.22,
-   "atk_squash": 0.04,
-   "cast_rise": 0.08,
-   "wave": 0.014,
-   "wave_speed": 2.4,
+   "archetype": "caster_float",
    "pulse": 0.3,
    "float_amp": 0.05
   },

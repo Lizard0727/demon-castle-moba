@@ -126,6 +126,14 @@ func _draw():
 			"throne":
 				draw_circle(pt, 8.0 * k, col)
 				draw_arc(pt, 8.0 * k, 0.0, TAU, 20, gold, 2.0)
+			"super_minion":
+				if u.has_meta("shadow_lord"):
+					draw_circle(pt, 5.0 * k, Color(0.75, 0.3, 0.9))
+					draw_arc(pt, 5.0 * k, 0.0, TAU, 20, Color(1, 1, 1, 0.9), 1.5)
+					if _font != null:
+						draw_string(_font, pt + Vector2(-4, 4) * k, "影", HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), Color(0, 0, 0))
+				else:
+					draw_circle(pt, 1.6 * k, col)
 			_:
 				draw_circle(pt, 1.6 * k, col)
 	# pings

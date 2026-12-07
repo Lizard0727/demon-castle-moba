@@ -52,6 +52,7 @@ func default_data() -> Dictionary:
 		"history": [],
 		"stats": {"matches": 0, "wins": 0, "kills": 0, "deaths": 0, "assists": 0, "seconds": 0,
 			"minions": 0, "damage": 0, "healing": 0, "towers": 0, "mvps": 0},
+		"last_map": "classic",
 		"created": int(Time.get_unix_time_from_system()),
 	}
 
@@ -119,6 +120,18 @@ func set_build(hero_id: String, ids: Array) -> void:
 		data["builds"] = {}
 	data["builds"][hero_id] = ids.slice(0, 6)
 	save()
+
+
+## Map picked last time in the practice / queue screens ("classic" or "canyon", see MapData.MAPS).
+func last_map() -> String:
+	var m = str(data.get("last_map", "classic"))
+	return m if MapData.MAPS.has(m) else "classic"
+
+
+func set_last_map(map_id: String) -> void:
+	if MapData.MAPS.has(map_id) and last_map() != map_id:
+		data["last_map"] = map_id
+		save()
 
 
 func account_name() -> String:

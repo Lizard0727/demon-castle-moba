@@ -112,6 +112,7 @@ var _swing = 0.0
 var _last_pos = Vector3.ZERO
 var _state_key = ""
 var _anim_time = 0.0
+var _anim = null         # UnitAnim: puppet-rig state machine for the sprite (src/gameplay/unit_anim.gd)
 
 
 static func valid(u):
@@ -388,9 +389,12 @@ func _build_visual(color, size, show_name):
 		var tex = load(sp["sprite"])
 		var aspect = float(tex.get_width()) / float(tex.get_height())
 		_sprite_w = _sprite_h * aspect
+		var anim_prof = UnitAnim.profile_for(key, kind, hero_data, sp)
 		var quad = QuadMesh.new()
 		quad.size = Vector2(_sprite_w, _sprite_h)
 		quad.center_offset = Vector3(0, _sprite_h * 0.5, 0)
+		quad.subdivide_width = int(anim_prof["mesh"][0])   # subdivided so the shader rig can bend legs / arms / head
+		quad.subdivide_depth = int(anim_prof["mesh"][1])
 		_sprite = MeshInstance3D.new()
 		_sprite.mesh = quad
 		_sprite.extra_cull_margin = 3.0
@@ -399,10 +403,11 @@ func _build_visual(color, size, show_name):
 		_sprite_mat.shader = load("res://assets/shaders/fx_sprite_anim.gdshader")
 		_sprite_mat.set_shader_parameter("tex", tex)
 		_sprite_mat.set_shader_parameter("size", Vector2(_sprite_w, _sprite_h))
-		for k in sp.get("anim", {}).keys():
-			_sprite_mat.set_shader_parameter(k, sp["anim"][k])
 		_sprite.material_override = _sprite_mat
 		add_child(_sprite)
+		_anim = UnitAnim.new()
+		_anim.setup(self, _sprite_mat, anim_prof, _sprite_w, _sprite_h)
+		died.connect(_anim_on_died)   # connected before the arena's handler: spawns the death ghost first
 		if sp.has("light"):
 			var lc = sp["light"]
 			var l = OmniLight3D.new()
@@ -1063,6 +1068,8 @@ func _update_visual(delta):
 	if _visual_skipped:
 		_visual_skipped = false
 		_last_pos = global_position
+		if _anim != null:
+			_anim.resync()
 	var key = "n"
 	var state_color = Color.WHITE
 	var amount = 0.0
@@ -1117,33 +1124,16 @@ func _update_visual(delta):
 
 
 func _animate_sprite(delta):
-	if _anim_time == 0.0:
-		_last_pos = global_position
+	## Puppet-rig animation: UnitAnim polls velocity / _swing / _cast / _hit / stun / recall and drives the shader.
 	_anim_time += delta
-	var dx = global_position.x - _last_pos.x
-	var moved = (global_position - _last_pos).length() / max(delta, 0.0001)
-	_last_pos = global_position
-	var moving = clamp(moved / max(speed, 0.1), 0.0, 1.0)
-	_walk_phase += moved * delta * 2.4
-	var atk_curve = 0.0
-	if _swing > 0.0:
-		_swing = max(0.0, _swing - delta)
-		atk_curve = sin(PI * (1.0 - _swing / 0.3))
-	var cast_curve = 0.0
-	if _cast > 0.0:
-		_cast = max(0.0, _cast - delta)
-		cast_curve = sin(PI * (1.0 - _cast / 0.45))
-	_hit = max(0.0, _hit - delta * 6.0)
-	var m = _sprite_mat
-	m.set_shader_parameter("t", _anim_time)
-	m.set_shader_parameter("moving", moving)
-	m.set_shader_parameter("walk_phase", _walk_phase)
-	m.set_shader_parameter("face", clamp(dx / max(speed * delta, 0.0001), -1.0, 1.0))
-	m.set_shader_parameter("atk", atk_curve)
-	m.set_shader_parameter("atk_dir", _atk_dir)
-	m.set_shader_parameter("cast", cast_curve)
-	m.set_shader_parameter("hit", _hit)
-	m.set_shader_parameter("whiten", clamp(_flash / 0.1, 0.0, 1.0) * 0.55)
+	if _anim != null:
+		_anim.update(delta)
+
+
+## Death hook (visual only): hands the sprite over to a detached death ghost before the arena hides / frees us.
+func _anim_on_died(_unit, killer):
+	if _anim != null:
+		_anim.on_died(killer)
 
 
 func _animate(delta):

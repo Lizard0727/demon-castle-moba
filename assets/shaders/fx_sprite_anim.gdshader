@@ -38,7 +38,7 @@ uniform vec4 p_walk1 = vec4(0.05, 0.07, 0.022, 0.06);  // foot lift, leg swing, 
 uniform vec4 p_walk2 = vec4(0.02, 0.7, 0.0, 0.0);      // hip sway, head lag (rad), stomp, gait id
 uniform vec4 p_walk3 = vec4(0.04, 0.0, 0.0, 0.0);      // torso roll, quad pitch, hop height, hop stretch
 uniform vec4 p_atk1 = vec4(0.07, 0.2, 0.06, 0.04);     // lunge, lean, dip, reach
-uniform vec4 p_atk2 = vec4(1.1, 0.08, 0.0, 0.0);       // arm swing (rad), torso twist, recoil, kick
+uniform vec4 p_atk2 = vec4(0.5, 0.1, 0.0, 0.0);        // arm swing (rad), arm lift (H), recoil, kick
 uniform vec4 p_cast = vec4(0.05, 0.16, 0.05, 0.5);     // rise, arm raise, crouch, glow
 uniform vec4 p_hit = vec4(0.12, 0.07, 0.09, 0.0);      // recoil, squash, head snap
 uniform vec4 p_stun = vec4(0.05, 0.04, 0.0, 0.0);      // wobble, slump
@@ -207,18 +207,22 @@ void vertex() {
 	p.x += ox;
 	p.y += oy + u_g.x;
 
-	// ---- arm region: swings about a shoulder pivot (front half of the torso band)
-	float band = smoothstep(zl * 0.8, zl + 0.12, h) * (1.0 - smoothstep(zt + 0.12, zt + 0.3, h));
-	float frontw = smoothstep(-0.05, 0.6, xs * ad);
-	float theta = -ad * arm * p_atk2.x * band * frontw;
+	// ---- arm region: the outer ~third of the torso band swings about a shoulder pivot.
+	// p_rig.y = weapon-arm side in IMAGE space (-1 left, +1 right, 0 = the side facing the target).
+	float aside = p_rig.y == 0.0 ? ad : p_rig.y * (flip < 0.0 ? -1.0 : 1.0);
+	float band = smoothstep(zl, zl + 0.1, h) * (1.0 - smoothstep(zt + 0.08, zt + 0.2, h));
+	float frontw = smoothstep(0.1, 0.7, xs * aside);
+	// strike = arm drops on its own side; windup = arm rises (arm channel -1..1)
+	float theta = -aside * arm * p_atk2.x * band * frontw;
 	// thrusting cast arm: reach forward and tilt up
-	theta += ad * c_thrust * p_atk2.x * 0.45 * band * frontw;
-	vec2 pivot = vec2(ad * W * 0.12 + ox, (zt - 0.03) * H * sy + oy);
+	theta += aside * c_thrust * p_atk2.x * 0.5 * band * frontw;
+	vec2 pivot = vec2(aside * W * 0.2 + ox, (zt + 0.06) * H * sy + oy);
 	p = rot_about(p, pivot, theta);
+	p.y -= H * p_atk2.y * arm * band * frontw;      // arm rises on windup, drops on the strike
 	p.x += ad * H * p_atk1.w * arm * band * frontw;
 	p.x += ad * H * p_atk1.w * c_thrust * 1.3 * band * frontw;
 	// both arms rise for casting / victory
-	float sides = smoothstep(0.12, 0.75, abs(xs)) * band;
+	float sides = smoothstep(0.2, 0.8, abs(xs)) * band;
 	float raise_amt = clamp(c_raise + vic * 0.8, 0.0, 1.4);
 	p.y += raise_amt * p_cast.y * H * sides;
 	p.x += sign(xs) * raise_amt * 0.03 * H * sides;

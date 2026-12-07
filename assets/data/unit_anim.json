@@ -1,0 +1,1279 @@
+{
+ "_doc": "Sprite animation profiles for UnitAnim (src/gameplay/unit_anim.gd) / fx_sprite_anim.gdshader. See docs/animation.md. Resolution: defaults <- archetypes[archetype] (with 'extends') <- units[key] <- unit_models.json anim block. Lengths are fractions of the sprite height H unless noted.",
+ "kind_map": {
+  "hero": "humanoid_light",
+  "minion": "swarm",
+  "ranged_minion": "caster",
+  "super_minion": "humanoid_heavy",
+  "cannon": "cart",
+  "camp": "blob",
+  "boss": "colossus",
+  "beast": "beast_quadruped",
+  "tower": "tower",
+  "throne": "tower",
+  "seal": "tower",
+  "summon": "floating"
+ },
+ "role_map": [
+  [
+   "刺客",
+   "assassin"
+  ],
+  [
+   "坦克",
+   "humanoid_heavy"
+  ],
+  [
+   "射手",
+   "marksman"
+  ],
+  [
+   "法师",
+   "caster"
+  ],
+  [
+   "治疗",
+   "caster"
+  ],
+  [
+   "辅助",
+   "caster"
+  ],
+  [
+   "战士",
+   "humanoid_light"
+  ]
+ ],
+ "hero_default": "humanoid_light",
+ "hero_ranged_default": "marksman",
+ "action_styles": {
+  "burst": "slam",
+  "line": "thrust",
+  "projectile": "thrust",
+  "dash": "lunge",
+  "blink": "surge",
+  "zone": "raise",
+  "channel": "channel",
+  "summon": "raise",
+  "buff": "surge"
+ },
+ "cast_styles": {
+  "raise": {
+   "raise": 1.0,
+   "thrust": 0.0,
+   "crouch": 0.0,
+   "shake": 0.0,
+   "body": 0.0,
+   "arm": 0.0,
+   "curve": "pulse",
+   "time": 1.0
+  },
+  "thrust": {
+   "raise": 0.0,
+   "thrust": 1.0,
+   "crouch": 0.2,
+   "shake": 0.0,
+   "body": 0.45,
+   "arm": 0.3,
+   "curve": "snap",
+   "time": 1.0
+  },
+  "slam": {
+   "raise": 1.0,
+   "thrust": 0.0,
+   "crouch": 1.0,
+   "shake": 0.0,
+   "body": 0.7,
+   "arm": 0.0,
+   "curve": "slam",
+   "time": 1.05
+  },
+  "surge": {
+   "raise": 0.7,
+   "thrust": 0.0,
+   "crouch": 1.0,
+   "shake": 0.2,
+   "body": 0.0,
+   "arm": 0.0,
+   "curve": "surge",
+   "time": 1.0
+  },
+  "lunge": {
+   "raise": 0.0,
+   "thrust": 0.7,
+   "crouch": 0.0,
+   "shake": 0.0,
+   "body": 1.0,
+   "arm": 0.6,
+   "curve": "snap",
+   "time": 0.8
+  },
+  "channel": {
+   "raise": 1.0,
+   "thrust": 0.0,
+   "crouch": 0.0,
+   "shake": 1.0,
+   "body": 0.0,
+   "arm": 0.0,
+   "curve": "hold",
+   "time": 1.5
+  }
+ },
+ "defaults": {
+  "zones": [
+   0.34,
+   0.7
+  ],
+  "mesh": [
+   12,
+   20
+  ],
+  "rigid": 0.0,
+  "pulse": 0.0,
+  "idle": {
+   "breath": 0.014,
+   "sway": 0.012,
+   "sway_speed": 1.8,
+   "float": 0.0,
+   "wave": 0.006,
+   "wave_speed": 2.0,
+   "slither": 0.0
+  },
+  "walk": {
+   "gait": "biped",
+   "stride": 1.2,
+   "lift": 0.055,
+   "swing": 0.08,
+   "bob": 0.028,
+   "hip": 0.022,
+   "roll": 0.05,
+   "lean": 0.07,
+   "head_lag": 0.7,
+   "stomp": 0.0,
+   "pitch": 0.0,
+   "hop": 0.0,
+   "hop_stretch": 0.0,
+   "dust": 0.0
+  },
+  "attack": {
+   "style": "melee",
+   "time": 0.34,
+   "wind": 0.16,
+   "peak": 0.065,
+   "lunge": 0.09,
+   "lean": 0.22,
+   "dip": 0.07,
+   "reach": 0.05,
+   "rot": 0.5,
+   "twist": 0.1,
+   "recoil": 0.0,
+   "kick": 0.0,
+   "wind_body": 0.6
+  },
+  "cast": {
+   "time": 0.45,
+   "rise": 0.05,
+   "arm": 0.16,
+   "crouch": 0.06,
+   "glow": 0.5,
+   "amp": 1.0,
+   "keys": {}
+  },
+  "hit": {
+   "recoil": 0.12,
+   "squash": 0.07,
+   "head": 0.09,
+   "time": 0.28,
+   "scale": 1.0
+  },
+  "stun": {
+   "wobble": 0.05,
+   "slump": 0.05
+  },
+  "death": {
+   "style": "fall_back",
+   "time": 1.3,
+   "stagger": 0.18,
+   "color": "#7fe8c8",
+   "embers": 0,
+   "bias": -0.45
+  },
+  "spawn": {
+   "time": 0.5,
+   "respawn_time": 1.1
+  },
+  "flip": {
+   "enabled": true,
+   "native": 0,
+   "rate": 9.0
+  },
+  "shadow": {
+   "w": 0.55,
+   "aspect": 0.5,
+   "a": 0.5,
+   "x": 0.0,
+   "z": 0.0
+  },
+  "arm_side": 0
+ },
+ "archetypes": {
+  "humanoid_light": {
+   "attack": {
+    "rot": 0.5,
+    "lean": 0.12
+   }
+  },
+  "humanoid_heavy": {
+   "walk": {
+    "stride": 0.95,
+    "lift": 0.04,
+    "swing": 0.06,
+    "bob": 0.038,
+    "hip": 0.03,
+    "roll": 0.07,
+    "lean": 0.04,
+    "head_lag": 0.9,
+    "stomp": 0.045,
+    "dust": 0.0
+   },
+   "attack": {
+    "time": 0.46,
+    "wind": 0.28,
+    "peak": 0.09,
+    "lunge": 0.05,
+    "lean": 0.14,
+    "dip": 0.11,
+    "reach": 0.03,
+    "rot": 0.55,
+    "twist": 0.1,
+    "wind_body": 0.9
+   },
+   "cast": {
+    "crouch": 0.1,
+    "arm": 0.14,
+    "rise": 0.03
+   },
+   "hit": {
+    "recoil": 0.07,
+    "squash": 0.05,
+    "head": 0.05,
+    "time": 0.3
+   },
+   "idle": {
+    "breath": 0.011,
+    "sway": 0.009,
+    "sway_speed": 1.4
+   },
+   "death": {
+    "time": 1.5,
+    "stagger": 0.22,
+    "embers": 18,
+    "color": "#ffb060"
+   },
+   "shadow": {
+    "w": 0.7
+   }
+  },
+  "assassin": {
+   "walk": {
+    "stride": 1.5,
+    "lift": 0.075,
+    "swing": 0.11,
+    "bob": 0.02,
+    "hip": 0.02,
+    "roll": 0.07,
+    "lean": 0.13,
+    "head_lag": 0.5
+   },
+   "attack": {
+    "time": 0.25,
+    "wind": 0.09,
+    "peak": 0.05,
+    "lunge": 0.15,
+    "lean": 0.16,
+    "dip": 0.1,
+    "reach": 0.07,
+    "rot": 0.44,
+    "twist": 0.1,
+    "wind_body": 0.5
+   },
+   "cast": {
+    "crouch": 0.08,
+    "arm": 0.14
+   },
+   "hit": {
+    "recoil": 0.14,
+    "squash": 0.08,
+    "head": 0.1,
+    "time": 0.24
+   },
+   "idle": {
+    "breath": 0.012,
+    "sway": 0.016,
+    "sway_speed": 2.4
+   },
+   "death": {
+    "time": 1.2,
+    "stagger": 0.14,
+    "embers": 16,
+    "color": "#66d8c8"
+   }
+  },
+  "marksman": {
+   "walk": {
+    "stride": 1.2,
+    "lift": 0.05,
+    "swing": 0.07,
+    "bob": 0.026,
+    "hip": 0.018,
+    "roll": 0.035,
+    "lean": 0.06
+   },
+   "attack": {
+    "style": "shoot",
+    "time": 0.3,
+    "wind": 0.12,
+    "peak": 0.05,
+    "lunge": 0.0,
+    "lean": 0.1,
+    "dip": 0.04,
+    "reach": 0.0,
+    "rot": 0.17,
+    "twist": 0.1,
+    "recoil": 0.075,
+    "kick": 0.025,
+    "wind_body": 0.4
+   },
+   "cast": {
+    "arm": 0.1,
+    "crouch": 0.07
+   },
+   "death": {
+    "time": 1.3,
+    "embers": 14,
+    "color": "#aaf4ff"
+   }
+  },
+  "caster": {
+   "walk": {
+    "stride": 1.3,
+    "lift": 0.022,
+    "swing": 0.03,
+    "bob": 0.02,
+    "hip": 0.016,
+    "roll": 0.035,
+    "lean": 0.05,
+    "head_lag": 0.9
+   },
+   "attack": {
+    "style": "cast",
+    "time": 0.36,
+    "wind": 0.14,
+    "peak": 0.07,
+    "lunge": 0.02,
+    "lean": 0.07,
+    "dip": 0.03,
+    "reach": 0.07,
+    "rot": 0.33,
+    "twist": 0.1,
+    "wind_body": 0.4
+   },
+   "cast": {
+    "rise": 0.07,
+    "arm": 0.22,
+    "crouch": 0.03,
+    "glow": 0.65
+   },
+   "idle": {
+    "breath": 0.012,
+    "sway": 0.014,
+    "sway_speed": 1.5,
+    "wave": 0.012,
+    "wave_speed": 2.2
+   },
+   "hit": {
+    "recoil": 0.13,
+    "squash": 0.06,
+    "head": 0.12
+   },
+   "death": {
+    "time": 1.3,
+    "embers": 20,
+    "color": "#b890ff"
+   },
+   "pulse": 0.3
+  },
+  "caster_float": {
+   "extends": "caster",
+   "walk": {
+    "gait": "float",
+    "stride": 1.6,
+    "bob": 0.035,
+    "hip": 0.025,
+    "lean": 0.06,
+    "lift": 0.0,
+    "swing": 0.0
+   },
+   "idle": {
+    "float": 0.05,
+    "wave": 0.02,
+    "wave_speed": 2.2,
+    "breath": 0.01
+   },
+   "cast": {
+    "rise": 0.11,
+    "arm": 0.2,
+    "glow": 0.75
+   },
+   "shadow": {
+    "w": 0.5,
+    "a": 0.4
+   }
+  },
+  "floating": {
+   "walk": {
+    "gait": "float",
+    "stride": 1.5,
+    "bob": 0.04,
+    "hip": 0.03,
+    "lean": 0.1,
+    "lift": 0.0,
+    "swing": 0.0
+   },
+   "idle": {
+    "float": 0.09,
+    "wave": 0.03,
+    "wave_speed": 2.4,
+    "sway": 0.03,
+    "breath": 0.02
+   },
+   "attack": {
+    "style": "lunge",
+    "time": 0.3,
+    "wind": 0.12,
+    "lunge": 0.18,
+    "lean": 0.2,
+    "dip": 0.1,
+    "wind_body": 0.7
+   },
+   "cast": {
+    "rise": 0.1,
+    "arm": 0.12
+   },
+   "hit": {
+    "recoil": 0.14,
+    "squash": 0.09,
+    "head": 0.06
+   },
+   "death": {
+    "style": "fade",
+    "time": 0.9,
+    "embers": 10,
+    "color": "#a0c0ff"
+   },
+   "pulse": 0.5,
+   "shadow": {
+    "w": 0.45,
+    "a": 0.35
+   }
+  },
+  "flyer": {
+   "extends": "floating",
+   "idle": {
+    "float": 0.18,
+    "wave": 0.06,
+    "wave_speed": 8.0,
+    "sway": 0.02
+   },
+   "walk": {
+    "bob": 0.06,
+    "lean": 0.18
+   },
+   "attack": {
+    "lunge": 0.3,
+    "lean": 0.25,
+    "wind_body": 0.8
+   },
+   "death": {
+    "style": "melt",
+    "time": 0.8,
+    "embers": 0,
+    "color": "#6a7aff"
+   },
+   "pulse": 0.2
+  },
+  "beast_quadruped": {
+   "zones": [
+    0.3,
+    0.68
+   ],
+   "walk": {
+    "gait": "quad",
+    "stride": 0.8,
+    "lift": 0.05,
+    "swing": 0.07,
+    "bob": 0.03,
+    "hip": 0.02,
+    "roll": 0.05,
+    "pitch": 0.025,
+    "lean": 0.05,
+    "stomp": 0.035,
+    "dust": 0.3,
+    "head_lag": 1.0
+   },
+   "attack": {
+    "style": "lunge",
+    "time": 0.44,
+    "wind": 0.22,
+    "peak": 0.08,
+    "lunge": 0.12,
+    "lean": 0.18,
+    "dip": 0.1,
+    "reach": 0.0,
+    "wind_body": 0.9
+   },
+   "idle": {
+    "breath": 0.03,
+    "sway": 0.008,
+    "sway_speed": 1.0,
+    "wave": 0.01,
+    "wave_speed": 1.5
+   },
+   "hit": {
+    "recoil": 0.05,
+    "squash": 0.04,
+    "head": 0.05
+   },
+   "death": {
+    "style": "collapse",
+    "time": 2.0,
+    "embers": 24,
+    "color": "#40e0d0"
+   },
+   "pulse": 0.4,
+   "shadow": {
+    "w": 0.8,
+    "aspect": 0.45
+   }
+  },
+  "brute": {
+   "walk": {
+    "stride": 0.8,
+    "lift": 0.035,
+    "swing": 0.05,
+    "bob": 0.03,
+    "hip": 0.03,
+    "roll": 0.06,
+    "lean": 0.03,
+    "stomp": 0.04,
+    "dust": 0.0
+   },
+   "attack": {
+    "time": 0.45,
+    "wind": 0.26,
+    "peak": 0.09,
+    "lunge": 0.06,
+    "lean": 0.12,
+    "dip": 0.1,
+    "rot": 0.5,
+    "wind_body": 0.8
+   },
+   "hit": {
+    "recoil": 0.05,
+    "squash": 0.03,
+    "head": 0.04
+   },
+   "death": {
+    "style": "collapse",
+    "time": 1.0,
+    "embers": 6,
+    "color": "#c0a060"
+   }
+  },
+  "colossus": {
+   "extends": "brute",
+   "zones": [
+    0.3,
+    0.66
+   ],
+   "walk": {
+    "stride": 0.7,
+    "stomp": 0.03,
+    "dust": 0.5,
+    "bob": 0.022
+   },
+   "attack": {
+    "time": 0.55,
+    "wind": 0.32,
+    "peak": 0.1,
+    "lunge": 0.05,
+    "lean": 0.1,
+    "dip": 0.08,
+    "rot": 0.44,
+    "wind_body": 0.7
+   },
+   "idle": {
+    "breath": 0.025,
+    "sway": 0.008,
+    "sway_speed": 0.9,
+    "wave": 0.01,
+    "wave_speed": 1.6
+   },
+   "death": {
+    "style": "collapse",
+    "time": 2.4,
+    "embers": 30,
+    "color": "#ff5a3a"
+   },
+   "pulse": 0.35,
+   "shadow": {
+    "w": 0.8
+   }
+  },
+  "swarm": {
+   "walk": {
+    "stride": 1.1,
+    "lift": 0.07,
+    "swing": 0.1,
+    "bob": 0.04,
+    "hip": 0.03,
+    "roll": 0.08,
+    "lean": 0.14,
+    "head_lag": 0.6
+   },
+   "attack": {
+    "time": 0.3,
+    "wind": 0.14,
+    "peak": 0.055,
+    "lunge": 0.14,
+    "lean": 0.16,
+    "dip": 0.1,
+    "reach": 0.06,
+    "rot": 0.5,
+    "wind_body": 0.7
+   },
+   "idle": {
+    "breath": 0.02,
+    "sway": 0.02,
+    "sway_speed": 2.6
+   },
+   "hit": {
+    "recoil": 0.17,
+    "squash": 0.1,
+    "head": 0.1,
+    "time": 0.22
+   },
+   "stun": {
+    "wobble": 0.07,
+    "slump": 0.07
+   },
+   "death": {
+    "style": "collapse",
+    "time": 0.62,
+    "stagger": 0.2,
+    "embers": 0,
+    "color": "#9aa0a8",
+    "bias": -0.3
+   },
+   "spawn": {
+    "time": 0.4,
+    "respawn_time": 0.9
+   },
+   "mesh": [
+    8,
+    14
+   ],
+   "shadow": {
+    "w": 0.5,
+    "a": 0.45
+   }
+  },
+  "blob": {
+   "zones": [
+    0.3,
+    0.7
+   ],
+   "walk": {
+    "gait": "hop",
+    "stride": 0.8,
+    "hop": 0.12,
+    "hop_stretch": 0.2,
+    "bob": 0.0,
+    "hip": 0.01,
+    "lean": 0.1
+   },
+   "attack": {
+    "style": "lunge",
+    "time": 0.4,
+    "wind": 0.2,
+    "peak": 0.07,
+    "lunge": 0.2,
+    "lean": 0.1,
+    "dip": 0.2,
+    "wind_body": 1.0
+   },
+   "idle": {
+    "breath": 0.06,
+    "sway": 0.025,
+    "sway_speed": 1.4,
+    "wave": 0.035,
+    "wave_speed": 2.8,
+    "slither": 0.02
+   },
+   "hit": {
+    "recoil": 0.1,
+    "squash": 0.16,
+    "head": 0.04
+   },
+   "death": {
+    "style": "melt",
+    "time": 0.85,
+    "embers": 8,
+    "color": "#b0e060"
+   },
+   "shadow": {
+    "w": 0.65
+   }
+  },
+  "tentacle": {
+   "zones": [
+    0.2,
+    0.55
+   ],
+   "walk": {
+    "gait": "slither",
+    "stride": 1.4,
+    "bob": 0.015,
+    "hip": 0.03,
+    "lean": 0.05
+   },
+   "idle": {
+    "breath": 0.035,
+    "sway": 0.04,
+    "sway_speed": 2.0,
+    "wave": 0.04,
+    "wave_speed": 3.0,
+    "slither": 0.05
+   },
+   "attack": {
+    "style": "lunge",
+    "time": 0.4,
+    "wind": 0.22,
+    "peak": 0.07,
+    "lunge": 0.22,
+    "lean": 0.4,
+    "dip": 0.18,
+    "wind_body": 1.0
+   },
+   "hit": {
+    "recoil": 0.12,
+    "squash": 0.12,
+    "head": 0.1
+   },
+   "death": {
+    "style": "melt",
+    "time": 0.8,
+    "embers": 6,
+    "color": "#40a0a0"
+   },
+   "shadow": {
+    "w": 0.55
+   }
+  },
+  "turret": {
+   "rigid": 0.8,
+   "walk": {
+    "gait": "rigid",
+    "bob": 0.0,
+    "hip": 0.0,
+    "roll": 0.0,
+    "lean": 0.0
+   },
+   "idle": {
+    "breath": 0.012,
+    "sway": 0.0,
+    "wave": 0.004,
+    "wave_speed": 3.0
+   },
+   "attack": {
+    "style": "pulse",
+    "time": 0.3,
+    "wind": 0.1,
+    "peak": 0.05,
+    "lunge": 0.0,
+    "lean": 0.0,
+    "dip": 0.07,
+    "recoil": 0.04,
+    "kick": 0.015,
+    "wind_body": 0.5
+   },
+   "hit": {
+    "recoil": 0.02,
+    "squash": 0.03,
+    "head": 0.0
+   },
+   "death": {
+    "style": "fade",
+    "time": 0.8,
+    "embers": 6,
+    "color": "#ffd080"
+   },
+   "pulse": 0.6,
+   "flip": {
+    "enabled": false
+   },
+   "shadow": {
+    "w": 0.6,
+    "a": 0.5,
+    "aspect": 0.6
+   }
+  },
+  "cart": {
+   "extends": "turret",
+   "rigid": 0.3,
+   "walk": {
+    "gait": "rigid",
+    "stride": 1.8,
+    "bob": 0.02,
+    "roll": 0.02
+   },
+   "idle": {
+    "breath": 0.012,
+    "wave": 0.006
+   },
+   "attack": {
+    "recoil": 0.05,
+    "dip": 0.06
+   },
+   "death": {
+    "style": "collapse",
+    "time": 0.8,
+    "embers": 8,
+    "color": "#ffb060"
+   },
+   "shadow": {
+    "w": 0.8,
+    "aspect": 0.45
+   }
+  },
+  "tower": {
+   "extends": "turret",
+   "rigid": 1.0,
+   "idle": {
+    "breath": 0.004,
+    "wave": 0.0
+   },
+   "attack": {
+    "dip": 0.03,
+    "recoil": 0.015,
+    "kick": 0.01
+   },
+   "hit": {
+    "recoil": 0.0,
+    "squash": 0.012,
+    "head": 0.0,
+    "time": 0.2
+   },
+   "stun": {
+    "wobble": 0.0,
+    "slump": 0.0
+   },
+   "spawn": {
+    "time": 1.0,
+    "respawn_time": 1.0
+   },
+   "pulse": 0.7,
+   "shadow": {
+    "w": 0.9,
+    "a": 0.45,
+    "aspect": 0.55
+   }
+  }
+ },
+ "units": {
+  "aldric": {
+   "archetype": "humanoid_heavy",
+   "attack": {
+    "style": "melee",
+    "rot": 0.55
+   },
+   "cast": {
+    "keys": {
+     "Q": "slam",
+     "W": "thrust",
+     "E": "raise",
+     "R": "channel"
+    }
+   },
+   "pulse": 0.25,
+   "arm_side": -1
+  },
+  "selena": {
+   "archetype": "humanoid_light",
+   "flip": {
+    "native": -1
+   },
+   "walk": {
+    "stride": 1.35,
+    "lean": 0.1
+   },
+   "attack": {
+    "time": 0.28,
+    "lunge": 0.12,
+    "rot": 0.72
+   },
+   "cast": {
+    "keys": {
+     "Q": "lunge",
+     "W": "surge",
+     "E": "thrust",
+     "R": "channel"
+    }
+   },
+   "death": {
+    "color": "#ff7060",
+    "embers": 18
+   }
+  },
+  "orrin": {
+   "archetype": "assassin",
+   "flip": {
+    "native": -1
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "surge",
+     "E": "slam",
+     "R": "lunge"
+    }
+   }
+  },
+  "lila": {
+   "archetype": "caster_float",
+   "idle": {
+    "float": 0.07
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "raise",
+     "E": "surge",
+     "R": "channel"
+    },
+    "glow": 0.9
+   },
+   "pulse": 0.35
+  },
+  "harold": {
+   "archetype": "marksman",
+   "flip": {
+    "native": 1
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "thrust",
+     "E": "raise",
+     "R": "channel"
+    }
+   },
+   "pulse": 0.4
+  },
+  "viola": {
+   "archetype": "caster",
+   "walk": {
+    "stride": 1.25
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "raise",
+     "E": "thrust",
+     "R": "channel"
+    }
+   },
+   "death": {
+    "color": "#66ff88"
+   }
+  },
+  "gideon": {
+   "archetype": "assassin",
+   "idle": {
+    "wave": 0.02,
+    "wave_speed": 3.0
+   },
+   "cast": {
+    "keys": {
+     "Q": "lunge",
+     "W": "raise",
+     "E": "lunge",
+     "R": "channel"
+    }
+   }
+  },
+  "mara": {
+   "archetype": "caster",
+   "idle": {
+    "float": 0.03
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "slam",
+     "E": "surge",
+     "R": "channel"
+    }
+   }
+  },
+  "thorne": {
+   "archetype": "humanoid_heavy",
+   "walk": {
+    "stride": 1.0
+   },
+   "attack": {
+    "time": 0.5,
+    "rot": 0.66
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "slam",
+     "E": "raise",
+     "R": "channel"
+    }
+   }
+  },
+  "nyx": {
+   "archetype": "caster_float",
+   "idle": {
+    "float": 0.08,
+    "wave": 0.03
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "raise",
+     "E": "thrust",
+     "R": "channel"
+    }
+   }
+  },
+  "jasper": {
+   "archetype": "marksman",
+   "walk": {
+    "stride": 1.05,
+    "stomp": 0.02
+   },
+   "attack": {
+    "recoil": 0.09,
+    "time": 0.34
+   },
+   "cast": {
+    "keys": {
+     "Q": "thrust",
+     "W": "surge",
+     "E": "slam",
+     "R": "channel"
+    }
+   }
+  },
+  "ezra": {
+   "archetype": "humanoid_light",
+   "walk": {
+    "stride": 1.1,
+    "stomp": 0.02
+   },
+   "attack": {
+    "time": 0.38,
+    "wind": 0.22,
+    "lean": 0.25
+   },
+   "cast": {
+    "keys": {
+     "Q": "slam",
+     "W": "surge",
+     "E": "raise",
+     "R": "channel"
+    }
+   }
+  },
+  "gregor": {
+   "archetype": "humanoid_heavy"
+  },
+  "bram": {
+   "archetype": "humanoid_heavy",
+   "attack": {
+    "rot": 0.55,
+    "reach": 0.08
+   }
+  },
+  "brannoch": {
+   "archetype": "humanoid_heavy",
+   "attack": {
+    "rot": 0.72
+   }
+  },
+  "hollis": {
+   "archetype": "humanoid_light",
+   "attack": {
+    "time": 0.3
+   }
+  },
+  "isabeau": {
+   "archetype": "caster"
+  },
+  "mirel": {
+   "archetype": "caster_float",
+   "death": {
+    "color": "#a0c8ff"
+   }
+  },
+  "lucan": {
+   "archetype": "marksman",
+   "flip": {
+    "native": 0
+   }
+  },
+  "maelis": {
+   "archetype": "caster_float",
+   "death": {
+    "color": "#c8d8ff"
+   }
+  },
+  "minion": {
+   "archetype": "swarm",
+   "flip": {
+    "native": -1
+   }
+  },
+  "ranged_minion": {
+   "archetype": "caster",
+   "walk": {
+    "stride": 1.2,
+    "bob": 0.03
+   },
+   "attack": {
+    "time": 0.32
+   },
+   "death": {
+    "style": "collapse",
+    "time": 0.7,
+    "embers": 0
+   },
+   "mesh": [
+    8,
+    14
+   ],
+   "spawn": {
+    "time": 0.4
+   }
+  },
+  "super_minion": {
+   "archetype": "humanoid_heavy",
+   "death": {
+    "time": 0.9,
+    "embers": 6
+   },
+   "walk": {
+    "dust": 0.0
+   }
+  },
+  "cannon": {
+   "archetype": "cart"
+  },
+  "camp": {
+   "archetype": "blob"
+  },
+  "camp_buff_light": {
+   "archetype": "floating",
+   "death": {
+    "color": "#60d0ff",
+    "embers": 14
+   }
+  },
+  "camp_buff_fury": {
+   "archetype": "beast_quadruped",
+   "flip": {
+    "native": 1
+   },
+   "death": {
+    "time": 1.1,
+    "color": "#ff4040",
+    "embers": 12
+   },
+   "walk": {
+    "dust": 0.0
+   }
+  },
+  "camp_small_a": {
+   "archetype": "tentacle",
+   "death": {
+    "color": "#a0ff40"
+   }
+  },
+  "camp_small_b": {
+   "archetype": "blob",
+   "walk": {
+    "gait": "quad",
+    "stride": 0.6,
+    "lift": 0.07,
+    "swing": 0.08,
+    "hop": 0.0,
+    "bob": 0.04,
+    "hop_stretch": 0.0
+   },
+   "death": {
+    "style": "collapse",
+    "time": 0.7,
+    "embers": 0,
+    "color": "#a090c0"
+   }
+  },
+  "boss": {
+   "archetype": "colossus"
+  },
+  "beast": {
+   "archetype": "beast_quadruped"
+  },
+  "tower": {
+   "archetype": "tower"
+  },
+  "throne": {
+   "archetype": "tower"
+  },
+  "seal": {
+   "archetype": "tower"
+  },
+  "summon": {
+   "archetype": "floating"
+  },
+  "summon_wisp": {
+   "archetype": "floating"
+  },
+  "summon_turret": {
+   "archetype": "turret"
+  },
+  "summon_raven": {
+   "archetype": "flyer",
+   "flip": {
+    "native": 1
+   }
+  },
+  "summon_tentacle": {
+   "archetype": "tentacle"
+  },
+  "summon_ink": {
+   "archetype": "blob",
+   "death": {
+    "color": "#8060ff"
+   }
+  },
+  "summon_thrall": {
+   "archetype": "swarm",
+   "death": {
+    "embers": 0
+   }
+  }
+ }
+}

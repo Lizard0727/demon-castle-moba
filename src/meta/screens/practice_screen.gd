@@ -1,7 +1,7 @@
 class_name MetaPracticeScreen
 extends MetaScreen
 ## Practice setup: choose the AI level and (optionally) the hero of each of the 9 bots, then start.
-## Emits `start_requested(overrides)` with {"levels": {slot: id}, "heroes": {slot: id}, "names": {slot: name}}.
+## Emits `start_requested(overrides)` with {"levels": {slot: id}, "heroes": {slot: id}, "names": {slot: name}, "map": "classic" | "canyon"}.
 
 signal start_requested(overrides: Dictionary)
 
@@ -10,6 +10,7 @@ var _hero_cyclers: Dictionary = {}
 var _names: Dictionary = {}
 var _name_labels: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+var _map_cycler: MetaCycler = null   # map picker: 经典 / 峡谷
 
 
 func _build() -> void:
@@ -56,6 +57,15 @@ func _build() -> void:
 			(c as MetaCycler).select_id("", false))
 	foot.add_child(rh)
 	foot.add_child(MetaUI.spacer())
+	var ml = MetaUI.label("地图：", 15, MetaUI.DIM)
+	ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	foot.add_child(ml)
+	_map_cycler = MetaCycler.new(110)
+	foot.add_child(_map_cycler)
+	var map_opts = []
+	for m in MapData.list_maps():
+		map_opts.append({"id": str(m["id"]), "text": str(m["name"])})
+	_map_cycler.set_options(map_opts, profile.last_map() if profile != null else "classic")
 	var go = MetaButton.new("进入英雄选择", MetaButton.Kind.PRIMARY, Vector2(260, 54))
 	go.pressed.connect(_on_start)
 	foot.add_child(go)
@@ -140,4 +150,7 @@ func _on_start() -> void:
 					MetaUI.toast(self, "同一队伍不能选择相同的英雄：" + MetaData.hero_short_name(heroes[s]), MetaUI.RED)
 					return
 				seen[heroes[s]] = true
-	start_requested.emit({"levels": levels, "heroes": heroes, "names": names})
+	var map_id = _map_cycler.current_id() if _map_cycler != null else "classic"
+	if profile != null:
+		profile.set_last_map(map_id)
+	start_requested.emit({"levels": levels, "heroes": heroes, "names": names, "map": map_id})

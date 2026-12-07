@@ -364,7 +364,7 @@ func _on_map_clicked(pos, button):
 
 # --------------------------------------------------------------- scoreboard
 
-const SB_W = [140, 100, 40, 120, 50, 60, 80, 183]
+const SB_W = [140, 124, 40, 120, 50, 60, 80, 183]
 
 signal inspect_requested(hero)
 var force_scoreboard = false   ## tests / screenshots: keep the scoreboard open

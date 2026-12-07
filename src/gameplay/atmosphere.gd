@@ -20,6 +20,7 @@ var _dark = 0.0
 var _rubble = []
 var _map = null   # MapData (null = classic layout)
 var _lane_mat = null
+var props_placed = 0   # sprite props placed by MapScenery (canyon)
 var _river_mat = null
 
 
@@ -150,10 +151,8 @@ func _build_ground(half):
 		for team in [0, 1]:
 			var t = _map.throne_pos(team)
 			var inward = Vector3(1, 0, -1).normalized() * (1.0 if team == 0 else -1.0)
-			_plane(t + inward * 3.0 + Vector3(0, 0.035, 0), Vector2(27.0, 27.0), lane_mat).rotation.y = PI * 0.25
-			# the fountain pad behind the throne
-			var fp = _map.fountain_pos(team)
-			_plane(fp + Vector3(0, 0.04, 0), Vector2(15.0, 15.0), lane_mat).rotation.y = PI * 0.25
+			# diamond courtyard covering the throne, nexus towers and the fountain pad behind it
+			_plane(t - inward * 1.5 + Vector3(0, 0.035, 0), Vector2(27.0, 27.0), lane_mat).rotation.y = PI * 0.25
 	else:
 		for side in [-1.0, 1.0]:
 			var bx = side * float(_balance["map"]["throne_x"] - 2.0)
@@ -260,7 +259,7 @@ func _torch_at(pos, lane_w):
 
 func _build_props(half):
 	if _is_canyon():
-		MapScenery.build(self, _map, _geo, _stone_mat, _lane_mat, _river_mat)
+		props_placed = MapScenery.build(self, _map, _geo, _stone_mat, _lane_mat, _river_mat)
 		_build_canyon_tentacles(half)
 		return
 	var rng = RandomNumberGenerator.new()

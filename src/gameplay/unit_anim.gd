@@ -241,7 +241,7 @@ func _push_profile():
 	s.call(&"p_zone", Vector4(z[0], z[1], 0.0, 0.0))
 	s.call(&"p_death", Vector4(float(DEATH_STYLES.get(str(de.get("style", "fall_back")), 0)), 1.4, 0.0, float(de.get("bias", -0.45))))
 	s.call(&"p_fx", Color.html(str(de.get("color", "#7fe8c8"))))
-	s.call(&"p_rig", Vector4(float(P.get("rigid", 0.0)), 0.0, 0.0, 0.0))
+	s.call(&"p_rig", Vector4(float(P.get("rigid", 0.0)), float(P.get("arm_side", 0.0)), 0.0, 0.0))
 	s.call(&"u_a", Vector4(0, 0, 0, 0))
 	s.call(&"u_e", Vector4(0, flip, 0, 0.0))
 
@@ -288,7 +288,7 @@ func resync():
 
 # ====================================================================== per-frame update
 
-func _set(name: StringName, v: Vector4):
+func _put(name: StringName, v: Vector4):
 	if _vec_cache.get(name, null) != v:
 		_vec_cache[name] = v
 		mat.set_shader_parameter(name, v)
@@ -472,12 +472,12 @@ func update(delta: float):
 
 	# ---- push to the shader
 	var tt = t + t_off
-	_set(U_A, Vector4(tt, m_s, ph, fdx))
-	_set(U_B, Vector4(clampf(a_body, -1.5, 1.5), u._atk_dir, hv, _hit_dir))
-	_set(U_C, Vector4(clampf(a_arm, -1.5, 1.5), c_raise, c_thrust, c_crouch))
-	_set(U_D, Vector4(c_shake, _stun_w, rw, victory))
-	_set(U_E, Vector4(0.0, flip, clampf(u._flash / 0.1, 0.0, 1.0) * 0.55, sp))
-	_set(U_G, Vector4(0.0, 0.0, _flash * 0.9 + _charge * 0.22, 0.0))
+	_put(U_A, Vector4(tt, m_s, ph, fdx))
+	_put(U_B, Vector4(clampf(a_body, -1.5, 1.5), u._atk_dir, hv, _hit_dir))
+	_put(U_C, Vector4(clampf(a_arm, -1.5, 1.5), c_raise, c_thrust, c_crouch))
+	_put(U_D, Vector4(c_shake, _stun_w, rw, victory))
+	_put(U_E, Vector4(0.0, flip, clampf(u._flash / 0.1, 0.0, 1.0) * 0.55, sp))
+	_put(U_G, Vector4(0.0, 0.0, _flash * 0.9 + _charge * 0.22, 0.0))
 
 	# ---- ground shadow: squashes with the steps, shrinks while lifted, follows the spawn
 	if shadow != null:

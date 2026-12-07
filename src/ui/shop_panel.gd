@@ -12,6 +12,10 @@ signal buy_requested(item_id: String)
 signal sell_requested(slot_index: int)
 signal opened
 signal closed
+## Emitted when the player edits their custom loadout (hero_id, ordered item ids). The HUD persists it.
+signal build_changed(hero_id: String, ids: Array)
+## Emitted instead of buy_requested when the equipment bar is full and a slot was chosen to be replaced.
+signal replace_requested(slot_index: int, item_id: String)
 
 const ART_DIR := "res://assets/art/"
 const ROLE_NAMES_PATH := "res://assets/data/role_names.json"
@@ -20,6 +24,7 @@ const CELL_SIZE := Vector2(112, 124)
 const DETAIL_WIDTH := 350.0
 const TAB_ALL := "all"
 const TAB_RECOMMEND := "recommend"
+const TAB_BUILD := "build"
 
 ## Display order and Chinese labels of every stat key. fmt: n = number, p = percent, s = per second.
 const STAT_INFO := {
@@ -66,7 +71,11 @@ var _owned: Array = []
 var _owned_ids: Array = []
 var _gold: int = 0
 var _hero: Dictionary = {}
-var _tab: String = TAB_ALL
+var _tab: String = TAB_BUILD
+var _builds: Dictionary = {}
+var _hero_id: String = ""
+var _default_cache: Dictionary = {}
+var _list_sig: String = ""
 var _query: String = ""
 var _sel_id: String = ""
 var _sel_slot: int = -1
@@ -89,6 +98,7 @@ var _tabs_box: HFlowContainer
 var _scroll: ScrollContainer
 var _grid: GridContainer
 var _empty_label: Label
+var _list_box: VBoxContainer
 var _detail_box: VBoxContainer
 var _slot_buttons: Array = []
 var _notice_label: Label
@@ -162,6 +172,10 @@ func refresh(player, items_data: Array, gold = null, owned_items = null) -> void
 		_by_id.clear()
 		for it in _items:
 			_by_id[str(it["id"])] = it
+	if str(hero.get("id", "")) != _hero_id:
+		_hero_id = str(hero.get("id", ""))
+		_list_sig = ""
+		_detail_sig = ""
 	_hero = hero
 	_gold = int(gold)
 	_owned = []
@@ -188,10 +202,36 @@ func set_notice(text: String) -> void:
 
 func select_item(item_id: String) -> void:
 	_sel_id = item_id
-	_sel_slot = -1
 	_detail_sig = ""
 	if _is_built:
 		_update_all(false)
+
+
+## Loads a saved custom loadout for `hero_id` (empty list = no saved build, the system recommendation is used).
+func set_build(hero_id: String, ids: Array) -> void:
+	var clean: Array = []
+	for i in ids:
+		var id := str(i)
+		if id not in clean and (_by_id.is_empty() or _by_id.has(id)) and clean.size() < get_max_slots():
+			clean.append(id)
+	if clean.is_empty():
+		_builds.erase(hero_id)
+	else:
+		_builds[hero_id] = clean
+	_list_sig = ""
+	_detail_sig = ""
+	if _is_built and visible:
+		_update_all(true)
+
+
+## The current hero's loadout (saved, edited, or the system recommendation).
+func get_build() -> Array:
+	if _builds.has(_hero_id):
+		return _builds[_hero_id]
+	var key := "%s|%d" % [_hero_id, _items.size()]
+	if not _default_cache.has(key):
+		_default_cache[key] = recommended_build(_hero, _items)
+	return _default_cache[key]
 
 
 func get_sell_ratio() -> float:
@@ -217,6 +257,75 @@ func buy_blocker(item: Dictionary) -> String:
 		return "装备栏已满"
 	if _gold < int(info["price"]):
 		return "金币不足（还差 %d）" % (int(info["price"]) - _gold)
+	return ""
+
+
+## What the main action button does for `item`: {mode: "buy"|"replace", enabled, hint, price}.
+func purchase_action(item: Dictionary) -> Dictionary:
+	var info := discounted_price(item, _by_id, _owned_ids)
+	var full: bool = _owned_ids.size() - info["owned_components"].size() + 1 > get_max_slots()
+	if not full:
+		var hint := ""
+		if _gold < int(info["price"]):
+			hint = "金币不足（还差 %d）" % (int(info["price"]) - _gold)
+		return {"mode": "buy", "enabled": hint == "", "hint": hint, "price": int(info["price"])}
+	if _sel_slot < 0 or _sel_slot >= _owned.size():
+		return {"mode": "replace", "enabled": false, "hint": "装备栏已满：先点击下方装备栏选择要替换的装备", "price": int(info["price"])}
+	var rest: Array = _owned_ids.duplicate()
+	rest.remove_at(_sel_slot)
+	var info2 := discounted_price(item, _by_id, rest)
+	var refund := sell_price(_owned[_sel_slot])
+	var hint2 := ""
+	if _gold + refund < int(info2["price"]):
+		hint2 = "金币不足（卖出后还差 %d）" % (int(info2["price"]) - _gold - refund)
+	return {"mode": "replace", "enabled": hint2 == "", "hint": hint2, "price": int(info2["price"]), "refund": refund}
+
+
+## Per-entry state of a loadout against what the hero owns: "owned" | "merged" | "next" | "todo".
+func build_states(ids: Array) -> Array:
+	var pool: Array = _owned_ids.duplicate()
+	var out: Array = []
+	var next_found := false
+	for id in ids:
+		var idx := pool.find(id)
+		if idx >= 0:
+			pool.remove_at(idx)
+			out.append("owned")
+			continue
+		var merged := false
+		for o in _owned_ids:
+			if id in _lineage(str(o), _by_id):
+				merged = true
+				break
+		if merged:
+			out.append("merged")
+		elif not next_found:
+			out.append("next")
+			next_found = true
+		else:
+			out.append("todo")
+	return out
+
+
+## The item id the "购买下一件" button buys: the next build item, or (when it is too expensive) its
+## most expensive affordable missing component. Empty when the build is complete.
+func next_purchase() -> String:
+	var ids := get_build()
+	var states := build_states(ids)
+	for i in range(ids.size()):
+		if states[i] != "next" or not _by_id.has(ids[i]):
+			continue
+		var it: Dictionary = _by_id[ids[i]]
+		if purchase_action(it)["enabled"]:
+			return str(ids[i])
+		var info := discounted_price(it, _by_id, _owned_ids)
+		var best := ""
+		var best_cost := -1
+		for c in info["missing"]:
+			if _by_id.has(c) and purchase_action(_by_id[c])["enabled"] and int(_by_id[c]["cost"]) > best_cost:
+				best = str(c)
+				best_cost = int(_by_id[c]["cost"])
+		return best if best != "" else str(ids[i])
 	return ""
 
 
@@ -311,41 +420,224 @@ static func item_icon(item_id: String) -> Texture2D:
 	return tex
 
 
-## Items suggested for a hero: ranked by the hero's `ai_build` stat weights (and dmg_type) per gold.
-static func recommended(items_data: Array, hero: Dictionary, owned_ids: Array = [], limit: int = 24) -> Array:
+## Stats that make an item "physical" / "magical" offence for the build planner.
+const OFF_PHYS := ["atk", "atk_speed", "armor_pen", "lifesteal"]
+const OFF_MAGIC := ["skill_dmg", "magic_pen", "spell_vamp"]
+## Implicit stat weights added when the hero's `ai_build` does not list the key (role niches).
+const IMPLICIT_ALL := {"speed": 0.25}
+const IMPLICIT_PHYS := {"armor_pen": 0.5}
+const IMPLICIT_MAGIC := {"magic_pen": 0.5}
+const IMPLICIT_TANK := {"tenacity": 0.4, "thorns": 0.3}
+const IMPLICIT_SUPPORT := {"heal_power": 0.8}
+const IMPLICIT_JUNGLE := {"jungle_dmg": 0.6, "camp_gold": 0.4}
+const DEFENCE_WEIGHT := {"hp": 1.0, "armor": 1.0, "mr": 1.0, "tenacity": 0.3, "hp_regen": 0.3, "thorns": 0.2}
+
+
+## "phys" or "magic": hero field `dmg_type`, otherwise inferred from the `ai_build` weights.
+static func hero_dmg_type(hero: Dictionary) -> String:
+	var t: String = str(hero.get("dmg_type", ""))
+	if t == "phys" or t == "magic":
+		return t
 	var prefs: Dictionary = hero.get("ai_build", {})
-	if prefs.is_empty():
-		return []
-	var dmg_type: String = str(hero.get("dmg_type", ""))
-	if dmg_type == "":
-		dmg_type = "magic" if float(prefs.get("skill_dmg", 0.0)) > float(prefs.get("atk", 0.0)) else "phys"
-	var jungler: bool = str(hero.get("lane", "")) == "jungle"
-	var scored: Array = []
-	for it in items_data:
-		var cat: String = str(it.get("cat", ""))
-		if cat == "consumable" or (cat == "scavenger" and not jungler):
-			continue
-		if dmg_type == "magic" and it.has("atk") and not it.has("skill_dmg") and cat == "attack":
-			continue
-		if dmg_type != "magic" and cat == "spell":
-			continue
-		var s := 0.0
-		for k in prefs.keys():
-			if it.has(k):
-				s += float(prefs[k]) * float(it[k]) * float(REC_WEIGHT.get(k, 1.0))
-		if s <= 0.0:
-			continue
-		s = s / maxf(1.0, float(it["cost"])) + float(it.get("tier", 1)) * 0.02
-		scored.append([s, it])
-	scored.sort_custom(func(a, b): return a[0] > b[0])
+	return "magic" if float(prefs.get("skill_dmg", 0.0)) > float(prefs.get("atk", 0.0)) else "phys"
+
+
+## Role flags of a hero: {dmg, jungle, support, tank}.
+static func hero_roles(hero: Dictionary) -> Dictionary:
+	var prefs: Dictionary = hero.get("ai_build", {})
+	var defence: float = float(prefs.get("hp", 0.0)) + float(prefs.get("armor", 0.0)) + float(prefs.get("mr", 0.0))
+	var offence: float = maxf(float(prefs.get("atk", 0.0)), float(prefs.get("skill_dmg", 0.0)))
+	return {"dmg": hero_dmg_type(hero), "jungle": str(hero.get("lane", "")) == "jungle", "support": str(hero.get("lane", "")) == "support",
+		"tank": defence >= 1.5 and defence >= offence * 1.8}
+
+
+static func _hero_weights(hero: Dictionary) -> Dictionary:
+	var roles := hero_roles(hero)
+	var w: Dictionary = {}
+	for k in hero.get("ai_build", {}).keys():
+		w[k] = float(hero["ai_build"][k])
+	var layers: Array = [IMPLICIT_ALL, IMPLICIT_MAGIC if roles["dmg"] == "magic" else IMPLICIT_PHYS]
+	if roles["tank"]:
+		layers.append(IMPLICIT_TANK)
+	if roles["support"]:
+		layers.append(IMPLICIT_SUPPORT)
+	if roles["jungle"]:
+		layers.append(IMPLICIT_JUNGLE)
+	for layer in layers:
+		for k in layer.keys():
+			if not w.has(k):
+				w[k] = float(layer[k])
+	return w
+
+
+## Weighted stat value per gold of `item` under stat weights `w`.
+static func _fit(item: Dictionary, w: Dictionary) -> float:
+	var s := 0.0
+	for k in w.keys():
+		if item.has(k):
+			s += float(w[k]) * float(item[k]) * float(REC_WEIGHT.get(k, 1.0))
+	return s / maxf(1.0, float(item.get("cost", 1)))
+
+
+static func _top_stats(item: Dictionary, w: Dictionary, n: int = 2) -> String:
+	var parts: Array = []
+	for k in w.keys():
+		if item.has(k):
+			parts.append([float(w[k]) * float(item[k]) * float(REC_WEIGHT.get(k, 1.0)), str(STAT_INFO[k][0]) if STAT_INFO.has(k) else k])
+	parts.sort_custom(func(a, b): return a[0] > b[0])
+	var names: Array[String] = []
+	for i in range(mini(n, parts.size())):
+		names.append(parts[i][1])
+	return "、".join(PackedStringArray(names))
+
+
+## All component ids of `id`, recursively.
+static func _lineage(id: String, by_id: Dictionary) -> Array:
 	var out: Array = []
-	for e in scored:
-		if owned_ids.count(e[1]["id"]) > 0:
-			continue
-		out.append(e[1])
-		if out.size() >= limit:
-			break
+	if not by_id.has(id):
+		return out
+	for c in by_id[id].get("build_from", []):
+		out.append(c)
+		out.append_array(_lineage(c, by_id))
 	return out
+
+
+static func _pick(items_data: Array, w: Dictionary, accept: Callable, banned: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_s := 0.0
+	for it in items_data:
+		if str(it["id"]) in banned or not accept.call(it):
+			continue
+		var sc := _fit(it, w)
+		if sc > best_s:
+			best_s = sc
+			best = it
+	return best
+
+
+## Ordered purchase plan [{id, reason}] (~6 items): early item, boots, three core items, one defensive item.
+## Derived from dmg_type, lane/role (jungle -> 拾荒 gear, support -> 守灯 gear), `ai_build` weights and stat efficiency.
+static func recommended_build_plan(hero: Dictionary, items_data: Array) -> Array:
+	var plan: Array = []
+	if hero.is_empty() or items_data.is_empty():
+		return plan
+	var roles := hero_roles(hero)
+	var w := _hero_weights(hero)
+	var by_id := {}
+	for it in items_data:
+		by_id[str(it["id"])] = it
+	var jungle: bool = roles["jungle"]
+	var support: bool = roles["support"]
+	var magic: bool = roles["dmg"] == "magic"
+	var prefs: Dictionary = hero.get("ai_build", {})
+	var picked: Array = []
+	var banned: Array = []
+
+	# boots first (kept as slot 2 of the plan)
+	var boots: Dictionary = _pick(items_data, w, func(it): return it.get("cat", "") == "move" and int(it.get("tier", 1)) >= 2, [])
+	# early item
+	var start: Dictionary
+	if jungle:
+		start = _pick(items_data, w, func(it): return it.get("cat", "") == "scavenger" and int(it.get("tier", 1)) == 2, [])
+	elif support:
+		start = _pick(items_data, w, func(it): return it.get("cat", "") == "lamp" and int(it.get("tier", 1)) == 2, [])
+	else:
+		var offence_cats: Array = ["spell"] if magic else ["attack"]
+		if roles["tank"]:
+			offence_cats = ["armor"]
+		start = _pick(items_data, w, func(it): return it.get("cat", "") in offence_cats and int(it.get("tier", 1)) == 1, [])
+	if start.is_empty():
+		start = _pick(items_data, w, func(it): return int(it.get("tier", 1)) == 1 and it.get("cat", "") != "move", [])
+
+	# core items (tier 3)
+	var cores: Array = []
+	var forced: Array = []
+	if jungle:
+		forced.append(func(it): return it.get("cat", "") == "scavenger")
+	if support:
+		forced.append(func(it): return it.get("cat", "") == "lamp")
+	if magic and float(prefs.get("skill_dmg", 0.0)) > 0.0:
+		forced.append(func(it): return it.has("skill_dmg"))
+	if not magic and float(prefs.get("atk", 0.0)) >= 0.3:
+		forced.append(func(it): return it.has("atk") and it.get("cat", "") == "attack")
+	var start_id: String = str(start.get("id", ""))
+	var need_cores := 3
+	for f in forced:
+		if cores.size() >= need_cores:
+			break
+		var c: Dictionary = _pick(items_data, w, func(it): return int(it.get("tier", 1)) == 3 and it.get("cat", "") != "move" and f.call(it), banned)
+		if c.is_empty() or _already(cores, c):
+			continue
+		cores.append(c)
+		banned.append(str(c["id"]))
+		banned.append_array(_lineage(str(c["id"]), by_id))
+	while cores.size() < need_cores:
+		var c2: Dictionary = {}
+		var best := 0.0
+		for it in items_data:
+			if int(it.get("tier", 1)) != 3 or it.get("cat", "") == "move" or str(it["id"]) in banned:
+				continue
+			if it.get("cat", "") == "scavenger" and not jungle:
+				continue
+			var sc := _fit(it, w)
+			if start_id != "" and start_id in _lineage(str(it["id"]), by_id):
+				sc *= 1.1
+			if sc > best:
+				best = sc
+				c2 = it
+		if c2.is_empty():
+			break
+		cores.append(c2)
+		banned.append(str(c2["id"]))
+		banned.append_array(_lineage(str(c2["id"]), by_id))
+
+	# defensive item: the resistance the cores lack
+	var armor_cores := 0
+	for c in cores:
+		if c.get("cat", "") == "armor" or float(c.get("armor", 0.0)) > 0.0:
+			armor_cores += 1
+	var want_cat: String = "resist" if (roles["tank"] or armor_cores > 0) else "armor"
+	var def_item: Dictionary = _pick(items_data, DEFENCE_WEIGHT, func(it): return it.get("cat", "") == want_cat and int(it.get("tier", 1)) == 3, banned)
+	if def_item.is_empty():
+		def_item = _pick(items_data, DEFENCE_WEIGHT, func(it): return it.get("cat", "") in ["armor", "resist"] and int(it.get("tier", 1)) >= 2, banned)
+
+	if not start.is_empty():
+		plan.append({"id": str(start["id"]), "reason": "起手：价格低、贴合主属性（%s）" % _top_stats(start, w)})
+	if not boots.is_empty():
+		plan.append({"id": str(boots["id"]), "reason": "鞋子：%s" % _top_stats(boots, w, 3)})
+	for i in range(cores.size()):
+		plan.append({"id": str(cores[i]["id"]), "reason": "%s：%s" % ["核心装", _top_stats(cores[i], w, 3)]})
+	if not def_item.is_empty():
+		plan.append({"id": str(def_item["id"]), "reason": "保命：补%s（%s）" % ["法抗" if want_cat == "resist" else "护甲", _top_stats(def_item, DEFENCE_WEIGHT, 2)]})
+	return plan
+
+
+static func _already(list: Array, item: Dictionary) -> bool:
+	for c in list:
+		if c["id"] == item["id"]:
+			return true
+	return false
+
+
+## Ordered item ids of `recommended_build_plan`.
+static func recommended_build(hero: Dictionary, items_data: Array) -> Array:
+	var ids: Array = []
+	for e in recommended_build_plan(hero, items_data):
+		ids.append(e["id"])
+	return ids
+
+
+## One Chinese line for a match-start toast: "系统推荐：雾行靴 → 骨戒 → …".
+static func recommendation_text(hero: Dictionary, items_data: Array) -> String:
+	var by_id := {}
+	for it in items_data:
+		by_id[str(it["id"])] = it
+	var names: Array[String] = []
+	for id in recommended_build(hero, items_data):
+		names.append(str(by_id[id]["name"]))
+	if names.is_empty():
+		return ""
+	return "系统推荐：%s" % " → ".join(PackedStringArray(names))
 
 
 static func _load_role_names() -> void:
@@ -470,6 +762,10 @@ func _build() -> void:
 	_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty_label.visible = false
 	grid_wrap.add_child(_empty_label)
+	_list_box = VBoxContainer.new()
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list_box.add_theme_constant_override("separation", 6)
+	grid_wrap.add_child(_list_box)
 
 	var right := PanelContainer.new()
 	right.custom_minimum_size = Vector2(DETAIL_WIDTH, 0)
@@ -539,7 +835,7 @@ func _rebuild_tabs() -> void:
 	var present := {}
 	for it in _items:
 		present[str(it.get("cat", ""))] = true
-	var defs: Array = [[TAB_RECOMMEND, "推荐"], [TAB_ALL, "全部"]]
+	var defs: Array = [[TAB_BUILD, "我的出装"], [TAB_RECOMMEND, "推荐"], [TAB_ALL, "全部"]]
 	for cat in _cat_order:
 		if present.has(cat):
 			defs.append([cat, category_name(cat)])
@@ -557,6 +853,10 @@ func _rebuild_tabs() -> void:
 		_tab_buttons[d[0]] = b
 
 
+func _is_list_tab() -> bool:
+	return (_tab == TAB_BUILD or _tab == TAB_RECOMMEND) and _query.strip_edges() == ""
+
+
 func _visible_items() -> Array:
 	var out: Array = []
 	var q := _query.strip_edges().to_lower()
@@ -564,25 +864,22 @@ func _visible_items() -> Array:
 		for it in _items:
 			if _matches(it, q):
 				out.append(it)
-	elif _tab == TAB_RECOMMEND:
-		out = recommended(_items, _hero, _owned_ids)
 	elif _tab == TAB_ALL:
 		out = _items.duplicate()
-	else:
+	elif _tab != TAB_BUILD and _tab != TAB_RECOMMEND:
 		for it in _items:
 			if str(it.get("cat", "")) == _tab:
 				out.append(it)
-	if _tab != TAB_RECOMMEND or q != "":
-		var order := _cat_order
-		out.sort_custom(func(a, b):
-			var ca: int = order.find(str(a.get("cat", "")))
-			var cb: int = order.find(str(b.get("cat", "")))
-			if _tab == TAB_ALL or q != "":
-				if ca != cb:
-					return ca < cb
-			if int(a.get("tier", 1)) != int(b.get("tier", 1)):
-				return int(a.get("tier", 1)) < int(b.get("tier", 1))
-			return int(a["cost"]) < int(b["cost"]))
+	var order := _cat_order
+	out.sort_custom(func(a, b):
+		var ca: int = order.find(str(a.get("cat", "")))
+		var cb: int = order.find(str(b.get("cat", "")))
+		if _tab == TAB_ALL or q != "":
+			if ca != cb:
+				return ca < cb
+		if int(a.get("tier", 1)) != int(b.get("tier", 1)):
+			return int(a.get("tier", 1)) < int(b.get("tier", 1))
+		return int(a["cost"]) < int(b["cost"]))
 	return out
 
 
@@ -601,12 +898,18 @@ func _rebuild_grid() -> void:
 		_grid.remove_child(c)
 		c.queue_free()
 	_cells.clear()
+	var list_mode := _is_list_tab()
+	_grid.visible = not list_mode
+	_list_box.visible = list_mode
+	if list_mode:
+		_empty_label.visible = false
+		_list_sig = ""
+		_scroll.scroll_vertical = 0
+		_update_list(true)
+		return
 	var list := _visible_items()
 	_empty_label.visible = list.is_empty()
-	if list.is_empty() and _tab == TAB_RECOMMEND and _query == "":
-		_empty_label.text = "该英雄暂无推荐，试试“全部”页"
-	else:
-		_empty_label.text = "没有符合条件的道具"
+	_empty_label.text = "没有符合条件的道具"
 	for it in list:
 		var cell := _make_cell(it)
 		_grid.add_child(cell["btn"])
@@ -670,6 +973,7 @@ func _update_all(force: bool) -> void:
 	_gold_label.text = "金币 %d" % _gold
 	_slot_label.text = "%d/%d" % [_owned_ids.size(), get_max_slots()]
 	_update_cells()
+	_update_list(force)
 	_update_slots(force)
 	_update_detail(force)
 
@@ -678,7 +982,8 @@ func _update_cells() -> void:
 	for c in _cells:
 		var it: Dictionary = c["item"]
 		var info := discounted_price(it, _by_id, _owned_ids)
-		var blocker := buy_blocker(it)
+		var act := purchase_action(it)
+		var blocked: bool = not act["enabled"] and not (act["mode"] == "replace" and _sel_slot < 0 and _gold >= int(info["price"]))
 		var label: Label = c["cost"]
 		var shown: String = "%d 金" % int(info["price"])
 		if int(info["discount"]) > 0:
@@ -690,7 +995,7 @@ func _update_cells() -> void:
 			label.text = shown
 		var btn: Button = c["btn"]
 		var selected: bool = str(it["id"]) == _sel_id and _sel_slot < 0
-		btn.modulate = Color(1, 1, 1) if blocker == "" else Color(0.5, 0.46, 0.5)
+		btn.modulate = Color(1, 1, 1) if not blocked else Color(0.5, 0.46, 0.5)
 		btn.add_theme_stylebox_override("normal", _style(Color(0.17, 0.14, 0.09) if selected else Color(0.1, 0.085, 0.115),
 			COL_GOLD if selected else CAT_COLORS.get(str(it.get("cat", "")), Color(0.5, 0.5, 0.5)).darkened(0.55), 2 if selected else 1, 4))
 
@@ -721,11 +1026,12 @@ func _update_slots(force: bool) -> void:
 
 func _update_detail(force: bool) -> void:
 	var item: Dictionary = {}
-	if _sel_slot >= 0 and _sel_slot < _owned.size():
-		item = _owned[_sel_slot]
-	elif _by_id.has(_sel_id):
+	if _by_id.has(_sel_id):
 		item = _by_id[_sel_id]
-	var sig := "%s|%d|%s|%d|%d" % [str(item.get("id", "")), _sel_slot, ",".join(PackedStringArray(_owned_ids)), _gold, get_max_slots()]
+	elif _sel_slot >= 0 and _sel_slot < _owned.size():
+		item = _owned[_sel_slot]
+	var sig := "%s|%d|%s|%d|%d|%s" % [str(item.get("id", "")), _sel_slot, ",".join(PackedStringArray(_owned_ids)), _gold, get_max_slots(),
+		",".join(PackedStringArray(get_build()))]
 	if item.is_empty():
 		sig = "none"
 	if sig == _detail_sig and not force:
@@ -835,27 +1141,57 @@ func _fill_detail(item: Dictionary) -> void:
 			ub.pressed.connect(_on_pick.bind(str(u["id"])))
 			flow.add_child(ub)
 
-	# actions
+	# loadout
 	_detail_box.add_child(HSeparator.new())
-	var info2 := discounted_price(item, _by_id, _owned_ids)
-	var blocker := buy_blocker(item)
+	var build := get_build()
+	var in_build: bool = str(item["id"]) in build
+	var bb := Button.new()
+	bb.custom_minimum_size = Vector2(0, 34)
+	if in_build:
+		bb.text = "移出出装（第 %d 件）" % (build.find(str(item["id"])) + 1)
+		bb.pressed.connect(_on_build_remove.bind(str(item["id"])))
+	else:
+		bb.text = "加入出装（%d/%d）" % [build.size(), get_max_slots()]
+		bb.disabled = build.size() >= get_max_slots()
+		bb.pressed.connect(_on_build_add.bind(str(item["id"])))
+	_detail_box.add_child(bb)
+
+	# main action: buy or replace
+	var act := purchase_action(item)
 	var buy := Button.new()
-	buy.text = "购买  %d 金" % int(info2["price"])
 	buy.custom_minimum_size = Vector2(0, 40)
-	buy.disabled = blocker != ""
-	buy.pressed.connect(_on_buy.bind(str(item["id"])))
+	if act["mode"] == "replace":
+		buy.text = "替换已选装备  %d 金" % int(act["price"])
+		buy.pressed.connect(_on_replace.bind(_sel_slot, str(item["id"])))
+	else:
+		buy.text = "购买  %d 金" % int(act["price"])
+		buy.pressed.connect(_on_buy.bind(str(item["id"])))
+	buy.disabled = not act["enabled"]
 	_detail_box.add_child(buy)
-	if blocker != "":
+	if str(act["hint"]) != "":
 		var bl := Label.new()
-		bl.text = blocker
+		bl.text = str(act["hint"])
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bl.add_theme_color_override("font_color", COL_BAD)
 		_detail_box.add_child(bl)
-	if _sel_slot >= 0:
+
+	# selected equipment slot: sell
+	if _sel_slot >= 0 and _sel_slot < _owned.size():
+		var si: Dictionary = _owned[_sel_slot]
+		_detail_box.add_child(HSeparator.new())
+		var sl := Label.new()
+		sl.text = "已选装备栏 %d：%s" % [_sel_slot + 1, si["name"]]
+		sl.add_theme_color_override("font_color", COL_GOLD)
+		_detail_box.add_child(sl)
 		var sell := Button.new()
-		sell.text = "出售  +%d 金（%d%%）" % [sell_price(item), int(round(get_sell_ratio() * 100.0))]
+		sell.text = "出售  +%d 金（%d%%）" % [sell_price(si), int(round(get_sell_ratio() * 100.0))]
 		sell.custom_minimum_size = Vector2(0, 40)
 		sell.pressed.connect(_on_sell.bind(_sel_slot))
 		_detail_box.add_child(sell)
+		var cancel := Button.new()
+		cancel.text = "取消选择装备栏"
+		cancel.pressed.connect(_on_slot_pressed.bind(_sel_slot))
+		_detail_box.add_child(cancel)
 
 
 func _recipe_row(item_id: String, depth: int, pool: Array) -> Control:
@@ -920,6 +1256,195 @@ func _recipe_row_plain(item_id: String, depth: int) -> Control:
 	return _recipe_row(item_id, depth, [])
 
 
+# ---------------------------------------------------------------- list tabs (我的出装 / 推荐)
+
+func _update_list(force: bool) -> void:
+	if not _is_built or not _is_list_tab():
+		return
+	var build := get_build()
+	var sig := "%s|%s|%s|%d|%d|%s|%s" % [_tab, _hero_id, ",".join(PackedStringArray(build)), _gold, _sel_slot,
+		",".join(PackedStringArray(_owned_ids)), _sel_id]
+	if sig == _list_sig and not force:
+		return
+	_list_sig = sig
+	for c in _list_box.get_children():
+		_list_box.remove_child(c)
+		c.queue_free()
+	if _tab == TAB_BUILD:
+		_fill_build_list(build)
+	else:
+		_fill_recommend_list()
+
+
+func _list_header(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_color_override("font_color", COL_GOLD)
+	return l
+
+
+func _fill_build_list(build: Array) -> void:
+	var max_n := get_max_slots()
+	_list_box.add_child(_list_header("我的出装 %d/%d  ·  %s" % [build.size(), max_n, str(_hero.get("name", _hero_id))]))
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	_list_box.add_child(bar)
+	var nxt := next_purchase()
+	var nb := Button.new()
+	nb.custom_minimum_size = Vector2(0, 38)
+	nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if nxt == "" or not _by_id.has(nxt):
+		nb.text = "出装已完成" if not build.is_empty() else "购买下一件"
+		nb.disabled = true
+	else:
+		var act := purchase_action(_by_id[nxt])
+		nb.text = "%s：%s  %d 金%s" % ["替换并购买" if act["mode"] == "replace" else "购买下一件", _by_id[nxt]["name"], int(act["price"]),
+			"" if str(act["hint"]) == "" else "  （%s）" % act["hint"]]
+		nb.disabled = not act["enabled"]
+	nb.pressed.connect(_on_buy_next)
+	bar.add_child(nb)
+	var clear := Button.new()
+	clear.text = "清空"
+	clear.pressed.connect(_on_build_clear)
+	bar.add_child(clear)
+	var restore := Button.new()
+	restore.text = "恢复系统推荐"
+	restore.pressed.connect(_on_build_restore)
+	bar.add_child(restore)
+	if build.is_empty():
+		var hint := Label.new()
+		hint.text = "还没有出装。在“全部”或分类页选中道具，点右侧“加入出装”，或点“恢复系统推荐”。"
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.add_theme_color_override("font_color", COL_DIM)
+		_list_box.add_child(hint)
+		return
+	var states := build_states(build)
+	for i in range(build.size()):
+		_list_box.add_child(_build_row(str(build[i]), i, states[i], "", true, build.size()))
+
+
+func _fill_recommend_list() -> void:
+	var plan := recommended_build_plan(_hero, _items)
+	var roles := hero_roles(_hero)
+	_list_box.add_child(_list_header("系统推荐 · %s（%s%s）" % [str(_hero.get("name", _hero_id)), "法术" if roles["dmg"] == "magic" else "物理",
+		"·拾荒" if roles["jungle"] else ("·守灯" if roles["support"] else ("·坦克" if roles["tank"] else ""))]))
+	if plan.is_empty():
+		var hint := Label.new()
+		hint.text = "该英雄暂无推荐，试试“全部”页"
+		hint.add_theme_color_override("font_color", COL_DIM)
+		_list_box.add_child(hint)
+		return
+	var ids: Array = []
+	for e in plan:
+		ids.append(e["id"])
+	var states := build_states(ids)
+	var use := Button.new()
+	use.text = "设为我的出装"
+	use.custom_minimum_size = Vector2(0, 34)
+	use.pressed.connect(_on_build_restore)
+	_list_box.add_child(use)
+	for i in range(plan.size()):
+		_list_box.add_child(_build_row(str(plan[i]["id"]), i, states[i], str(plan[i]["reason"]), false, plan.size()))
+
+
+func _build_row(item_id: String, index: int, state: String, reason: String, editable: bool, count: int) -> Control:
+	var it: Dictionary = _by_id.get(item_id, {"id": item_id, "name": item_id, "cost": 0, "cat": ""})
+	var wrap := HBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 4)
+	var num := Label.new()
+	num.text = str(index + 1)
+	num.custom_minimum_size = Vector2(18, 0)
+	num.add_theme_color_override("font_color", COL_DIM)
+	wrap.add_child(num)
+	var row := Button.new()
+	row.custom_minimum_size = Vector2(0, 58)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var border := Color(0.3, 0.26, 0.34)
+	var bg := Color(0.09, 0.08, 0.1)
+	var status := ""
+	var status_col := COL_DIM
+	var info := discounted_price(it, _by_id, _owned_ids)
+	match state:
+		"owned":
+			border = COL_GOOD
+			bg = Color(0.1, 0.16, 0.1)
+			status = "已拥有"
+			status_col = COL_GOOD
+		"merged":
+			border = COL_GOOD.darkened(0.4)
+			bg = Color(0.09, 0.13, 0.1)
+			status = "已合成进更高级装备"
+			status_col = COL_GOOD
+		"next":
+			border = COL_GOLD
+			bg = Color(0.2, 0.15, 0.07)
+			var parts: int = info["owned_components"].size()
+			var total: int = it.get("build_from", []).size()
+			status = "▶ 下一件" + (" · 已有部件 %d/%d，差价 %d 金" % [parts, total, info["price"]] if parts > 0 else " · %d 金" % int(info["price"]))
+			status_col = COL_GOLD
+		_:
+			status = "%d 金" % int(info["price"])
+	row.add_theme_stylebox_override("normal", _style(bg, border, 2 if state == "next" else 1, 4))
+	row.pressed.connect(_on_pick.bind(item_id))
+	row.tooltip_text = item_tooltip(it, _items)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 4.0
+	h.offset_right = -8.0
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8)
+	row.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = item_icon(item_id)
+	ic.custom_minimum_size = Vector2(44, 44)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var nl := Label.new()
+	nl.text = "%s  [%s]" % [it["name"], category_name(str(it.get("cat", "")))]
+	nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(nl)
+	var sl := Label.new()
+	sl.text = reason if reason != "" and state != "owned" else status
+	if reason != "" and state != "owned":
+		sl.text = "%s    %s" % [status if state != "todo" else "%d 金" % int(info["price"]), reason]
+	sl.add_theme_font_size_override("font_size", 12)
+	sl.add_theme_color_override("font_color", status_col)
+	sl.clip_text = true
+	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(sl)
+	wrap.add_child(row)
+	if editable:
+		var up := Button.new()
+		up.text = "▲"
+		up.disabled = index == 0
+		up.tooltip_text = "上移"
+		up.pressed.connect(_on_build_move.bind(index, -1))
+		wrap.add_child(up)
+		var down := Button.new()
+		down.text = "▼"
+		down.disabled = index >= count - 1
+		down.tooltip_text = "下移"
+		down.pressed.connect(_on_build_move.bind(index, 1))
+		wrap.add_child(down)
+		var rm := Button.new()
+		rm.text = "✕"
+		rm.tooltip_text = "移出出装"
+		rm.pressed.connect(_on_build_remove.bind(item_id))
+		wrap.add_child(rm)
+	return wrap
+
+
 # ---------------------------------------------------------------- input
 
 func _on_tab(tab: String) -> void:
@@ -937,13 +1462,11 @@ func _on_search(text: String) -> void:
 
 func _on_cell_pressed(item_id: String) -> void:
 	_sel_id = item_id
-	_sel_slot = -1
 	_update_all(false)
 
 
 func _on_pick(item_id: String) -> void:
 	_sel_id = item_id
-	_sel_slot = -1
 	_update_all(false)
 	_detail_sig = ""
 	_update_detail(true)
@@ -952,9 +1475,73 @@ func _on_pick(item_id: String) -> void:
 func _on_slot_pressed(index: int) -> void:
 	if index >= _owned.size():
 		return
-	_sel_slot = index
-	_sel_id = str(_owned[index]["id"])
+	if _sel_slot == index:
+		_sel_slot = -1
+	else:
+		_sel_slot = index
+		if _sel_id == "":
+			_sel_id = str(_owned[index]["id"])
+	_list_sig = ""
 	_update_all(true)
+
+
+func _edit_build(ids: Array) -> void:
+	_builds[_hero_id] = ids
+	_list_sig = ""
+	_detail_sig = ""
+	build_changed.emit(_hero_id, ids.duplicate())
+	_update_all(true)
+
+
+func _on_build_add(item_id: String) -> void:
+	var b := get_build().duplicate()
+	if item_id not in b and b.size() < get_max_slots():
+		b.append(item_id)
+		_edit_build(b)
+
+
+func _on_build_remove(item_id: String) -> void:
+	var b := get_build().duplicate()
+	b.erase(item_id)
+	_edit_build(b)
+
+
+func _on_build_move(index: int, delta: int) -> void:
+	var b := get_build().duplicate()
+	var j := index + delta
+	if index < 0 or index >= b.size() or j < 0 or j >= b.size():
+		return
+	var t = b[index]
+	b[index] = b[j]
+	b[j] = t
+	_edit_build(b)
+
+
+func _on_build_clear() -> void:
+	_edit_build([])
+
+
+func _on_build_restore() -> void:
+	_edit_build(recommended_build(_hero, _items))
+
+
+func _on_buy_next() -> void:
+	var id := next_purchase()
+	if id == "" or not _by_id.has(id):
+		return
+	var act := purchase_action(_by_id[id])
+	if not act["enabled"]:
+		return
+	if act["mode"] == "replace":
+		replace_requested.emit(_sel_slot, id)
+	else:
+		set_notice("")
+		buy_requested.emit(id)
+
+
+func _on_replace(slot: int, item_id: String) -> void:
+	set_notice("")
+	replace_requested.emit(slot, item_id)
 
 
 func _on_buy(item_id: String) -> void:

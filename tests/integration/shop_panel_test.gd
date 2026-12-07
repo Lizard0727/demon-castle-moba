@@ -17,6 +17,8 @@ var shots_dir := ""
 var want_size := Vector2i.ZERO
 var bought: Array = []
 var sold: Array = []
+var replaced: Array = []
+var builds: Array = []
 
 
 func _initialize() -> void:
@@ -72,6 +74,9 @@ func _run() -> void:
 	dp = ShopPanel.discounted_price(by_id["bone_dagger"], by_id, ["rusted_blade", "black_gloves"])
 	_check(dp["price"] == by_id["bone_dagger"]["cost"] - 750, "discounted_price full")
 
+	# ---- build planner for EVERY hero
+	_check_recommended_builds(roster, items, by_id)
+
 	# ---- live panel
 	var host := Control.new()
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +85,8 @@ func _run() -> void:
 	host.add_child(panel)
 	panel.buy_requested.connect(func(id): bought.append(id))
 	panel.sell_requested.connect(func(i): sold.append(i))
+	panel.replace_requested.connect(func(i, id): replaced.append([i, id]))
+	panel.build_changed.connect(func(h, ids): builds.append([h, ids.duplicate()]))
 	var hero: Dictionary = roster[0]
 	var owned: Array = [by_id["rusted_blade"], by_id["black_gloves"]]
 	var gold := 3000
@@ -89,14 +96,18 @@ func _run() -> void:
 	panel.toggle()
 	await _frames()
 	_check(panel.is_open(), "toggle opens")
-	_check(panel._cells.size() == items.size(), "all tab lists every item (%d/%d)" % [panel._cells.size(), items.size()])
 	_check(absf(panel.get_sell_ratio() - 0.7) < 0.001, "sell ratio 0.7 from balance")
 	# centering
 	var vp := root.get_visible_rect().size
 	var c: Vector2 = panel._panel.get_global_rect().get_center()
 	_check(absf(c.x - vp.x * 0.5) < 2.0 and absf(c.y - vp.y * 0.5) < 2.0, "panel centered: %s vs %s" % [str(c), str(vp * 0.5)])
 	_check(panel._panel.get_global_rect().size.x <= vp.x and panel._panel.get_global_rect().size.y <= vp.y, "panel fits viewport")
-	# tabs: all categories with items get a tab, each has >=5 items
+	# tab names (from role_names.json) and order
+	var want_tabs := ["我的出装", "推荐", "全部", "物伤", "法伤", "物防", "法防", "守灯", "拾荒", "行装"]
+	var got_tabs: Array = []
+	for b in panel._tabs_box.get_children():
+		got_tabs.append(b.text)
+	_check(got_tabs == want_tabs, "tab names %s" % str(got_tabs))
 	for cat in ShopPanel.category_order():
 		var n := 0
 		for it in items:
@@ -104,12 +115,91 @@ func _run() -> void:
 				n += 1
 		if n > 0:
 			_check(panel._tab_buttons.has(cat), "tab for %s" % cat)
-	_check(panel._tab_buttons.has("all") and panel._tab_buttons.has("recommend"), "all + recommend tabs")
+
+	# ---- 我的出装 (default tab): default = system recommendation, next-to-buy, edit + persist signals
+	_check(panel._tab == "build", "default tab is 我的出装")
+	var default_build: Array = panel.get_build()
+	_check(default_build == ShopPanel.recommended_build(hero, items), "default build is the system recommendation")
+	_check(panel._list_box.visible and not panel._grid.visible, "build tab shows the list")
+	_check(panel.next_purchase() == default_build[0] or panel.build_states(default_build)[0] != "next", "next purchase is first unowned build item")
+	panel.set_build(hero["id"], ["fog_boots", "rusted_blade", "reaper_scythe", "iron_charm"])
+	await _frames()
+	_check(panel.get_build() == ["fog_boots", "rusted_blade", "reaper_scythe", "iron_charm"], "set_build loads a saved loadout")
+	_check(builds.is_empty(), "set_build does not emit build_changed")
+	_check(panel.build_states(panel.get_build()) == ["next", "owned", "todo", "todo"], "build states: %s" % str(panel.build_states(panel.get_build())))
+	_check(panel.next_purchase() == "fog_boots", "next purchase = fog_boots (%s)" % panel.next_purchase())
+	if shots_dir != "":
+		await _shot("my_build")
+	var next_btn := _find_button(panel._list_box, "购买下一件")
+	_check(next_btn != null and not next_btn.disabled, "购买下一件 button enabled")
+	if next_btn != null:
+		next_btn.pressed.emit()
+	_check(bought == ["fog_boots"], "next-buy emits buy_requested: %s" % str(bought))
+	bought.clear()
+	# merging: owning bone_dagger counts reaper_scythe's component as merged; owned item satisfies its entry
+	panel.refresh(hero, items, gold, [by_id["bone_dagger"], by_id["fog_boots"]])
+	panel.set_build(hero["id"], ["bone_dagger", "reaper_scythe", "fog_boots"])
+	_check(panel.build_states(panel.get_build()) == ["owned", "next", "owned"], "owned marked: %s" % str(panel.build_states(panel.get_build())))
+	panel.refresh(hero, items, gold, [by_id["reaper_scythe"]])
+	_check(panel.build_states(["bone_dagger", "reaper_scythe"]) == ["merged", "owned"], "component merged into owned T3")
+	# too poor for the next item: buys the most expensive affordable component instead
+	panel.refresh(hero, items, 950, [by_id["fog_boots"]])
+	panel.set_build(hero["id"], ["reaper_scythe"])
+	var np: String = panel.next_purchase()
+	_check(np == "bone_dagger" or np == "serrated_edge", "poor: next purchase is an affordable component (%s)" % np)
+	panel.refresh(hero, items, gold, owned)
+	# editing
+	panel.set_build(hero["id"], ["fog_boots", "rusted_blade"])
+	panel._on_build_add("serrated_edge")
+	_check(panel.get_build() == ["fog_boots", "rusted_blade", "serrated_edge"], "add to build")
+	_check(builds.size() == 1 and builds[0][0] == hero["id"] and builds[0][1] == ["fog_boots", "rusted_blade", "serrated_edge"], "build_changed on add: %s" % str(builds))
+	panel._on_build_move(2, -1)
+	_check(panel.get_build() == ["fog_boots", "serrated_edge", "rusted_blade"], "move up")
+	panel._on_build_move(0, -1)
+	_check(panel.get_build() == ["fog_boots", "serrated_edge", "rusted_blade"], "move first up is a no-op")
+	panel._on_build_remove("fog_boots")
+	_check(panel.get_build() == ["serrated_edge", "rusted_blade"], "remove from build")
+	for id in ["iron_charm", "bone_ring", "chain_scrap", "needle_shard", "black_gloves"]:
+		panel._on_build_add(id)
+	_check(panel.get_build().size() == 6, "build capped at 6 (%d)" % panel.get_build().size())
+	var n_before := builds.size()
+	panel._on_build_add("leech_gland")
+	_check(panel.get_build().size() == 6 and builds.size() == n_before, "7th item rejected")
+	panel._on_build_clear()
+	_check(panel.get_build().is_empty() and builds.back()[1] == [], "clear emits empty build")
+	panel._on_build_restore()
+	_check(panel.get_build() == ShopPanel.recommended_build(hero, items) and builds.back()[1] == panel.get_build(), "restore system recommendation emits")
+	# detail buttons 加入出装 / 移出出装
+	panel._on_build_clear()
+	panel.select_item("ink_vial")
+	await _frames()
+	_check(_find_button(panel._detail_box, "加入出装") != null, "detail has 加入出装")
+	_find_button(panel._detail_box, "加入出装").pressed.emit()
+	await _frames()
+	_check(panel.get_build() == ["ink_vial"] and _find_button(panel._detail_box, "移出出装") != null, "detail toggles to 移出出装")
+	_find_button(panel._detail_box, "移出出装").pressed.emit()
+	_check(panel.get_build().is_empty(), "detail 移出出装 removes")
+	panel._on_build_restore()
+
+	# ---- 推荐 tab: list with one reason per item
+	_tab(panel, "recommend")
+	await _frames()
+	var plan := ShopPanel.recommended_build_plan(hero, items)
+	_check(panel._list_box.visible and panel._list_box.get_child_count() >= plan.size(), "recommend tab lists the plan")
+	_check(_all_text(panel._list_box).contains(str(plan[0]["reason"]).substr(0, 4)), "recommend rows show reasons")
+	if shots_dir != "":
+		await _shot("recommend")
+	var toast := ShopPanel.recommendation_text(hero, items)
+	_check(toast.begins_with("系统推荐：") and toast.count("→") == plan.size() - 1, "recommendation_text: %s" % toast)
+
+	# ---- 全部 tab
+	_tab(panel, "all")
+	await _frames()
+	_check(panel._cells.size() == items.size(), "all tab lists every item (%d/%d)" % [panel._cells.size(), items.size()])
 	if shots_dir != "":
 		await _shot("all")
 	# category tab
-	panel._tab_buttons["spell"].button_pressed = true
-	panel._tab_buttons["spell"].pressed.emit()
+	_tab(panel, "spell")
 	await _frames()
 	var spell_n := 0
 	for it in items:
@@ -118,23 +208,8 @@ func _run() -> void:
 	_check(panel._cells.size() == spell_n, "spell tab filters (%d vs %d)" % [panel._cells.size(), spell_n])
 	if shots_dir != "":
 		await _shot("category_spell")
-	# recommended (mage hero)
-	var mage: Dictionary = {}
-	for h in roster:
-		if h.get("ai_build", {}).get("skill_dmg", 0.0) >= 1.0:
-			mage = h
-			break
-	panel.refresh(mage, items, gold, owned)
-	panel._tab_buttons["recommend"].button_pressed = true
-	panel._tab_buttons["recommend"].pressed.emit()
-	await _frames()
-	_check(panel._cells.size() > 0, "recommend tab has items for %s" % str(mage.get("id")))
-	for cell in panel._cells:
-		_check(cell["item"]["cat"] != "attack" or cell["item"].has("skill_dmg"), "mage recommendation excludes plain attack gear (%s)" % cell["item"]["id"])
-	panel.refresh(hero, items, gold, owned)
 	# search
-	panel._tab_buttons["all"].button_pressed = true
-	panel._tab_buttons["all"].pressed.emit()
+	_tab(panel, "all")
 	panel._search.text = "冷却"
 	panel._search.text_changed.emit("冷却")
 	await _frames()
@@ -160,15 +235,49 @@ func _run() -> void:
 	await _frames()
 	buy_btn = _find_button(panel._detail_box, "购买")
 	_check(buy_btn != null and buy_btn.disabled, "buy disabled when poor")
-	# slots full blocks non-recipe purchase
+
+	# ---- full inventory: replace flow
 	var full: Array = []
 	for i in range(6):
 		full.append(by_id["iron_charm"])
+	full[2] = by_id["black_gloves"]
 	panel.refresh(hero, items, 9999, full)
 	_check(panel.buy_blocker(by_id["rusted_blade"]) == "装备栏已满", "slots full blocker")
-	_check(panel.buy_blocker(by_id["coral_helm"]) == "", "recipe with 2 components fits a full bar? %s" % panel.buy_blocker(by_id["coral_helm"]))
-	# sell
+	_check(panel.buy_blocker(by_id["coral_helm"]) == "", "recipe whose components are owned still buys with full slots (%s)" % panel.buy_blocker(by_id["coral_helm"]))
+	panel.select_item("rusted_blade")
+	await _frames()
+	var rep_btn := _find_button(panel._detail_box, "替换已选装备")
+	_check(rep_btn != null and rep_btn.disabled, "full bar: replace button disabled until a slot is selected")
+	_check(_all_text(panel._detail_box).contains("先点击下方装备栏"), "hint to select a slot")
+	_check(_find_button(panel._detail_box, "购买") == null, "no plain buy button when full")
+	panel._slot_buttons[2].pressed.emit()
+	await _frames()
+	rep_btn = _find_button(panel._detail_box, "替换已选装备")
+	_check(rep_btn != null and not rep_btn.disabled, "replace enabled after selecting slot")
+	if shots_dir != "":
+		await _shot("replace_full")
+	if rep_btn != null:
+		rep_btn.pressed.emit()
+	_check(replaced == [[2, "rusted_blade"]], "replace_requested(slot, id): %s" % str(replaced))
+	_check(bought == ["reaper_scythe"], "replace did not emit buy_requested")
+	panel.select_item("void_gaze")
+	panel.refresh(hero, items, 10, full)
+	await _frames()
+	rep_btn = _find_button(panel._detail_box, "替换已选装备")
+	_check(rep_btn != null and rep_btn.disabled and _all_text(panel._detail_box).contains("金币不足"), "replace disabled when sale + gold insufficient")
+	# next-buy on full bar needs a selected slot
+	panel.refresh(hero, items, 9999, full)
+	panel.set_build(hero["id"], ["serrated_edge"])
+	panel._on_slot_pressed(2)  # deselect
+	panel._tab = "build"
+	panel._rebuild_grid()
+	await _frames()
+	var nb := _find_button(panel._list_box, "替换并购买")
+	_check(nb != null, "full bar next-buy uses replace wording")
+
+	# ---- sell
 	panel.refresh(hero, items, gold, owned)
+	panel._sel_slot = -1
 	await _frames()
 	panel._slot_buttons[1].pressed.emit()
 	await _frames()
@@ -183,8 +292,88 @@ func _run() -> void:
 	_check(not panel.is_open(), "close")
 	panel.refresh(hero, items, gold, owned)  # must not crash while closed
 
+	if shots_dir != "":
+		panel.open()
+		_tab(panel, "build")
+		panel.set_build(hero["id"], ["fog_boots", "bone_ring", "serrated_edge", "reaper_scythe", "stone_heart", "witchbane"])
+		panel.refresh(hero, items, 1200, [by_id["fog_boots"], by_id["bone_ring"], by_id["rusted_blade"]])
+		await _shot("my_build_progress")
 	print("shop_panel_test: %d checks, %d FAIL  (viewport %s)" % [checks, fails, str(vp)])
 	quit(1 if fails > 0 else 0)
+
+
+func _tab(panel: ShopPanel, name: String) -> void:
+	panel._tab_buttons[name].button_pressed = true
+	panel._tab_buttons[name].pressed.emit()
+
+
+func _all_text(node: Node) -> String:
+	var t := ""
+	if node is Label or node is Button:
+		t += str(node.text) + "\n"
+	for c in node.get_children():
+		t += _all_text(c)
+	return t
+
+
+## recommended_build must be valid and role-appropriate for every hero.
+func _check_recommended_builds(roster: Array, items: Array, by_id: Dictionary) -> void:
+	_check(roster.size() >= 20, "roster has %d heroes" % roster.size())
+	var types := {}
+	var lanes := {}
+	for h in roster:
+		var hid: String = h["id"]
+		var ids: Array = ShopPanel.recommended_build(h, items)
+		var plan: Array = ShopPanel.recommended_build_plan(h, items)
+		types[ShopPanel.hero_dmg_type(h)] = true
+		lanes[h.get("lane", "")] = true
+		_check(ids.size() >= 5 and ids.size() <= 6, "%s build size %d" % [hid, ids.size()])
+		_check(plan.size() == ids.size(), "%s plan matches ids" % hid)
+		var seen := {}
+		var boots := 0
+		var off_phys := 0
+		var off_magic := 0
+		var scav := 0
+		var lamp := 0
+		var armorish := 0
+		for e in plan:
+			_check(str(e["reason"]) != "", "%s %s has a reason" % [hid, e["id"]])
+		for id in ids:
+			_check(by_id.has(id), "%s build id %s exists" % [hid, id])
+			_check(not seen.has(id), "%s build has no duplicate %s" % [hid, id])
+			seen[id] = true
+			if not by_id.has(id):
+				continue
+			var it: Dictionary = by_id[id]
+			boots += 1 if it["cat"] == "move" else 0
+			scav += 1 if it["cat"] == "scavenger" else 0
+			lamp += 1 if it["cat"] == "lamp" else 0
+			armorish += 1 if it["cat"] == "armor" or it["cat"] == "resist" else 0
+			if it.has("atk") or it.has("atk_speed") or it.has("armor_pen") or it.has("lifesteal"):
+				off_phys += 1
+			if it.has("skill_dmg") or it.has("magic_pen") or it.has("spell_vamp"):
+				off_magic += 1
+			_check(it["cat"] != "consumable", "%s no consumables" % hid)
+		_check(boots == 1, "%s has exactly one boots item (%d)" % [hid, boots])
+		var prefs: Dictionary = h.get("ai_build", {})
+		var dmg: String = ShopPanel.hero_dmg_type(h)
+		if dmg == "phys":
+			if float(prefs.get("atk", 0.0)) >= 0.3:
+				_check(off_phys >= 1, "%s (phys) gets atk-type items" % hid)
+			else:
+				_check(armorish >= 2, "%s (phys tank) gets defensive gear" % hid)
+			_check(off_magic <= 1, "%s (phys) is not a spell build (%d)" % [hid, off_magic])
+		else:
+			_check(off_magic >= (2 if float(prefs.get("skill_dmg", 0.0)) >= 0.5 else 1), "%s (magic) gets skill_dmg items (%d)" % [hid, off_magic])
+		if h.get("lane", "") == "jungle":
+			_check(scav >= 1, "%s (jungle) gets scavenger gear" % hid)
+		else:
+			_check(scav == 0, "%s (non-jungle) has no scavenger gear" % hid)
+		if h.get("lane", "") == "support":
+			_check(lamp >= 1, "%s (support) gets lamp gear" % hid)
+	_check(types.has("phys") and types.has("magic"), "both damage types covered")
+	for l in ["top", "mid", "bot", "jungle", "support"]:
+		_check(lanes.has(l), "lane %s covered" % l)
 
 
 func _find_button(node: Node, prefix: String) -> Button:

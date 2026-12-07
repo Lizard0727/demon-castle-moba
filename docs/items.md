@@ -116,10 +116,35 @@ sanity_max speed armor_pen magic_pen heal_power tenacity thorns jungle_dmg camp_
 
 * `ShopPanel.new()` 加到 HUD 的 Control/CanvasLayer 下即可；自身全屏（半透明背景拦截点击），内部面板用 PRESET_CENTER 锚点
   按视口大小居中（最大 1240x780），1280x720 与 1920x1080 均已截图验证。
-* 信号 `buy_requested(item_id)`、`sell_requested(slot_index)`，`opened`/`closed`；方法 `open() close() toggle() is_open()`、
-  `refresh(player, items_data, gold = null, owned_items = null)`（缺省时读 `player.gold` / `player.items`）、`set_notice(text)`、`select_item(id)`。
-* 静态工具：`stat_lines(item)`、`item_summary(item)`、`item_tooltip(item, items_data)`、`discounted_price(item, by_id, owned_ids)`、
-  `recommended(items_data, hero, owned_ids)`、`format_stat`、`category_name`、`item_icon`。
-* 面板不持有游戏状态：由 HUD 连接信号后调用 `arena.request_buy(hero, item)` / `hero.sell_item(idx)`。
-* “推荐”页按英雄 `ai_build` 权重（以及 `dmg_type`，缺省时由 `skill_dmg` 与 `atk` 权重推断）的每金币收益排序；
-  拾荒装备只对 `lane == "jungle"` 的英雄推荐。
+* 页签（名称取自 role_names.json）：我的出装 | 推荐 | 全部 | 物伤 | 法伤 | 物防 | 法防 | 守灯 | 拾荒 | 行装（消耗品暂无道具时不显示）。
+  搜索框跨分类搜索名称/属性/描述。
+* 信号：`buy_requested(item_id)`、`sell_requested(slot_index)`、`replace_requested(slot_index, item_id)`、
+  `build_changed(hero_id, ids)`、`opened`、`closed`。
+* 方法：`open() close() toggle() is_open()`、`refresh(player, items_data, gold = null, owned_items = null)`（缺省读 `player.gold` / `player.items`）、
+  `set_build(hero_id, ids)`、`get_build()`、`set_notice(text)`、`select_item(id)`、`purchase_action(item)`、`build_states(ids)`、`next_purchase()`。
+* 静态工具：`stat_lines`、`item_summary`、`item_tooltip(item, items_data)`、`discounted_price`、`recommended_build(hero, items)`、
+  `recommended_build_plan(hero, items)`（含每件的一句理由）、`recommendation_text(hero, items)`、`hero_dmg_type`、`hero_roles`。
+* 面板不持有游戏状态：HUD 连接信号后调用 `arena.request_buy(hero, item, replace_idx = -1)` / `arena.request_sell(hero, idx)`，
+  并用 `ProfileStore` 保存/读取出装。
+
+### 我的出装
+
+* 每个英雄一份有序出装（最多 6 件）。没有保存的出装时，默认就是系统推荐。
+* 详情页有“加入出装/移出出装”；出装列表每行有上移、下移、移除；“清空”、“恢复系统推荐”。
+* 出装中第一件尚未拥有的道具高亮为“▶ 下一件”（显示已有部件与差价）；已拥有的标绿；若某条目已被合成进更高级装备（例如已有收割镰刀，则骨匕首视为完成）标为“已合成进更高级装备”。
+* “购买下一件”按钮：金币足够则买该装备；不够时改买其最贵且买得起的缺少部件；装备栏满时需先选中要替换的装备栏位。
+* `set_build(hero_id, [])` 表示没有保存的出装（使用系统推荐）；用户在界面里“清空”会发出 `build_changed(hero_id, [])`。
+
+### 系统推荐 (`recommended_build`)
+
+顺序为：起手件 → 鞋 → 三件核心 → 一件保命装，共约 6 件，不重复、鞋至多一双。依据：
+
+* `dmg_type`（缺省时由 `ai_build` 的 skill_dmg 与 atk 权重推断）决定走物伤或法伤装备；
+* 路线/定位：拾荒者先出拾荒装（至少一件拾荒 T2/T3），守灯人至少一件守灯 T3，坦克（生命+护甲+法抗权重明显高于输出权重）出铁甲/咒护；
+* `ai_build` 权重 × 道具属性价值 ÷ 价格（即属性效率）排序，并给角色隐含权重（物穿/法穿/韧性/治疗强度/打野伤害）；
+* 保命装：核心里没有护甲时补铁甲，否则补咒护；核心之间避开同一条合成线。
+
+### 替换
+
+装备栏已满时，主按钮变为“替换已选装备”：必须先点下方装备栏选中要卖掉的装备，否则提示。按钮会计算
+`金币 + 卖出价 >= 合成价`（引擎 `Unit.replace_item` 同样先卖后买）。若要买的是配方且部件在背包里，装备栏满了也可以直接购买（部件被消耗腾出位置）。
