@@ -367,7 +367,12 @@ func _on_minimap_click(pos, button):
 func _on_match_ended(result):
 	var winner = result["winner"] if result is Dictionary else result
 	_end_label.text = "胜利！" if winner == arena.player_team else "失败……"
-	_end_panel.visible = true
+	# The meta flow shows its own result screen; the built-in panel is only a fallback without it.
+	_end_panel.visible = not _has_meta_flow()
+
+
+func _has_meta_flow() -> bool:
+	return quit_requested.get_connections().size() > 0
 
 
 func _unhandled_input(event):

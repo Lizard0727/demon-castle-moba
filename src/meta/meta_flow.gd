@@ -233,6 +233,9 @@ func start_match(config: Dictionary) -> void:
 	_hud = load("res://src/ui/hud.gd").new()
 	host.add_child(_hud)
 	_hud.setup(_arena)
+	_hud.quit_requested.connect(func():
+		cleanup_match()
+		goto_menu())
 	_arena.match_ended.connect(_on_match_ended)
 	_set_state(State.IN_MATCH)
 

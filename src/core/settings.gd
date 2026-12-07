@@ -93,7 +93,8 @@ static func volume(bus: String) -> float:
 
 ## Combined linear gain for a bus (bus * master).
 static func gain(bus: String) -> float:
-	return volume(bus) * volume("master")
+	# Master is applied by the Master audio bus (see apply_audio), so it is not multiplied in here.
+	return volume(bus)
 
 
 static func vfx_quality() -> int:
