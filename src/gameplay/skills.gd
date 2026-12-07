@@ -38,19 +38,20 @@ static func cast(caster, idx, point):
 	var shape = sk["shape"]
 	var targets = []
 	var center = origin
+	var vfx_args = {}
 	match shape:
 		"self":
 			center = origin
 			targets = _in_circle(arena, center, sk.get("radius", 0.0))
-			arena.spawn_ring(center, max(0.5, sk.get("radius", 0.0)), Color(0.9, 0.8, 0.4))
+			vfx_args = {"origin": origin, "dir": dir, "center": center, "radius": max(0.5, sk.get("radius", 0.0))}
 		"circle":
 			center = origin + dir * min(aim_dist, sk["range"])
 			targets = _in_circle(arena, center, sk["radius"])
-			arena.spawn_ring(center, sk["radius"], Color(0.7, 0.4, 0.9))
+			vfx_args = {"origin": origin, "dir": dir, "center": center, "radius": sk["radius"]}
 		"line":
 			var end_point = origin + dir * sk["range"]
 			targets = _in_line(arena, origin, dir, sk["range"], sk["width"])
-			arena.spawn_beam(origin, end_point, Color(0.9, 0.9, 0.6))
+			vfx_args = {"origin": origin, "dir": dir, "center": origin + dir * sk["range"] * 0.5, "radius": 1.0, "from": origin, "to": end_point, "width": sk["width"]}
 		"dash":
 			var dist = sk["dash"]
 			var from = origin
@@ -58,8 +59,13 @@ static func cast(caster, idx, point):
 			caster.global_position = to
 			targets = _along_segment(arena, from, to, sk.get("radius", 0.0))
 			center = to
+			vfx_args = {"origin": origin, "dir": dir, "center": to, "radius": max(1.0, sk.get("radius", 1.0)), "from": from, "to": to}
 
+	var vcol = Color.html(sk.get("vfx_color", "#ffffff"))
+	SkillVfx.play(arena, sk.get("vfx", "nova"), vcol, vfx_args)
 	for t in targets:
+		if t.team != caster.team:
+			SkillVfx.hit_spark(arena, vcol, t.global_position)
 		if t.team == caster.team:
 			_apply_ally(caster, sk, t)
 		elif t.team != caster.team:
