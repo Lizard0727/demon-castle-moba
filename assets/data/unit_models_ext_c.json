@@ -1,0 +1,74 @@
+{
+ "sevrin": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.9,
+   "skin": "#c8c0b0",
+   "cloth": "#1c1630",
+   "accent": "#b070ff",
+   "eye": "#e0a0ff"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_sevrin.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "assassin",
+   "pulse": 0.3
+  },
+  "light": {
+   "c": "#a060ff",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.2
+  }
+ },
+ "morwen": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.85,
+   "skin": "#c8c0b0",
+   "cloth": "#12282a",
+   "accent": "#40c0b0",
+   "eye": "#80fff0"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_morwen.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "assassin",
+   "pulse": 0.3
+  },
+  "light": {
+   "c": "#40c0b0",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.2
+  }
+ },
+ "tamsin": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 1.05,
+   "skin": "#c8c0b0",
+   "cloth": "#2a2a34",
+   "accent": "#8a8ab0",
+   "eye": "#a0a0ff"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_tamsin.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "humanoid_heavy",
+   "pulse": 0.3
+  },
+  "light": {
+   "c": "#8a8ab0",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.2
+  }
+ }
+}

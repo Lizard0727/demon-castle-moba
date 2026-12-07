@@ -1275,6 +1275,21 @@
    "death": {
     "embers": 0
    }
+  },
+  "sevrin": {
+   "archetype": "assassin",
+   "attack": {
+    "time": 0.26
+   }
+  },
+  "morwen": {
+   "archetype": "assassin",
+   "flip": {
+    "native": 0
+   }
+  },
+  "tamsin": {
+   "archetype": "humanoid_heavy"
   }
  }
 }
