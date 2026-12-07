@@ -32,6 +32,7 @@ static func cast(caster, idx, point):
 		dir = to_aim / aim_dist
 	caster.face_point(origin + dir)
 
+	arena.audio.play(sk.get("sfx", "cast_dark"), origin)
 	var power = 1.0 + arena.balance["hero"]["stat_per_level"] * (caster.level - 1)
 	power *= 1.0 + caster.item_bonus["skill_dmg"]
 	var shape = sk["shape"]

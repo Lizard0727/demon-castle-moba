@@ -1,0 +1,219 @@
+{
+ "sfx": {
+  "hit": {
+   "files": [
+    "sfx_hit"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.12,
+   "cooldown": 0.05
+  },
+  "hit_heavy": {
+   "files": [
+    "sfx_hit_heavy"
+   ],
+   "volume_db": -6,
+   "pitch_var": 0.1,
+   "cooldown": 0.08
+  },
+  "hit_wet": {
+   "files": [
+    "sfx_hit_wet"
+   ],
+   "volume_db": -7,
+   "pitch_var": 0.12,
+   "cooldown": 0.06
+  },
+  "swing": {
+   "files": [
+    "sfx_swing"
+   ],
+   "volume_db": -10,
+   "pitch_var": 0.15,
+   "cooldown": 0.05
+  },
+  "shot": {
+   "files": [
+    "sfx_shot"
+   ],
+   "volume_db": -9,
+   "pitch_var": 0.08,
+   "cooldown": 0.05
+  },
+  "beam": {
+   "files": [
+    "sfx_beam"
+   ],
+   "volume_db": -7,
+   "pitch_var": 0.05,
+   "cooldown": 0.1
+  },
+  "cast_light": {
+   "files": [
+    "sfx_cast_light"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.05,
+   "cooldown": 0.1
+  },
+  "cast_dark": {
+   "files": [
+    "sfx_cast_dark"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.05,
+   "cooldown": 0.1
+  },
+  "cast_abyss": {
+   "files": [
+    "sfx_cast_abyss"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.05,
+   "cooldown": 0.1
+  },
+  "heal": {
+   "files": [
+    "sfx_heal"
+   ],
+   "volume_db": -9,
+   "pitch_var": 0.03,
+   "cooldown": 0.1
+  },
+  "shield": {
+   "files": [
+    "sfx_shield"
+   ],
+   "volume_db": -9,
+   "pitch_var": 0.03,
+   "cooldown": 0.1
+  },
+  "dash": {
+   "files": [
+    "sfx_dash"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.08,
+   "cooldown": 0.1
+  },
+  "stun": {
+   "files": [
+    "sfx_stun"
+   ],
+   "volume_db": -10,
+   "pitch_var": 0.05,
+   "cooldown": 0.2
+  },
+  "death_minion": {
+   "files": [
+    "sfx_death_minion"
+   ],
+   "volume_db": -9,
+   "pitch_var": 0.15,
+   "cooldown": 0.08
+  },
+  "death_hero": {
+   "files": [
+    "sfx_death_hero"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.05,
+   "cooldown": 0.2
+  },
+  "tower_hit": {
+   "files": [
+    "sfx_tower_hit"
+   ],
+   "volume_db": -9,
+   "pitch_var": 0.1,
+   "cooldown": 0.12
+  },
+  "tower_fall": {
+   "files": [
+    "sfx_tower_fall"
+   ],
+   "volume_db": -2,
+   "pitch_var": 0.0,
+   "cooldown": 0.5
+  },
+  "level_up": {
+   "files": [
+    "sfx_level_up"
+   ],
+   "volume_db": -6,
+   "pitch_var": 0.0,
+   "cooldown": 0.5
+  },
+  "buy": {
+   "files": [
+    "sfx_buy"
+   ],
+   "volume_db": -6,
+   "pitch_var": 0.0,
+   "cooldown": 0.05
+  },
+  "click": {
+   "files": [
+    "sfx_click"
+   ],
+   "volume_db": -8,
+   "pitch_var": 0.03,
+   "cooldown": 0.03
+  },
+  "madness": {
+   "files": [
+    "sfx_madness"
+   ],
+   "volume_db": -4,
+   "pitch_var": 0.0,
+   "cooldown": 1.0
+  },
+  "boss_roar": {
+   "files": [
+    "sfx_boss_roar"
+   ],
+   "volume_db": -2,
+   "pitch_var": 0.0,
+   "cooldown": 1.0
+  },
+  "horn": {
+   "files": [
+    "sfx_horn"
+   ],
+   "volume_db": -10,
+   "pitch_var": 0.0,
+   "cooldown": 2.0
+  },
+  "victory": {
+   "files": [
+    "sfx_victory"
+   ],
+   "volume_db": -3,
+   "pitch_var": 0.0,
+   "cooldown": 1.0
+  },
+  "defeat": {
+   "files": [
+    "sfx_defeat"
+   ],
+   "volume_db": -3,
+   "pitch_var": 0.0,
+   "cooldown": 1.0
+  }
+ },
+ "music": {
+  "calm_file": "music_calm",
+  "battle_file": "music_battle",
+  "heart_file": "music_heartbeat",
+  "calm_db": -14,
+  "battle_db": -12,
+  "heart_db": -6,
+  "combat_window": 6.0,
+  "battle_fade_in": 1.2,
+  "battle_fade_out": 3.5,
+  "falloff_start": 14.0,
+  "falloff_per_unit_db": 0.7,
+  "max_hear_distance": 55.0,
+  "sfx_pool": 16
+ }
+}

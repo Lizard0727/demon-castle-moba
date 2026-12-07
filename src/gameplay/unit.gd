@@ -329,6 +329,14 @@ func take_damage(amount, source):
 	last_attacker = source
 	_flash = 0.1
 	_hit = 1.0
+	arena.note_combat(global_position)
+	match kind:
+		"tower", "throne":
+			arena.audio.play("tower_hit", global_position)
+		"camp", "boss":
+			arena.audio.play("hit_wet", global_position)
+		_:
+			arena.audio.play("hit_heavy" if amount >= 100.0 else "hit", global_position)
 	arena.spawn_blood(self, 6 if kind == "hero" else 3, false)
 	if is_player:
 		arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
@@ -359,6 +367,8 @@ func _enter_madness():
 	move_target = null
 	attack_target = null
 	arena.spawn_popup(global_position + Vector3(0, 3.2, 0), "疯狂!", Color(0.85, 0.2, 0.9))
+	if is_player:
+		arena.audio.play("madness")
 
 
 func revive(pos):
@@ -419,6 +429,7 @@ func try_attack(target):
 		return false
 	atk_timer = atk_cd
 	_swing = 0.3
+	arena.audio.play("shot" if atk_range > 3.0 else "swing", global_position)
 	_atk_dir = 1.0 if target.global_position.x >= global_position.x else -1.0
 	face_point(target.global_position)
 	deal_damage(target, atk)

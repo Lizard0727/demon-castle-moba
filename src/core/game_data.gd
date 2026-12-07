@@ -6,6 +6,7 @@ const HERO_PATH = "res://assets/data/hero_roster.json"
 const ITEM_PATH = "res://assets/data/item_catalog.json"
 const BALANCE_PATH = "res://assets/data/match_balance.json"
 const MODEL_PATH = "res://assets/data/unit_models.json"
+const AUDIO_PATH = "res://assets/data/audio_cues.json"
 const FONT_PATH = "res://assets/fonts/ui_font.otf"
 
 

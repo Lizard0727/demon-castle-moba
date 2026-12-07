@@ -2,6 +2,7 @@ extends Node
 ## Entry point: hero select screen, then builds the arena and HUD.
 
 var _menu = null
+var _menu_audio = null
 
 
 func _ready():
@@ -9,6 +10,9 @@ func _ready():
 
 
 func _build_menu():
+	_menu_audio = AudioFx.new()
+	add_child(_menu_audio)
+	_menu_audio.start_music()
 	_menu = CanvasLayer.new()
 	add_child(_menu)
 	var theme = Theme.new()
@@ -51,6 +55,7 @@ func _build_menu():
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text = "%s\n%s · %s\n生命 %d  攻击 %d  射程 %.1f" % [h["name"], h["cls"], h["role"], int(h["hp"]), int(h["atk"]), h["range"]]
 		b.pressed.connect(_start.bind(h["id"]))
+		b.mouse_entered.connect(_menu_audio.play.bind("click"))
 		grid.add_child(b)
 	var hint = Label.new()
 	hint.text = "理智会在黑暗、魔王附近下降；归零后短暂疯狂，随后获得狂暴增益。"
@@ -59,6 +64,8 @@ func _build_menu():
 
 
 func _start(hero_id):
+	_menu_audio.play("buy")
+	_menu_audio.stop_music()
 	_menu.queue_free()
 	var arena = Arena.new()
 	add_child(arena)

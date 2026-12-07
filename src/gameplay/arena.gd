@@ -23,6 +23,8 @@ var slots = []   # neutral respawn slots: {kind, pos, unit, timer}
 var _font = null
 var atmo = null   # Atmosphere: scenery, particles, blood pools
 var _shake = 0.0
+var audio = null   # AudioFx
+var combat_left = 0.0   # seconds of 'combat music' remaining
 
 
 ## Starts a match with the chosen hero id for the player.
@@ -31,12 +33,16 @@ func start(player_hero_id):
 	heroes_data = GameData.load_json(GameData.HERO_PATH)
 	items_data = GameData.load_json(GameData.ITEM_PATH)
 	_font = load(GameData.FONT_PATH)
+	audio = AudioFx.new()
+	add_child(audio)
+	audio.start_music()
 	atmo = Atmosphere.new()
 	add_child(atmo)
 	atmo.build(balance, _half())
 	_build_camera()
 	_spawn_structures()
 	_spawn_heroes(player_hero_id)
+	audio.listener = player
 	_spawn_neutrals()
 	wave_timer = 3.0
 	running = true
@@ -52,6 +58,13 @@ func _process(delta):
 		_spawn_wave()
 	_tick_respawns(delta)
 	_update_camera(delta)
+	combat_left = max(0.0, combat_left - delta)
+	if audio != null:
+		var low = balance["sanity"]["low_threshold"]
+		var heart = 0.0
+		if player != null:
+			heart = clamp((low - player.sanity) / low, 0.0, 1.0)
+		audio.update_music(delta, combat_left > 0.0, heart)
 
 
 # ---------------------------------------------------------------- world build
@@ -59,6 +72,33 @@ func _process(delta):
 func _half():
 	var h = balance["map"]["half_size"]
 	return [float(h[0]), float(h[1])]
+
+
+## Plays a sound cue at a world position; also marks combat for the music mixer.
+func sfx(cue, pos = null):
+	if audio != null:
+		audio.play(cue, pos)
+
+
+## Call when damage happens at `pos`: keeps the battle music layer up while the player is near it.
+func note_combat(pos):
+	if player != null and is_instance_valid(player) and player.global_position.distance_to(pos) < 16.0:
+		combat_left = balance["audio"]["combat_window"] if balance.has("audio") else 6.0
+
+
+## Death sound by unit kind.
+func _death_sound(unit):
+	var cue = "death_minion"
+	match unit.kind:
+		"hero":
+			cue = "death_hero"
+		"tower", "throne":
+			cue = "tower_fall"
+		"boss":
+			cue = "boss_roar"
+	if audio != null:
+		audio.play(cue, unit.global_position)
+	note_combat(unit.global_position)
 
 
 ## Adds camera shake (world units, decays quickly). Called when the player is hit.
@@ -180,6 +220,7 @@ func _make_hero(data, team, is_player, index):
 
 
 func _spawn_wave():
+	sfx("horn")
 	var cfg = balance["match"]
 	for team in [0, 1]:
 		for i in range(int(cfg["wave_size"])):
@@ -234,6 +275,7 @@ func _tick_respawns(delta):
 # ------------------------------------------------------------------ events
 
 func _on_unit_died(unit, killer):
+	_death_sound(unit)
 	spawn_blood(unit, 24 if unit.kind in ["hero", "boss", "camp"] else 12, true)
 	var hero_cfg = balance["hero"]
 	if unit.kind == "hero":
@@ -289,6 +331,8 @@ func _grant_xp(hero, amount):
 		hero.level += 1
 		hero.recalc_stats()
 		spawn_popup(hero.global_position + Vector3(0, 3.2, 0), "升级 " + str(hero.level), Color(1, 1, 0.4))
+		if hero.is_player:
+			sfx("level_up")
 
 
 func _give_boss_buff(killer):
@@ -302,6 +346,9 @@ func _give_boss_buff(killer):
 
 func _end_match(winner):
 	running = false
+	if audio != null:
+		audio.stop_music()
+	sfx("victory" if winner == player_team else "defeat")
 	match_ended.emit(winner)
 
 
@@ -343,6 +390,7 @@ func request_buy(hero, item):
 		return "far"
 	if not hero.buy_item(item):
 		return "poor"
+	sfx("buy")
 	return "ok"
 
 
