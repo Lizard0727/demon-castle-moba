@@ -161,6 +161,7 @@ static func normalize_result(raw, config: Dictionary) -> Dictionary:
 			"healing": 0, "minions": 0, "monsters": 0, "towers": 0, "items": [], "score": 0.0}
 		for k in src.keys():
 			p[k] = src[k]
+		p["name"] = str(cp["name"])   # the config is authoritative for display names
 		players.append(p)
 	if players.is_empty():
 		for p in out.get("players", []):

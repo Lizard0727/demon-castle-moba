@@ -68,7 +68,7 @@ func load_profile() -> bool:
 		return false
 	var base = default_data()
 	for k in base.keys():
-		if parsed.has(k) and typeof(parsed[k]) == typeof(base[k]):
+		if parsed.has(k) and _same_kind(parsed[k], base[k]):
 			base[k] = parsed[k]
 	# JSON gives floats; normalise integer fields.
 	for k in ["xp", "gold", "essence"]:
@@ -82,6 +82,11 @@ func load_profile() -> bool:
 			st[k] = 0
 	data = base
 	return true
+
+
+static func _same_kind(a, b) -> bool:
+	var num = [TYPE_INT, TYPE_FLOAT]
+	return typeof(a) == typeof(b) or (typeof(a) in num and typeof(b) in num)
 
 
 ## Writes to disk; returns success.

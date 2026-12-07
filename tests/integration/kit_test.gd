@@ -14,7 +14,7 @@ const ENEMY_FX = ["damage", "atk_ratio", "hp_ratio", "true", "low_sanity_bonus",
 const ALLY_FX = ["heal", "heal_pct", "shield", "sanity", "dmg", "speed", "haste", "reduce", "atk_speed", "lifesteal", "stealth", "invuln", "cleanse",
 	"cd_refund", "hp_cost", "next_attack"]
 const ITEM_STATS = ["hp", "atk", "speed", "sanity_regen", "skill_dmg", "lifesteal", "armor", "cdr", "atk_speed", "hp_regen"]
-const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "sanity_enemy"]
+const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable"]
 
 var arena = null
 var started = false

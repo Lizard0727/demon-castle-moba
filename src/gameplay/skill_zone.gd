@@ -124,13 +124,13 @@ func _process(delta):
 				_trigger()
 				return
 		return
-	if z.has("pull") and not z["pull"].is_empty():
+	if float(z.get("pull", 0.0)) > 0.0:
 		for u in Skills.units_in_circle(arena, global_position, radius):
 			if u.team != caster.team and u.kind in ["hero", "minion", "ranged_minion", "super_minion", "summon"]:
 				var to_c = global_position - u.global_position
 				to_c.y = 0.0
 				if to_c.length() > 0.5:
-					u.global_position = arena.clamp_point(u.global_position + to_c.normalized() * z["pull"] * delta)
+					u.global_position = arena.clamp_point(u.global_position + to_c.normalized() * float(z["pull"]) * delta)
 	_tick_left -= delta
 	if _tick_left <= 0.0:
 		_tick_left = tick
