@@ -5,6 +5,7 @@ extends RefCounted
 const HERO_PATH = "res://assets/data/hero_roster.json"
 const ITEM_PATH = "res://assets/data/item_catalog.json"
 const BALANCE_PATH = "res://assets/data/match_balance.json"
+const MODEL_PATH = "res://assets/data/unit_models.json"
 const FONT_PATH = "res://assets/fonts/ui_font.otf"
 
 
@@ -15,3 +16,13 @@ static func load_json(path):
 	if parsed == null:
 		push_error("Failed to parse " + path)
 	return parsed
+
+
+static var _models = null
+
+
+## Returns the unit model specs (assets/data/unit_models.json), cached after the first load.
+static func models():
+	if _models == null:
+		_models = load_json(MODEL_PATH)
+	return _models

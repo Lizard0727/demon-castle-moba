@@ -17,6 +17,9 @@ var _vignette = null
 var _shop_panel = null
 var _end_panel = null
 var _end_label = null
+var _post = null
+var _time = 0.0
+var _skill_cd = []
 
 
 func setup(p_arena):
@@ -30,13 +33,41 @@ func setup(p_arena):
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	_build_post(root)
 	_build_vignette(root)
+	_build_minimap(root)
 	_build_top(root)
 	_build_bottom(root)
 	_build_shop(root)
 	_build_end(root)
 	arena.match_ended.connect(_on_match_ended)
 	arena.notice.connect(_show_notice)
+
+
+func _build_post(root):
+	_post = ColorRect.new()
+	_post.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/fx_sanity_post.gdshader")
+	_post.material = m
+	root.add_child(_post)
+
+
+func _build_minimap(root):
+	var mm = Minimap.new()
+	root.add_child(mm)
+	mm.setup(arena)
+	mm.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	mm.position = Vector2(1280 - 240, 720 - 130 - 140)
+	mm.anchor_left = 1.0
+	mm.anchor_right = 1.0
+	mm.anchor_top = 1.0
+	mm.anchor_bottom = 1.0
+	mm.offset_left = -240
+	mm.offset_right = -10
+	mm.offset_top = -270
+	mm.offset_bottom = -130
 
 
 func _bar(color):
@@ -88,28 +119,56 @@ func _build_top(root):
 func _build_bottom(root):
 	var panel = PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.offset_top = -120
+	panel.offset_top = -128
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.04, 0.08, 0.92)
+	sb.border_color = Color(0.45, 0.35, 0.55)
+	sb.border_width_top = 2
+	panel.add_theme_stylebox_override("panel", sb)
 	root.add_child(panel)
 	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("separation", 16)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(row)
+	var frame = PanelContainer.new()
+	var fsb = StyleBoxFlat.new()
+	fsb.bg_color = Color(0, 0, 0)
+	fsb.border_color = Color(0.8, 0.65, 0.35)
+	fsb.set_border_width_all(3)
+	frame.add_theme_stylebox_override("panel", fsb)
+	var pic = TextureRect.new()
+	pic.texture = load("res://assets/art/portrait_%s.png" % player.hero_data["id"])
+	pic.custom_minimum_size = Vector2(108, 108)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	frame.add_child(pic)
+	row.add_child(frame)
 	var left = VBoxContainer.new()
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(left)
 	_info_label = Label.new()
 	left.add_child(_info_label)
-	_hp_bar = _bar(Color(0.25, 0.75, 0.3))
+	_hp_bar = _bar(Color(0.75, 0.15, 0.2))
 	left.add_child(_hp_bar)
 	_san_bar = _bar(Color(0.65, 0.35, 0.9))
 	left.add_child(_san_bar)
 	for i in range(player.skills.size()):
+		var slot = PanelContainer.new()
+		var ssb = StyleBoxFlat.new()
+		ssb.bg_color = Color(0.1, 0.08, 0.14)
+		ssb.border_color = Color(0.55, 0.45, 0.65)
+		ssb.set_border_width_all(2)
+		ssb.set_corner_radius_all(4)
+		slot.add_theme_stylebox_override("panel", ssb)
+		slot.custom_minimum_size = Vector2(130, 100)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var l = Label.new()
-		l.custom_minimum_size = Vector2(150, 80)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(l)
+		slot.add_child(l)
+		row.add_child(slot)
 		_skill_labels.append(l)
+		_skill_cd.append(ssb)
 
 
 func _item_summary(item):
@@ -201,6 +260,9 @@ func _process(delta):
 	if player.madness_left > 0.0:
 		a = 1.0
 	_vignette.modulate.a = a
+	_time += delta
+	_post.material.set_shader_parameter("strength", a)
+	_post.material.set_shader_parameter("time_s", _time)
 	if _notice_left > 0.0:
 		_notice_left -= delta
 		if _notice_left <= 0.0:

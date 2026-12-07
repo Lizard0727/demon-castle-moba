@@ -21,6 +21,8 @@ var towers = {0: [], 1: []}
 var thrones = {}
 var slots = []   # neutral respawn slots: {kind, pos, unit, timer}
 var _font = null
+var atmo = null   # Atmosphere: scenery, particles, blood pools
+var _shake = 0.0
 
 
 ## Starts a match with the chosen hero id for the player.
@@ -29,8 +31,9 @@ func start(player_hero_id):
 	heroes_data = GameData.load_json(GameData.HERO_PATH)
 	items_data = GameData.load_json(GameData.ITEM_PATH)
 	_font = load(GameData.FONT_PATH)
-	_build_environment()
-	_build_ground()
+	atmo = Atmosphere.new()
+	add_child(atmo)
+	atmo.build(balance, _half())
 	_build_camera()
 	_spawn_structures()
 	_spawn_heroes(player_hero_id)
@@ -58,53 +61,24 @@ func _half():
 	return [float(h[0]), float(h[1])]
 
 
-func _build_environment():
-	var env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.02, 0.025, 0.04)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.3, 0.33, 0.42)
-	env.ambient_light_energy = 1.1
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.06, 0.08, 0.12)
-	env.fog_density = 0.018
-	var we = WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun = DirectionalLight3D.new()
-	sun.light_color = Color(0.55, 0.65, 0.9)
-	sun.light_energy = 0.9
-	sun.rotation_degrees = Vector3(-60, -30, 0)
-	add_child(sun)
+## Adds camera shake (world units, decays quickly). Called when the player is hit.
+func shake(amount):
+	_shake = min(_shake + amount, 0.8)
 
 
-func _flat_box(pos, size, color):
-	var m = MeshInstance3D.new()
-	var b = BoxMesh.new()
-	b.size = size
-	m.mesh = b
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = color
-	m.material_override = mat
-	m.position = pos
-	add_child(m)
-	return m
-
-
-func _build_ground():
-	var half = _half()
-	var lane_w = balance["map"]["lane_width"]
-	_flat_box(Vector3(0, -0.1, 0), Vector3(half[0] * 2.0 + 8.0, 0.2, half[1] * 2.0 + 8.0), Color(0.12, 0.13, 0.15))
-	_flat_box(Vector3(0, 0.0, 0), Vector3(half[0] * 2.0, 0.1, lane_w), Color(0.26, 0.26, 0.3))
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 1234
-	for i in range(int(balance["map"]["pillar_count"])):
-		var x = rng.randf_range(-half[0], half[0])
-		var z = rng.randf_range(-half[1], half[1])
-		if abs(z) < balance["map"]["dark_z"] + 0.5:
-			continue
-		var h = rng.randf_range(2.0, 7.0)
-		_flat_box(Vector3(x, h * 0.5, z), Vector3(rng.randf_range(0.8, 1.8), h, rng.randf_range(0.8, 1.8)), Color(0.18, 0.18, 0.22))
+## Blood/ichor burst and stain for a hit or kill. Neutral monsters bleed dark green.
+func spawn_blood(unit, count, stain):
+	if atmo == null:
+		return
+	var col = Color(0.55, 0.04, 0.06)
+	if unit.team == -1:
+		col = Color(0.2, 0.45, 0.25)
+	elif unit.kind == "tower" or unit.kind == "throne":
+		col = Color(0.5, 0.45, 0.4)
+	var pos = unit.global_position + Vector3(0, 1.0, 0)
+	atmo.burst(pos, col, count, 6.0 if stain else 4.0)
+	if stain:
+		atmo.blood_pool(unit.global_position, col.darkened(0.3), 0.6 + count * 0.02)
 
 
 func _build_camera():
@@ -123,6 +97,9 @@ func _update_camera(delta):
 	var target = player.global_position + offset
 	camera.global_position = camera.global_position.lerp(target, clamp(delta * 8.0, 0.0, 1.0))
 	camera.look_at(camera.global_position - offset)
+	if _shake > 0.0:
+		camera.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
+		_shake = max(0.0, _shake - delta * 2.0)
 
 
 # ----------------------------------------------------------------- spawning
@@ -257,6 +234,7 @@ func _tick_respawns(delta):
 # ------------------------------------------------------------------ events
 
 func _on_unit_died(unit, killer):
+	spawn_blood(unit, 24 if unit.kind in ["hero", "boss", "camp"] else 12, true)
 	var hero_cfg = balance["hero"]
 	if unit.kind == "hero":
 		unit.visible = false
@@ -277,6 +255,8 @@ func _on_unit_died(unit, killer):
 			s["unit"] = null
 			s["timer"] = balance[unit.kind]["respawn"]
 	units.erase(unit)
+	if unit.kind == "tower":
+		towers[unit.team].erase(unit)
 	unit.queue_free()
 
 
@@ -398,10 +378,10 @@ func near_base(u):
 
 func near_friendly_light(u):
 	var r = balance["map"]["light_radius"]
-	if not thrones[u.team].dead and u.distance_to(thrones[u.team]) <= r:
+	if is_instance_valid(thrones[u.team]) and not thrones[u.team].dead and u.distance_to(thrones[u.team]) <= r:
 		return true
 	for t in towers[u.team]:
-		if not t.dead and u.distance_to(t) <= r:
+		if is_instance_valid(t) and not t.dead and u.distance_to(t) <= r:
 			return true
 	return false
 
@@ -426,7 +406,10 @@ func lane_goal(u):
 		if front == null or (u.team == 0 and e.global_position.x > front) or (u.team == 1 and e.global_position.x < front):
 			front = e.global_position.x
 	if front == null:
-		front = towers[u.team][0].global_position.x
+		if towers[u.team].is_empty():
+			front = thrones[u.team].global_position.x
+		else:
+			front = towers[u.team][0].global_position.x
 	var back = -balance["ai"]["follow_gap"] if u.team == 0 else balance["ai"]["follow_gap"]
 	var idx = u.get_meta("spawn_index") if u.has_meta("spawn_index") else 1
 	return Vector3(front + back, 0, (idx - 1) * 1.5)

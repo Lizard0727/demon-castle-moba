@@ -58,6 +58,12 @@ var _flash = 0.0
 var _madness_dir = Vector3.ZERO
 var _madness_timer = 0.0
 var _bar_width = 1.6
+var _model = null        # ModelBuilder result {root, groups, mats}
+var _walk_phase = 0.0
+var _swing = 0.0
+var _last_pos = Vector3.ZERO
+var _state_key = ""
+var _anim_time = 0.0
 
 
 static func valid(u):
@@ -125,15 +131,30 @@ func buy_item(item):
 
 func _build_visual(color, size, show_name):
 	_color = color
-	var mesh = MeshInstance3D.new()
-	var box = BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.position = Vector3(0, size.y * 0.5, 0)
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = color
-	mesh.material_override = _mat
-	add_child(mesh)
+	var key = hero_data["id"] if kind == "hero" else kind
+	var specs = GameData.models()
+	if specs.has(key):
+		var spec = specs[key]
+		var tc = Color(0.8, 0.3, 0.9)
+		if team != -1:
+			tc = Color(0.35, 0.6, 1.0) if team == arena.player_team else Color(1.0, 0.3, 0.3)
+		_model = ModelBuilder.build(spec, tc)
+		_model["root"].scale = Vector3.ONE * (size.y / spec["h"])
+		add_child(_model["root"])
+	if kind == "hero":
+		var disc = MeshInstance3D.new()
+		var dc = CylinderMesh.new()
+		dc.top_radius = 0.8
+		dc.bottom_radius = 0.8
+		dc.height = 0.03
+		disc.mesh = dc
+		var dm = StandardMaterial3D.new()
+		dm.albedo_color = Color(0.35, 0.6, 1.0, 0.45) if team == arena.player_team else Color(1.0, 0.3, 0.3, 0.45)
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		disc.material_override = dm
+		disc.position = Vector3(0, 0.04, 0)
+		add_child(disc)
 	var top = size.y + 0.7
 	_bar_width = max(1.6, size.x * 1.4)
 	var bg = MeshInstance3D.new()
@@ -157,8 +178,8 @@ func _build_visual(color, size, show_name):
 	if is_player:
 		var ring = MeshInstance3D.new()
 		var cyl = CylinderMesh.new()
-		cyl.top_radius = 1.1
-		cyl.bottom_radius = 1.1
+		cyl.top_radius = 0.9
+		cyl.bottom_radius = 0.9
 		cyl.height = 0.03
 		ring.mesh = cyl
 		var ring_mat = StandardMaterial3D.new()
@@ -242,6 +263,9 @@ func take_damage(amount, source):
 	hp -= amount
 	last_attacker = source
 	_flash = 0.1
+	arena.spawn_blood(self, 6 if kind == "hero" else 3, false)
+	if is_player:
+		arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
 	if amount >= 1.0 and (kind == "hero" or amount >= 60.0):
 		arena.spawn_popup(global_position + Vector3(0, 2.6, 0), str(int(amount)), Color(1.0, 0.85, 0.5))
 	if hp <= 0.0:
@@ -328,6 +352,7 @@ func try_attack(target):
 	if atk_timer > 0.0 or stun_left > 0.0 or not in_reach(target):
 		return false
 	atk_timer = atk_cd
+	_swing = 0.3
 	face_point(target.global_position)
 	deal_damage(target, atk)
 	if atk_range > 3.0:
@@ -392,18 +417,62 @@ func _tick_sanity(delta):
 
 
 func _update_visual(delta):
+	var key = "n"
+	var state_color = Color.WHITE
+	var amount = 0.0
 	if _flash > 0.0:
 		_flash -= delta
-		_mat.albedo_color = Color(1, 1, 1)
+		key = "f"
+		amount = 0.85
 	elif madness_left > 0.0:
-		_mat.albedo_color = Color(0.6, 0.1, 0.7)
+		key = "m"
+		state_color = Color(0.6, 0.1, 0.7)
+		amount = 0.6
 	elif frenzy_left > 0.0:
-		_mat.albedo_color = _color.lerp(Color(1, 0.1, 0.1), 0.5)
+		key = "r"
+		state_color = Color(1, 0.1, 0.1)
+		amount = 0.5
 	elif stun_left > 0.0:
-		_mat.albedo_color = _color.lerp(Color(1, 1, 0.3), 0.5)
-	else:
-		_mat.albedo_color = _color
+		key = "s"
+		state_color = Color(1, 1, 0.3)
+		amount = 0.5
+	if key != _state_key and _model != null:
+		_state_key = key
+		for m in _model["mats"]:
+			if m["tint"]:
+				m["mat"].albedo_color = m["base"].lerp(state_color, amount)
+	_animate(delta)
 	_update_bar()
+
+
+func _animate(delta):
+	if _model == null:
+		return
+	if _anim_time == 0.0:
+		_last_pos = global_position
+	_anim_time += delta
+	var g = _model["groups"]
+	var moved = (global_position - _last_pos).length() / max(delta, 0.0001)
+	_last_pos = global_position
+	var moving = clamp(moved / max(speed, 0.1), 0.0, 1.5)
+	_walk_phase += moved * delta * 2.2
+	var swing_a = sin(_walk_phase) * 0.7 * min(moving, 1.0)
+	if g.has("leg_l"):
+		g["leg_l"].rotation.x = swing_a
+		g["leg_r"].rotation.x = -swing_a
+		g["arm_l"].rotation.x = -swing_a * 0.8
+		var arm = swing_a * 0.8
+		if _swing > 0.0:
+			_swing = max(0.0, _swing - delta)
+			arm = -1.7 * sin(PI * (1.0 - _swing / 0.3))
+		g["arm_r"].rotation.x = arm
+	_model["root"].position.y = abs(sin(_walk_phase)) * 0.06 * min(moving, 1.0)
+	for name in g.keys():
+		if name.begins_with("spin"):
+			g[name].rotation.y += delta * 1.6
+		elif name == "flame":
+			var f = 1.0 + 0.12 * sin(_anim_time * 17.0) + 0.08 * sin(_anim_time * 29.0)
+			g[name].scale = Vector3(f, 2.0 - f, f)
 
 
 func _player_update(delta):

@@ -44,7 +44,11 @@ func _build_menu():
 	box.add_child(grid)
 	for h in GameData.load_json(GameData.HERO_PATH):
 		var b = Button.new()
-		b.custom_minimum_size = Vector2(280, 110)
+		b.custom_minimum_size = Vector2(330, 130)
+		b.icon = load("res://assets/art/portrait_%s.png" % h["id"])
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 110)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text = "%s\n%s · %s\n生命 %d  攻击 %d  射程 %.1f" % [h["name"], h["cls"], h["role"], int(h["hp"]), int(h["atk"]), h["range"]]
 		b.pressed.connect(_start.bind(h["id"]))
 		grid.add_child(b)

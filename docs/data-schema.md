@@ -28,3 +28,18 @@ Enemy effects hit every enemy in the shape; ally effects hit allied heroes (cast
 - `sanity`: max, low threshold, madness/frenzy durations, regen and drain rates per second, aim error at low sanity.
 - `map`: half size, lane width, tower/throne/spawn x, camp and boss positions, shop/light/boss radii, camera.
 - `ai`: aggro radius, retreat threshold, support thresholds, click-pick radius.
+
+## assets/data/unit_models.json
+
+Primitive-mesh model specs, keyed by hero id (`aldric`, `selena`, ...) or unit kind
+(`minion`, `ranged_minion`, `tower`, `throne`, `camp`, `boss`). Built by `ModelBuilder`.
+
+| Key | Meaning |
+|---|---|
+| `h` | Native model height in metres; the unit scales the model to its configured size. |
+| `humanoid` | Optional body template: `b` bulk multiplier, `skin`/`cloth`/`accent`/`eye` hex colours, `cloth_team`/`skin_team` use the team colour. |
+| `groups` | Extra pivots `{name: [x,y,z]}`. `arm_l/arm_r/leg_l/leg_r` swing while walking/attacking; names starting `spin` rotate; `flame` flickers. |
+| `parts[]` | `s` shape (box, sphere, cyl, cone, light), `size`, `pos`, `rot` (degrees), `c` hex colour, `emit` glow strength (capped at 1.3), `team` use team colour, `g` group name, `energy`/`range` for lights. |
+
+Other art: `assets/art/portrait_<hero id>.png` (256x256 HUD/menu portrait) and `concept_<id>.png`
+(full concept art); `assets/shaders/fx_sanity_post.gdshader` (sanity screen distortion).
