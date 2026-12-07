@@ -802,7 +802,7 @@ func _on_hero_died(unit, killer, kh):
 			if unit._damage_log.has(h.get_instance_id()) and elapsed - unit._damage_log[h.get_instance_id()] <= hc["assist_window"]:
 				h.stats["assists"] += 1
 				give_gold(h, hc["assist_gold"])
-				_grant_xp(h, hc["xp_kill"] * 0.5)
+				_grant_xp(h, hc["xp_kill"] * float(hc["xp_support_assist_ratio"] if is_support_hero(h) else hc["xp_assist_ratio"]))
 				data["assists"].append(h.slot)
 		spawn_popup(unit.global_position + Vector3(0, 3.4, 0), "击杀！", Color(1.0, 0.35, 0.3))
 	var all_dead = true
@@ -946,17 +946,57 @@ func _reward_for(unit, killer, kh):
 			give_gold(h, unit.reward_gold * 0.5 / near.size())
 
 
-func _grant_xp(hero, amount):
+## Experience needed to go from `lvl` to `lvl + 1` (data-driven: xp_base + xp_step * level).
+func xp_needed(lvl):
+	var cfg = balance["hero"]
+	return float(cfg["xp_base"]) + float(cfg["xp_step"]) * lvl
+
+
+## True for lamp-keeper / healer style heroes (they get a faster passive XP trickle and full assist XP).
+func is_support_hero(hero):
+	var role = str(hero.hero_data.get("role", ""))
+	return role.contains("辅助") or role.contains("守灯") or role.contains("治疗")
+
+
+## XP multiplier that helps heroes who are behind the average level of the enemy team.
+func xp_catchup(hero):
+	var cfg = balance["hero"]
+	var sum = 0.0
+	var n = 0
+	for h in heroes:
+		if h.team != hero.team:
+			sum += h.level
+			n += 1
+	if n == 0:
+		return 1.0
+	var behind = maxf(0.0, sum / n - hero.level)
+	return 1.0 + minf(behind * float(cfg["xp_catchup_per_level"]), float(cfg["xp_catchup_max"]))
+
+
+## Passive experience over time so nobody has to rely on last hits to level (called by Unit for living heroes).
+func tick_passive_xp(hero, delta):
+	var cfg = balance["hero"]
+	var rate = float(cfg["xp_passive_per_sec"])
+	if is_support_hero(hero):
+		rate *= float(cfg["xp_support_passive_mult"])
+	_grant_xp(hero, rate * delta, true)
+
+
+func _grant_xp(hero, amount, passive = false):
+	if not passive:
+		amount *= xp_catchup(hero)
 	hero.xp += amount
 	var cfg = balance["hero"]
-	while hero.level < cfg["level_cap"] and hero.xp >= cfg["xp_per_level"] * hero.level:
-		hero.xp -= cfg["xp_per_level"] * hero.level
+	while hero.level < cfg["level_cap"] and hero.xp >= xp_needed(hero.level):
+		hero.xp -= xp_needed(hero.level)
 		hero.level += 1
 		hero.recalc_stats()
 		spawn_popup(hero.global_position + Vector3(0, 3.2, 0), "升级 " + str(hero.level), Color(1, 1, 0.4))
 		PixelFx.play(self, "level_up", hero.global_position, {"scale": 0.8, "minor": true})
 		if hero.is_player:
 			sfx("level_up")
+	if hero.level >= cfg["level_cap"]:
+		hero.xp = 0.0
 
 
 ## Final sequence: nexus collapse with chained explosions, then the result is published.

@@ -34,6 +34,8 @@ var _inspect = null      # HudInspect (hold C / click scoreboard row)
 var _minimap = null
 var _recommend = null    # HudRecommend (top-right next items, keys 1/2/3 buy)
 var _level_text = null
+var _xp_bar = null
+var _xp_label = null
 var _portrait = null
 
 
@@ -238,6 +240,34 @@ func _build_bottom(root):
 	_level_text.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
 	_level_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_level_text)
+	_xp_bar = ProgressBar.new()
+	_xp_bar.show_percentage = false
+	_xp_bar.position = Vector2(18, 720 - 20)
+	_xp_bar.size = Vector2(120, 14)
+	var xfill = StyleBoxFlat.new()
+	xfill.bg_color = Color(0.85, 0.7, 0.25)
+	_xp_bar.add_theme_stylebox_override("fill", xfill)
+	var xbg = StyleBoxFlat.new()
+	xbg.bg_color = Color(0.05, 0.04, 0.08, 0.9)
+	xbg.border_color = Color(0.6, 0.48, 0.28)
+	xbg.set_border_width_all(1)
+	_xp_bar.add_theme_stylebox_override("background", xbg)
+	_xp_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_xp_bar)
+	_xp_label = Label.new()
+	_xp_label.position = Vector2(18, 720 - 22)
+	_xp_label.size = Vector2(120, 16)
+	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_xp_label.add_theme_font_size_override("font_size", 11)
+	_xp_label.add_theme_color_override("font_color", Color(1, 1, 0.9))
+	_xp_label.add_theme_constant_override("outline_size", 4)
+	_xp_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_xp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_xp_label)
+	_tip.add_region(_xp_bar, func():
+		var cfg = arena.balance["hero"]
+		var rate = float(cfg["xp_passive_per_sec"]) * (float(cfg["xp_support_passive_mult"]) if arena.is_support_hero(player) else 1.0)
+		return "[b][color=#f0cc70]经验[/color][/b]\n等级 %d：%d / %d\n满级 %d。经验来源：随时间自动获得（约 %.1f/秒）、附近小兵与野怪死亡（队友共享）、击杀与助攻。落后于对方平均等级时获得额外经验。" % [player.level, int(player.xp), int(arena.xp_needed(player.level)), int(cfg["level_cap"]), rate])
 	# orbs
 	_hp_orb = Orb.new()
 	root.add_child(_hp_orb)
@@ -460,6 +490,11 @@ func _process(delta):
 		_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
 	_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
 	_level_text.text = str(player.level)
+	var need = arena.xp_needed(player.level)
+	var maxed = player.level >= int(arena.balance["hero"]["level_cap"])
+	_xp_bar.max_value = need
+	_xp_bar.value = need if maxed else player.xp
+	_xp_label.text = "满级" if maxed else "经验 %d/%d" % [int(player.xp), int(need)]
 	_item_bar.items = player.items
 	if _shop_panel.is_open():
 		_shop_panel.refresh(player, arena.items_data)

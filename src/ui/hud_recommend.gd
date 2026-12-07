@@ -51,35 +51,54 @@ func setup(p_arena, p_shop_panel, tip) -> void:
 func _tip_for(i):
 	if i >= _next.size():
 		return ""
-	return HudItems.tip_bb(_next[i], arena.items_data)
+	return HudItems.tip_bb(_next[i]["item"], arena.items_data)
 
 
 ## Buys the i-th recommended item (emits `buy_pressed`).
 func buy_index(i: int) -> void:
 	if i >= 0 and i < _next.size():
-		buy_pressed.emit(_next[i])
+		buy_pressed.emit(_next[i]["item"])
 
 
-## Computes the first CELLS loadout items the player does not hold yet.
+## Computes the first CELLS purchases of the loadout. A recipe item is split into its missing components first;
+## once every component is held the item itself is offered as "合成" (the engine consumes the components at a discount).
+## Returns [{"item": Dictionary, "tag": "" | "部件" | "合成"}].
 func compute_next(build: Array, items_data: Array, owned: Array) -> Array:
+	var by_id = {}
+	for it in items_data:
+		by_id[str(it["id"])] = it
 	var have = {}
 	var satisfied = {}
 	for o in owned:
-		have[str(o["id"])] = true
+		have[str(o["id"])] = int(have.get(str(o["id"]), 0)) + 1
 		for cid in o.get("build_from", []):
 			satisfied[str(cid)] = true
 	var out = []
 	for id in build:
 		var sid = str(id)
-		if have.has(sid) or satisfied.has(sid):
+		if have.has(sid) or satisfied.has(sid) or not by_id.has(sid):
 			continue
-		for it in items_data:
-			if str(it["id"]) == sid:
-				out.append(it)
-				break
+		var target = by_id[sid]
+		var comps = target.get("build_from", [])
+		if comps.is_empty():
+			out.append({"item": target, "tag": ""})
+		else:
+			var pool = have.duplicate()
+			var missing = []
+			for cid in comps:
+				var c = str(cid)
+				if int(pool.get(c, 0)) > 0:
+					pool[c] = int(pool[c]) - 1
+				elif by_id.has(c):
+					missing.append(by_id[c])
+			if missing.is_empty():
+				out.append({"item": target, "tag": "合成"})
+			else:
+				for m in missing:
+					out.append({"item": m, "tag": "部件"})
 		if out.size() >= CELLS:
 			break
-	return out
+	return out.slice(0, CELLS)
 
 
 var _default_build = []
@@ -139,14 +158,15 @@ class _Cell extends Control:
 		var a = owner_strip
 		var rect = Rect2(Vector2.ZERO, size)
 		draw_rect(rect, Color(0.05, 0.04, 0.08, 0.95))
-		var item = a._next[index] if index < a._next.size() else null
+		var entry = a._next[index] if index < a._next.size() else null
+		var item = entry["item"] if entry != null else null
 		var col = Color(0.3, 0.27, 0.3, 0.6)
 		if item != null:
 			var tex = ShopPanel.item_icon(str(item["id"]))
 			if tex != null:
 				draw_texture_rect(tex, rect.grow(-3), false)
 			var price = int(a.player.price_of(item))
-			var can = a.player.gold >= price and a.player.items.size() < 6
+			var can = a.player.gold >= price and (a.player.items.size() < 6 or entry["tag"] == "合成")
 			col = Color(0.5, 0.9, 0.5) if can else Color(0.55, 0.45, 0.4)
 			if not can:
 				draw_rect(rect, Color(0, 0, 0, 0.35))
@@ -154,6 +174,9 @@ class _Cell extends Control:
 			if f != null:
 				draw_rect(Rect2(0, size.y - 15, size.x, 15), Color(0, 0, 0, 0.7))
 				draw_string(f, Vector2(0, size.y - 3), str(price), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(1, 0.88, 0.4) if can else Color(0.8, 0.5, 0.45))
+				if entry["tag"] != "":
+					draw_rect(Rect2(size.x - 30, 0, 30, 15), Color(0.1, 0.35, 0.12, 0.9) if entry["tag"] == "合成" else Color(0.25, 0.2, 0.1, 0.9))
+					draw_string(f, Vector2(size.x - 30, 12), entry["tag"], HORIZONTAL_ALIGNMENT_CENTER, 30, 11, Color(1, 1, 0.8))
 				draw_rect(Rect2(0, 0, 18, 16), Color(0, 0, 0, 0.75))
 				draw_string(f, Vector2(0, 13), Settings.key_name("buy_rec_%d" % (index + 1)), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Color(1, 1, 0.8))
 		draw_rect(rect, col, false, 2.0)

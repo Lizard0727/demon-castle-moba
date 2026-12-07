@@ -991,6 +991,7 @@ func _process(delta):
 					s["cd_left"] = Skills.cooldown_of(self, s)
 		gold += arena.balance["hero"]["gold_per_sec"] * delta
 		stats["gold_earned"] += arena.balance["hero"]["gold_per_sec"] * delta
+		arena.tick_passive_xp(self, delta)
 		_tick_sanity(delta)
 		_tick_passive(delta)
 		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0)
