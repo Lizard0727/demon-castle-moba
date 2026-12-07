@@ -61,6 +61,14 @@ var _bar_width = 1.6
 var _bar_root = null     # bars/labels counter-rotated so they ignore the unit's facing
 var _sprite = null       # Sprite3D painted character (preferred over the primitive model)
 var _sprite_h = 2.0
+var _sprite_w = 1.0
+var _sprite_mat = null
+var _bar_mat = null
+var _bar_trail = 1.0
+var _cast = 0.0
+var _hit = 0.0
+var _atk_dir = 1.0
+var _level_label = null
 var _model = null        # ModelBuilder result {root, groups, mats}
 var _walk_phase = 0.0
 var _swing = 0.0
@@ -140,14 +148,23 @@ func _build_visual(color, size, show_name):
 		var sp = specs[key]
 		_sprite_h = sp["height"]
 		size.y = _sprite_h
-		_sprite = Sprite3D.new()
-		_sprite.texture = load(sp["sprite"])
-		_sprite.pixel_size = _sprite_h / float(_sprite.texture.get_height())
-		_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-		_sprite.shaded = false
-		_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_sprite.position = Vector3(0, _sprite_h * 0.5, 0)
+		var tex = load(sp["sprite"])
+		var aspect = float(tex.get_width()) / float(tex.get_height())
+		_sprite_w = _sprite_h * aspect
+		var quad = QuadMesh.new()
+		quad.size = Vector2(_sprite_w, _sprite_h)
+		quad.center_offset = Vector3(0, _sprite_h * 0.5, 0)
+		_sprite = MeshInstance3D.new()
+		_sprite.mesh = quad
+		_sprite.extra_cull_margin = 3.0
+		_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sprite_mat = ShaderMaterial.new()
+		_sprite_mat.shader = load("res://assets/shaders/fx_sprite_anim.gdshader")
+		_sprite_mat.set_shader_parameter("tex", tex)
+		_sprite_mat.set_shader_parameter("size", Vector2(_sprite_w, _sprite_h))
+		for k in sp.get("anim", {}).keys():
+			_sprite_mat.set_shader_parameter(k, sp["anim"][k])
+		_sprite.material_override = _sprite_mat
 		add_child(_sprite)
 		if sp.has("light"):
 			var lc = sp["light"]
@@ -168,7 +185,7 @@ func _build_visual(color, size, show_name):
 	if kind == "hero" or kind == "minion" or kind == "ranged_minion":
 		var disc = MeshInstance3D.new()
 		var dc = CylinderMesh.new()
-		var dr = 0.8 if kind == "hero" else 0.5
+		var dr = 0.6 if kind == "hero" else 0.4
 		dc.top_radius = dr
 		dc.bottom_radius = dr
 		dc.height = 0.03
@@ -177,42 +194,63 @@ func _build_visual(color, size, show_name):
 		dm.albedo_color = Color(0.35, 0.6, 1.0, 0.5) if team == arena.player_team else Color(1.0, 0.3, 0.3, 0.5)
 		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dm.render_priority = -3
 		disc.material_override = dm
 		disc.position = Vector3(0, 0.04, 0)
 		add_child(disc)
-	var top = size.y + 0.7
+	var top = size.y + 0.45
 	_bar_root = Node3D.new()
 	add_child(_bar_root)
-	_bar_width = max(1.6, size.x * 1.4)
-	var bg = MeshInstance3D.new()
-	var bg_quad = QuadMesh.new()
-	bg_quad.size = Vector2(_bar_width, 0.16)
-	bg.mesh = bg_quad
-	bg.material_override = _bar_material(Color(0, 0, 0, 0.7), 0)
-	bg.position = Vector3(0, top, 0)
-	_bar_root.add_child(bg)
-	_fg_mesh = QuadMesh.new()
-	_fg_mesh.size = Vector2(_bar_width, 0.16)
-	_fg_mesh.center_offset = Vector3(_bar_width * 0.5, 0, 0)
-	var fg = MeshInstance3D.new()
-	fg.mesh = _fg_mesh
+	var bar_h = 0.3 if kind == "hero" else 0.16
+	_bar_width = specs[key].get("bar_width", 1.6) if specs.has(key) else 1.6
+	var bar_quad = QuadMesh.new()
+	bar_quad.size = Vector2(_bar_width, bar_h)
+	_bar_mat = ShaderMaterial.new()
+	_bar_mat.shader = load("res://assets/shaders/fx_unit_bar.gdshader")
+	_bar_mat.render_priority = 5
 	var bar_color = Color(0.7, 0.3, 0.9)
 	if team != -1:
-		bar_color = Color(0.25, 0.8, 0.35) if team == arena.player_team else Color(0.85, 0.2, 0.2)
-	fg.material_override = _bar_material(bar_color, 1)
-	fg.position = Vector3(-_bar_width * 0.5, top, 0.0)
-	_bar_root.add_child(fg)
+		bar_color = Color(0.3, 0.8, 0.45) if team == arena.player_team else Color(0.9, 0.22, 0.22)
+	_bar_mat.set_shader_parameter("team_col", bar_color)
+	_bar_mat.set_shader_parameter("aspect", _bar_width / bar_h)
+	_bar_mat.set_shader_parameter("hero", 1.0 if kind == "hero" else 0.0)
+	var segs = 0
+	if kind == "hero":
+		segs = clamp(int(round(max_hp / 100.0)), 4, 14)
+	elif kind == "tower" or kind == "boss" or kind == "throne":
+		segs = 8
+	_bar_mat.set_shader_parameter("seg", float(segs))
+	var bar = MeshInstance3D.new()
+	bar.mesh = bar_quad
+	bar.material_override = _bar_mat
+	bar.position = Vector3(0, top, 0)
+	bar.extra_cull_margin = 2.0
+	_bar_root.add_child(bar)
+	if kind == "hero":
+		_level_label = Label3D.new()
+		_level_label.text = "1"
+		_level_label.font = load(GameData.FONT_PATH)
+		_level_label.font_size = 40
+		_level_label.pixel_size = 0.008
+		_level_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_level_label.no_depth_test = true
+		_level_label.outline_size = 8
+		_level_label.modulate = Color(1.0, 0.9, 0.6)
+		_level_label.position = Vector3(-_bar_width * 0.5 - 0.22, top, 0)
+		_level_label.render_priority = 6
+		_bar_root.add_child(_level_label)
 	if is_player:
 		var ring = MeshInstance3D.new()
 		var cyl = CylinderMesh.new()
-		cyl.top_radius = 0.9
-		cyl.bottom_radius = 0.9
+		cyl.top_radius = 0.75
+		cyl.bottom_radius = 0.75
 		cyl.height = 0.03
 		ring.mesh = cyl
 		var ring_mat = StandardMaterial3D.new()
 		ring_mat.albedo_color = Color(0.3, 0.9, 1.0, 0.55)
 		ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring_mat.render_priority = -2
 		ring.material_override = ring_mat
 		ring.position = Vector3(0, 0.06, 0)
 		add_child(ring)
@@ -220,31 +258,30 @@ func _build_visual(color, size, show_name):
 		var label = Label3D.new()
 		label.text = unit_name
 		label.font = load(GameData.FONT_PATH)
-		label.font_size = 26
-		label.pixel_size = 0.01
+		label.font_size = 24
+		label.pixel_size = 0.008
+		label.outline_size = 8
+		label.render_priority = 6
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
-		label.position = Vector3(0, top + 0.45, 0)
+		label.position = Vector3(0, top + 0.5, 0)
 		_bar_root.add_child(label)
 
 
-func _bar_material(color, priority):
-	var m = StandardMaterial3D.new()
-	m.albedo_color = color
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.no_depth_test = true
-	m.render_priority = priority
-	if color.a < 1.0:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	return m
-
-
-func _update_bar():
+func _update_bar(delta):
 	_bar_root.rotation.y = -rotation.y
 	var ratio = clamp(hp / max_hp, 0.0, 1.0)
-	_fg_mesh.size = Vector2(_bar_width * ratio + 0.001, 0.16)
-	_fg_mesh.center_offset = Vector3(_bar_width * ratio * 0.5, 0, 0)
+	_bar_trail = max(ratio, _bar_trail - delta * 0.45)
+	_bar_mat.set_shader_parameter("hp", ratio)
+	_bar_mat.set_shader_parameter("trail", _bar_trail)
+	_bar_mat.set_shader_parameter("shield", shield / max_hp)
+	_bar_mat.set_shader_parameter("t", _anim_time)
+	if kind == "hero":
+		var san_max = arena.balance["sanity"]["max"]
+		_bar_mat.set_shader_parameter("sanity", clamp(sanity / san_max, 0.0, 1.0))
+		_bar_mat.set_shader_parameter("low_sanity", 1.0 if sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
+		if _level_label.text != str(level):
+			_level_label.text = str(level)
 
 
 func is_targetable():
@@ -291,6 +328,7 @@ func take_damage(amount, source):
 	hp -= amount
 	last_attacker = source
 	_flash = 0.1
+	_hit = 1.0
 	arena.spawn_blood(self, 6 if kind == "hero" else 3, false)
 	if is_player:
 		arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
@@ -381,6 +419,7 @@ func try_attack(target):
 		return false
 	atk_timer = atk_cd
 	_swing = 0.3
+	_atk_dir = 1.0 if target.global_position.x >= global_position.x else -1.0
 	face_point(target.global_position)
 	deal_damage(target, atk)
 	if atk_range > 3.0:
@@ -389,7 +428,11 @@ func try_attack(target):
 
 
 func cast_skill(idx, point):
-	return Skills.cast(self, idx, point)
+	var ok = Skills.cast(self, idx, point)
+	if ok:
+		_cast = 0.45
+		_atk_dir = 1.0 if point.x >= global_position.x else -1.0
+	return ok
 
 
 func _process(delta):
@@ -465,35 +508,44 @@ func _update_visual(delta):
 		state_color = Color(1, 1, 0.3)
 		amount = 0.5
 	if _sprite != null:
-		_sprite.modulate = Color.WHITE.lerp(state_color, amount)
+		_sprite_mat.set_shader_parameter("tint", Color.WHITE.lerp(state_color, amount * (0.0 if key == "f" else 1.0)))
 	if key != _state_key and _model != null:
 		_state_key = key
 		for m in _model["mats"]:
 			if m["tint"]:
 				m["mat"].albedo_color = m["base"].lerp(state_color, amount)
 	_animate(delta)
-	_update_bar()
+	_update_bar(delta)
 
 
 func _animate_sprite(delta):
 	if _anim_time == 0.0:
 		_last_pos = global_position
 	_anim_time += delta
+	var dx = global_position.x - _last_pos.x
 	var moved = (global_position - _last_pos).length() / max(delta, 0.0001)
 	_last_pos = global_position
 	var moving = clamp(moved / max(speed, 0.1), 0.0, 1.0)
 	_walk_phase += moved * delta * 2.4
-	var hop = abs(sin(_walk_phase)) * 0.16 * moving
-	var idle = sin(_anim_time * 2.0) * 0.02
-	var sx = 1.0
-	var sy = 1.0 + idle
+	var atk_curve = 0.0
 	if _swing > 0.0:
 		_swing = max(0.0, _swing - delta)
-		var k = sin(PI * (1.0 - _swing / 0.3))
-		sx = 1.0 + 0.18 * k
-		sy = 1.0 - 0.1 * k
-	_sprite.position.y = _sprite_h * 0.5 * sy + hop
-	_sprite.scale = Vector3(sx, sy, 1.0)
+		atk_curve = sin(PI * (1.0 - _swing / 0.3))
+	var cast_curve = 0.0
+	if _cast > 0.0:
+		_cast = max(0.0, _cast - delta)
+		cast_curve = sin(PI * (1.0 - _cast / 0.45))
+	_hit = max(0.0, _hit - delta * 6.0)
+	var m = _sprite_mat
+	m.set_shader_parameter("t", _anim_time)
+	m.set_shader_parameter("moving", moving)
+	m.set_shader_parameter("walk_phase", _walk_phase)
+	m.set_shader_parameter("face", clamp(dx / max(speed * delta, 0.0001), -1.0, 1.0))
+	m.set_shader_parameter("atk", atk_curve)
+	m.set_shader_parameter("atk_dir", _atk_dir)
+	m.set_shader_parameter("cast", cast_curve)
+	m.set_shader_parameter("hit", _hit)
+	m.set_shader_parameter("whiten", clamp(_flash / 0.1, 0.0, 1.0) * 0.55)
 
 
 func _animate(delta):

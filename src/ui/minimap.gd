@@ -24,7 +24,7 @@ func _to_map(p):
 
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.03, 0.06, 0.8))
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.45, 0.6, 0.9), false, 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.8, 0.62, 0.3), false, 2.5)
 	var lane_h = float(arena.balance["map"]["lane_width"]) / (_half[1] * 2.0) * size.y
 	draw_rect(Rect2(0, size.y * 0.5 - lane_h * 0.5, size.x, lane_h), Color(0.25, 0.25, 0.3, 0.8))
 	if arena == null:

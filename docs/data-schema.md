@@ -46,3 +46,10 @@ Other art: `assets/art/portrait_<hero id>.png` (256x256 HUD/menu portrait) and `
 (full concept art); `assets/shaders/fx_sanity_post.gdshader` (sanity screen distortion).
 
 Terrain textures `assets/art/tex_ground.png` / `tex_lane.png` are world-space triplanar tiles used by `Atmosphere`.
+
+### Sprite animation profile (`anim`) and bars
+Each `unit_models.json` entry may carry `anim` (uniforms of `assets/shaders/fx_sprite_anim.gdshader`:
+`bob`, `sway`, `sway_speed`, `wave`, `wave_speed`, `breath`, `float_amp`, `lean_move`, `atk_lunge`, `atk_lean`,
+`atk_squash`, `cast_rise`, `pulse`; negative lunge/lean = recoil) and `bar_width` (world width of the shader-drawn
+health bar, `assets/shaders/fx_unit_bar.gdshader`). Skill icons: `assets/art/skill_<hero id>_<Q|W|E|R>.png`.
+HUD shaders/classes: `ui_orb.gdshader` + `Orb`, `SkillSlot`, `Minimap`.

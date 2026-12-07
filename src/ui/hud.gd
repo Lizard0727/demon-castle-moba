@@ -6,13 +6,10 @@ extends CanvasLayer
 var arena = null
 var player = null
 var _theme = null
-var _hp_bar = null
-var _san_bar = null
 var _info_label = null
 var _timer_label = null
 var _notice_label = null
 var _notice_left = 0.0
-var _skill_labels = []
 var _vignette = null
 var _shop_panel = null
 var _end_panel = null
@@ -20,6 +17,10 @@ var _end_label = null
 var _post = null
 var _time = 0.0
 var _skill_cd = []
+var _hp_orb = null
+var _san_orb = null
+var _slots = []
+var _level_text = null
 
 
 func setup(p_arena):
@@ -28,6 +29,7 @@ func setup(p_arena):
 	_theme = Theme.new()
 	_theme.default_font = load(GameData.FONT_PATH)
 	_theme.default_font_size = 18
+	_style_theme()
 	var root = Control.new()
 	root.theme = _theme
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -42,6 +44,24 @@ func setup(p_arena):
 	_build_end(root)
 	arena.match_ended.connect(_on_match_ended)
 	arena.notice.connect(_show_notice)
+
+
+func _style_theme():
+	var panel = StyleBoxFlat.new()
+	panel.bg_color = Color(0.06, 0.045, 0.09, 0.95)
+	panel.border_color = Color(0.78, 0.6, 0.3)
+	panel.set_border_width_all(2)
+	panel.set_corner_radius_all(5)
+	panel.set_content_margin_all(8)
+	_theme.set_stylebox("panel", "PanelContainer", panel)
+	for st in ["normal", "hover", "pressed"]:
+		var b = StyleBoxFlat.new()
+		b.bg_color = Color(0.12, 0.09, 0.17) if st == "normal" else Color(0.22, 0.16, 0.3)
+		b.border_color = Color(0.6, 0.48, 0.28) if st != "hover" else Color(0.95, 0.78, 0.4)
+		b.set_border_width_all(2)
+		b.set_corner_radius_all(4)
+		b.set_content_margin_all(6)
+		_theme.set_stylebox(st, "Button", b)
 
 
 func _build_post(root):
@@ -103,72 +123,87 @@ func _build_vignette(root):
 
 
 func _build_top(root):
+	var pill = PanelContainer.new()
+	pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pill.position = Vector2(-110, 8)
+	pill.size = Vector2(220, 36)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pill)
 	_timer_label = Label.new()
-	_timer_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_timer_label.position = Vector2(-120, 8)
+	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_timer_label)
+	pill.add_child(_timer_label)
 	_notice_label = Label.new()
 	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice_label.position = Vector2(-160, 48)
+	_notice_label.position = Vector2(-200, 56)
+	_notice_label.size = Vector2(400, 28)
+	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice_label.modulate = Color(1, 0.9, 0.6)
+	_notice_label.add_theme_constant_override("outline_size", 6)
+	_notice_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_notice_label)
 
 
 func _build_bottom(root):
-	var panel = PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.offset_top = -128
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.04, 0.08, 0.92)
-	sb.border_color = Color(0.45, 0.35, 0.55)
-	sb.border_width_top = 2
-	panel.add_theme_stylebox_override("panel", sb)
-	root.add_child(panel)
-	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(row)
-	var frame = PanelContainer.new()
-	var fsb = StyleBoxFlat.new()
-	fsb.bg_color = Color(0, 0, 0)
-	fsb.border_color = Color(0.8, 0.65, 0.35)
-	fsb.set_border_width_all(3)
-	frame.add_theme_stylebox_override("panel", fsb)
+	var deco = HudDeco.new()
+	deco.set_anchors_preset(Control.PRESET_FULL_RECT)
+	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(deco)
+	var hero_id = player.hero_data["id"]
+	# portrait
 	var pic = TextureRect.new()
-	pic.texture = load("res://assets/art/portrait_%s.png" % player.hero_data["id"])
-	pic.custom_minimum_size = Vector2(108, 108)
+	pic.texture = load("res://assets/art/portrait_%s.png" % hero_id)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	frame.add_child(pic)
-	row.add_child(frame)
-	var left = VBoxContainer.new()
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(left)
+	pic.position = Vector2(22, 720 - 138)
+	pic.size = Vector2(112, 112)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pic)
+	_level_text = Label.new()
+	_level_text.position = Vector2(112, 720 - 52)
+	_level_text.size = Vector2(36, 28)
+	_level_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level_text.add_theme_font_size_override("font_size", 20)
+	_level_text.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
+	_level_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_level_text)
+	# orbs
+	_hp_orb = Orb.new()
+	root.add_child(_hp_orb)
+	_hp_orb.setup(Color(0.85, 0.1, 0.15))
+	_hp_orb.position = Vector2(282, 720 - 128)
+	_san_orb = Orb.new()
+	root.add_child(_san_orb)
+	_san_orb.setup(Color(0.6, 0.3, 0.95))
+	_san_orb.position = Vector2(878, 720 - 128)
+	# info line
 	_info_label = Label.new()
-	left.add_child(_info_label)
-	_hp_bar = _bar(Color(0.75, 0.15, 0.2))
-	left.add_child(_hp_bar)
-	_san_bar = _bar(Color(0.65, 0.35, 0.9))
-	left.add_child(_san_bar)
-	for i in range(player.skills.size()):
-		var slot = PanelContainer.new()
-		var ssb = StyleBoxFlat.new()
-		ssb.bg_color = Color(0.1, 0.08, 0.14)
-		ssb.border_color = Color(0.55, 0.45, 0.65)
-		ssb.set_border_width_all(2)
-		ssb.set_corner_radius_all(4)
-		slot.add_theme_stylebox_override("panel", ssb)
-		slot.custom_minimum_size = Vector2(130, 100)
+	_info_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_info_label.position = Vector2(-300, -150)
+	_info_label.size = Vector2(600, 24)
+	_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
+	_info_label.add_theme_constant_override("outline_size", 6)
+	_info_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_info_label)
+	# skill slots
+	var n = player.skills.size()
+	var slot_w = 74.0
+	var gap = 12.0
+	var x0 = 640.0 - (n * slot_w + (n - 1) * gap) * 0.5
+	for i in range(n):
+		var slot = SkillSlot.new()
+		slot.size = Vector2(slot_w, slot_w + 6)
+		slot.position = Vector2(x0 + i * (slot_w + gap), 720 - slot_w - 22)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var l = Label.new()
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(l)
-		row.add_child(slot)
-		_skill_labels.append(l)
-		_skill_cd.append(ssb)
+		var sk = player.skills[i]["data"]
+		slot.key_text = sk["key"]
+		slot.cd_total = sk["cd"]
+		slot.icon = load("res://assets/art/skill_%s_%s.png" % [hero_id, sk["key"]])
+		root.add_child(slot)
+		_slots.append(slot)
 
 
 func _item_summary(item):
@@ -243,18 +278,16 @@ func _process(delta):
 	if player == null:
 		return
 	var t = int(arena.elapsed)
-	_timer_label.text = "时间 %02d:%02d   击杀 %d" % [t / 60, t % 60, player.kills]
-	_info_label.text = "%s·%s  Lv%d  金币 %d  装备 %d/6" % [player.hero_data["name"], player.unit_name, player.level, int(player.gold), player.items.size()]
+	_timer_label.text = "%02d:%02d  ·  击杀 %d" % [t / 60, t % 60, player.kills]
+	_info_label.text = "%s·%s    金币 %d    装备 %d/6" % [player.hero_data["name"], player.unit_name, int(player.gold), player.items.size()]
 	if player.dead:
-		_info_label.text += "  （复活 %d 秒）" % int(ceil(player.respawn_left))
-	_hp_bar.max_value = player.max_hp
-	_hp_bar.value = player.hp
-	_san_bar.max_value = arena.balance["sanity"]["max"]
-	_san_bar.value = player.sanity
-	for i in range(_skill_labels.size()):
-		var s = player.skills[i]
-		var cd = s["cd_left"]
-		_skill_labels[i].text = "%s %s\n%s" % [s["data"]["key"], s["data"]["name"], "冷却 %.1f" % cd if cd > 0.0 else "就绪"]
+		_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
+	_level_text.text = str(player.level)
+	var san_max = arena.balance["sanity"]["max"]
+	_hp_orb.set_value(player.hp, player.max_hp, 1.0 if player.hp / player.max_hp < 0.25 else 0.0)
+	_san_orb.set_value(player.sanity, san_max, 1.0 if player.sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
+	for i in range(_slots.size()):
+		_slots[i].cd_left = player.skills[i]["cd_left"]
 	var low = arena.balance["sanity"]["low_threshold"]
 	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
 	if player.madness_left > 0.0:
@@ -267,3 +300,37 @@ func _process(delta):
 		_notice_left -= delta
 		if _notice_left <= 0.0:
 			_notice_label.text = ""
+
+
+## Decorative bottom plate and portrait frame (pure drawing).
+class HudDeco extends Control:
+	func _draw():
+		var w = size.x
+		var h = size.y
+		var gold = Color(0.8, 0.62, 0.3)
+		# soft darkening strip along the bottom edge
+		draw_rect(Rect2(0, h - 90, w, 90), Color(0, 0, 0, 0.35))
+		# central plate with chamfered top corners
+		var x0 = 262.0
+		var x1 = 1018.0
+		var top = h - 104.0
+		var c = 34.0
+		var plate = PackedVector2Array([Vector2(x0, h), Vector2(x0, top + c), Vector2(x0 + c, top), Vector2(x1 - c, top), Vector2(x1, top + c), Vector2(x1, h)])
+		draw_colored_polygon(plate, Color(0.06, 0.045, 0.09, 0.96))
+		draw_polyline(plate, gold, 2.5, true)
+		draw_line(Vector2(x0 + c + 6, top + 8), Vector2(x1 - c - 6, top + 8), Color(0.8, 0.62, 0.3, 0.35), 1.5)
+		# centre emblem: diamond with eye
+		var cx = w * 0.5
+		var cy = top - 2.0
+		draw_colored_polygon(PackedVector2Array([Vector2(cx, cy - 9), Vector2(cx + 14, cy), Vector2(cx, cy + 9), Vector2(cx - 14, cy)]), Color(0.08, 0.05, 0.12))
+		draw_polyline(PackedVector2Array([Vector2(cx, cy - 9), Vector2(cx + 14, cy), Vector2(cx, cy + 9), Vector2(cx - 14, cy), Vector2(cx, cy - 9)]), gold, 2.0)
+		draw_circle(Vector2(cx, cy), 3.0, Color(0.7, 0.3, 0.95))
+		# portrait frame (chamfered gold border)
+		var pr = Rect2(18, h - 142, 120, 120)
+		var cc = 14.0
+		var frame = PackedVector2Array([pr.position + Vector2(cc, 0), pr.position + Vector2(pr.size.x, 0), pr.position + Vector2(pr.size.x, pr.size.y - cc), pr.position + Vector2(pr.size.x - cc, pr.size.y), pr.position + Vector2(0, pr.size.y), pr.position + Vector2(0, cc)])
+		draw_polyline(frame + PackedVector2Array([frame[0]]), gold, 3.5, true)
+		# level badge
+		var bc = Vector2(130, h - 38)
+		draw_circle(bc, 19, Color(0.06, 0.04, 0.09))
+		draw_arc(bc, 19, 0, TAU, 32, gold, 2.5, true)
