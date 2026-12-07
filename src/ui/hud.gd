@@ -17,6 +17,9 @@ var _end_label = null
 var _post = null
 var _time = 0.0
 var _skill_cd = []
+var _shop_gold = null
+var _shop_buttons = []
+var _item_bar = null
 var _hp_orb = null
 var _san_orb = null
 var _slots = []
@@ -188,6 +191,11 @@ func _build_bottom(root):
 	_info_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_info_label)
+	_item_bar = ItemBar.new()
+	_item_bar.position = Vector2(1040, 720 - 56)
+	_item_bar.size = Vector2(230, 40)
+	_item_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_item_bar)
 	# skill slots
 	var n = player.skills.size()
 	var slot_w = 74.0
@@ -211,27 +219,46 @@ func _item_summary(item):
 	var names = {"hp": "生命", "atk": "攻击", "speed": "移速", "sanity_regen": "理智回复", "skill_dmg": "技能伤害", "lifesteal": "吸血"}
 	for k in names.keys():
 		if item.has(k):
-			parts.append(names[k] + " +" + str(item[k]))
+			parts.append(names[k] + " +" + ("%d" % int(item[k]) if float(item[k]) == floor(float(item[k])) else "%.2g" % float(item[k])))
 	return " ".join(parts)
 
 
 func _build_shop(root):
 	_shop_panel = PanelContainer.new()
-	_shop_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	_shop_panel.position = Vector2(-460, -240)
+	_shop_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_shop_panel.position = Vector2(-300, -250)
 	_shop_panel.visible = false
 	root.add_child(_shop_panel)
 	var box = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
 	_shop_panel.add_child(box)
 	var title = Label.new()
-	title.text = "商店（在基地内购买，B 键关闭）"
+	title.text = "黑市商人  ·  在基地内购买（B 键关闭）"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
 	box.add_child(title)
+	_shop_gold = Label.new()
+	_shop_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_shop_gold)
+	var grid = GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(grid)
 	for item in arena.items_data:
 		var b = Button.new()
-		b.text = item["name"] + "  " + str(item["cost"]) + "金  " + _item_summary(item)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(140, 150)
+		b.icon = load("res://assets/art/item_%s.png" % item["id"])
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 72)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.text = "%s\n%d 金\n%s" % [item["name"], int(item["cost"]), _item_summary(item)]
+		b.add_theme_font_size_override("font_size", 14)
+		b.tooltip_text = _item_summary(item)
 		b.pressed.connect(_buy.bind(item))
-		box.add_child(b)
+		grid.add_child(b)
+		_shop_buttons.append({"button": b, "cost": item["cost"]})
 
 
 func _build_end(root):
@@ -284,6 +311,11 @@ func _process(delta):
 	if player.dead:
 		_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
 	_level_text.text = str(player.level)
+	_item_bar.items = player.items
+	if _shop_panel.visible:
+		_shop_gold.text = "金币 %d    装备 %d/6" % [int(player.gold), player.items.size()]
+		for e in _shop_buttons:
+			e["button"].modulate = Color(1, 1, 1) if player.gold >= e["cost"] else Color(0.55, 0.5, 0.55)
 	var san_max = arena.balance["sanity"]["max"]
 	_hp_orb.set_value(player.hp, player.max_hp, 1.0 if player.hp / player.max_hp < 0.25 else 0.0)
 	_san_orb.set_value(player.sanity, san_max, 1.0 if player.sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
@@ -335,3 +367,23 @@ class HudDeco extends Control:
 		var bc = Vector2(130, h - 38)
 		draw_circle(bc, 19, Color(0.06, 0.04, 0.09))
 		draw_arc(bc, 19, 0, TAU, 32, gold, 2.5, true)
+
+
+## Row of six owned-item slots.
+class ItemBar extends Control:
+	var items = []
+	var _cache = {}
+
+	func _process(_d):
+		queue_redraw()
+
+	func _draw():
+		for i in range(6):
+			var r = Rect2(i * 38, 0, 34, 34)
+			draw_rect(r, Color(0.05, 0.04, 0.08, 0.95))
+			if i < items.size():
+				var id = items[i]["id"]
+				if not _cache.has(id):
+					_cache[id] = load("res://assets/art/item_%s.png" % id)
+				draw_texture_rect(_cache[id], r.grow(-2), false)
+			draw_rect(r, Color(0.65, 0.5, 0.28), false, 2.0)
