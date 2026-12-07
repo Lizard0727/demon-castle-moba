@@ -87,7 +87,7 @@ func _build_bridges(lane_mat) -> void:
 	var lane_w = float(_map.cfg["lane_width"])
 	var rw = float(_map.river().get("width", 10.0))
 	var shallow = StandardMaterial3D.new()
-	shallow.albedo_color = Color(0.32, 0.55, 0.58, 0.38)
+	shallow.albedo_color = Color(0.3, 0.5, 0.6, 0.2)
 	shallow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shallow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for lane in _map.river().get("bridge_lanes", []):
@@ -100,7 +100,8 @@ func _build_bridges(lane_mat) -> void:
 				var dl = Vector2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z).normalized()
 				var dr = (rp[j + 1] - rp[j]).normalized()
 				var p3 = Vector3(hit.x, 0.0, hit.y)
-				_plane(p3 + Vector3(0, 0.012, 0), Vector2(lane_w * 1.9, rw * 1.25), shallow, -atan2(dr.y, dr.x))
+				var cross_k = maxf(absf(dl.cross(dr)), 0.45)   # lane footprint along the river grows when they cross at a shallow angle
+				_plane(p3 + Vector3(0, 0.012, 0), Vector2(lane_w * 2.0 / cross_k, rw * 1.25), shallow, -atan2(dr.y, dr.x))
 				for sx in [-1.0, 1.0]:
 					for sz in [-1.0, 1.0]:
 						var off = dl * (rw * 0.5 + 0.9) * sx + Vector2(-dl.y, dl.x) * (lane_w * 0.5 + 0.5) * sz
@@ -132,10 +133,11 @@ func _build_pits() -> void:
 		cyl.radial_segments = 28
 		mi.mesh = cyl
 		var m = StandardMaterial3D.new()
-		m.albedo_color = col.darkened(0.75)
+		m.albedo_color = Color(col.r * 0.25, col.g * 0.25, col.b * 0.25, 0.42)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.emission_enabled = true
 		m.emission = col
-		m.emission_energy_multiplier = 0.35
+		m.emission_energy_multiplier = 0.25
 		mi.material_override = m
 		mi.position = Vector3(c.x, 0.045, c.z)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -219,7 +221,7 @@ func _scatter(sc: Dictionary) -> void:
 			var n = _noise.get_noise_2d(p.x, p.z)
 			if n < thr and not border:
 				continue
-			if _rng.randf() > (0.8 if border else 0.72):
+			if _rng.randf() > (0.85 if border else 0.8):
 				continue
 			wall_pts.append(p)
 		x += step
@@ -230,7 +232,7 @@ func _scatter(sc: Dictionary) -> void:
 		if prop_count >= budget:
 			break
 		_place_wall_prop(p)
-		if _rng.randf() < 0.3:
+		if _rng.randf() < 0.12:
 			_add_box(p + Vector3(_rng.randf_range(-0.6, 0.6), 0, _rng.randf_range(-0.6, 0.6)))
 			boxes += 1
 	# sparse jungle interior and river banks
@@ -321,8 +323,8 @@ func _add_prop(name: String, pos: Vector3, scale_k: float) -> void:
 
 
 func _add_box(pos: Vector3) -> void:
-	var h = _rng.randf_range(1.2, 3.2)
-	var w = _rng.randf_range(1.6, 3.0)
+	var h = _rng.randf_range(0.8, 1.8)
+	var w = _rng.randf_range(1.4, 2.6)
 	var cx = int(floor(pos.x / CELL))
 	var cz = int(floor(pos.z / CELL))
 	var key = "%d,%d" % [cx, cz]
@@ -366,8 +368,15 @@ func _flush() -> void:
 		_add_multimesh(quad, mat, _cells[key])
 	var box = BoxMesh.new()
 	box.size = Vector3(1, 1, 1)
+	var cliff = StandardMaterial3D.new()
+	cliff.albedo_texture = _stone_mat.albedo_texture
+	cliff.albedo_color = Color(0.38, 0.4, 0.5)
+	cliff.uv1_triplanar = true
+	cliff.uv1_world_triplanar = true
+	cliff.uv1_scale = Vector3(0.5, 0.5, 0.5)
+	cliff.roughness = 1.0
 	for key in _box_cells.keys():
-		_add_multimesh(box, _stone_mat, _box_cells[key])
+		_add_multimesh(box, cliff, _box_cells[key])
 
 
 func _add_multimesh(mesh: Mesh, mat, xforms: Array) -> void:

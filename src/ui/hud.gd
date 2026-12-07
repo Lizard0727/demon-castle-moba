@@ -10,6 +10,7 @@ var _info_label = null
 var _timer_label = null
 var _notice_label = null
 var _notice_left = 0.0
+var _toast_left = -1.0
 var _vignette = null
 var _shop_panel = null   # ShopPanel
 var _end_panel = null
@@ -163,8 +164,9 @@ func _build_top(root):
 	pill.add_child(_timer_label)
 	_notice_label = Label.new()
 	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice_label.position = Vector2(-200, 78)
-	_notice_label.size = Vector2(400, 28)
+	_notice_label.position = Vector2(-260, 78)
+	_notice_label.size = Vector2(520, 28)
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice_label.modulate = Color(1, 0.9, 0.6)
 	_notice_label.add_theme_constant_override("outline_size", 6)
@@ -268,31 +270,69 @@ func _build_shop_panel(root):
 	root.add_child(_shop_panel)
 	_shop_panel.buy_requested.connect(_on_buy_requested)
 	_shop_panel.sell_requested.connect(_on_sell_requested)
+	_wire_shop_build()
 	_shop_panel.opened.connect(func(): _tip.suppressed = true)
 	_shop_panel.closed.connect(func(): _tip.suppressed = false)
 
 
-func _on_buy_requested(item_id):
-	var item = null
+func _find_item(item_id):
 	for it in arena.items_data:
-		if str(it["id"]) == item_id:
-			item = it
-	if item == null:
-		return
-	var result = arena.request_buy(player, item)
+		if str(it["id"]) == str(item_id):
+			return it
+	return null
+
+
+func _shop_result(result):
 	if result == "far":
-		_shop_panel.set_notice("不在泉水/基地范围内，无法购买")
+		_shop_panel.set_notice("不在泉水/基地范围内，无法操作")
 	elif result == "poor":
 		_shop_panel.set_notice("金币或装备栏不足")
-	elif result == "ok":
+	elif result == "none":
+		_shop_panel.set_notice("该装备栏没有装备")
+	else:
 		_shop_panel.set_notice("")
+
+
+func _on_buy_requested(item_id):
+	var item = _find_item(item_id)
+	if item != null:
+		var result = arena.request_buy(player, item)
+		_shop_result(result)
+		if result == "far":
+			_shop_panel.set_notice("不在泉水/基地范围内，无法购买")
+
+
+func _on_replace_requested(slot_index, item_id):
+	var item = _find_item(item_id)
+	if item != null:
+		_shop_result(arena.request_buy(player, item, int(slot_index)))
 
 
 func _on_sell_requested(idx):
-	var gold = player.sell_item(idx)
-	if gold > 0.0:
-		arena.sfx("buy")
-		_shop_panel.set_notice("")
+	var result = arena.request_sell(player, idx)
+	_shop_result(result)
+	if result == "far":
+		_shop_panel.set_notice("不在泉水/基地范围内，无法出售")
+
+
+## Custom build (我的出装) storage and the match-start recommendation toast. Only active when ShopPanel provides the API.
+func _wire_shop_build():
+	var hid = str(player.hero_data["id"])
+	if _shop_panel.has_signal("replace_requested"):
+		_shop_panel.replace_requested.connect(_on_replace_requested)
+	if _shop_panel.has_signal("build_changed"):
+		_shop_panel.build_changed.connect(func(hero_id, ids): ProfileStore.shared().set_build(str(hero_id), ids))
+	if _shop_panel.has_method("set_build"):
+		var ids = ProfileStore.shared().get_build(hid)
+		if ids.is_empty() and _shop_panel.has_method("recommended_build"):
+			ids = _shop_panel.recommended_build(player.hero_data, arena.items_data)
+		_shop_panel.set_build(hid, ids)
+	_toast_left = 3.0
+
+
+func _show_build_toast():
+	if _shop_panel.has_method("recommendation_text"):
+		_show_notice("%s\n按 %s 打开商店，可在「我的出装」自定义" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("shop")], 8.0)
 
 
 func _build_end(root):
@@ -312,9 +352,9 @@ func _build_end(root):
 	box.add_child(again)
 
 
-func _show_notice(text):
+func _show_notice(text, secs = 3.0):
 	_notice_label.text = text
-	_notice_left = 3.0
+	_notice_left = secs
 
 
 func _on_minimap_click(pos, button):
@@ -384,6 +424,10 @@ func _process(delta):
 	_time += delta
 	_post.material.set_shader_parameter("strength", a)
 	_post.material.set_shader_parameter("time_s", _time)
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		if _toast_left <= 0.0:
+			_show_build_toast()
 	if _notice_left > 0.0:
 		_notice_left -= delta
 		if _notice_left <= 0.0:
