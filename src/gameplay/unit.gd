@@ -46,8 +46,14 @@ var attack_target = null
 var kills = 0
 var base_stats = {}
 var item_bonus = {"hp": 0.0, "atk": 0.0, "speed": 0.0, "sanity_regen": 0.0, "skill_dmg": 0.0, "lifesteal": 0.0,
-	"armor": 0.0, "cdr": 0.0, "atk_speed": 0.0, "hp_regen": 0.0}
+	"armor": 0.0, "cdr": 0.0, "atk_speed": 0.0, "hp_regen": 0.0, "mr": 0.0, "spell_vamp": 0.0, "sanity_max": 0.0,
+	"armor_pen": 0.0, "magic_pen": 0.0, "heal_power": 0.0, "tenacity": 0.0, "thorns": 0.0, "jungle_dmg": 0.0, "camp_gold": 0.0}
 var armor = 0.0
+var mr = 0.0               # magic resist (see design/roadmap-v3.md)
+var tower_target = null    # towers: current target (read by TowerRings / HUD)
+var spells = []            # summoner spells [{id, cd_left}], keys D / F
+var recall_left = -1.0     # >0 while channelling a recall (B)
+var skill_cast_count = 0
 var status = {}            # status effects: name -> {left: secs, ...data}, see add_status
 var stats = {"kills": 0, "deaths": 0, "assists": 0, "gold_earned": 0.0, "damage_dealt": 0.0, "damage_taken": 0.0,
 	"healing": 0.0, "minions": 0, "monsters": 0, "towers": 0, "streak": 0, "best_streak": 0}
@@ -122,7 +128,7 @@ func setup_hero(data, p_team, p_is_player, p_arena):
 	display_name = data["name"]
 	base_stats = {"hp": data["hp"], "atk": data["atk"], "speed": data["speed"], "range": data["range"], "atk_cd": data["atk_cd"], "armor": data.get("armor", 0.0)}
 	for s in data["skills"]:
-		skills.append({"data": s, "cd_left": 0.0})
+		skills.append({"data": s, "cd_left": 0.0, "level": 0})
 	gold = arena.balance["match"]["start_gold"]
 	stats["gold_earned"] = 0.0
 	sanity = arena.balance["sanity"]["max"]
@@ -144,6 +150,7 @@ func setup_simple(p_kind, p_team, st, p_arena, color, size, show_name):
 	atk_cd = st.get("atk_cd", 1.0)
 	speed = st.get("speed", 0.0)
 	armor = st.get("armor", 0.0)
+	mr = st.get("mr", armor * 0.6)
 	reward_gold = st.get("gold", 0.0)
 	reward_xp = st.get("xp", 0.0)
 	radius = size.x * 0.5
@@ -158,21 +165,177 @@ func recalc_stats():
 	atk = (base_stats["atk"] + item_bonus["atk"]) * mult
 	speed = base_stats["speed"] + item_bonus["speed"]
 	armor = base_stats.get("armor", 0.0) + item_bonus["armor"] + level * 1.5
+	mr = (hero_data.get("mr", 12.0) if kind == "hero" else base_stats.get("mr", armor * 0.6)) + item_bonus["mr"] + (level * 1.2 if kind == "hero" else 0.0)
 	atk_range = base_stats["range"]
 	atk_cd = base_stats["atk_cd"]
 	hp = min(max_hp, hp + max(0.0, max_hp - old_max))
 
 
+## Net price of `item` for this hero after crediting owned recipe components.
+func price_of(item):
+	var cost = float(item["cost"])
+	var pool = items.duplicate()
+	for cid in item.get("build_from", []):
+		for i in range(pool.size()):
+			if pool[i]["id"] == cid:
+				cost -= float(pool[i]["cost"])
+				pool.remove_at(i)
+				break
+	return maxf(cost, 0.0)
+
+
 func buy_item(item):
-	if items.size() >= 6 or gold < item["cost"]:
+	var cost = price_of(item)
+	# components consumed by the recipe
+	var consumed = []
+	var pool = items.duplicate()
+	for cid in item.get("build_from", []):
+		for i in range(pool.size()):
+			if pool[i]["id"] == cid:
+				consumed.append(pool[i])
+				pool.remove_at(i)
+				break
+	if gold < cost or items.size() - consumed.size() >= 6:
 		return false
-	gold -= item["cost"]
+	gold -= cost
+	for c in consumed:
+		items.erase(c)
 	items.append(item)
-	for k in item_bonus.keys():
-		if item.has(k):
-			item_bonus[k] += item[k]
-	recalc_stats()
+	rebuild_item_bonus()
 	return true
+
+
+## Sells the item in slot `idx`; returns gold refunded (0 when invalid).
+func sell_item(idx):
+	if idx < 0 or idx >= items.size():
+		return 0.0
+	var it = items[idx]
+	var refund = float(it["cost"]) * float(arena.balance["hero"].get("sell_ratio", 0.7))
+	items.remove_at(idx)
+	gold += refund
+	rebuild_item_bonus()
+	return refund
+
+
+func rebuild_item_bonus():
+	for k in item_bonus.keys():
+		item_bonus[k] = 0.0
+	for it in items:
+		for k in item_bonus.keys():
+			if it.has(k):
+				item_bonus[k] += float(it[k])
+	item_bonus["cdr"] = minf(item_bonus["cdr"], float(arena.balance["hero"].get("cdr_cap", 0.4)))
+	recalc_stats()
+
+
+## Sanity ceiling (base from balance + items).
+func sanity_cap():
+	return arena.balance["sanity"]["max"] + item_bonus["sanity_max"]
+
+
+# ---------------------------------------------------------------- skill points
+
+func skill_level(idx):
+	return int(skills[idx].get("level", 1))
+
+
+func skill_points():
+	var used = 0
+	for s in skills:
+		used += int(s.get("level", 0))
+	return maxi(0, level - used)
+
+
+## True when a skill point can be spent on skill `idx` now.
+func can_learn(idx):
+	if kind != "hero" or idx < 0 or idx >= skills.size() or skill_points() <= 0:
+		return false
+	var cfg = arena.balance["hero"]
+	var cur = skill_level(idx)
+	if idx == 3:
+		if cur >= int(cfg["skill_ult_max"]):
+			return false
+		return level >= int(cfg["ult_unlock_levels"][cur])
+	if cur >= int(cfg["skill_normal_max"]):
+		return false
+	return level >= cur * int(cfg["normal_unlock_step"]) + 1
+
+
+func learn_skill(idx):
+	if not can_learn(idx):
+		return false
+	skills[idx]["level"] = skill_level(idx) + 1
+	PixelFx.play(arena, "level_up", global_position, {"scale": 0.5, "minor": true})
+	return true
+
+
+## Spends all available points following hero_data["skill_order"] (AI heroes / auto mode).
+func auto_learn():
+	var order = hero_data.get("skill_order", ["Q", "W", "E"])
+	var keys = ["Q", "W", "E", "R"]
+	var guard = 0
+	while skill_points() > 0 and guard < 20:
+		guard += 1
+		var done = false
+		if can_learn(3):
+			done = learn_skill(3)
+		if not done:
+			for k in order:
+				if learn_skill(keys.find(k)):
+					done = true
+					break
+		if not done:
+			for i in range(3):
+				if learn_skill(i):
+					done = true
+					break
+		if not done:
+			break
+
+
+## Test helper: every skill at its maximum level.
+func max_all_skills():
+	for i in range(skills.size()):
+		skills[i]["level"] = arena.balance["hero"]["skill_ult_max"] if i == 3 else arena.balance["hero"]["skill_normal_max"]
+
+
+# ---------------------------------------------------------------- recall / spells
+
+func start_recall():
+	if dead or kind != "hero" or recall_left > 0.0 or arena.near_base(self) or stun_left > 0.0:
+		return false
+	recall_left = float(arena.balance["hero"]["recall_secs"])
+	PixelFx.play(arena, "respawn", global_position, {"scale": 0.7, "minor": true})
+	return true
+
+
+func cancel_recall():
+	if recall_left > 0.0:
+		recall_left = -1.0
+		arena.spawn_popup(global_position + Vector3(0, 3.0, 0), "回城中断", Color(0.8, 0.8, 0.8))
+
+
+func _tick_recall(delta):
+	if recall_left <= 0.0:
+		return
+	if stun_left > 0.0 or status.has("fear"):
+		cancel_recall()
+		return
+	recall_left -= delta
+	if recall_left <= 0.0:
+		recall_left = -1.0
+		PixelFx.play(arena, "poof", global_position, {"scale": 1.0})
+		global_position = arena.base_point(team)
+		PixelFx.play(arena, "respawn", global_position, {"scale": 1.0, "minor": true})
+		arena.audio.play("level_up", global_position)
+
+
+func cast_spell(idx, point):
+	var ok = SummonerSpells.cast(self, idx, point)
+	if ok:
+		cancel_recall()
+		_cast = 0.3
+	return ok
 
 
 func _resolve_spec(specs, key):
@@ -332,7 +495,7 @@ func _update_bar(delta):
 	_bar_mat.set_shader_parameter("shield", shield / max_hp)
 	_bar_mat.set_shader_parameter("t", _anim_time)
 	if kind == "hero":
-		var san_max = arena.balance["sanity"]["max"]
+		var san_max = sanity_cap()
 		_bar_mat.set_shader_parameter("sanity", clamp(sanity / san_max, 0.0, 1.0))
 		_bar_mat.set_shader_parameter("low_sanity", 1.0 if sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
 		if _level_label.text != str(level):
@@ -359,7 +522,7 @@ func is_targetable():
 
 ## True when `viewer` (an enemy) can see/target this unit (stealth reveals within a short range).
 func visible_to(viewer):
-	if not status.has("stealth"):
+	if not status.has("stealth") or status.has("revealed"):
 		return true
 	return viewer == null or viewer.team == team or distance_to(viewer) < 3.0
 
@@ -371,6 +534,8 @@ func add_status(sname, secs, data = {}):
 	if dead:
 		return
 	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable"]:
+		return
+	if has_status("cc_immune") and sname in ["slow", "root", "silence", "fear", "stun", "weaken"]:
 		return
 	var st = status.get(sname, null)
 	if st == null:
@@ -430,12 +595,14 @@ func get_damage_mult():
 	if team_buff_left > 0.0:
 		m *= arena.balance["boss"]["buff_dmg"]
 	m *= 1.0 + arena.team_buff_damage(team)
+	if status.has("weaken"):
+		m *= 1.0 - clampf(status["weaken"].get("pct", 0.3), 0.0, 0.8)
 	if status.has("fury"):
 		m *= 1.15
 	var ps = hero_data.get("passive", null)
 	if ps != null:
 		if ps["type"] == "sanity_power":
-			m *= 1.0 + ps["per_missing"] * (arena.balance["sanity"]["max"] - sanity)
+			m *= 1.0 + ps["per_missing"] * (sanity_cap() - sanity)
 		elif ps["type"] == "stacks":
 			m *= 1.0 + ps["per_stack"] * passive_state.get("stacks", 0)
 	return m
@@ -466,10 +633,25 @@ func can_act():
 	return stun_left <= 0.0 and not status.has("fear")
 
 
-func deal_damage(target, amount, true_dmg = false):
+## Default damage type of this unit's skills ("phys" | "magic"); summons use their owner's.
+func default_dmg_type():
+	if kind == "summon" and Unit.valid(summon_owner):
+		return summon_owner.default_dmg_type()
+	return str(hero_data.get("dmg_type", "magic")) if kind == "hero" else "phys"
+
+
+## `dmg_type`: "phys" (armor), "magic" (mr), "true". `from_skill` enables spell vamp instead of lifesteal.
+func deal_damage(target, amount, true_dmg = false, dmg_type = "phys", from_skill = false):
 	var total = amount * get_damage_mult()
-	var dealt = target.take_damage(total, self, true_dmg)
-	if item_bonus["lifesteal"] > 0.0 and dealt > 0.0:
+	if target.team == -1 and item_bonus["jungle_dmg"] > 0.0:
+		total *= 1.0 + item_bonus["jungle_dmg"]
+	if true_dmg:
+		dmg_type = "true"
+	var pen = item_bonus["magic_pen"] if dmg_type == "magic" else item_bonus["armor_pen"]
+	var dealt = target.take_damage(total, self, dmg_type == "true", false, dmg_type, pen)
+	if from_skill and item_bonus["spell_vamp"] > 0.0 and dealt > 0.0:
+		heal(dealt * item_bonus["spell_vamp"] * (0.5 if kind != "hero" else 1.0))
+	if dmg_type == "phys" and item_bonus["lifesteal"] > 0.0 and dealt > 0.0:
 		heal(dealt * item_bonus["lifesteal"] * (0.5 if kind != "hero" else 1.0))
 	if status.has("lifesteal") and dealt > 0.0:
 		heal(dealt * status["lifesteal"].get("pct", 0.2))
@@ -477,11 +659,15 @@ func deal_damage(target, amount, true_dmg = false):
 
 
 ## Applies damage after armor / reductions / shields. Returns the damage actually taken (hp lost).
-func take_damage(amount, source, true_dmg = false, silent = false):
+func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "phys", pen = 0.0):
 	if dead or not is_targetable():
 		return 0.0
+	if recall_left > 0.0 and amount > 0.0 and not silent and arena.balance["hero"].get("recall_cancel_on_damage", true):
+		cancel_recall()
 	if not true_dmg:
-		amount *= 100.0 / (100.0 + armor + status_val("shred", "flat", 0.0))
+		var resist = (mr if dmg_type == "magic" else armor + status_val("shred", "flat", 0.0))
+		resist = maxf(resist * (1.0 - clampf(pen, 0.0, 0.8)), -50.0)
+		amount *= 100.0 / (100.0 + resist)
 		amount *= 1.0 - clampf(status_val("reduce", "pct", 0.0), 0.0, 0.9)
 		amount *= 1.0 + status_val("vulnerable", "pct", 0.0)
 		if status.has("mark") and source != null and is_instance_valid(source) and status["mark"].get("by", null) == source:
@@ -496,6 +682,9 @@ func take_damage(amount, source, true_dmg = false, silent = false):
 	var before = hp
 	hp -= amount
 	last_attacker = source
+	if item_bonus["thorns"] > 0.0 and dmg_type == "phys" and not true_dmg and source != null and is_instance_valid(source) \
+			and source.kind != "tower" and source.team != team and amount > 0.0:
+		source.take_damage(amount * item_bonus["thorns"], self, true, true)
 	last_hit_time = arena.elapsed
 	if source != null and is_instance_valid(source):
 		var attacker = source
@@ -541,7 +730,7 @@ func heal(amount):
 func change_sanity(delta):
 	if kind != "hero" or dead or madness_left > 0.0:
 		return
-	sanity = clamp(sanity + delta, 0.0, arena.balance["sanity"]["max"])
+	sanity = clamp(sanity + delta, 0.0, sanity_cap())
 	if sanity <= 0.0:
 		_enter_madness()
 
@@ -603,6 +792,8 @@ func move_toward_point(p, delta):
 	var step = current_speed() * delta
 	if step <= 0.0:
 		return false
+	if recall_left > 0.0:
+		cancel_recall()
 	if dist <= step:
 		global_position = arena.clamp_point(Vector3(p.x, 0, p.z))
 		return true
@@ -625,6 +816,7 @@ func try_attack(target):
 		return false
 	if not target.visible_to(self):
 		return false
+	cancel_recall()
 	atk_timer = attack_interval()
 	_swing = 0.3
 	arena.audio.play("shot" if atk_range > 3.0 else "swing", global_position)
@@ -641,7 +833,10 @@ func try_attack(target):
 			next_attack = {}
 	deal_damage(target, dmg)
 	if atk_range > 3.0:
-		arena.spawn_beam(global_position, target.global_position, _color)
+		var beam_col = _color
+		if kind == "tower":
+			beam_col = TowerRings.color_for(arena.tower_threat(self, target))
+		arena.spawn_beam(global_position, target.global_position, beam_col)
 	if extra != null and Unit.valid(target):
 		Skills.apply_enemy_fx(self, extra, target, 1.0 + arena.balance["hero"]["stat_per_level"] * (level - 1), {"origin": global_position})
 	_passive_on_attack(target)
@@ -694,6 +889,7 @@ func on_scored_kill(victim):
 func cast_skill(idx, point):
 	var ok = Skills.cast(self, idx, point)
 	if ok:
+		cancel_recall()
 		if idx == 3 and arena.announcer != null:
 			arena.announcer.hero_voice(self, "ult")
 		_cast = 0.45
@@ -724,7 +920,12 @@ func _process(delta):
 			arena.remove_summon(self)
 			return
 	if kind == "hero":
-		var cd_rate = 1.0 + item_bonus["cdr"] + (0.12 if status.has("clarity") else 0.0)
+		var cd_rate = 1.0 + minf(item_bonus["cdr"], float(arena.balance["hero"].get("cdr_cap", 0.4))) + (0.12 if status.has("clarity") else 0.0)
+		for sp in spells:
+			sp["cd_left"] = maxf(0.0, sp["cd_left"] - delta)
+		_tick_recall(delta)
+		if skill_points() > 0 and (not is_player or Settings.get_value("auto_learn")):
+			auto_learn()
 		for s in skills:
 			s["cd_left"] = max(0.0, s["cd_left"] - delta * cd_rate)
 			if s.get("recast_left", 0.0) > 0.0:
@@ -819,7 +1020,7 @@ func _tick_sanity(delta):
 	rate -= arena.dark_drain(self)
 	if status.has("clarity"):
 		rate += 3.0
-	sanity = clamp(sanity + rate * delta, 0.0, s["max"])
+	sanity = clamp(sanity + rate * delta, 0.0, sanity_cap())
 	if sanity <= 0.0:
 		_enter_madness()
 
@@ -976,6 +1177,7 @@ func _tower_update():
 	if kind == "seal":
 		return
 	var target = arena.nearest_enemy(self, atk_range + 1.0, false, "minion")
+	tower_target = target
 	if target != null:
 		try_attack(target)
 

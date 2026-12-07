@@ -1,0 +1,136 @@
+{
+ "gregor": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 1.35,
+   "skin": "#8a7a60",
+   "cloth": "#4a3a22",
+   "accent": "#c8b848",
+   "eye": "#ffee88"
+  },
+  "sprite": "res://assets/art/sprite_gregor.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "bob": 0.1,
+   "sway": 0.01,
+   "sway_speed": 1.8,
+   "breath": 0.014,
+   "lean_move": 0.08,
+   "atk_lunge": 0.1,
+   "atk_lean": 0.25,
+   "atk_squash": 0.07,
+   "cast_rise": 0.06,
+   "wave": 0.01,
+   "wave_speed": 2.0,
+   "pulse": 0.2
+  },
+  "light": {
+   "c": "#c8b848",
+   "energy": 0.5,
+   "range": 4.0,
+   "y": 1.0
+  }
+ },
+ "bram": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 1.35,
+   "skin": "#6a8a88",
+   "cloth": "#1c2a34",
+   "accent": "#8a6a40",
+   "eye": "#44ddcc"
+  },
+  "sprite": "res://assets/art/sprite_bram.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "bob": 0.1,
+   "sway": 0.012,
+   "sway_speed": 1.6,
+   "breath": 0.014,
+   "lean_move": 0.05,
+   "atk_lunge": 0.08,
+   "atk_lean": 0.3,
+   "atk_squash": 0.07,
+   "cast_rise": 0.05,
+   "wave": 0.008,
+   "wave_speed": 2.0,
+   "pulse": 0.25
+  },
+  "light": {
+   "c": "#33c8b8",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.5
+  }
+ },
+ "isabeau": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.9,
+   "skin": "#d8c8a8",
+   "cloth": "#1e1a16",
+   "accent": "#c8a040",
+   "eye": "#ffcc55"
+  },
+  "sprite": "res://assets/art/sprite_isabeau.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "bob": 0.03,
+   "sway": 0.02,
+   "sway_speed": 1.2,
+   "breath": 0.012,
+   "float_amp": 0.11,
+   "lean_move": 0.06,
+   "atk_lunge": -0.04,
+   "atk_lean": -0.08,
+   "atk_squash": 0.02,
+   "cast_rise": 0.12,
+   "wave": 0.03,
+   "wave_speed": 2.2,
+   "pulse": 0.35
+  },
+  "light": {
+   "c": "#e0b050",
+   "energy": 0.6,
+   "range": 4.5,
+   "y": 1.4
+  }
+ },
+ "mirel": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.9,
+   "skin": "#a8b8b0",
+   "cloth": "#3a4642",
+   "accent": "#66e0d0",
+   "eye": "#aaffee"
+  },
+  "sprite": "res://assets/art/sprite_mirel.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "bob": 0.07,
+   "sway": 0.025,
+   "sway_speed": 1.8,
+   "breath": 0.014,
+   "lean_move": 0.08,
+   "atk_lunge": 0.15,
+   "atk_lean": 0.22,
+   "atk_squash": 0.04,
+   "cast_rise": 0.08,
+   "wave": 0.014,
+   "wave_speed": 2.4,
+   "pulse": 0.3,
+   "float_amp": 0.05
+  },
+  "light": {
+   "c": "#66e0d0",
+   "energy": 1.0,
+   "range": 6.0,
+   "y": 1.4
+  }
+ }
+}

@@ -235,8 +235,9 @@ func _build_bottom(root):
 func _item_summary(item):
 	var parts = []
 	var names = {"hp": "生命", "atk": "攻击", "armor": "护甲", "speed": "移速", "atk_speed": "攻速", "cdr": "冷却缩减", "sanity_regen": "理智回复",
-		"hp_regen": "生命回复", "skill_dmg": "技能伤害", "lifesteal": "吸血"}
-	var pct = ["atk_speed", "cdr", "skill_dmg", "lifesteal"]
+		"hp_regen": "生命回复", "skill_dmg": "技能伤害", "lifesteal": "吸血", "mr": "法抗", "spell_vamp": "法术吸血", "sanity_max": "理智上限",
+		"armor_pen": "物穿", "magic_pen": "法穿", "heal_power": "治疗强度", "tenacity": "韧性", "thorns": "反伤", "jungle_dmg": "打野伤害", "camp_gold": "野怪金币"}
+	var pct = ["atk_speed", "cdr", "skill_dmg", "lifesteal", "spell_vamp", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
 	for k in names.keys():
 		if item.has(k):
 			var v = float(item[k])
@@ -251,40 +252,64 @@ func _item_summary(item):
 
 func _build_shop(root):
 	_shop_panel = PanelContainer.new()
-	_shop_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_shop_panel.position = Vector2(-300, -250)
+	_shop_panel.anchor_left = 0.5
+	_shop_panel.anchor_right = 0.5
+	_shop_panel.anchor_top = 0.5
+	_shop_panel.anchor_bottom = 0.5
+	_shop_panel.offset_left = 0
+	_shop_panel.offset_right = 0
+	_shop_panel.offset_top = 0
+	_shop_panel.offset_bottom = 0
+	_shop_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_shop_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_shop_panel.visible = false
 	root.add_child(_shop_panel)
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	_shop_panel.add_child(box)
 	var title = Label.new()
-	title.text = "黑市商人  ·  在基地内购买（B 键关闭）"
+	title.text = "黑市商人  ·  在基地内购买（%s 键关闭）" % Settings.key_name("shop")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
 	box.add_child(title)
 	_shop_gold = Label.new()
 	_shop_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_shop_gold)
+	var scroll = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(860, 440)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
 	var grid = GridContainer.new()
-	grid.columns = 4
+	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
-	box.add_child(grid)
-	for item in arena.items_data:
+	scroll.add_child(grid)
+	var cat_order = ["attack", "spell", "armor", "resist", "lamp", "scavenger", "move", "consumable"]
+	var sorted_items = arena.items_data.duplicate()
+	sorted_items.sort_custom(func(a, b):
+		var ca = cat_order.find(a.get("cat", ""))
+		var cb = cat_order.find(b.get("cat", ""))
+		if ca != cb:
+			return ca < cb
+		return a["cost"] < b["cost"])
+	var cat_names = {"attack": "锋刃", "spell": "秘术", "armor": "铁甲", "resist": "咒护", "lamp": "守灯", "scavenger": "拾荒", "move": "行装", "consumable": "消耗品"}
+	for item in sorted_items:
 		var b = Button.new()
-		b.custom_minimum_size = Vector2(140, 150)
+		b.custom_minimum_size = Vector2(130, 150)
 		b.icon = load("res://assets/art/item_%s.png" % item["id"])
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 72)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.text = "%s\n%d 金\n%s" % [item["name"], int(item["cost"]), _item_summary(item)]
-		b.add_theme_font_size_override("font_size", 14)
-		b.tooltip_text = _item_summary(item)
+		b.text = "[%s] %s\n%d 金\n%s" % [cat_names.get(item.get("cat", ""), ""), item["name"], int(item["cost"]), _item_summary(item)]
+		b.add_theme_font_size_override("font_size", 12)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(134, 150)
+		b.size_flags_horizontal = Control.SIZE_FILL
+		b.tooltip_text = "%s\n%s%s" % [_item_summary(item), item.get("desc", ""), ("\n合成：" + " + ".join(PackedStringArray(item["build_from"]))) if item.has("build_from") else ""]
 		b.pressed.connect(_buy.bind(item))
 		grid.add_child(b)
-		_shop_buttons.append({"button": b, "cost": item["cost"]})
+		_shop_buttons.append({"button": b, "item": item})
 
 
 func _build_end(root):
@@ -395,12 +420,27 @@ func _process(delta):
 	_info_label.text = "%s·%s    金币 %d    装备 %d/6" % [player.hero_data["name"], player.unit_name, int(player.gold), player.items.size()]
 	if player.dead:
 		_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
+	var sp_txt = ""
+	for i in range(player.spells.size()):
+		var sp = player.spells[i]
+		var def = SummonerSpells.get_spell(sp["id"])
+		sp_txt += "   [%s] %s%s" % [Settings.key_name("spell_%d" % (i + 1)), def.get("name", "?"), "" if sp["cd_left"] <= 0.0 else " %ds" % int(ceil(sp["cd_left"]))]
+	_info_label.text += sp_txt
+	if player.recall_left > 0.0:
+		_info_label.text += "    回城中 %.1f" % player.recall_left
+	if arena.tower_rings != null and arena.tower_rings.warn_you:
+		_info_label.text += "    ⚠ 防御塔锁定你！"
+		_info_label.add_theme_color_override("font_color", Color(1, 0.3, 0.25))
+	else:
+		_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
+	if player.skill_points() > 0:
+		_info_label.text += "    技能点 %d (Ctrl+技能键)" % player.skill_points()
 	_level_text.text = str(player.level)
 	_item_bar.items = player.items
 	if _shop_panel.visible:
 		_shop_gold.text = "金币 %d    装备 %d/6" % [int(player.gold), player.items.size()]
 		for e in _shop_buttons:
-			e["button"].modulate = Color(1, 1, 1) if player.gold >= e["cost"] else Color(0.55, 0.5, 0.55)
+			e["button"].modulate = Color(1, 1, 1) if player.gold >= player.price_of(e["item"]) else Color(0.55, 0.5, 0.55)
 	var san_max = arena.balance["sanity"]["max"]
 	_hp_orb.set_value(player.hp, player.max_hp, 1.0 if player.hp / player.max_hp < 0.25 else 0.0)
 	_san_orb.set_value(player.sanity, san_max, 1.0 if player.sanity < arena.balance["sanity"]["low_threshold"] else 0.0)

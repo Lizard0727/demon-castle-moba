@@ -27,6 +27,7 @@ var seals = {0: {}, 1: {}}        # lane index -> seal unit
 var thrones = {}
 var slots = []   # neutral slots: {kind, type, pos, unit, timer, warned}
 var _font = null
+var tower_rings = null   # TowerRings: tower range circles + threat colours
 var atmo = null   # Atmosphere: scenery, particles, blood pools
 var _shake = 0.0
 var audio = null   # AudioFx
@@ -59,8 +60,8 @@ var _multi = {}               # slot -> current multikill count
 ## Starts a match. `config_or_hero` is a MatchConfig Dictionary (design/roadmap-v2.md) or a hero id (practice shortcut).
 func start(config_or_hero):
 	balance = GameData.load_json(GameData.BALANCE_PATH)
-	heroes_data = GameData.load_json(GameData.HERO_PATH)
-	items_data = GameData.load_json(GameData.ITEM_PATH)
+	heroes_data = GameData.heroes()
+	items_data = GameData.items()
 	if config_or_hero is Dictionary:
 		match_config = config_or_hero
 	else:
@@ -80,6 +81,9 @@ func start(config_or_hero):
 	atmo = Atmosphere.new()
 	add_child(atmo)
 	atmo.build(balance, _half(), geo)
+	tower_rings = TowerRings.new()
+	add_child(tower_rings)
+	tower_rings.setup(self)
 	_build_camera()
 	_spawn_structures()
 	_spawn_heroes()
@@ -389,6 +393,10 @@ func _make_hero(data, pl):
 	u.display_name = pl.get("name", data["name"])
 	u.ai_level = pl.get("ai_level", "")
 	u.setup_hero(data, int(pl["team"]), pl.get("is_player", false), self)
+	var rng_sp = RandomNumberGenerator.new()
+	rng_sp.seed = int(pl["slot"]) * 7919 + 13
+	for sid in SummonerSpells.fix_choice(pl.get("spells", []), data, rng_sp):
+		u.spells.append({"id": sid, "cd_left": 0.0})
 	u.set_meta("spawn_index", int(pl["slot"]) % 5)
 	u.position = spawn_point(u.team, int(pl["slot"]) % 5)
 	_add_unit(u)
@@ -824,7 +832,7 @@ func _reward_for(unit, killer, kh):
 	for h in near:
 		_grant_xp(h, unit.reward_xp / near.size())
 	if kh != null and kh.team != unit.team:
-		give_gold(kh, unit.reward_gold)
+		give_gold(kh, unit.reward_gold * (1.0 + (kh.item_bonus["camp_gold"] if unit.team == -1 else 0.0)))
 	else:
 		for h in near:
 			give_gold(h, unit.reward_gold * 0.5 / near.size())
@@ -1140,6 +1148,21 @@ func spawn_popup(pos, text, color):
 	tw.tween_callback(l.queue_free)
 
 
+## Classifies what `tower` is shooting for the viewed hero: "you" (the viewer is the target), "ally" (a teammate or a
+## friendly minion of the viewer), "enemy" (our tower hitting an enemy), or "own"/"idle" without a target.
+func tower_threat(tower, target):
+	var viewer = camera_target()
+	if viewer == null or target == null:
+		return "idle"
+	if tower.team == viewer.team:
+		return "enemy" if target.team != viewer.team else "own"
+	if target == viewer:
+		return "you"
+	if target.team == viewer.team:
+		return "ally"
+	return "idle"
+
+
 func spawn_beam(a, b, color):
 	var from = Vector3(a.x, 1.2, a.z)
 	var to = Vector3(b.x, 1.2, b.z)
@@ -1225,6 +1248,17 @@ func _unhandled_input(event):
 		if Settings.is_pressed(event, "stop"):
 			player.attack_target = null
 			player.move_target = null
+		if idx >= 0 and event.ctrl_pressed:
+			if player.learn_skill(idx):
+				sfx("level_up")
+			return
+		for si in 2:
+			if Settings.is_pressed(event, "spell_%d" % (si + 1)):
+				var gps = ground_point()
+				if gps != null:
+					player.cast_spell(si, gps)
+		if Settings.is_pressed(event, "recall"):
+			player.start_recall()
 		if idx >= 0:
 			var gp = ground_point()
 			if gp != null:

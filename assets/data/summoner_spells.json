@@ -1,0 +1,26 @@
+{
+  "_doc": "Summoner spells (召唤师技能, keys D / F). `kind` selects the behaviour in src/gameplay/summoner_spells.gd; all numbers here. `per_level` adds that amount per hero level above 1. `only_lanes` restricts the spell to heroes of those lanes (jungle-only 猎杀); `lanes_forbidden` hides it from other lanes. `color`/`icon` are used by the draft screen and HUD.",
+  "spells": [
+    {"id": "flash", "name": "闪现", "icon": "闪", "color": "#e8d36a", "kind": "blink", "cd": 150, "range": 7.5,
+     "desc": "瞬间向指针方向位移 7.5 米。", "ai": "escape"},
+    {"id": "smite", "name": "猎杀", "icon": "猎", "color": "#d89a4a", "kind": "smite", "cd": 45, "range": 6.0, "damage": 420, "per_level": 45,
+     "only_lanes": ["jungle"], "heal_pct": 0.1,
+     "desc": "拾荒者专属。对 6 米内的野怪、巨兽或魔王造成 420 点真实伤害（每级 +45），并回复 10% 最大生命。", "ai": "camp"},
+    {"id": "execute", "name": "斩杀", "icon": "斩", "color": "#e8603a", "kind": "execute", "cd": 110, "range": 6.0, "damage": 150, "per_level": 22, "below": 0.3, "mult": 2.0,
+     "desc": "对 6 米内生命最低的敌方英雄造成 150 点真实伤害（每级 +22）；目标生命低于 30% 时伤害翻倍。", "ai": "finish"},
+    {"id": "heal", "name": "治疗", "icon": "疗", "color": "#6fd08c", "kind": "heal", "cd": 120, "radius": 8.0, "heal_pct": 0.16, "per_level_pct": 0.004, "haste": {"pct": 0.2, "secs": 1.5},
+     "desc": "为自己和身边 8 米内受伤最重的友军恢复 16% 最大生命，并短暂加速。", "ai": "low_hp"},
+    {"id": "cleanse", "name": "净化", "icon": "净", "color": "#7fc4e8", "kind": "cleanse", "cd": 100, "tenacity_secs": 1.5,
+     "desc": "立刻移除眩晕、减速、恐惧、定身、沉默，并在 1.5 秒内免疫新的控制。", "ai": "cc"},
+    {"id": "exhaust", "name": "疲弱", "icon": "疲", "color": "#a07ad8", "kind": "exhaust", "cd": 90, "range": 7.0, "slow": 0.3, "weaken": 0.3, "secs": 3.0,
+     "desc": "削弱 7 米内最近的敌方英雄：移速 -30%、造成的伤害 -30%，持续 3 秒。", "ai": "fight"},
+    {"id": "ghost", "name": "疾跑", "icon": "疾", "color": "#9ad7ff", "kind": "haste", "cd": 100, "pct": 0.35, "secs": 6.0,
+     "desc": "6 秒内移速 +35%，并摆脱减速。", "ai": "escape"},
+    {"id": "barrier", "name": "屏障", "icon": "障", "color": "#d8c070", "kind": "barrier", "cd": 120, "shield": 160, "per_level": 22, "secs": 2.5,
+     "desc": "获得一层 2.5 秒的护盾，吸收 160 点伤害（每级 +22）。", "ai": "low_hp"},
+    {"id": "insight", "name": "洞察", "icon": "视", "color": "#c28aff", "kind": "reveal", "cd": 75, "radius": 11.0, "secs": 4.0,
+     "desc": "照亮身边 11 米，4 秒内敌方单位无法隐身、视野内可见。", "ai": "fight"},
+    {"id": "fury", "name": "狂怒", "icon": "怒", "color": "#d85050", "kind": "fury", "cd": 110, "atk_speed": 0.35, "lifesteal": 0.18, "secs": 6.0,
+     "desc": "6 秒内攻速 +35%，并获得 18% 吸血。", "ai": "fight"}
+  ]
+}

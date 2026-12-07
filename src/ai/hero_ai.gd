@@ -37,6 +37,7 @@ static func update(u, delta):
 	if b["skill_t"] <= 0.0:
 		b["skill_t"] = maxf(0.12, P["reaction"] * 0.7)
 		_skills(u)
+		_spells(u)
 		_dodge(u)
 	if arena.near_base(u):
 		b["shop_t"] -= delta
@@ -208,6 +209,11 @@ static func _act(u, delta):
 	match mode:
 		"recall":
 			var bp = arena.base_point(u.team)
+			if u.recall_left > 0.0:
+				return   # channelling the recall: stand still
+			if not arena.near_base(u) and u.distance_to_point(bp) > 28.0 and _near_enemy_hero(u, 16.0) == null \
+					and arena.elapsed - u.last_hit_time > 3.0 and u.start_recall():
+				return
 			if u.distance_to(arena.thrones[u.team]) > 3.0:
 				u.move_toward_point(bp, delta)
 			# still fire at things in reach while retreating
@@ -261,6 +267,72 @@ static func _auto_attack(u, prefer_last_hit):
 		t = best
 	u.try_attack(t)
 	return true
+
+
+# ------------------------------------------------------------------- spells
+
+static func _near_enemy_hero(u, r):
+	var best = null
+	for h in u.arena.heroes:
+		if h.dead or h.team == u.team or not h.is_targetable() or not h.visible_to(u):
+			continue
+		var d = u.distance_to(h)
+		if d <= r and (best == null or d < u.distance_to(best)):
+			best = h
+	return best
+
+
+## Summoner spells (D / F) for AI heroes, by the spell's `ai` tag in summoner_spells.json.
+static func _spells(u):
+	if u.spells.is_empty() or u.recall_left > 0.0:
+		return
+	var P = u.brain["P"]
+	var arena = u.arena
+	var hp_r = u.hp / u.max_hp
+	var enemy = _near_enemy_hero(u, 9.0)
+	for i in range(u.spells.size()):
+		if not SummonerSpells.can_cast(u, i):
+			continue
+		var def = SummonerSpells.get_spell(u.spells[i]["id"])
+		if def.is_empty() or randf() > 0.4 + P["skill_use"] * 0.6:
+			continue
+		var fire = false
+		var point = u.global_position + Vector3(sin(u.rotation.y), 0, cos(u.rotation.y)) * 6.0
+		match str(def.get("ai", "")):
+			"escape":
+				if hp_r < 0.3 and enemy != null:
+					fire = true
+					var away = u.global_position - enemy.global_position
+					away.y = 0.0
+					if away.length() > 0.1:
+						point = u.global_position + away.normalized() * 8.0
+			"low_hp":
+				if hp_r < 0.4 and enemy != null:
+					fire = true
+			"cc":
+				if u.stun_left > 0.6 or u.has_status("root") or u.has_status("silence") or u.has_status("fear"):
+					fire = true
+			"fight":
+				if enemy != null and hp_r > 0.3 and u.brain["mode"] in ["fight", "order"] and P["teamfight"] > 0.2:
+					fire = true
+			"finish":
+				if enemy != null and u.distance_to(enemy) <= float(def.get("range", 6.0)):
+					var dmg = float(def["damage"]) + float(def.get("per_level", 0.0)) * (u.level - 1)
+					if enemy.hp / enemy.max_hp < float(def["below"]):
+						dmg *= float(def["mult"])
+					fire = enemy.hp <= dmg
+			"camp":
+				for c in arena.units:
+					if c.dead or not (c.kind in ["camp", "beast", "boss"]) or u.distance_to(c) > float(def.get("range", 6.0)) - 0.5:
+						continue
+					var dmg2 = float(def["damage"]) + float(def.get("per_level", 0.0)) * (u.level - 1)
+					var valuable = c.kind != "camp" or c.buff_kind != ""
+					if valuable and c.hp <= dmg2:
+						fire = true
+						break
+		if fire:
+			u.cast_spell(i, point)
+			return
 
 
 # ------------------------------------------------------------------- skills
@@ -554,32 +626,46 @@ static func _needy_ally(u, sk, reach):
 # ------------------------------------------------------------------ shopping
 
 static func _shop(u):
-	if u.items.size() >= 6:
-		return
 	var P = u.brain["P"]
 	var owned = {}
 	for it in u.items:
 		owned[it["id"]] = owned.get(it["id"], 0) + 1
 	var affordable = []
 	for item in u.arena.items_data:
-		if item["cost"] <= u.gold and owned.get(item["id"], 0) < item.get("max", 1):
-			affordable.append(item)
+		if owned.get(item["id"], 0) >= item.get("max", 1):
+			continue
+		if item.get("cat", "") == "consumable":
+			continue
+		if u.price_of(item) > u.gold:
+			continue
+		# a full inventory only allows recipes that consume a component
+		if u.items.size() >= 6:
+			var uses = false
+			for cid in item.get("build_from", []):
+				if owned.has(cid):
+					uses = true
+			if not uses:
+				continue
+		# boots: only one pair
+		if item.get("cat", "") == "move" and _has_cat(u, "move") and not _upgrades_owned(u, item):
+			continue
+		affordable.append(item)
 	if affordable.is_empty():
 		return
 	var pick = null
+	var prefs = _prefs(u)
 	if randf() < P["item_quality"]:
 		var best = -1.0
-		var prefs = u.hero_data.get("ai_build", {"atk": 1.0, "hp": 0.4})
 		for item in affordable:
 			var sc = 0.0
 			for k in prefs.keys():
 				if item.has(k):
 					sc += prefs[k] * item[k] * _stat_weight(k)
-			sc = sc / float(item["cost"]) * 100.0 + float(item["cost"]) * 0.0005
+			# efficiency per gold actually paid, with a bias to finished (higher tier) items
+			sc = sc / maxf(float(u.price_of(item)), 50.0) * 100.0 * (1.0 + 0.15 * float(item.get("tier", 1)))
 			if sc > best:
 				best = sc
 				pick = item
-		# if nothing matches prefs, buy the most expensive thing
 		if pick == null or best <= 0.0:
 			pick = affordable[0]
 			for item in affordable:
@@ -589,6 +675,43 @@ static func _shop(u):
 		pick = affordable[randi() % affordable.size()]
 	if pick != null:
 		u.buy_item(pick)
+
+
+static func _has_cat(u, cat):
+	for it in u.items:
+		if it.get("cat", "") == cat:
+			return true
+	return false
+
+
+static func _upgrades_owned(u, item):
+	for cid in item.get("build_from", []):
+		for it in u.items:
+			if it["id"] == cid:
+				return true
+	return false
+
+
+## Stat preferences of an AI hero: class defaults by damage type, role extras, then the hero's own ai_build.
+static func _prefs(u):
+	var prefs = {}
+	if u.default_dmg_type() == "phys":
+		prefs = {"atk": 1.0, "armor_pen": 0.3, "lifesteal": 0.3, "atk_speed": 0.4, "hp": 0.4, "armor": 0.3, "cdr": 0.2, "speed": 0.3}
+	else:
+		prefs = {"skill_dmg": 1.0, "magic_pen": 0.3, "cdr": 0.5, "hp": 0.4, "mr": 0.3, "sanity_regen": 0.3, "spell_vamp": 0.2, "speed": 0.3}
+	var role = u.brain.get("role", "")
+	if role == "jungle":
+		prefs["jungle_dmg"] = 1.0
+		prefs["camp_gold"] = 0.8
+	if role == "support":
+		prefs["heal_power"] = 0.5
+		prefs["sanity_regen"] = 0.6
+		prefs["armor"] = 0.5
+		prefs["mr"] = 0.5
+	var own = u.hero_data.get("ai_build", {})
+	for k in own.keys():
+		prefs[k] = own[k]
+	return prefs
 
 
 static func _stat_weight(k):
@@ -613,4 +736,20 @@ static func _stat_weight(k):
 			return 220.0
 		"hp_regen":
 			return 4.0
+		"mr":
+			return 1.6
+		"spell_vamp":
+			return 200.0
+		"sanity_max":
+			return 3.0
+		"armor_pen", "magic_pen":
+			return 120.0
+		"heal_power":
+			return 150.0
+		"tenacity":
+			return 80.0
+		"thorns":
+			return 60.0
+		"jungle_dmg", "camp_gold":
+			return 100.0
 	return 1.0

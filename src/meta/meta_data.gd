@@ -31,7 +31,7 @@ static func config() -> Dictionary:
 ## Hero roster (array of dictionaries).
 static func heroes() -> Array:
 	if _heroes == null:
-		var d = GameData.load_json(GameData.HERO_PATH)
+		var d = GameData.heroes()
 		_heroes = d if d is Array else []
 	return _heroes
 
@@ -89,7 +89,7 @@ static func ai_level_color(id: String) -> Color:
 
 static func items() -> Array:
 	if _items == null:
-		var d = GameData.load_json(GameData.ITEM_PATH)
+		var d = GameData.items()
 		_items = d if d is Array else []
 	return _items
 
@@ -176,7 +176,7 @@ static func grade_color(grade: String) -> Color:
 
 
 static func spells() -> Array:
-	return config().get("spells", [])
+	return SummonerSpells.all()
 
 
 static func spell(id: String) -> Dictionary:

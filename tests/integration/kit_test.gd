@@ -13,7 +13,7 @@ const ENEMY_FX = ["damage", "atk_ratio", "hp_ratio", "true", "low_sanity_bonus",
 	"stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "sanity_enemy", "reveal", "heal_self"]
 const ALLY_FX = ["heal", "heal_pct", "shield", "sanity", "dmg", "speed", "haste", "reduce", "atk_speed", "lifesteal", "stealth", "invuln", "cleanse",
 	"cd_refund", "hp_cost", "next_attack"]
-const ITEM_STATS = ["hp", "atk", "speed", "sanity_regen", "skill_dmg", "lifesteal", "armor", "cdr", "atk_speed", "hp_regen"]
+const ITEM_STATS = ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "hp_regen", "sanity_regen", "sanity_max", "speed", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
 const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable"]
 
 var arena = null
@@ -253,8 +253,8 @@ func _validate_data(roster, items, models):
 		if distinct_sig[hid] > 1:
 			_fail(hid + ": more than one dash/blink")
 	print("  heroes=%d lanes=%s dash/blink users=%s" % [roster.size(), lanes, distinct_sig])
-	if roster.size() != 12:
-		_fail("expected 12 heroes")
+	if roster.size() < 12:
+		_fail("expected at least 12 heroes")
 	for ln in ["top", "jungle", "mid", "bot", "support"]:
 		if not lanes.has(ln):
 			_fail("no hero for lane " + ln)
@@ -271,14 +271,14 @@ func _validate_data(roster, items, models):
 			_fail(it["id"] + ": tier 1-3")
 		var stats = 0
 		for k in it.keys():
-			if not (k in ["id", "name", "cost", "desc", "tier", "max"]):
+			if not (k in ["id", "name", "cost", "desc", "tier", "max", "cat", "build_from", "unique"]):
 				stats += 1
 				if not (k in ITEM_STATS):
 					_fail("%s: unknown stat %s" % [it["id"], k])
 		if stats == 0:
 			_fail(it["id"] + ": no stats")
-	if items.size() != 30:
-		_fail("expected 30 items, got %d" % items.size())
+	if items.size() < 30:
+		_fail("expected at least 30 items, got %d" % items.size())
 	print("  items=%d" % items.size())
 
 
@@ -302,6 +302,10 @@ func _new_arena(hero_id):
 	await process_frame
 	arena.start(hero_id)
 	await process_frame
+	# skill points are tested separately: here every skill starts at max level... except level 1 to check base numbers
+	for h0 in arena.heroes:
+		for sl in h0.skills:
+			sl["level"] = 1
 	# freeze the world: no AI, no waves, no camps
 	for h in arena.heroes:
 		if h != arena.player:
@@ -733,9 +737,9 @@ func _test_passive(h):
 
 func _run():
 	print("== kit test ==")
-	var roster = _read_json("res://assets/data/hero_roster.json")
-	var items = _read_json("res://assets/data/item_catalog.json")
-	var models = _read_json("res://assets/data/unit_models.json")
+	var roster = GameData.heroes()
+	var items = GameData.items()
+	var models = GameData.models()
 	var vfx = _read_json("res://assets/data/vfx_pixel.json")
 	var audio = _read_json("res://assets/data/audio_cues.json")
 	if roster == null or items == null or models == null or vfx == null or audio == null:

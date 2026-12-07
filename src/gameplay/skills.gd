@@ -103,14 +103,43 @@ static func can_cast(caster, idx):
 	if idx < 0 or idx >= caster.skills.size():
 		return false
 	var s = caster.skills[idx]
+	if int(s.get("level", 1)) <= 0:
+		return false
 	if s.get("recast_left", 0.0) > 0.0 and s["data"].has("recast"):
 		return true
 	return s["cd_left"] <= 0.0
 
 
-static func power_of(caster):
+static func power_of(caster, sk = null, slot = null):
 	var arena = caster.arena
-	return (1.0 + arena.balance["hero"]["stat_per_level"] * (caster.level - 1)) * (1.0 + caster.item_bonus["skill_dmg"])
+	var lvl_mult = 1.0 + arena.balance["hero"]["stat_per_level"] * (caster.level - 1)
+	var dt = caster.default_dmg_type()
+	if sk != null and sk.has("dmg_type"):
+		dt = sk["dmg_type"]
+	var gear = 1.0 + caster.item_bonus["skill_dmg"]
+	if dt == "phys":
+		gear = 1.0 + 0.5 * caster.item_bonus["atk"] / maxf(float(caster.base_stats.get("atk", 40.0)), 30.0)
+	var scale = 1.0
+	if slot != null and sk != null:
+		scale = 1.0 + skill_per_level(caster, sk, slot) * float(maxi(int(slot.get("level", 1)) - 1, 0))
+	return lvl_mult * gear * scale
+
+
+## Damage/heal/shield growth per extra skill level (ult grows faster; skill "scale" overrides).
+static func skill_per_level(caster, sk, slot):
+	var cfg = caster.arena.balance["hero"]
+	var is_ult = caster.skills.size() > 3 and caster.skills[3] == slot
+	var per = float(cfg["ult_per_level"] if is_ult else cfg["skill_per_level"])
+	return float(sk.get("scale", {}).get("per_level", per))
+
+
+## Cooldown (seconds) of a skill at its current level.
+static func cooldown_of(caster, slot):
+	var cfg = caster.arena.balance["hero"]
+	var sk = slot["data"]
+	var is_ult = caster.skills.size() > 3 and caster.skills[3] == slot
+	var per = float(sk.get("scale", {}).get("cd_per_level", cfg["ult_cd_per_level"] if is_ult else cfg["cd_per_level"]))
+	return float(sk["cd"]) * (1.0 - per * float(maxi(int(slot.get("level", 1)) - 1, 0)))
 
 
 # -------------------------------------------------------------------- cast
@@ -152,9 +181,13 @@ static func cast(caster, idx, point):
 			dir = td.normalized()
 		aim_dist = td.length()
 	var ctx = {"caster": caster, "arena": arena, "origin": origin, "dir": dir, "point": origin + dir * aim_dist,
-		"sk": sk, "power": power_of(caster), "target": target, "dist": aim_dist,
+		"sk": sk, "power": power_of(caster, sk, slot), "target": target, "dist": aim_dist,
 		"anchor": slot.get("anchor", {"origin": origin, "point": point})}
 	caster.face_point(origin + dir)
+	if sk.has("dmg_type"):
+		for fk in ["fx", "explode_fx"]:
+			if sk.has(fk) and sk[fk] is Dictionary and not sk[fk].has("dmg_type"):
+				sk[fk]["dmg_type"] = sk["dmg_type"]
 	arena.audio.play(sk.get("sfx", "cast_dark"), origin)
 	caster.status.erase("stealth") if sk.get("breaks_stealth", true) and sk.get("action", "") != "buff" else null
 	if sk.get("sanity_cost", 0.0) > 0.0:
@@ -181,7 +214,7 @@ static func cast(caster, idx, point):
 	# self effects always apply (for buff-only skills this is the whole skill)
 	if sk.has("self_fx"):
 		apply_self_fx(caster, sk["self_fx"])
-	var cd = slot["data"]["cd"] * 1.0
+	var cd = cooldown_of(caster, slot)
 	if recasting:
 		slot["recast_left"] = 0.0
 		slot["recast_pending"] = false
@@ -426,6 +459,9 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		return
 	var cc_ok = t.kind in ["hero", "minion", "ranged_minion", "super_minion", "cannon", "summon", "camp"]
 	var cc_scale = 1.0
+	if t.has_status("cc_immune"):
+		cc_ok = false
+	cc_scale *= 1.0 - clampf(t.item_bonus.get("tenacity", 0.0), 0.0, 0.6)
 	if t.kind in ["boss", "beast"]:
 		cc_ok = true
 		cc_scale = 0.3
@@ -444,7 +480,7 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			dmg *= fx["vs_monster"]
 		if fx.has("vs_minion") and t.kind in ["minion", "ranged_minion", "super_minion", "cannon"]:
 			dmg *= fx["vs_minion"]
-		caster.deal_damage(t, dmg, fx.get("true", false))
+		caster.deal_damage(t, dmg, fx.get("true", false), str(fx.get("dmg_type", caster.default_dmg_type())), true)
 	if t.dead:
 		return
 	if cc_ok:
@@ -493,14 +529,16 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 		return
 	if power < 0.0:
 		power = power_of(t)
+	var giver = source if source != null else t
+	var hp_mult = 1.0 + giver.item_bonus.get("heal_power", 0.0)
 	if fx.has("heal"):
-		t.heal(fx["heal"] * power)
-		t.arena.spawn_popup(t.global_position + Vector3(0, 2.6, 0), "+" + str(int(fx["heal"] * power)), Color(0.4, 1.0, 0.5))
+		t.heal(fx["heal"] * power * hp_mult)
+		t.arena.spawn_popup(t.global_position + Vector3(0, 2.6, 0), "+" + str(int(fx["heal"] * power * hp_mult)), Color(0.4, 1.0, 0.5))
 		PixelFx.play(t.arena, "heal", t.global_position, {"height": 0.2, "scale": 0.6, "minor": true})
 	if fx.has("heal_pct"):
 		t.heal(t.max_hp * fx["heal_pct"])
 	if fx.has("shield"):
-		t.shield += fx["shield"] * power
+		t.shield += fx["shield"] * power * hp_mult
 	if fx.has("sanity"):
 		t.change_sanity(fx["sanity"])
 	if fx.has("dmg"):

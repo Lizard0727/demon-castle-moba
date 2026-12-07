@@ -1,0 +1,776 @@
+[
+ {
+  "id": "gregor",
+  "name": "格雷戈尔·墓铲",
+  "cls": "掘墓人",
+  "role": "坦克/召唤",
+  "lane": "jungle",
+  "color": [
+   0.42,
+   0.32,
+   0.2
+  ],
+  "hp": 860,
+  "speed": 5.5,
+  "atk": 56,
+  "range": 2.3,
+  "atk_cd": 1.0,
+  "armor": 16,
+  "mr": 14,
+  "dmg_type": "phys",
+  "skill_order": [
+   "Q",
+   "W",
+   "E"
+  ],
+  "lore": "格雷戈尔在这座城的墓园里挖了四十年的坟，直到有一夜，坟里的东西开始反过来敲他的铲子。如今他拖着那把嵌满碎骨的铁铲巡行野区，把一切活着的和不该醒的都埋进同一个坑里。",
+  "tags": [
+   "坦克",
+   "召唤",
+   "陷阱",
+   "野区"
+  ],
+  "difficulty": 2,
+  "ai_build": {
+   "hp": 1.0,
+   "armor": 0.7,
+   "atk": 0.5,
+   "cdr": 0.4,
+   "jungle_dmg": 0.6
+  },
+  "passive": {
+   "name": "拾骨",
+   "type": "on_kill",
+   "heal": 45,
+   "shield": 40,
+   "sanity": 6,
+   "desc": "每次击杀（含野怪）都能从土里拾起一点残余：回复45点生命、获得40点护盾并恢复6点理智，让他能一刻不停地清野。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "骨铲重拍",
+    "desc": "抡起骨铲向前方100度扇形重拍，造成65点伤害（对野怪×1.35），削减8点护甲持续4秒，并从泥土里拾回30点生命。",
+    "cd": 6,
+    "sfx": "swing",
+    "vfx": "slash",
+    "vfx_color": "#a88a50",
+    "action": "burst",
+    "at": "dir",
+    "radius": 3.6,
+    "cone": 100,
+    "fx": {
+     "damage": 65,
+     "vs_monster": 1.35,
+     "shred": {
+      "flat": 8,
+      "secs": 4.0
+     },
+     "heal_self": 30
+    },
+    "pfx_hit": "hit_blunt",
+    "ai": "damage"
+   },
+   {
+    "key": "W",
+    "name": "墓中之手",
+    "desc": "在前方的土中立起一座墓碑，钻出墓触守卫14秒：定点射击5.5米内的敌人（生命320，攻击力34）。",
+    "cd": 14,
+    "sfx": "cast_dark",
+    "vfx": "aura",
+    "vfx_color": "#8a8a50",
+    "action": "summon",
+    "at": "point",
+    "range": 6,
+    "summon": {
+     "count": 1,
+     "hp": 320,
+     "atk": 34,
+     "range": 5.5,
+     "atk_cd": 1.0,
+     "speed": 0.0,
+     "secs": 14.0,
+     "style": "tentacle",
+     "ai": "turret",
+     "name": "墓触",
+     "armor": 8,
+     "size": 1.0
+    },
+    "pfx": "poof",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "ai": "summon"
+   },
+   {
+    "key": "E",
+    "name": "活埋",
+    "desc": "指定一片土地，0.8秒后地面塌陷：区域内的敌人受到60点伤害（对野怪×1.3），被活埋定身1.6秒。",
+    "cd": 10,
+    "sfx": "cast_dark",
+    "vfx": "nova",
+    "vfx_color": "#8a6a3a",
+    "action": "burst",
+    "at": "point",
+    "range": 7,
+    "radius": 2.6,
+    "delay": 0.8,
+    "fx": {
+     "damage": 60,
+     "vs_monster": 1.3,
+     "root": 1.6
+    },
+    "pfx": "ground_slam",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "pfx_hit": "hit_blunt",
+    "ai": "engage"
+   },
+   {
+    "key": "R",
+    "name": "万骨苏醒",
+    "desc": "消耗12点理智，吟诵安魂词的反面：从土中唤起3只食尸鬼，持续14秒，近战撕咬（每只生命240，攻击力38）。",
+    "cd": 55,
+    "sfx": "cast_abyss",
+    "vfx": "pillar",
+    "vfx_color": "#c8b848",
+    "action": "summon",
+    "at": "point",
+    "range": 4,
+    "sanity_cost": 12,
+    "summon": {
+     "count": 3,
+     "hp": 240,
+     "atk": 38,
+     "range": 1.8,
+     "atk_cd": 0.9,
+     "speed": 6.2,
+     "secs": 14.0,
+     "style": "thrall",
+     "ai": "melee",
+     "name": "食尸鬼",
+     "armor": 5,
+     "size": 0.9
+    },
+    "pfx": "soul_rise",
+    "pfx_mode": "center",
+    "pfx_scale": 1.2,
+    "ai": "summon"
+   }
+  ]
+ },
+ {
+  "id": "bram",
+  "name": "布拉姆·沉锚",
+  "cls": "沉船水手",
+  "role": "战士/坦克",
+  "lane": "top",
+  "color": [
+   0.2,
+   0.38,
+   0.42
+  ],
+  "hp": 900,
+  "speed": 5.3,
+  "atk": 55,
+  "range": 2.4,
+  "atk_cd": 1.05,
+  "armor": 20,
+  "mr": 14,
+  "dmg_type": "phys",
+  "skill_order": [
+   "Q",
+   "W",
+   "E"
+  ],
+  "lore": "布拉姆的船在雾里沉没，而他没有死。他在海底拖着锚爬了三年，才把那只总是盯着他的东西的眼睛塞进自己的潜水盔。现在锚在哪里，哪里就是海底。",
+  "tags": [
+   "战士",
+   "坦克",
+   "牵引",
+   "锚"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "hp": 1.0,
+   "armor": 0.8,
+   "atk": 0.5,
+   "cdr": 0.4,
+   "mr": 0.3
+  },
+  "passive": {
+   "name": "锚钩",
+   "type": "nth_attack",
+   "n": 4,
+   "fx": {
+    "damage": 30,
+    "pull": 2.0,
+    "slow": {
+     "pct": 0.25,
+     "secs": 1.2
+    }
+   },
+   "self_fx": {
+    "shield": 25
+   },
+   "pfx": "hit_blunt",
+   "desc": "每第4次普攻会用锚钩勾住目标：造成30点伤害，将其拉近2米并减速25%1.2秒，同时获得25点护盾。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "钟摆锚击",
+    "desc": "向前方110度扇形抡出锚头，造成55点伤害并减速30%；2.5秒内再次施放，反向回摆360度：造成70点伤害、击退2.5米，并获得45点护盾。",
+    "cd": 7,
+    "sfx": "swing",
+    "vfx": "slash",
+    "vfx_color": "#5a8aa0",
+    "action": "burst",
+    "at": "dir",
+    "radius": 3.8,
+    "cone": 110,
+    "fx": {
+     "damage": 55,
+     "slow": {
+      "pct": 0.3,
+      "secs": 1.5
+     }
+    },
+    "pfx_hit": "hit_blunt",
+    "ai": "damage",
+    "recast": {
+     "window": 2.5,
+     "skill": {
+      "key": "Q",
+      "name": "反向回摆",
+      "desc": "锚头反向回摆一整圈：造成70点伤害，击退2.5米，获得45点护盾。",
+      "cd": 7,
+      "sfx": "hit_heavy",
+      "vfx": "nova",
+      "vfx_color": "#5a8aa0",
+      "action": "burst",
+      "at": "self",
+      "radius": 3.4,
+      "fx": {
+       "damage": 70,
+       "knock": 2.5
+      },
+      "self_fx": {
+       "shield": 45
+      },
+      "pfx": "ground_slam",
+      "pfx_mode": "center",
+      "pfx_scale": 0.8,
+      "pfx_hit": "hit_blunt"
+     }
+    }
+   },
+   {
+    "key": "W",
+    "name": "沉锚",
+    "desc": "抛下锚固定在原地（引导2.5秒，期间无法移动，被眩晕或沉默会中断）：4.5米内的敌人被不断拖向自己并受到18点伤害、减速20%，自己与友方受到的伤害降低40%并获得14点护盾。",
+    "cd": 12,
+    "sfx": "cast_abyss",
+    "vfx": "vortex",
+    "vfx_color": "#5a8aa0",
+    "action": "channel",
+    "at": "self",
+    "radius": 4.5,
+    "zone": {
+     "radius": 4.5,
+     "duration": 2.5,
+     "tick": 0.5,
+     "fx": {
+      "damage": 18,
+      "slow": {
+       "pct": 0.2,
+       "secs": 0.7
+      }
+     },
+     "ally_fx": {
+      "shield": 14,
+      "reduce": {
+       "pct": 0.4,
+       "secs": 0.7
+      }
+     },
+     "pull": 2.2,
+     "pfx": "shield_block",
+     "pfx_every": 1.2,
+     "pfx_scale": 1.0
+    },
+    "ai": "zone"
+   },
+   {
+    "key": "E",
+    "name": "拖锚冲撞",
+    "desc": "拖着锚向前冲撞4.5米，路径上的敌人受到35点伤害并减速25%，落地砸出冲击波：造成45点伤害并眩晕0.6秒。",
+    "cd": 10,
+    "sfx": "dash",
+    "vfx": "trail",
+    "vfx_color": "#5a8aa0",
+    "action": "dash",
+    "at": "dir",
+    "radius": 1.8,
+    "dash": {
+     "dist": 4.5,
+     "speed": 24,
+     "land": {
+      "radius": 2.6,
+      "fx": {
+       "damage": 45,
+       "stun": 0.6
+      },
+      "pfx": "ground_slam",
+      "pfx_scale": 0.9
+     }
+    },
+    "fx": {
+     "damage": 35,
+     "slow": {
+      "pct": 0.25,
+      "secs": 1.2
+     }
+    },
+    "pfx_hit": "hit_blunt",
+    "ai": "engage"
+   },
+   {
+    "key": "R",
+    "name": "沉船之锚",
+    "desc": "指定一片区域，0.9秒后巨锚从天而降：造成100点伤害+目标7%最大生命的伤害，眩晕1.4秒并削减10点护甲持续4秒。",
+    "cd": 50,
+    "sfx": "hit_heavy",
+    "vfx": "pillar",
+    "vfx_color": "#5a8aa0",
+    "action": "burst",
+    "at": "point",
+    "range": 7.5,
+    "radius": 3.6,
+    "delay": 0.9,
+    "fx": {
+     "damage": 100,
+     "hp_ratio": 0.07,
+     "stun": 1.4,
+     "shred": {
+      "flat": 10,
+      "secs": 4.0
+     }
+    },
+    "pfx": "ground_slam",
+    "pfx_mode": "center",
+    "pfx_scale": 1.5,
+    "pfx_hit": "hit_blunt",
+    "ai": "engage"
+   }
+  ]
+ },
+ {
+  "id": "isabeau",
+  "name": "伊莎贝拉·停摆",
+  "cls": "停摆钟表匠",
+  "role": "法师/控制",
+  "lane": "mid",
+  "color": [
+   0.55,
+   0.42,
+   0.15
+  ],
+  "hp": 530,
+  "speed": 5.5,
+  "atk": 44,
+  "range": 7.5,
+  "atk_cd": 1.1,
+  "armor": 4,
+  "mr": 12,
+  "dmg_type": "magic",
+  "skill_order": [
+   "Q",
+   "W",
+   "E"
+  ],
+  "lore": "伊莎贝拉修了一辈子钟，直到有一座钟敲出第十三响，她的脸就停在了那一刻。她的沙漏里漏下的是别人没来得及用完的时间，只要她愿意，一切都可以回到三秒前。",
+  "tags": [
+   "法师",
+   "回溯",
+   "冷却",
+   "延迟爆发"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "skill_dmg": 1.0,
+   "cdr": 0.8,
+   "sanity_regen": 0.4,
+   "hp": 0.3
+  },
+  "passive": {
+   "name": "秒针",
+   "type": "nth_attack",
+   "n": 3,
+   "fx": {
+    "atk_ratio": 0.6,
+    "slow": {
+     "pct": 0.2,
+     "secs": 1.0
+    }
+   },
+   "self_fx": {
+    "cd_refund": 1.0
+   },
+   "pfx": "hit_spark",
+   "desc": "每第3次普攻额外造成60%攻击力的伤害并减速20%，同时拨快时间：所有技能冷却缩短1秒。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "流沙飞弹",
+    "desc": "射出一团流沙弹，命中或到达终点后爆开：造成65点伤害并减速30%1.2秒，爆炸范围2米。",
+    "cd": 5.5,
+    "sfx": "shot",
+    "vfx": "beam",
+    "vfx_color": "#e0b050",
+    "action": "projectile",
+    "at": "dir",
+    "range": 9,
+    "width": 1.1,
+    "proj": {
+     "speed": 24,
+     "explode": 2.0,
+     "explode_end": 2.0
+    },
+    "fx": {
+     "damage": 65,
+     "slow": {
+      "pct": 0.3,
+      "secs": 1.2
+     }
+    },
+    "pfx_hit": "hit_spark",
+    "ai": "damage"
+   },
+   {
+    "key": "W",
+    "name": "回溯沙漏",
+    "desc": "立下沙漏锚点，向周围震出时间涟漪：造成30点伤害并减速35%。4秒内再次施放，回溯到锚点：回复8%最大生命，并在落点震出50点伤害、眩晕0.5秒的冲击。",
+    "cd": 13,
+    "sfx": "cast_light",
+    "vfx": "nova",
+    "vfx_color": "#e0b050",
+    "action": "burst",
+    "at": "self",
+    "radius": 3.2,
+    "fx": {
+     "damage": 30,
+     "slow": {
+      "pct": 0.35,
+      "secs": 1.5
+     }
+    },
+    "pfx": "poof",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "pfx_hit": "hit_spark",
+    "ai": "escape",
+    "recast": {
+     "window": 4.0,
+     "skill": {
+      "key": "W",
+      "name": "回溯",
+      "desc": "回到沙漏锚点：回复8%最大生命，并在落点造成50点伤害、眩晕0.5秒。",
+      "cd": 13,
+      "sfx": "dash",
+      "vfx": "nova",
+      "vfx_color": "#c8a0f0",
+      "action": "blink",
+      "at": "self",
+      "to": "origin",
+      "range": 14,
+      "radius": 3.0,
+      "fx": {
+       "damage": 50,
+       "stun": 0.5
+      },
+      "self_fx": {
+       "heal_pct": 0.08
+      },
+      "pfx": "blinkin_lila",
+      "pfx_mode": "center",
+      "pfx_scale": 0.9,
+      "pfx_out": "poof",
+      "pfx_hit": "hit_spark",
+      "ai_escape": true
+     }
+    }
+   },
+   {
+    "key": "E",
+    "name": "凝滞时刻",
+    "desc": "消耗12点理智，让周围3.4米的时间凝固：敌人受到40点伤害并定身眩晕0.8秒，自己无敌0.6秒。",
+    "cd": 14,
+    "sfx": "stun",
+    "vfx": "dome",
+    "vfx_color": "#8ac8e8",
+    "action": "burst",
+    "at": "self",
+    "radius": 3.4,
+    "sanity_cost": 12,
+    "fx": {
+     "damage": 40,
+     "stun": 0.8
+    },
+    "self_fx": {
+     "invuln": 0.6
+    },
+    "pfx": "shatter",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "pfx_hit": "hit_spark",
+    "ai": "escape"
+   },
+   {
+    "key": "R",
+    "name": "终焉钟声",
+    "desc": "消耗15点理智，在目标区域敲响终焉之钟：1.6秒后钟声落下，区域内的敌人受到150点伤害并沉默1秒（生命低于30%时伤害×1.5）；施放时拨快时间，其余技能冷却缩短3秒。",
+    "cd": 50,
+    "sfx": "cast_abyss",
+    "vfx": "pillar",
+    "vfx_color": "#d05030",
+    "action": "burst",
+    "at": "point",
+    "range": 9,
+    "radius": 4.2,
+    "delay": 1.6,
+    "sanity_cost": 15,
+    "fx": {
+     "damage": 150,
+     "silence": 1.0,
+     "execute": {
+      "below": 0.3,
+      "mult": 1.5
+     }
+    },
+    "self_fx": {
+     "cd_refund": 3.0
+    },
+    "pfx": "dark_explosion",
+    "pfx_mode": "center",
+    "pfx_scale": 1.4,
+    "pfx_hit": "crit",
+    "ai": "damage"
+   }
+  ]
+ },
+ {
+  "id": "mirel",
+  "name": "米蕾尔·雾灯",
+  "cls": "雾中提灯人",
+  "role": "辅助/护盾",
+  "lane": "support",
+  "color": [
+   0.4,
+   0.58,
+   0.55
+  ],
+  "hp": 560,
+  "speed": 5.5,
+  "atk": 40,
+  "range": 7.0,
+  "atk_cd": 1.1,
+  "armor": 6,
+  "mr": 16,
+  "dmg_type": "magic",
+  "skill_order": [
+   "W",
+   "Q",
+   "E"
+  ],
+  "lore": "米蕾尔从不记得自己是怎么走进那场雾的，只记得手里的灯一直亮着。雾里有许多看不见的东西，她用灯光把它们挡在友人身外，也把藏在暗处的敌人一一照出来。",
+  "tags": [
+   "辅助",
+   "护盾",
+   "迷雾",
+   "视野"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "hp": 0.6,
+   "cdr": 0.8,
+   "sanity_regen": 0.8,
+   "skill_dmg": 0.3,
+   "mr": 0.3
+  },
+  "passive": {
+   "name": "雾中归途",
+   "type": "low_hp",
+   "below": 0.35,
+   "cd": 40,
+   "text": "隐入雾中!",
+   "self_fx": {
+    "stealth": 2.0,
+    "shield": 80,
+    "haste": {
+     "pct": 0.3,
+     "secs": 2.5
+    }
+   },
+   "desc": "生命低于35%时自动隐入雾中：隐身2秒，获得80点护盾并加速30%，冷却40秒。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "雾灯投掷",
+    "desc": "掷出一盏雾灯，命中敌人造成45点伤害，命中友方英雄则给予40点护盾并恢复6点理智；落地后留下雾灯4秒：敌人被照出身形并减速20%，友方每0.5秒获得14点护盾。",
+    "cd": 7,
+    "sfx": "cast_light",
+    "vfx": "beam",
+    "vfx_color": "#66e0d0",
+    "action": "projectile",
+    "at": "dir",
+    "range": 8.5,
+    "width": 1.2,
+    "proj": {
+     "speed": 22,
+     "hit_allies": true,
+     "end_zone": {
+      "radius": 2.4,
+      "duration": 4.0,
+      "tick": 0.5,
+      "fx": {
+       "damage": 8,
+       "reveal": true,
+       "slow": {
+        "pct": 0.2,
+        "secs": 0.7
+       }
+      },
+      "ally_fx": {
+       "shield": 14
+      },
+      "color": "#66e0d0",
+      "pfx": "heal",
+      "pfx_every": 1.5,
+      "pfx_scale": 0.7
+     }
+    },
+    "fx": {
+     "damage": 45,
+     "reveal": true
+    },
+    "ally_fx": {
+     "shield": 40,
+     "sanity": 6
+    },
+    "pfx_hit": "hit_spark",
+    "ai": "shield"
+   },
+   {
+    "key": "W",
+    "name": "浓雾",
+    "desc": "在目标区域放出浓雾，持续5秒：友方英雄在雾中隐身并加速20%（敌人只有走到3米内才看得见），敌人减速25%并每0.5秒受到8点伤害。",
+    "cd": 14,
+    "sfx": "cast_dark",
+    "vfx": "dome",
+    "vfx_color": "#8aa8a0",
+    "action": "zone",
+    "at": "point",
+    "range": 7,
+    "zone": {
+     "radius": 4.2,
+     "duration": 5.0,
+     "tick": 0.5,
+     "fx": {
+      "damage": 8,
+      "slow": {
+       "pct": 0.25,
+       "secs": 0.7
+      }
+     },
+     "ally_fx": {
+      "stealth": 0.7,
+      "haste": {
+       "pct": 0.2,
+       "secs": 0.7
+      }
+     },
+     "color": "#8aa8a0",
+     "pfx": "slowed",
+     "pfx_every": 1.5,
+     "pfx_scale": 0.9
+    },
+    "pfx": "poof",
+    "pfx_mode": "center",
+    "pfx_scale": 1.0,
+    "ai": "zone"
+   },
+   {
+    "key": "E",
+    "name": "灯油献祭",
+    "desc": "把自己的灯油分给同伴：损失8%当前生命，6米内的友方英雄（含自身）获得75点护盾、恢复12点理智，并减伤15%持续3秒。",
+    "cd": 12,
+    "sfx": "shield",
+    "vfx": "dome",
+    "vfx_color": "#66e0d0",
+    "action": "burst",
+    "at": "self",
+    "radius": 6,
+    "ally_fx": {
+     "shield": 75,
+     "sanity": 12,
+     "reduce": {
+      "pct": 0.15,
+      "secs": 3.0
+     }
+    },
+    "self_fx": {
+     "hp_cost": 0.08
+    },
+    "pfx": "shield_block",
+    "pfx_mode": "center",
+    "pfx_scale": 1.1,
+    "ai": "shield"
+   },
+   {
+    "key": "R",
+    "name": "大雾封城",
+    "desc": "消耗15点理智，让一场大雾吞没整片区域，持续5.5秒：敌人被照出身形、减速30%、失去2点理智并每0.5秒受到14点伤害；友方英雄隐身、加速25%并每0.5秒获得16点护盾。",
+    "cd": 55,
+    "sfx": "cast_abyss",
+    "vfx": "vortex",
+    "vfx_color": "#66e0d0",
+    "action": "zone",
+    "at": "point",
+    "range": 8,
+    "sanity_cost": 15,
+    "zone": {
+     "radius": 6.5,
+     "duration": 5.5,
+     "tick": 0.5,
+     "fx": {
+      "damage": 14,
+      "slow": {
+       "pct": 0.3,
+       "secs": 0.7
+      },
+      "reveal": true,
+      "sanity_enemy": 2
+     },
+     "ally_fx": {
+      "stealth": 0.7,
+      "shield": 16,
+      "haste": {
+       "pct": 0.25,
+       "secs": 0.7
+      }
+     },
+     "color": "#66e0d0",
+     "pfx": "eclipse_lila",
+     "pfx_every": 2.0,
+     "pfx_scale": 1.0
+    },
+    "pfx": "dark_explosion",
+    "pfx_mode": "center",
+    "pfx_scale": 1.2,
+    "ai": "zone"
+   }
+  ]
+ }
+]

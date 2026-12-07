@@ -1,388 +1,406 @@
 {
- "match": {
-  "start_gold": 500,
-  "wave_interval": 30.0,
-  "wave_size": 3,
-  "respawn_base": 8.0,
-  "respawn_per_level": 2.5,
-  "first_wave": 14.0,
-  "respawn_max": 45.0,
-  "cannon_every": 3,
-  "stagger": 0.7,
-  "countdown": 0.0,
-  "seal_respawn": 0.0
- },
- "minion": {
-  "hp": 300,
-  "atk": 20,
-  "range": 1.8,
-  "atk_cd": 1.1,
-  "speed": 3.2,
-  "gold": 20,
-  "xp": 30,
-  "armor": 6
- },
- "ranged_minion": {
-  "hp": 220,
-  "atk": 26,
-  "range": 6.0,
-  "atk_cd": 1.3,
-  "speed": 3.2,
-  "gold": 25,
-  "xp": 35
- },
- "tower": {
-  "hp": 2200,
-  "atk": 95,
-  "range": 9.5,
-  "atk_cd": 1.2,
-  "gold": 150,
-  "xp": 100,
-  "armor": 25
- },
- "throne": {
-  "hp": 3800,
-  "armor": 30
- },
- "camp": {
-  "hp": 700,
-  "atk": 38,
-  "range": 2.2,
-  "atk_cd": 1.3,
-  "gold": 60,
-  "xp": 80,
-  "respawn": 75.0,
-  "leash": 8.0
- },
- "boss": {
-  "hp": 8000,
-  "atk": 140,
-  "range": 3.0,
-  "atk_cd": 1.6,
-  "gold": 180,
-  "xp": 350,
-  "respawn": 330.0,
-  "buff_dmg": 1.2,
-  "buff_secs": 75.0,
-  "armor": 35,
-  "first_spawn": 420.0,
-  "warn_secs": 30.0,
-  "empower_minions": true
- },
- "hero": {
-  "level_cap": 15,
-  "xp_per_level": 140,
-  "stat_per_level": 0.08,
-  "gold_kill": 300,
-  "xp_kill": 180,
-  "gold_per_sec": 2.0,
-  "xp_range": 16.0,
-  "assist_gold": 120,
-  "streak_gold": 50,
-  "shutdown_gold": 100,
-  "tower_team_gold": 90,
-  "multikill_window": 10.0,
-  "assist_window": 10.0
- },
- "sanity": {
-  "max": 100.0,
-  "low_threshold": 30.0,
-  "madness_secs": 3.0,
-  "frenzy_secs": 8.0,
-  "frenzy_dmg": 1.3,
-  "regen_base": 0.5,
-  "regen_near_tower": 2.5,
-  "drain_near_boss": 3.0,
-  "drain_dark": 0.7,
-  "aim_error_deg": 18.0,
-  "regen_after_madness": 40.0
- },
- "map": {
-  "half_size": [
-   66,
-   40
-  ],
-  "lane_width": 6.0,
-  "pillar_count": 80,
-  "camera_height": 14.0,
-  "camera_back": 9.0,
-  "throne_x": 59.0,
-  "spawn_x": 57.0,
-  "boss_pos": [
-   0,
-   -16
-  ],
-  "shop_radius": 11.0,
-  "light_radius": 12.0,
-  "boss_aura": 9.0,
-  "lanes": [
-   {
-    "name": "上路",
-    "points": [
-     [
-      -52,
-      -8
-     ],
-     [
-      -46,
-      -26
-     ],
-     [
-      -30,
-      -29
-     ],
-     [
-      30,
-      -29
-     ],
-     [
-      46,
-      -26
-     ],
-     [
-      52,
-      -8
-     ]
-    ]
-   },
-   {
-    "name": "中路",
-    "points": [
-     [
-      -52,
-      0
-     ],
-     [
-      52,
-      0
-     ]
-    ]
-   },
-   {
-    "name": "下路",
-    "points": [
-     [
-      -52,
-      8
-     ],
-     [
-      -46,
-      26
-     ],
-     [
-      -30,
-      29
-     ],
-     [
-      30,
-      29
-     ],
-     [
-      46,
-      26
-     ],
-     [
-      52,
-      8
-     ]
-    ]
-   }
-  ],
-  "tower_s": [
-   0.3,
-   0.2
-  ],
-  "seal_s": 0.115,
-  "nexus_towers": [
-   [
-    53.0,
-    -5.0
-   ],
-   [
-    53.0,
-    5.0
-   ]
-  ],
-  "minion_s": 0.04,
-  "beast_pos": [
-   0,
-   16
-  ],
-  "camps": [
-   {
-    "pos": [
-     -34,
-     -15
+  "match": {
+    "start_gold": 500,
+    "wave_interval": 30.0,
+    "wave_size": 3,
+    "respawn_base": 8.0,
+    "respawn_per_level": 2.5,
+    "first_wave": 14.0,
+    "respawn_max": 45.0,
+    "cannon_every": 3,
+    "stagger": 0.7,
+    "countdown": 0.0,
+    "seal_respawn": 0.0
+  },
+  "minion": {
+    "hp": 300,
+    "atk": 20,
+    "range": 1.8,
+    "atk_cd": 1.1,
+    "speed": 3.2,
+    "gold": 20,
+    "xp": 30,
+    "armor": 6
+  },
+  "ranged_minion": {
+    "hp": 220,
+    "atk": 26,
+    "range": 6.0,
+    "atk_cd": 1.3,
+    "speed": 3.2,
+    "gold": 25,
+    "xp": 35
+  },
+  "tower": {
+    "hp": 2200,
+    "atk": 95,
+    "range": 9.5,
+    "atk_cd": 1.2,
+    "gold": 150,
+    "xp": 100,
+    "armor": 25
+  },
+  "throne": {
+    "hp": 3800,
+    "armor": 30
+  },
+  "camp": {
+    "hp": 700,
+    "atk": 38,
+    "range": 2.2,
+    "atk_cd": 1.3,
+    "gold": 60,
+    "xp": 80,
+    "respawn": 75.0,
+    "leash": 8.0
+  },
+  "boss": {
+    "hp": 8000,
+    "atk": 140,
+    "range": 3.0,
+    "atk_cd": 1.6,
+    "gold": 180,
+    "xp": 350,
+    "respawn": 330.0,
+    "buff_dmg": 1.2,
+    "buff_secs": 75.0,
+    "armor": 35,
+    "first_spawn": 420.0,
+    "warn_secs": 30.0,
+    "empower_minions": true
+  },
+  "hero": {
+    "level_cap": 15,
+    "xp_per_level": 140,
+    "stat_per_level": 0.08,
+    "gold_kill": 300,
+    "xp_kill": 180,
+    "gold_per_sec": 2.0,
+    "xp_range": 16.0,
+    "assist_gold": 120,
+    "streak_gold": 50,
+    "shutdown_gold": 100,
+    "tower_team_gold": 90,
+    "multikill_window": 10.0,
+    "assist_window": 10.0,
+    "sell_ratio": 0.7,
+    "skill_normal_max": 4,
+    "skill_ult_max": 3,
+    "ult_unlock_levels": [
+      4,
+      8,
+      12
     ],
-    "type": "small",
-    "side": 0
-   },
-   {
-    "pos": [
-     -25,
-     -13
+    "normal_unlock_step": 2,
+    "skill_per_level": 0.18,
+    "ult_per_level": 0.3,
+    "cd_per_level": 0.06,
+    "ult_cd_per_level": 0.08,
+    "recall_secs": 6.0,
+    "recall_cancel_on_damage": true,
+    "base_regen_pct": 0.12,
+    "base_radius": 9.0,
+    "cdr_cap": 0.4
+  },
+  "sanity": {
+    "max": 100.0,
+    "low_threshold": 30.0,
+    "madness_secs": 3.0,
+    "frenzy_secs": 8.0,
+    "frenzy_dmg": 1.3,
+    "regen_base": 0.5,
+    "regen_near_tower": 2.5,
+    "drain_near_boss": 3.0,
+    "drain_dark": 0.7,
+    "aim_error_deg": 18.0,
+    "regen_after_madness": 40.0
+  },
+  "map": {
+    "half_size": [
+      66,
+      40
     ],
-    "type": "small",
-    "side": 0
-   },
-   {
-    "pos": [
-     -42,
-     -11
+    "lane_width": 6.0,
+    "pillar_count": 80,
+    "camera_height": 14.0,
+    "camera_back": 9.0,
+    "throne_x": 59.0,
+    "spawn_x": 57.0,
+    "boss_pos": [
+      0,
+      -16
     ],
-    "type": "buff_light",
-    "side": 0
-   },
-   {
-    "pos": [
-     -34,
-     15
+    "shop_radius": 11.0,
+    "light_radius": 12.0,
+    "boss_aura": 9.0,
+    "lanes": [
+      {
+        "name": "上路",
+        "points": [
+          [
+            -52,
+            -8
+          ],
+          [
+            -46,
+            -26
+          ],
+          [
+            -30,
+            -29
+          ],
+          [
+            30,
+            -29
+          ],
+          [
+            46,
+            -26
+          ],
+          [
+            52,
+            -8
+          ]
+        ]
+      },
+      {
+        "name": "中路",
+        "points": [
+          [
+            -52,
+            0
+          ],
+          [
+            52,
+            0
+          ]
+        ]
+      },
+      {
+        "name": "下路",
+        "points": [
+          [
+            -52,
+            8
+          ],
+          [
+            -46,
+            26
+          ],
+          [
+            -30,
+            29
+          ],
+          [
+            30,
+            29
+          ],
+          [
+            46,
+            26
+          ],
+          [
+            52,
+            8
+          ]
+        ]
+      }
     ],
-    "type": "small",
-    "side": 0
-   },
-   {
-    "pos": [
-     -25,
-     13
+    "tower_s": [
+      0.3,
+      0.2
     ],
-    "type": "small",
-    "side": 0
-   },
-   {
-    "pos": [
-     -42,
-     11
+    "seal_s": 0.115,
+    "nexus_towers": [
+      [
+        53.0,
+        -5.0
+      ],
+      [
+        53.0,
+        5.0
+      ]
     ],
-    "type": "buff_fury",
-    "side": 0
-   },
-   {
-    "pos": [
-     34,
-     -15
+    "minion_s": 0.04,
+    "beast_pos": [
+      0,
+      16
     ],
-    "type": "small",
-    "side": 1
-   },
-   {
-    "pos": [
-     25,
-     -13
+    "camps": [
+      {
+        "pos": [
+          -34,
+          -15
+        ],
+        "type": "small",
+        "side": 0
+      },
+      {
+        "pos": [
+          -25,
+          -13
+        ],
+        "type": "small",
+        "side": 0
+      },
+      {
+        "pos": [
+          -42,
+          -11
+        ],
+        "type": "buff_light",
+        "side": 0
+      },
+      {
+        "pos": [
+          -34,
+          15
+        ],
+        "type": "small",
+        "side": 0
+      },
+      {
+        "pos": [
+          -25,
+          13
+        ],
+        "type": "small",
+        "side": 0
+      },
+      {
+        "pos": [
+          -42,
+          11
+        ],
+        "type": "buff_fury",
+        "side": 0
+      },
+      {
+        "pos": [
+          34,
+          -15
+        ],
+        "type": "small",
+        "side": 1
+      },
+      {
+        "pos": [
+          25,
+          -13
+        ],
+        "type": "small",
+        "side": 1
+      },
+      {
+        "pos": [
+          42,
+          -11
+        ],
+        "type": "buff_fury",
+        "side": 1
+      },
+      {
+        "pos": [
+          34,
+          15
+        ],
+        "type": "small",
+        "side": 1
+      },
+      {
+        "pos": [
+          25,
+          13
+        ],
+        "type": "small",
+        "side": 1
+      },
+      {
+        "pos": [
+          42,
+          11
+        ],
+        "type": "buff_light",
+        "side": 1
+      }
     ],
-    "type": "small",
-    "side": 1
-   },
-   {
-    "pos": [
-     42,
-     -11
-    ],
-    "type": "buff_fury",
-    "side": 1
-   },
-   {
-    "pos": [
-     34,
-     15
-    ],
-    "type": "small",
-    "side": 1
-   },
-   {
-    "pos": [
-     25,
-     13
-    ],
-    "type": "small",
-    "side": 1
-   },
-   {
-    "pos": [
-     42,
-     11
-    ],
-    "type": "buff_light",
-    "side": 1
-   }
-  ],
-  "lane_dark_margin": 4.5
- },
- "ai": {
-  "aggro_radius": 11.0,
-  "retreat_hp_ratio": 0.3,
-  "prefer_bonus": 4.0,
-  "click_pick_radius": 1.6,
-  "follow_gap": 2.0,
-  "minion_aggro_extra": 3.0,
-  "support_hp_ratio": 0.65,
-  "escape_hp_ratio": 0.5,
-  "support_sanity_mult": 1.7
- },
- "cannon": {
-  "hp": 620,
-  "atk": 45,
-  "range": 7.0,
-  "atk_cd": 1.5,
-  "speed": 3.0,
-  "gold": 55,
-  "xp": 60,
-  "armor": 12
- },
- "super_minion": {
-  "hp": 1100,
-  "atk": 70,
-  "range": 2.2,
-  "atk_cd": 1.2,
-  "speed": 3.4,
-  "gold": 80,
-  "xp": 80,
-  "armor": 25
- },
- "seal": {
-  "hp": 2600,
-  "armor": 30
- },
- "nexus_tower": {
-  "hp": 2600,
-  "atk": 110,
-  "range": 9.5,
-  "atk_cd": 1.1,
-  "armor": 30,
-  "gold": 0,
-  "xp": 0
- },
- "camp_buff": {
-  "hp": 1500,
-  "atk": 55,
-  "range": 2.4,
-  "atk_cd": 1.2,
-  "gold": 110,
-  "xp": 140,
-  "respawn": 120.0,
-  "buff_secs": 90.0,
-  "armor": 15
- },
- "beast": {
-  "hp": 4200,
-  "atk": 95,
-  "range": 3.4,
-  "atk_cd": 1.5,
-  "gold": 120,
-  "xp": 250,
-  "armor": 25,
-  "first_spawn": 150.0,
-  "respawn": 240.0,
-  "warn_secs": 25.0,
-  "max_stacks": 4,
-  "stack_dmg": 0.04,
-  "stack_gold": 100
- },
- "dark_tide": {
-  "first": 270.0,
-  "interval": 240.0,
-  "duration": 30.0,
-  "drain": 2.2,
-  "warn_secs": 10.0
- }
+    "lane_dark_margin": 4.5
+  },
+  "ai": {
+    "aggro_radius": 11.0,
+    "retreat_hp_ratio": 0.3,
+    "prefer_bonus": 4.0,
+    "click_pick_radius": 1.6,
+    "follow_gap": 2.0,
+    "minion_aggro_extra": 3.0,
+    "support_hp_ratio": 0.65,
+    "escape_hp_ratio": 0.5,
+    "support_sanity_mult": 1.7
+  },
+  "cannon": {
+    "hp": 620,
+    "atk": 45,
+    "range": 7.0,
+    "atk_cd": 1.5,
+    "speed": 3.0,
+    "gold": 55,
+    "xp": 60,
+    "armor": 12
+  },
+  "super_minion": {
+    "hp": 1100,
+    "atk": 70,
+    "range": 2.2,
+    "atk_cd": 1.2,
+    "speed": 3.4,
+    "gold": 80,
+    "xp": 80,
+    "armor": 25
+  },
+  "seal": {
+    "hp": 2600,
+    "armor": 30
+  },
+  "nexus_tower": {
+    "hp": 2600,
+    "atk": 110,
+    "range": 9.5,
+    "atk_cd": 1.1,
+    "armor": 30,
+    "gold": 0,
+    "xp": 0
+  },
+  "camp_buff": {
+    "hp": 1500,
+    "atk": 55,
+    "range": 2.4,
+    "atk_cd": 1.2,
+    "gold": 110,
+    "xp": 140,
+    "respawn": 120.0,
+    "buff_secs": 90.0,
+    "armor": 15
+  },
+  "beast": {
+    "hp": 4200,
+    "atk": 95,
+    "range": 3.4,
+    "atk_cd": 1.5,
+    "gold": 120,
+    "xp": 250,
+    "armor": 25,
+    "first_spawn": 150.0,
+    "respawn": 240.0,
+    "warn_secs": 25.0,
+    "max_stacks": 4,
+    "stack_dmg": 0.04,
+    "stack_gold": 100
+  },
+  "dark_tide": {
+    "first": 270.0,
+    "interval": 240.0,
+    "duration": 30.0,
+    "drain": 2.2,
+    "warn_secs": 10.0
+  }
 }

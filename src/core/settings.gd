@@ -13,7 +13,12 @@ const ACTIONS := {
 	"skill_2": ["技能 2", KEY_W],
 	"skill_3": ["技能 3", KEY_E],
 	"skill_4": ["终极技能", KEY_R],
-	"shop": ["商店", KEY_B],
+	"spell_1": ["召唤师技能 1", KEY_D],
+	"spell_2": ["召唤师技能 2", KEY_F],
+	"recall": ["回城", KEY_B],
+	"shop": ["商店", KEY_P],
+	"skill_info": ["技能说明 / 加点", KEY_K],
+	"inspect": ["查看装备（按住）", KEY_C],
 	"map": ["大地图 / 指挥", KEY_M],
 	"chat": ["聊天输入", KEY_ENTER],
 	"ping": ["信号标记", KEY_G],
@@ -35,6 +40,8 @@ const DEFAULTS := {
 	"fullscreen": false,
 	"camera_edge_pan": false,
 	"announcer": true,
+	"tower_range": true,     # show tower attack-range rings and threat colours
+	"auto_learn": true,     # spend skill points automatically
 }
 
 static var _data: Dictionary = {}
