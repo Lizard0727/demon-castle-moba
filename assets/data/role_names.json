@@ -1,20 +1,64 @@
 {
   "_doc": "Display names for lanes/roles (the game uses its own words, not 上单/打野/辅助). Keys are internal ids used in hero_roster.json lane / AI roles. Read by UI (draft, scoreboard, hero cards, minimap labels).",
   "lanes": {
-    "top": {"name": "深渊路", "short": "渊", "desc": "靠近深渊裂口的上路，单打独斗"},
-    "mid": {"name": "祭坛路", "short": "坛", "desc": "最短的中路，法师与刺客的战场"},
-    "bot": {"name": "海潮路", "short": "潮", "desc": "靠近海潮的下路，射手与同伴并肩"},
-    "jungle": {"name": "拾荒者", "short": "荒", "desc": "不守兵线，在野区猎杀怪物、夺取增益、突袭各路"},
-    "support": {"name": "守灯人", "short": "灯", "desc": "为同伴提灯守护，提供视野、保护与控制"}
+    "top": {
+      "name": "深渊路",
+      "short": "渊",
+      "desc": "靠近深渊裂口的上路，单打独斗"
+    },
+    "mid": {
+      "name": "祭坛路",
+      "short": "坛",
+      "desc": "最短的中路，法师与刺客的战场"
+    },
+    "bot": {
+      "name": "海潮路",
+      "short": "潮",
+      "desc": "靠近海潮的下路，射手与同伴并肩"
+    },
+    "jungle": {
+      "name": "拾荒者",
+      "short": "荒",
+      "desc": "不守兵线，在野区猎杀怪物、夺取增益、突袭各路"
+    },
+    "support": {
+      "name": "守灯人",
+      "short": "灯",
+      "desc": "为同伴提灯守护，提供视野、保护与控制"
+    }
   },
   "item_categories": {
-    "attack": {"name": "锋刃", "desc": "物理伤害"},
-    "spell": {"name": "秘术", "desc": "法术伤害"},
-    "armor": {"name": "铁甲", "desc": "物理防御"},
-    "resist": {"name": "咒护", "desc": "法术防御"},
-    "lamp": {"name": "守灯", "desc": "辅助装备：保护、治疗、视野"},
-    "scavenger": {"name": "拾荒", "desc": "打野装备：野怪收益与追击"},
-    "move": {"name": "行装", "desc": "鞋靴与移动"},
-    "consumable": {"name": "消耗品", "desc": "一次性道具"}
+    "attack": {
+      "name": "物伤",
+      "desc": "锋刃：物理伤害"
+    },
+    "spell": {
+      "name": "法伤",
+      "desc": "秘术：法术伤害"
+    },
+    "armor": {
+      "name": "物防",
+      "desc": "铁甲：物理防御"
+    },
+    "resist": {
+      "name": "法防",
+      "desc": "咒护：法术防御"
+    },
+    "lamp": {
+      "name": "守灯",
+      "desc": "辅助装备：保护、治疗、视野"
+    },
+    "scavenger": {
+      "name": "拾荒",
+      "desc": "打野装备：野怪收益与追击"
+    },
+    "move": {
+      "name": "行装",
+      "desc": "鞋靴与移动"
+    },
+    "consumable": {
+      "name": "消耗品",
+      "desc": "一次性道具"
+    }
   }
 }

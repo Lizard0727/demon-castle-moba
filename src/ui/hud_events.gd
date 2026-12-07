@@ -367,6 +367,7 @@ func _on_map_clicked(pos, button):
 const SB_W = [140, 100, 40, 120, 50, 60, 80, 183]
 
 signal inspect_requested(hero)
+var force_scoreboard = false   ## tests / screenshots: keep the scoreboard open
 var tip = null              ## HudTip shared with the HUD (item tooltips); set by Hud after setup
 var _score_box = null
 var _score_rows = []
@@ -517,7 +518,7 @@ func _process(delta):
 			if not _banner_queue.is_empty():
 				var q = _banner_queue.pop_front()
 				tw.tween_callback(_show_banner.bind(q[0], q[1], q[2], q[3]))
-	var show_sb = Input.is_key_pressed(Settings.key_for("scoreboard")) and not _chat_input.visible
+	var show_sb = (Input.is_key_pressed(Settings.key_for("scoreboard")) and not _chat_input.visible) or force_scoreboard
 	_score_panel.visible = show_sb
 	if show_sb:
 		if not _score_was:

@@ -205,6 +205,25 @@ func buy_item(item):
 	return true
 
 
+## Replaces the item in slot `idx` with `item` (sells the old one at the refund ratio first). Returns false and changes
+## nothing when the swap is not affordable.
+func replace_item(idx, item):
+	if idx < 0 or idx >= items.size():
+		return false
+	var old = items[idx]
+	var refund = float(old["cost"]) * float(arena.balance["hero"].get("sell_ratio", 0.7))
+	var saved_items = items.duplicate()
+	var saved_gold = gold
+	items.remove_at(idx)
+	gold += refund
+	if buy_item(item):
+		return true
+	items = saved_items
+	gold = saved_gold
+	rebuild_item_bonus()
+	return false
+
+
 ## Sells the item in slot `idx`; returns gold refunded (0 when invalid).
 func sell_item(idx):
 	if idx < 0 or idx >= items.size():

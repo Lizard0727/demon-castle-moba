@@ -234,7 +234,7 @@ func _build_popup():
 	_popup_text.bbcode_enabled = true
 	_popup_text.fit_content = true
 	_popup_text.scroll_active = false
-	_popup_text.custom_minimum_size = Vector2(300, 0)
+	_popup_text.custom_minimum_size = Vector2(250, 0)
 	_popup_text.add_theme_font_size_override("normal_font_size", 15)
 	_popup_text.add_theme_font_size_override("bold_font_size", 18)
 	_popup.add_child(_popup_text)
@@ -314,6 +314,8 @@ func _build_codex():
 	_codex.anchor_bottom = 0.5
 	_codex.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_codex.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_codex.offset_top = -44.0
+	_codex.offset_bottom = -44.0
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	_codex.add_child(box)

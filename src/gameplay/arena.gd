@@ -1032,11 +1032,22 @@ func nearest_enemy(u, radius, include_neutral, prefer_kind = ""):
 
 ## Command entry point for the UI: tries to buy an item for a hero.
 ## Returns "ok", "dead", "far" (not at base) or "poor" (gold or slots).
-func request_buy(hero, item):
+func request_buy(hero, item, replace_idx = -1):
 	if not hero.dead and not near_base(hero):
 		return "far"
-	if not hero.buy_item(item):
+	var ok = hero.replace_item(replace_idx, item) if replace_idx >= 0 else hero.buy_item(item)
+	if not ok:
 		return "poor"
+	sfx("buy")
+	return "ok"
+
+
+## Request to sell the item in slot `idx` (only at the base / fountain, or while dead).
+func request_sell(hero, idx):
+	if not hero.dead and not near_base(hero):
+		return "far"
+	if hero.sell_item(idx) <= 0.0:
+		return "none"
 	sfx("buy")
 	return "ok"
 

@@ -107,6 +107,20 @@ func reset() -> void:
 
 # ----------------------------------------------------------------------------- account
 
+## Player-defined item build for a hero: ordered array of item ids (max 6). Empty when none was saved.
+func get_build(hero_id: String) -> Array:
+	var b = data.get("builds", {})
+	var arr = b.get(hero_id, [])
+	return arr.duplicate() if arr is Array else []
+
+
+func set_build(hero_id: String, ids: Array) -> void:
+	if not data.has("builds") or not (data["builds"] is Dictionary):
+		data["builds"] = {}
+	data["builds"][hero_id] = ids.slice(0, 6)
+	save()
+
+
 func account_name() -> String:
 	return str(data["name"])
 

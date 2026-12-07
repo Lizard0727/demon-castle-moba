@@ -74,7 +74,7 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 	_badge_label.add_theme_color_override("font_color", Color(1, 0.88, 0.4))
 	_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge.add_child(_badge_label)
-	_badge.position = slots[0].position + Vector2(-26, 0)
+	_badge.position = slots[0].position + Vector2(0, -32)
 	_badge.visible = false
 	add_child(_badge)
 	# recall bar

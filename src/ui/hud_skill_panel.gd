@@ -25,6 +25,7 @@ var player = null
 var _rows = []
 var _points_label = null
 var _auto_box = null
+var _auto_on = true
 var _t = 0.0
 
 
@@ -189,11 +190,13 @@ func setup(p_arena, p_player):
 	var sp = Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_auto_box = CheckBox.new()
-	_auto_box.text = "自动加点"
+	_auto_box = Button.new()
+	_auto_box.toggle_mode = true
 	_auto_box.tooltip_text = "开启后升级时自动分配技能点（按英雄推荐加点顺序）"
-	_auto_box.button_pressed = bool(Settings.get_value("auto_learn"))
-	_auto_box.toggled.connect(func(v): Settings.set_value("auto_learn", v); Settings.save())
+	_auto_box.toggled.connect(func(v):
+		Settings.set_value("auto_learn", v)
+		Settings.save()
+		_sync_auto())
 	head.add_child(_auto_box)
 	var close = Button.new()
 	close.text = "✕"
@@ -201,8 +204,9 @@ func setup(p_arena, p_player):
 	head.add_child(close)
 	for i in range(player.skills.size()):
 		box.add_child(_build_row(i))
+	_sync_auto()
 	var foot = Label.new()
-	foot.text = "按 %s 或 Esc 关闭    Ctrl+技能键 也可以加点    Q/W/E 最高 %d 级，大招最高 %d 级" % [Settings.key_name("skill_info"),
+	foot.text = "按 %s 或 Esc 关闭    Ctrl+技能键 也可以加点    Q/W/E 最高 %d 级，大招最高 %d 级    数值为固定部分（不含攻击力加成）" % [Settings.key_name("skill_info"),
 		int(arena.balance["hero"]["skill_normal_max"]), int(arena.balance["hero"]["skill_ult_max"])]
 	foot.add_theme_font_size_override("font_size", 14)
 	foot.add_theme_color_override("font_color", Color(0.7, 0.66, 0.74))
@@ -253,10 +257,17 @@ func _build_row(i):
 	return pc
 
 
+func _sync_auto():
+	_auto_on = bool(Settings.get_value("auto_learn"))
+	_auto_box.set_pressed_no_signal(_auto_on)
+	_auto_box.text = ("[√] 自动加点：开" if _auto_on else "[  ] 自动加点：关")
+	_auto_box.add_theme_color_override("font_color", Color(0.55, 0.9, 0.5) if _auto_on else Color(0.8, 0.75, 0.7))
+
+
 func open_panel(v = null):
 	visible = (not visible) if v == null else v
 	if visible:
-		_auto_box.set_pressed_no_signal(bool(Settings.get_value("auto_learn")))
+		_sync_auto()
 		refresh()
 
 
