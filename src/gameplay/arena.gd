@@ -64,7 +64,7 @@ func _build_environment():
 	env.background_color = Color(0.02, 0.025, 0.04)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.3, 0.33, 0.42)
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 1.1
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.06, 0.08, 0.12)
 	env.fog_density = 0.018
@@ -73,7 +73,7 @@ func _build_environment():
 	add_child(we)
 	var sun = DirectionalLight3D.new()
 	sun.light_color = Color(0.55, 0.65, 0.9)
-	sun.light_energy = 0.45
+	sun.light_energy = 0.9
 	sun.rotation_degrees = Vector3(-60, -30, 0)
 	add_child(sun)
 
@@ -94,8 +94,8 @@ func _flat_box(pos, size, color):
 func _build_ground():
 	var half = _half()
 	var lane_w = balance["map"]["lane_width"]
-	_flat_box(Vector3(0, -0.1, 0), Vector3(half[0] * 2.0 + 8.0, 0.2, half[1] * 2.0 + 8.0), Color(0.07, 0.08, 0.09))
-	_flat_box(Vector3(0, 0.0, 0), Vector3(half[0] * 2.0, 0.1, lane_w), Color(0.14, 0.14, 0.15))
+	_flat_box(Vector3(0, -0.1, 0), Vector3(half[0] * 2.0 + 8.0, 0.2, half[1] * 2.0 + 8.0), Color(0.12, 0.13, 0.15))
+	_flat_box(Vector3(0, 0.0, 0), Vector3(half[0] * 2.0, 0.1, lane_w), Color(0.26, 0.26, 0.3))
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 1234
 	for i in range(int(balance["map"]["pillar_count"])):
@@ -104,7 +104,7 @@ func _build_ground():
 		if abs(z) < balance["map"]["dark_z"] + 0.5:
 			continue
 		var h = rng.randf_range(2.0, 7.0)
-		_flat_box(Vector3(x, h * 0.5, z), Vector3(rng.randf_range(0.8, 1.8), h, rng.randf_range(0.8, 1.8)), Color(0.1, 0.1, 0.12))
+		_flat_box(Vector3(x, h * 0.5, z), Vector3(rng.randf_range(0.8, 1.8), h, rng.randf_range(0.8, 1.8)), Color(0.18, 0.18, 0.22))
 
 
 func _build_camera():
@@ -494,8 +494,10 @@ func spawn_ring(center, radius, color):
 
 # -------------------------------------------------------------------- input
 
-func ground_point():
+func ground_point(screen_pos = null):
 	var mp = get_viewport().get_mouse_position()
+	if screen_pos != null:
+		mp = screen_pos
 	var origin = camera.project_ray_origin(mp)
 	var dir = camera.project_ray_normal(mp)
 	var hit = Plane(Vector3.UP, 0.0).intersects_ray(origin, dir)
@@ -507,18 +509,23 @@ func ground_point():
 func _unhandled_input(event):
 	if not running or player == null or player.dead:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		var p = ground_point()
-		if p == null or player.madness_left > 0.0:
+	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_LEFT):
+		var p = ground_point(event.position)
+		if p == null:
+			notice.emit("点击没有落在地面上")
+			return
+		if player.madness_left > 0.0:
 			return
 		var target = pick_enemy(player, p)
 		if target != null:
 			player.attack_target = target
 			player.move_target = null
+			notice.emit("攻击 " + target.unit_name)
 		else:
 			player.attack_target = null
 			player.move_target = clamp_point(p)
 			spawn_ring(p, 0.6, Color(0.9, 0.9, 0.9))
+			notice.emit("移动到 (%d, %d)" % [int(p.x), int(p.z)])
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var idx = -1
 		match event.keycode:

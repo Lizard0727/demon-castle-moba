@@ -154,6 +154,20 @@ func _build_visual(color, size, show_name):
 	fg.material_override = _bar_material(bar_color, 1)
 	fg.position = Vector3(-_bar_width * 0.5, top, 0.0)
 	add_child(fg)
+	if is_player:
+		var ring = MeshInstance3D.new()
+		var cyl = CylinderMesh.new()
+		cyl.top_radius = 1.1
+		cyl.bottom_radius = 1.1
+		cyl.height = 0.03
+		ring.mesh = cyl
+		var ring_mat = StandardMaterial3D.new()
+		ring_mat.albedo_color = Color(0.3, 0.9, 1.0, 0.55)
+		ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring.material_override = ring_mat
+		ring.position = Vector3(0, 0.06, 0)
+		add_child(ring)
 	if show_name:
 		var label = Label3D.new()
 		label.text = unit_name

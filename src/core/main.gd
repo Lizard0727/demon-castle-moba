@@ -34,7 +34,7 @@ func _build_menu():
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var sub = Label.new()
-	sub.text = "选择你的英雄  ·  右键移动/攻击  ·  Q W E R 技能（指向鼠标）  ·  B 商店（基地内）"
+	sub.text = "选择你的英雄  ·  鼠标左键或右键点地面移动/点敌人攻击  ·  Q W E R 技能（指向鼠标）  ·  B 商店（基地内）"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	var grid = GridContainer.new()
