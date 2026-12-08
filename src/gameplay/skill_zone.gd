@@ -72,7 +72,7 @@ func _build():
 	inner.albedo_color = Color(0, 0, 0, 0)
 	if not _trap:
 		var ps = CPUParticles3D.new()
-		ps.amount = int(clampf(radius * 6.0, 10, 60))
+		ps.amount = maxi(4, int(clampf(radius * 6.0, 10, 60) * Settings.vfx_scale()))
 		ps.lifetime = 1.4
 		ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		ps.emission_sphere_radius = radius * 0.8
@@ -91,12 +91,13 @@ func _build():
 		ps.mesh = qm
 		ps.position = Vector3(0, 0.2, 0)
 		add_child(ps)
-		var l = OmniLight3D.new()
-		l.light_color = _color
-		l.light_energy = 0.9
-		l.omni_range = radius + 3.0
-		l.position = Vector3(0, 1.5, 0)
-		add_child(l)
+		if Settings.vfx_quality() > 0:
+			var l = OmniLight3D.new()
+			l.light_color = _color
+			l.light_energy = 0.9
+			l.omni_range = radius + 3.0
+			l.position = Vector3(0, 1.5, 0)
+			add_child(l)
 
 
 func _process(delta):

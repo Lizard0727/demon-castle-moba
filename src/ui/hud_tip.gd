@@ -6,6 +6,10 @@ extends PanelContainer
 var suppressed = false     ## true while a modal panel (shop) covers the HUD
 var _label = null
 var _regions = []          # {ctrl, fn}
+var touch := false         ## touch mode: a tip only shows while a finger rests on the region (long press)
+var block_fn: Callable = Callable()   ## touch: returns true while the touch controls own a finger (no tips then)
+var _hold := 0.0
+var _hold_pos := Vector2.ZERO
 var _forced = ""
 var _forced_pos = Vector2.ZERO
 
@@ -61,14 +65,23 @@ func current_text():
 	return _label.text if visible else ""
 
 
-func _process(_d):
+func _process(delta):
 	var mp = get_viewport().get_mouse_position()
 	var text = ""
 	var at = mp
+	var held = true
+	if touch:
+		# emulated mouse: the "hover" lasts as long as the finger; only a long press shows the tip
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and mp.distance_to(_hold_pos) < 24.0 and not (block_fn.is_valid() and block_fn.call()):
+			_hold += delta
+		else:
+			_hold = 0.0
+			_hold_pos = mp
+		held = _hold >= 0.45
 	if _forced != "":
 		text = _forced
 		at = _forced_pos
-	elif not suppressed:
+	elif not suppressed and held:
 		var i = _regions.size() - 1
 		while i >= 0:
 			var r = _regions[i]

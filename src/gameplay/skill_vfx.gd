@@ -62,7 +62,7 @@ static func _burst(arena, pos, color, amount, speed, life, size, gravity):
 	var ps = CPUParticles3D.new()
 	ps.one_shot = true
 	ps.emitting = true
-	ps.amount = amount
+	ps.amount = maxi(3, int(amount * Settings.vfx_scale()))
 	ps.lifetime = life
 	ps.explosiveness = 1.0
 	ps.direction = Vector3(0, 1, 0)
@@ -116,6 +116,8 @@ static func _disc(arena, color, center, radius, dur, alpha = 0.35):
 
 
 static func _flash_light(arena, color, pos, energy, dur):
+	if Settings.vfx_quality() == 0:
+		return   # low effects: no dynamic flash lights (each OmniLight3D costs a lighting pass on mobile GPUs)
 	var l = OmniLight3D.new()
 	l.light_color = color
 	l.light_energy = energy
@@ -167,7 +169,7 @@ static func _trail(arena, color, a, b):
 	var ps = CPUParticles3D.new()
 	ps.one_shot = true
 	ps.emitting = true
-	ps.amount = int(len * 7.0) + 10
+	ps.amount = maxi(4, int((len * 7.0 + 10.0) * Settings.vfx_scale()))
 	ps.lifetime = 0.55
 	ps.explosiveness = 0.9
 	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -216,7 +218,7 @@ static func _vortex(arena, color, center, radius):
 	var ps = CPUParticles3D.new()
 	ps.one_shot = true
 	ps.emitting = true
-	ps.amount = 60
+	ps.amount = maxi(6, int(60 * Settings.vfx_scale()))
 	ps.lifetime = 0.7
 	ps.explosiveness = 0.2
 	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -317,7 +319,7 @@ static func _aura(arena, color, origin):
 	var ps = CPUParticles3D.new()
 	ps.one_shot = true
 	ps.emitting = true
-	ps.amount = 32
+	ps.amount = maxi(4, int(32 * Settings.vfx_scale()))
 	ps.lifetime = 0.9
 	ps.explosiveness = 0.3
 	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -347,7 +349,7 @@ static func _heal(arena, color, center, radius):
 	var ps = CPUParticles3D.new()
 	ps.one_shot = true
 	ps.emitting = true
-	ps.amount = 36
+	ps.amount = maxi(4, int(36 * Settings.vfx_scale()))
 	ps.lifetime = 1.0
 	ps.explosiveness = 0.2
 	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE

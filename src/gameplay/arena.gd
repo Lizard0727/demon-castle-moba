@@ -1398,6 +1398,46 @@ func ground_point(screen_pos = null):
 	return hit
 
 
+## The player's click on the ground (mouse click, or a tap in touch mode): attack the enemy there, else walk there.
+## Online clients turn the resulting move_target / attack_target into net commands (ClientArena._player_intent).
+func order_ground(p, ring = true):
+	if player == null or player.dead or player.madness_left > 0.0:
+		return
+	var target = pick_enemy(player, p)
+	if target != null:
+		player.attack_target = target
+		player.move_target = null
+	else:
+		player.attack_target = null
+		player.move_target = clamp_point(p)
+		if ring:
+			spawn_ring(p, 0.6, Color(0.9, 0.9, 0.9))
+
+
+## Walk order without the click ring (virtual joystick, minimap taps).
+func order_move(p):
+	if player == null or player.dead or player.madness_left > 0.0:
+		return
+	player.attack_target = null
+	player.move_target = clamp_point(p)
+
+
+## Attack order on a specific unit (attack button, auto target).
+func order_attack(target):
+	if player == null or player.dead or player.madness_left > 0.0 or target == null:
+		return
+	player.attack_target = target
+	player.move_target = null
+
+
+## Stops walking / attacking (key S, joystick released).
+func order_stop():
+	if player == null:
+		return
+	player.attack_target = null
+	player.move_target = null
+
+
 func _unhandled_input(event):
 	if not running or player == null:
 		return
@@ -1411,16 +1451,7 @@ func _unhandled_input(event):
 		var p = ground_point(event.position)
 		if p == null:
 			return
-		if player.madness_left > 0.0:
-			return
-		var target = pick_enemy(player, p)
-		if target != null:
-			player.attack_target = target
-			player.move_target = null
-		else:
-			player.attack_target = null
-			player.move_target = clamp_point(p)
-			spawn_ring(p, 0.6, Color(0.9, 0.9, 0.9))
+		order_ground(p)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var idx = -1
 		for i in 4:

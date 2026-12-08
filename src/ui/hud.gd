@@ -37,6 +37,10 @@ var _level_text = null
 var _xp_bar = null
 var _xp_label = null
 var _portrait = null
+var _screen = null       # full-viewport root (post effect, vignette, touch controls)
+var _frame = null        # 1280x720 design-size frame centred in the viewport (all desktop HUD widgets live here)
+var _touch = null        # TouchControls (phones / tablets, src/ui/touch_controls.gd) or null
+var _touch_mode := false
 
 
 func setup(p_arena):
@@ -46,13 +50,24 @@ func setup(p_arena):
 	_theme.default_font = load(GameData.FONT_PATH)
 	_theme.default_font_size = 18
 	_style_theme()
+	_touch_mode = TouchMode.enabled()
 	var root = Control.new()
 	root.theme = _theme
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	_screen = root
 	_build_post(root)
 	_build_vignette(root)
+	# The desktop HUD is laid out for 1280x720. On wider / taller screens (phones in touch mode use an expanding
+	# viewport instead of black bars) it stays in a centred frame of exactly that size; the touch cluster hugs the
+	# real screen edges instead.
+	_frame = Control.new()
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.size = TouchMode.BASE_SIZE
+	root.add_child(_frame)
+	_fit_frame()
+	root = _frame
 	_build_minimap(root)
 	_tip = HudTip.new()
 	_build_top(root)
@@ -64,7 +79,7 @@ func setup(p_arena):
 	root.add_child(_recommend)
 	_recommend.setup(arena, _shop_panel, _tip)
 	_recommend.buy_pressed.connect(_on_recommend_buy)
-	root.add_child(_tip)
+	_screen.add_child(_tip)
 	_pause = MetaPauseMenu.new()
 	_pause.handle_escape = false
 	add_child(_pause)
@@ -79,6 +94,38 @@ func setup(p_arena):
 	_minimap.clicked.connect(_on_minimap_click)
 	arena.match_ended.connect(_on_match_ended)
 	arena.notice.connect(_show_notice)
+	if _touch_mode:
+		_enter_touch_mode()
+
+
+## Keeps the 1280x720 frame centred in the (possibly larger) viewport.
+func _fit_frame() -> void:
+	if _frame == null:
+		return
+	var vs = get_viewport().get_visible_rect().size
+	var want = ((vs - TouchMode.BASE_SIZE) * 0.5).floor()
+	if _frame.position != want:
+		_frame.position = want
+
+
+## Touch layout: the on-screen controls replace the skill bar, spell buttons and "+" buttons.
+func _enter_touch_mode() -> void:
+	for sl in _slots:
+		sl.visible = false
+	_extras.touch = true
+	_item_bar.position = Vector2(640.0 - 114.0, 720.0 - 52.0)
+	_tip.touch = true
+	_buffs.position = Vector2(292, 720 - 190)   # clear of the joystick
+	_touch = TouchControls.new()
+	_screen.add_child(_touch)
+	_touch.setup(self, arena)
+	_tip.block_fn = func(): return _touch.has_fingers()
+	apply_minimap_corner()
+
+
+## Shows a toast line (also used by the touch controls).
+func notify(text, secs = 2.5) -> void:
+	_show_notice(text, secs)
 
 
 ## Online matches: the pause menu must not pause the world, and a network status label is added (src/ui/net_status.gd).
@@ -127,6 +174,8 @@ func _build_minimap(root):
 func apply_minimap_corner() -> void:
 	var mm = _minimap
 	var corner = clampi(int(Settings.get_value("minimap_corner")), 0, 3)
+	if _touch_mode:
+		corner = 0   # the right / bottom corners belong to the touch cluster
 	var w = mm.size.x if mm.size.x > 50.0 else 252.0
 	var h = mm.size.y if mm.size.y > 50.0 else 154.0
 	var right = corner == 1 or corner == 3
@@ -411,6 +460,9 @@ func _wire_shop_build():
 
 
 func _show_build_toast():
+	if _touch_mode and _shop_panel.has_method("recommendation_text"):
+		_show_notice("%s\n点右上角的推荐装备购买（需在泉水 / 基地）；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
+		return
 	if _shop_panel.has_method("recommendation_text"):
 		_show_notice("%s\n右上角按 %s/%s/%s 购买推荐装备；按 %s 打开商店可自定义，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("buy_rec_2"), Settings.key_name("buy_rec_3"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
 
@@ -458,7 +510,7 @@ func _has_meta_flow() -> bool:
 
 
 func _unhandled_input(event):
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK):
 		if _shop_panel.is_open():
 			_shop_panel.close()
 		elif _skill_panel.visible:
@@ -509,6 +561,8 @@ func _process(delta):
 		a = 1.0
 	_vignette.modulate.a = a
 	_time += delta
+	_fit_frame()
+	_post.visible = a > 0.01   # skip the full-screen sanity shader pass while sane (big win on phone GPUs)
 	_post.material.set_shader_parameter("strength", a)
 	_post.material.set_shader_parameter("time_s", _time)
 	if _toast_left > 0.0:

@@ -16,6 +16,7 @@ var _badge_label = null
 var _recall = null
 var _warn = null
 var _t = 0.0
+var touch := false         ## touch mode: the touch controls draw their own spell / "+" buttons
 
 
 func setup(p_arena, p_slots, p_tip, spell_origin):
@@ -144,7 +145,12 @@ func _process(delta):
 		slots[i].can_learn = player.can_learn(i)
 		_plus[i].visible = player.can_learn(i) and not player.dead
 		_plus[i].modulate.a = 0.75 + 0.25 * sin(_t * 6.0)
-	_badge.visible = pts > 0
+	_badge.visible = pts > 0 and not touch
+	if touch:
+		for b in _spell_btns:
+			b.visible = false
+		for bt in _plus:
+			bt.visible = false
 	_badge_label.text = "技能点 %d" % pts
 	var rl = player.recall_left
 	_recall.visible = rl > 0.0

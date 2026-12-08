@@ -56,6 +56,7 @@ func _edit(text: String, w: float) -> LineEdit:
 	var e = LineEdit.new()
 	e.text = text
 	e.custom_minimum_size = Vector2(w, 34)
+	TouchMode.ensure_target(e)   # touch: >= 48 tall; the OS keyboard opens when the field gets focus
 	return e
 
 
@@ -70,6 +71,7 @@ func _build_create() -> Control:
 	v.add_child(pr)
 	pr.add_child(_lbl("端口", 90))
 	_port_edit = _edit(str(int(NetConfig.value("default_port", 24680))), 120)
+	_port_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	pr.add_child(_port_edit)
 	var mr = MetaUI.hbox(10)
 	v.add_child(mr)
@@ -119,12 +121,14 @@ func _build_join() -> Control:
 	v.add_child(ir)
 	ir.add_child(_lbl("房主 IP", 90))
 	_ip_edit = _edit(default_ip, 220)
+	_ip_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
 	ir.add_child(_ip_edit)
 	var pr = MetaUI.hbox(10)
 	v.add_child(pr)
 	pr.add_child(_lbl("端口", 90))
 	var pe = _edit(str(int(NetConfig.value("default_port", 24680))), 120)
 	pe.name = "JoinPort"
+	pe.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	pr.add_child(pe)
 	var h = MetaUI.label("向房主询问 IP 与端口。连接超时通常意味着 IP 填错、防火墙拦截或房主没有做端口转发。", 14, MetaUI.DIM)
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

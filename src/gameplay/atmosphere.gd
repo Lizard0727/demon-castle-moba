@@ -59,7 +59,7 @@ func _build_environment():
 	env.fog_light_color = Color(0.1, 0.09, 0.17)
 	env.fog_density = 0.014
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
+	env.glow_enabled = Settings.vfx_quality() >= 1   # post effects: bloom is off in low quality (default on phones)
 	env.glow_intensity = 0.8
 	env.glow_bloom = 0.1
 	env.adjustment_enabled = true
@@ -418,7 +418,7 @@ func burst(pos, color, count, speed):
 	var p = CPUParticles3D.new()
 	p.one_shot = true
 	p.emitting = true
-	p.amount = count
+	p.amount = maxi(2, int(count * Settings.vfx_scale()))
 	p.lifetime = 0.7
 	p.explosiveness = 1.0
 	p.direction = Vector3(0, 1, 0)

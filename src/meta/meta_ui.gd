@@ -118,8 +118,45 @@ static func theme() -> Theme:
 	t.set_stylebox("panel", "TooltipPanel", box(Color(0.07, 0.05, 0.11, 0.98), GOLD, 1, 4, 8))
 	t.set_color("font_color", "TooltipLabel", CREAM)
 	t.set_font_size("font_size", "TooltipLabel", 15)
+	if TouchMode.enabled():
+		_touchify(t)
 	_theme = t
 	return t
+
+
+## Touch mode: bigger tap targets in the shared theme (>= 48 units at 1280x720): buttons, text fields, sliders, scroll bars.
+static func _touchify(t: Theme) -> void:
+	t.default_font_size = 18
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var b = t.get_stylebox(st, "Button")
+		if b is StyleBoxFlat:
+			b.content_margin_top = 12
+			b.content_margin_bottom = 12
+			b.content_margin_left = 14
+			b.content_margin_right = 14
+	for st in ["normal", "focus"]:
+		var le = t.get_stylebox(st, "LineEdit")
+		if le is StyleBoxFlat:
+			le.content_margin_top = 12
+			le.content_margin_bottom = 12
+	t.set_font_size("font_size", "LineEdit", 22)
+	t.set_font_size("font_size", "Button", 20)
+	for nm in ["slider", "grabber_area", "grabber_area_highlight"]:
+		var sb = t.get_stylebox(nm, "HSlider")
+		if sb is StyleBoxFlat:
+			sb.content_margin_top = 9
+			sb.content_margin_bottom = 9
+	t.set_icon("grabber", "HSlider", circle_tex(40, GOLD_HI))
+	t.set_icon("grabber_highlight", "HSlider", circle_tex(44, Color(1, 0.95, 0.7)))
+	t.set_icon("grabber_disabled", "HSlider", circle_tex(40, Color(0.4, 0.36, 0.3)))
+	for sbn in ["VScrollBar", "HScrollBar"]:
+		for nm in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:
+			var sb2 = t.get_stylebox(nm, sbn)
+			if sb2 is StyleBoxFlat:
+				sb2.content_margin_left = 14 if sbn == "VScrollBar" else 0
+				sb2.content_margin_right = 14 if sbn == "VScrollBar" else 0
+				sb2.content_margin_top = 14 if sbn == "HScrollBar" else 0
+				sb2.content_margin_bottom = 14 if sbn == "HScrollBar" else 0
 
 
 # ----------------------------------------------------------------------------- textures

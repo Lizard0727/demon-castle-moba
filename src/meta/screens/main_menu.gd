@@ -197,7 +197,7 @@ func _build_left() -> void:
 	box.offset_top = 70
 	box.offset_right = 340
 	add_child(box)
-	_title = MetaUI.label("魔王城", 84, Color(1.0, 0.88, 0.62))
+	_title = MetaUI.label("魔王城", 64 if TouchMode.enabled() else 84, Color(1.0, 0.88, 0.62))
 	_title.add_theme_color_override("font_outline_color", Color(0.2, 0.04, 0.3, 0.95))
 	_title.add_theme_constant_override("outline_size", 12)
 	box.add_child(_title)
@@ -217,6 +217,8 @@ func _build_left() -> void:
 		["设置", MetaButton.Kind.MENU, open_settings, 46],
 		["退出", MetaButton.Kind.MENU, quit_game, 46],
 	]
+	if TouchMode.is_mobile_os() or OS.has_feature("web"):
+		defs.pop_back()   # phones / browsers have no "quit" (the OS owns the app lifecycle)
 	for d in defs:
 		var b = MetaButton.new(d[0], d[1], Vector2(292, d[3]))
 		var sig: Signal = d[2]

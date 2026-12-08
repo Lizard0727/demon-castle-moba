@@ -30,6 +30,7 @@ func _init(p_text: String = "", p_kind: int = Kind.NORMAL, p_size: Vector2 = Vec
 
 func _ready() -> void:
 	apply_kind()
+	TouchMode.ensure_target(self)   # 48 unit minimum tap target in touch mode
 	_fx = Control.new()
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	MetaUI.fill(_fx)

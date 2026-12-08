@@ -67,7 +67,7 @@ func _build():
 	glow.omni_range = 4.0
 	add_child(glow)
 	var ps = CPUParticles3D.new()
-	ps.amount = 24
+	ps.amount = maxi(4, int(24 * Settings.vfx_scale()))
 	ps.lifetime = 0.35
 	ps.local_coords = false
 	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE

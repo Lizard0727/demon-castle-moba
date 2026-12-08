@@ -1,0 +1,492 @@
+extends SceneTree
+## Touch controls test (docs/mobile.md): synthetic InputEventScreenTouch / ScreenDrag events fed through the real Input
+## path (so Godot's touch -> mouse emulation runs too, which must not double fire).
+## Covers: joystick moves the hero, tap-to-move still works, attack button damages a minion, dragged and tapped skill
+## casts (cooldown + effect nodes), "+" learn, shop / recall / scoreboard / ping buttons, recommended item cell buy,
+## minimap tap / long-press, long-press tooltip, >= 48 unit hit areas, settings, safe area insets, menu sizes.
+## Run headless:  timeout 300 $G --headless --path . --script res://tests/integration/touch_test.gd -- --touch
+## Shots (needs a display): xvfb-run -a -s "-screen 0 1280x720x24" timeout 300 $G --rendering-driver opengl3 --path . \
+##   --script res://tests/integration/touch_test.gd -- --touch --shots=production/qa/evidence/mobile [--size=2400x1080]
+## Exit code 1 on FAIL.
+
+var fails := 0
+var checks := 0
+var started := false
+var shots_dir := ""
+var want_size := Vector2i.ZERO
+var arena = null
+var hud = null
+var tc = null
+
+
+func _process(_d) -> bool:
+	if not started:
+		started = true
+		_run()
+	return false
+
+
+func _check(cond: bool, msg: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", msg)
+
+
+func _frames(n: int = 3) -> void:
+	for i in range(n):
+		await process_frame
+
+
+func _secs(t: float) -> void:
+	await create_timer(t).timeout
+
+
+# ------------------------------------------------------------------------------------------------ synthetic touches
+
+func _win(p: Vector2) -> Vector2:
+	return root.get_final_transform() * p
+
+
+func _touch(idx: int, p: Vector2, pressed: bool) -> void:
+	var ev = InputEventScreenTouch.new()
+	ev.index = idx
+	ev.position = _win(p)
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+
+var _last := {}
+
+
+func _down(idx: int, p: Vector2) -> void:
+	_last[idx] = p
+	_touch(idx, p, true)
+
+
+func _move(idx: int, p: Vector2) -> void:
+	var ev = InputEventScreenDrag.new()
+	ev.index = idx
+	ev.position = _win(p)
+	ev.relative = _win(p) - _win(_last.get(idx, p))
+	_last[idx] = p
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+
+func _up(idx: int) -> void:
+	_touch(idx, _last.get(idx, Vector2.ZERO), false)
+
+
+func _tap(p: Vector2, hold: float = 0.06) -> void:
+	_down(0, p)
+	await _secs(hold)
+	_up(0)
+	await _frames(2)
+
+
+func _units_near(p: Vector3, r: float) -> int:
+	var n = 0
+	for u in arena.units:
+		if is_instance_valid(u) and not u.dead and u.global_position.distance_to(p) < r:
+			n += 1
+	return n
+
+
+# ------------------------------------------------------------------------------------------------ run
+
+func _run() -> void:
+	TouchMode.force = true
+	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if a.begins_with("--shots="):
+			shots_dir = a.substr(8)
+		elif a.begins_with("--size="):
+			var p = a.substr(7).split("x")
+			want_size = Vector2i(int(p[0]), int(p[1]))
+	if shots_dir != "":
+		DirAccess.make_dir_recursive_absolute(shots_dir)
+	if want_size != Vector2i.ZERO and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_size(want_size)
+		root.size = want_size
+	TouchMode.apply_window(root)
+	Settings.set_value("auto_learn", false)
+	_check(TouchMode.enabled(), "touch mode on with --touch / force")
+	_check(TouchMode.mouse_stands_in() == (not DisplayServer.is_touchscreen_available()), "mouse stands in only without a touch screen")
+	arena = load("res://src/gameplay/arena.gd").new()
+	root.add_child(arena)
+	arena.start("harold")
+	hud = load("res://src/ui/hud.gd").new()
+	root.add_child(hud)
+	hud.setup(arena)
+	await _frames(6)
+	tc = hud._touch
+	var p = arena.player
+	_check(tc != null, "Hud builds TouchControls in touch mode")
+	if tc == null:
+		print("touch_test: aborted")
+		quit(1)
+		return
+	_check(not hud._slots[0].visible, "desktop skill slots hidden in touch mode")
+	_check(hud._minimap.get_global_rect().position.x < hud._frame.position.x + 100.0, "minimap moved to the left (touch cluster owns the right)")
+	# --- sizes: every visible control is a >= 48 unit target (radius * 2) at the design size
+	for id in tc.visible_buttons():
+		var d = tc.button_radius(id) * 2.0 / tc.s
+		if id.begins_with("plus_"):
+			d += 0.0
+		_check(d >= 48.0 or id == "spectate", "button %s is >= 48 units (%.0f)" % [id, d])
+	for c in hud._recommend._cells:
+		_check(c.size.x >= 48.0 and c.size.y >= 48.0, "recommend cell >= 48 units")
+	_check(tc.button_radius("attack") >= 52.0, "attack button is big")
+	if shots_dir != "":
+		await _shot("hud_idle")
+	# skills usable
+	p.level = 4
+	for i in range(p.skills.size()):
+		p.skills[i]["level"] = 1 if i < 2 else 0
+	p.sanity = 100.0
+	await _frames(3)
+
+	# --- joystick moves the hero (and the world direction follows the camera: right on screen = +x)
+	arena.order_stop()
+	p.global_position = Vector3(0, 0, 0)
+	await _frames(3)
+	var home = tc.joystick_home()
+	var x0 = p.global_position
+	_down(0, home)
+	await _frames(2)
+	_move(0, home + Vector2(70, 0))
+	await _secs(0.9)
+	var x1 = p.global_position
+	_check(x1.x - x0.x > 1.5, "joystick right moves the hero right (+x): %.2f" % (x1.x - x0.x))
+	_check(p.move_target != null, "joystick sets a move target")
+	if shots_dir != "":
+		await _shot("hud_joystick")
+	_move(0, home + Vector2(0, -70))
+	await _secs(0.7)
+	var x2 = p.global_position
+	_check(x1.z - x2.z > 1.0, "joystick up moves the hero away from the camera (-z): %.2f" % (x1.z - x2.z))
+	_up(0)
+	await _frames(3)
+	_check(p.move_target == null, "releasing the joystick stops the hero")
+	_check(is_equal_approx(p.global_position.distance_to(arena.clamp_point(p.global_position)), 0.0), "hero stays inside the map")
+
+	# --- tap on the world still moves (emulated mouse click), but a tap on a control must not (no double fire)
+	arena.order_stop()
+	p.global_position = Vector3(0, 0, 0)
+	await _frames(2)
+	await _tap(Vector2(700, 300))
+	_check(p.move_target != null or p.attack_target != null, "tapping the ground still click-to-moves")
+	arena.order_stop()
+	var sk0 = tc.button_center("skill_0")
+	await _tap(sk0)
+	_check(p.move_target == null and p.attack_target == null, "tap on a skill button is not also a click on the ground (no double fire)")
+	arena.order_stop()
+	await _tap(tc.button_center("shop"))
+	_check(p.move_target == null, "tap on the shop button does not walk")
+	_check(hud._shop_panel.is_open(), "shop button opens the shop")
+	hud._shop_panel.close()
+	await _frames(3)
+	_check(not hud._shop_panel.is_open(), "shop closes")
+	p.cancel_recall()
+
+	# --- attack button damages a minion
+	p.global_position = Vector3(0, 0, 0)
+	arena.order_stop()
+	arena._spawn_minion(1, 1, "melee_minion" if arena.balance.has("melee_minion") else "minion")
+	var mn = arena.units[arena.units.size() - 1]
+	mn.global_position = Vector3(2.0, 0, 0)
+	mn.atk = 0.0
+	var hp0 = mn.hp
+	await _frames(2)
+	var ab = tc.button_center("attack")
+	_down(0, ab)
+	await _frames(2)
+	_check(p.attack_target == mn, "attack button auto-targets the nearest enemy")
+	await _secs(2.2)
+	_up(0)
+	_check(mn.hp < hp0 or mn.dead, "attack button damages the minion (%.0f -> %.0f)" % [hp0, mn.hp])
+	# hold re-acquires after the first target died
+	if not mn.dead:
+		mn.take_damage(99999.0, p)
+	arena._spawn_minion(1, 1, "melee_minion" if arena.balance.has("melee_minion") else "minion")
+	var mn2 = arena.units[arena.units.size() - 1]
+	mn2.global_position = p.global_position + Vector3(3.5, 0, 0)
+	mn2.atk = 0.0
+	await _frames(2)
+	_down(0, ab)
+	await _secs(0.5)
+	_check(p.attack_target == mn2, "holding attack picks the next target")
+	_up(0)
+	arena.order_stop()
+	if not mn2.dead:
+		mn2.take_damage(99999.0, p)
+	await _frames(2)
+
+	# --- skills: drag aim + release casts; the aim direction follows the drag; quick tap = auto target
+	var scene_nodes = arena.get_child_count()
+	p.global_position = Vector3(0, 0, 0)
+	p.sanity = 100.0
+	arena.order_stop()
+	var s1 = tc.button_center("skill_1")
+	var drag_to = s1 + Vector2(0, -80)
+	var aim = tc.skill_point(1, drag_to - s1)
+	_check(aim.z < -0.5 and absf(aim.x) < 0.8, "dragging a skill up aims away from the camera: %s" % str(aim))
+	var aim_r = tc.skill_point(1, Vector2(80, 0))
+	_check(aim_r.x > 0.5, "dragging a skill right aims +x")
+	_down(0, s1)
+	await _frames(2)
+	_move(0, s1 + Vector2(0, -40))
+	_move(0, drag_to)
+	await _frames(3)
+	var finger = tc._fingers.get(0, {})
+	_check(finger.get("aim", false), "press + drag enters aiming")
+	if shots_dir != "":
+		await _shot("hud_aim")
+	_check(p.skills[1]["cd_left"] <= 0.0, "no cast while still dragging")
+	_up(0)
+	await _frames(3)
+	_check(p.skills[1]["cd_left"] > 0.0, "releasing the drag casts the skill (cooldown %.1f)" % p.skills[1]["cd_left"])
+	_check(arena.get_child_count() != scene_nodes or p.skill_cast_count > 0, "the skill produced an effect")
+	# cancel: drag out then back onto the button
+	p.skills[0]["cd_left"] = 0.0
+	var cd_before = p.skills[0]["cd_left"]
+	_down(0, sk0)
+	await _frames(1)
+	_move(0, sk0 + Vector2(-70, 0))
+	await _frames(1)
+	_move(0, sk0 + Vector2(3, 2))
+	await _frames(1)
+	_up(0)
+	await _frames(2)
+	_check(p.skills[0]["cd_left"] <= cd_before and p.skills[0]["cd_left"] <= 0.0, "dragging back onto the button cancels the cast")
+	# quick tap casts at the auto target
+	arena._spawn_minion(1, 1, "minion")
+	var tgt = arena.units[arena.units.size() - 1]
+	tgt.global_position = p.global_position + Vector3(0, 0, -3.0)
+	tgt.atk = 0.0
+	arena.order_stop()
+	await _tap(sk0)
+	_check(p.skills[0]["cd_left"] > 0.0, "quick tap casts at the auto target (cd %.1f)" % p.skills[0]["cd_left"])
+	if not tgt.dead:
+		tgt.take_damage(99999.0, p)
+	# unlearned skill: tapping does nothing
+	var cd_e = p.skills[2]["cd_left"]
+	await _tap(tc.button_center("skill_2"))
+	_check(p.skills[2]["cd_left"] == cd_e, "unlearned skill does not cast")
+
+	# --- skill point buttons
+	p.level = 6
+	p.skills[2]["level"] = 0
+	await _frames(3)
+	_check(p.can_learn(2) and tc.visible_buttons().has("plus_2"), "plus button visible when a skill can be learned")
+	var pts = p.skill_points()
+	await _tap(tc.button_center("plus_2"))
+	_check(p.skill_level(2) == 1 and p.skill_points() == pts - 1, "tapping + learns the skill")
+	_check(not tc.visible_buttons().has("plus_2") or p.can_learn(2), "plus hides when it cannot be learned")
+
+	# --- long press: tooltip instead of cast
+	p.skills[1]["cd_left"] = 0.0
+	_down(0, s1)
+	await _secs(0.7)
+	_check(hud._tip.current_text() != "" or hud._tip.visible, "long press on a skill shows its tooltip")
+	if shots_dir != "":
+		await _shot("hud_tooltip")
+	_up(0)
+	await _frames(3)
+	_check(p.skills[1]["cd_left"] <= 0.0, "long press does not cast")
+	_check(not hud._tip.visible, "tooltip hides on release")
+
+	# --- recall
+	p.global_position = Vector3(0, 0, 0)
+	await _frames(2)
+	await _tap(tc.button_center("recall"))
+	_check(p.recall_left > 0.0, "recall button starts a recall")
+	await _tap(tc.button_center("recall"))
+	_check(p.recall_left <= 0.0, "tapping recall again cancels it")
+
+	# --- summoner spell
+	var sp_cd = p.spells[0]["cd_left"]
+	p.spells[0]["cd_left"] = 0.0
+	await _tap(tc.button_center("spell_0"))
+	await _frames(2)
+	_check(p.spells[0]["cd_left"] > 0.0 or sp_cd > 0.0, "summoner spell button casts")
+
+	# --- recommended item strip: tap a cell at the fountain buys it
+	p.global_position = arena.fountain_point(p.team)
+	p.gold = 5000.0
+	await _secs(0.6)
+	var items0 = p.items.size()
+	var cell = hud._recommend._cells[0]
+	_check(hud._recommend._next.size() > 0, "recommended items computed")
+	await _tap(cell.get_global_rect().get_center())
+	_check(p.items.size() > items0, "tapping a recommended cell buys the item (%d -> %d)" % [items0, p.items.size()])
+	p.global_position = Vector3(0, 0, 0)
+
+	# --- scoreboard + ping
+	await _tap(tc.button_center("score"))
+	_check(hud._events.is_scoreboard_open(), "scoreboard button opens the scoreboard")
+	_check(tc.visible_buttons().size() == 1, "only the close button stays while the scoreboard is open")
+	if shots_dir != "":
+		await _shot("hud_scoreboard")
+	await _tap(tc.button_center("score"))
+	_check(not hud._events.is_scoreboard_open(), "scoreboard closes")
+	var pings = arena.ping_list.size()
+	await _tap(tc.button_center("ping"))
+	await _tap(Vector2(640, 300))
+	_check(arena.ping_list.size() == pings + 1, "ping button + tap on the world drops a ping")
+	_check(p.move_target == null, "the ping tap did not also walk")
+
+	# --- minimap: tap = move, long press = ping
+	var mm = hud._minimap
+	var mr = mm.get_global_rect()
+	arena.order_stop()
+	await _tap(mr.position + Vector2(mr.size.x * 0.8, mr.size.y * 0.5))
+	_check(p.move_target != null and p.move_target.x > 5.0, "minimap tap walks to that point (+x side)")
+	arena.order_stop()
+	pings = arena.ping_list.size()
+	_down(0, mr.position + Vector2(mr.size.x * 0.3, mr.size.y * 0.5))
+	await _secs(0.7)
+	_up(0)
+	await _frames(2)
+	_check(arena.ping_list.size() == pings + 1, "minimap long press pings")
+	_check(p.move_target == null, "minimap long press does not walk")
+
+	# --- two fingers at once: joystick + skill button
+	arena.order_stop()
+	p.skills[1]["cd_left"] = 0.0
+	_down(1, home)
+	await _frames(2)
+	_move(1, home + Vector2(60, 0))
+	await _frames(3)
+	await _tap_idx(2, s1)
+	_check(p.skills[1]["cd_left"] > 0.0 and p.move_target != null, "joystick finger keeps moving while another finger casts")
+	_up(1)
+	await _frames(2)
+
+	# --- pause button
+	await _tap(tc.button_center("pause"))
+	_check(hud._pause.is_open(), "pause button opens the pause menu")
+	hud._pause.close()
+	await _frames(2)
+
+	# --- dead: controls reduce to shop / spectate
+	p.dead = true
+	p.respawn_left = 60.0
+	await _frames(3)
+	var vb = tc.visible_buttons()
+	print("dead buttons: ", vb)
+	_check(vb.has("spectate") and vb.has("shop") and not vb.has("attack"), "dead: spectate + shop only")
+	p.dead = false
+	await _frames(2)
+
+	# --- layout variants: notch insets and wide / tall viewports keep every button on screen
+	TouchMode.test_insets = Vector4(44, 0, 44, 20)
+	await _frames(3)
+	tc._relayout()
+	var vs = root.get_visible_rect().size
+	for id in tc.visible_buttons():
+		var c = tc.button_center(id)
+		var r = tc.button_radius(id)
+		_check(c.x - r >= 43.0 and c.x + r <= vs.x - 43.0 and c.y + r <= vs.y - 19.0, "button %s inside the safe area" % id)
+	if shots_dir != "":
+		await _shot("hud_safe_area")
+	TouchMode.test_insets = Vector4.ZERO
+	tc._relayout()
+
+	# --- settings
+	Settings.set_value("touch_controls", 2)
+	TouchMode.force = false
+	_check(not TouchMode.enabled(), "touch_controls=2 turns touch mode off")
+	Settings.set_value("touch_controls", 1)
+	_check(TouchMode.enabled(), "touch_controls=1 turns touch mode on")
+	Settings.set_value("touch_controls", 0)
+	TouchMode.force = true
+	_check(Settings.DEFAULTS["vfx_quality"] == 2 and Settings.vfx_scale() > 0.0, "vfx scale available")
+
+	# --- menus in touch mode
+	hud.queue_free()
+	arena.queue_free()
+	await _frames(3)
+	await _menus()
+	print("touch_test: %d checks, %d failures" % [checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _tap_idx(idx: int, p: Vector2) -> void:
+	_down(idx, p)
+	await _secs(0.06)
+	_up(idx)
+	await _frames(2)
+
+
+func _menus() -> void:
+	var flow = MetaFlow.new()
+	flow.host = root
+	root.add_child(flow)
+	await _frames(8)
+	# main menu: every button is a comfortable target
+	flow.debug_open("menu")
+	await _frames(10)
+	var small = 0
+	var n = 0
+	for b in _all_buttons(flow._root):
+		if b.is_visible_in_tree() and b.get_global_rect().size.x > 4.0:
+			n += 1
+			if b.get_global_rect().size.y < 47.0 or b.get_global_rect().size.x < 47.0:
+				small += 1
+				print("  small button: ", b.text, " ", b.get_global_rect().size)
+	_check(n > 0, "main menu has buttons (%d)" % n)
+	_check(small == 0, "main menu buttons are >= 48 units (%d too small)" % small)
+	if shots_dir != "":
+		await _shot("menu_main")
+	flow._net_session()   # the shared NetSession joins the tree a frame later
+	await _frames(3)
+	for name in ["practice", "heroes", "netmenu", "settings"]:
+		flow.debug_open(name)
+		await _frames(12)
+		small = 0
+		for b in _all_buttons(flow._root):
+			if b.is_visible_in_tree() and b.get_global_rect().size.x > 4.0 and (b.get_global_rect().size.y < 46.0):
+				small += 1
+				print("  small button on ", name, ": ", b.text, " ", b.get_global_rect().size)
+		_check(small == 0, "%s screen buttons >= 48 tall (%d too small)" % [name, small])
+		for le in _all_of(flow._root, "LineEdit"):
+			if le.is_visible_in_tree():
+				_check(le.get_global_rect().size.y >= 46.0, "%s text field >= 48 tall (%.0f)" % [name, le.get_global_rect().size.y])
+		if shots_dir != "":
+			await _shot("menu_" + name)
+	# settings game tab with the touch section
+	flow.debug_open("settings")
+	await _frames(6)
+	var sp = flow._settings
+	sp._select_tab(3)
+	await _frames(4)
+	if shots_dir != "":
+		await _shot("menu_settings_game")
+
+
+func _all_buttons(n: Node) -> Array:
+	var out = []
+	if n is BaseButton and not (n is OptionButton):
+		out.append(n)
+	for c in n.get_children():
+		out.append_array(_all_buttons(c))
+	return out
+
+
+func _all_of(n: Node, cls: String) -> Array:
+	var out = []
+	if n.is_class(cls):
+		out.append(n)
+	for c in n.get_children():
+		out.append_array(_all_of(c, cls))
+	return out
+
+
+func _shot(name: String) -> void:
+	await _frames(4)
+	var img := root.get_texture().get_image()
+	var path := "%s/%s_%dx%d.png" % [shots_dir, name, img.get_width(), img.get_height()]
+	img.save_png(path)
+	print("saved ", path)

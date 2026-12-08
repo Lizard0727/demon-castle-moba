@@ -216,6 +216,12 @@ func _build_chat():
 	_chat_input.offset_bottom = -112
 	_chat_input.visible = false
 	_chat_input.max_length = 60
+	if TouchMode.enabled():
+		_chat_input.placeholder_text = "输入聊天或指令（进攻 / 撤退 / 集合 / 防守 / 推塔 / 打龙 / 发育）"
+		_chat_input.offset_top = -176
+		_chat_input.offset_bottom = -120
+		_chat_input.add_theme_font_size_override("font_size", 22)
+		_chat_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
 	_chat_input.text_submitted.connect(_on_chat_submit)
 	_chat_input.gui_input.connect(_on_chat_key)
 	add_child(_chat_input)
@@ -231,11 +237,30 @@ func _open_chat():
 	_chat_input.visible = true
 	_chat_input.text = ""
 	_chat_input.grab_focus()
+	if TouchMode.enabled() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_show("", Rect2(_chat_input.global_position, _chat_input.size), DisplayServer.KEYBOARD_TYPE_DEFAULT, 60)
+
+
+## Opens the chat line (touch button); the OS keyboard comes up with the focus.
+func open_chat():
+	if not _chat_input.visible:
+		_open_chat()
+
+
+## Touch: shows / hides the scoreboard (the Tab key does the same while held).
+func toggle_scoreboard():
+	force_scoreboard = not force_scoreboard
+
+
+func is_scoreboard_open():
+	return force_scoreboard or (_score_panel != null and _score_panel.visible)
 
 
 func _close_chat():
 	_chat_input.release_focus()
 	_chat_input.visible = false
+	if TouchMode.enabled() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_hide()
 
 
 func _on_chat_submit(text):
@@ -508,8 +533,10 @@ func _score_update():
 func _process(delta):
 	if arena == null or arena.player == null:
 		return
-	if size != get_viewport_rect().size:
-		size = get_viewport_rect().size
+	var pc = get_parent_control()
+	var want = pc.size if pc != null else get_viewport_rect().size
+	if size != want:
+		size = want
 	if _banner_left > 0.0:
 		_banner_left -= delta
 		if _banner_left <= 0.0:
@@ -541,7 +568,7 @@ func _process(delta):
 		var nm = ""
 		if tgt != null and tgt != pl:
 			nm = tgt.display_name if tgt.display_name != "" else tgt.unit_name
-		_dead_hint.text = "观战中：%s      [%s] 切换观战目标" % [nm, Settings.key_name("spectate_next")]
+		_dead_hint.text = "观战中：%s      [%s] 切换观战目标" % [nm, Settings.key_name("spectate_next")] if not TouchMode.enabled() else "观战中：%s      点「观战 ▶」切换目标" % nm
 
 
 func _unhandled_input(event):

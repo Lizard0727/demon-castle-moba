@@ -39,6 +39,8 @@ func _ready() -> void:
 	if host == null:
 		host = get_parent() if get_parent() != null else self
 	Settings.apply_all()
+	if TouchMode.enabled():
+		add_child(TouchHelper.new())
 	profile = ProfileStore.shared()
 	_audio = AudioFx.new()
 	add_child(_audio)

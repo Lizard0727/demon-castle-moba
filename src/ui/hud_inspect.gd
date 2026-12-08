@@ -105,7 +105,8 @@ func _place():
 		position = Vector2(16, 92)
 	else:
 		var mp = get_viewport().get_mouse_position()
-		position = Vector2(clampf(mp.x + 30, 6, vs.x - size.x - 6), clampf(mp.y - 40, 6, vs.y - size.y - 6))
+		var off = get_parent_control().global_position if get_parent_control() != null else Vector2.ZERO
+		position = Vector2(clampf(mp.x + 30, 6, vs.x - size.x - 6), clampf(mp.y - 40, 6, vs.y - size.y - 6)) - off
 
 
 func _label(text, fs = 14, col = Color(0.92, 0.88, 0.8)):

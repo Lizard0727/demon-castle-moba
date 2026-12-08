@@ -165,6 +165,54 @@ func _toggle_row(text: String, key: String, on_change: Callable = Callable()) ->
 	return row
 
 
+## Row of exclusive choice buttons for an int setting: options = [[label, value], ...].
+func _choice_row(text: String, key: String, options: Array, on_change: Callable = Callable()) -> Control:
+	var row = MetaUI.hbox(10)
+	row.add_child(_row_label(text))
+	var btns = []
+	for o in options:
+		var b = MetaButton.new(str(o[0]), MetaButton.Kind.TAB, Vector2(96, 38))
+		b.button_pressed = int(Settings.get_value(key)) == int(o[1])
+		btns.append(b)
+		row.add_child(b)
+	for i in range(options.size()):
+		btns[i].pressed.connect(func():
+			Settings.set_value(key, int(options[i][1]))
+			for k in range(btns.size()):
+				(btns[k] as Button).button_pressed = (k == i)
+			if on_change.is_valid():
+				on_change.call())
+	return row
+
+
+## Slider for a float setting between lo and hi.
+func _range_row(text: String, key: String, lo: float, hi: float) -> Control:
+	var row = MetaUI.hbox(14)
+	row.add_child(_row_label(text))
+	var sl = HSlider.new()
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = 0.05
+	sl.value = float(Settings.get_value(key))
+	sl.custom_minimum_size = Vector2(420, 26)
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(sl)
+	var val = MetaUI.label("%d%%" % int(round(sl.value * 100.0)), 18, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_RIGHT)
+	val.custom_minimum_size = Vector2(60, 0)
+	row.add_child(val)
+	sl.value_changed.connect(func(v: float):
+		Settings.set_value(key, v)
+		val.text = "%d%%" % int(round(v * 100.0)))
+	return row
+
+
+func _touch_changed() -> void:
+	var loop = Engine.get_main_loop()
+	if loop is SceneTree:
+		TouchMode.apply_window((loop as SceneTree).root)
+
+
 func _corner_row() -> Control:
 	var row = MetaUI.hbox(10)
 	row.add_child(_row_label("小地图位置"))
@@ -210,6 +258,7 @@ func _build_video() -> void:
 	_content.add_child(_toggle_row("显示 FPS", "show_fps"))
 	_content.add_child(_toggle_row("全屏", "fullscreen", func(): Settings.apply_display()))
 	_content.add_child(_toggle_row("镜头边缘滚动", "camera_edge_pan"))
+	_content.add_child(_choice_row("帧率上限", "max_fps", [["自动", 0], ["30", 30], ["60", 60], ["120", 120]], func(): Settings.apply_fps()))
 
 
 func _build_game() -> void:
@@ -217,6 +266,12 @@ func _build_game() -> void:
 	_content.add_child(_toggle_row("自动加点（关闭后由你自己选择技能）", "auto_learn"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_corner_row())
+	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
+	_content.add_child(MetaUI.label("触控（手机 / 平板）", 17, MetaUI.GOLD_HI))
+	_content.add_child(_choice_row("触控按键", "touch_controls", [["自动", 0], ["开启", 1], ["关闭", 2]], func(): _touch_changed()))
+	_content.add_child(_range_row("按键大小", "touch_scale", 0.6, 1.6))
+	_content.add_child(_range_row("按键透明度", "touch_opacity", 0.3, 1.0))
+	_content.add_child(MetaUI.label("自动：在手机 / 平板上显示虚拟摇杆和技能键。改动在下一局开始时生效。", 14, MetaUI.DIM))
 	_content.add_child(MetaUI.label("关闭后仍保留音效，仅关闭战局语音提示。", 14, MetaUI.DIM))
 
 
@@ -302,13 +357,14 @@ func _reset_tab() -> void:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 			Settings.apply_audio()
 		1:
-			for k in ["vfx_quality", "screen_shake", "show_damage_numbers", "show_fps", "fullscreen", "camera_edge_pan"]:
+			for k in ["vfx_quality", "screen_shake", "show_damage_numbers", "show_fps", "fullscreen", "camera_edge_pan", "max_fps"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 			Settings.apply_display()
 		2:
 			Settings.reset_keys()
 		3:
-			Settings.set_value("announcer", Settings.DEFAULTS["announcer"])
+			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity"]:
+				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"
 	_message.add_theme_color_override("font_color", MetaUI.GREEN)

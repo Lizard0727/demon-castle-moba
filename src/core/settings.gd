@@ -48,6 +48,10 @@ const DEFAULTS := {
 	"auto_learn": false,    # spend skill points automatically (off: the player picks with the + buttons / Ctrl+key)
 	"show_recommend": true, # top-right recommended items strip (press 1/2/3 to buy)
 	"minimap_corner": 3,    # 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
+	"touch_controls": 0,    # 0 auto (phones / tablets), 1 always on, 2 off  (see src/core/touch_mode.gd)
+	"touch_scale": 1.0,     # 0.7 .. 1.5 multiplier for the on-screen buttons
+	"touch_opacity": 0.8,   # 0.3 .. 1 button opacity
+	"max_fps": 0,           # 0 = automatic (60 on mobile, unlimited elsewhere)
 }
 
 static var _data: Dictionary = {}
@@ -60,6 +64,8 @@ static func _ensure() -> void:
 		return
 	_loaded = true
 	_data = DEFAULTS.duplicate()
+	if TouchMode.is_mobile_os():
+		_data["vfx_quality"] = 0   # phones: low effects by default (fewer particles, no sun shadows / glow)
 	for a in ACTIONS.keys():
 		_keys[a] = int(ACTIONS[a][1])
 	if FileAccess.file_exists(PATH):
@@ -114,6 +120,11 @@ static func vfx_quality() -> int:
 	return int(get_value("vfx_quality"))
 
 
+## Particle / light budget multiplier for the effect quality: low 0.35, medium 0.7, high 1.0.
+static func vfx_scale() -> float:
+	return [0.35, 0.7, 1.0][clampi(vfx_quality(), 0, 2)]
+
+
 ## Keycode currently bound to an action.
 static func key_for(action: String) -> int:
 	_ensure()
@@ -154,6 +165,8 @@ static func reset_keys() -> void:
 static func reset_all() -> void:
 	_ensure()
 	_data = DEFAULTS.duplicate()
+	if TouchMode.is_mobile_os():
+		_data["vfx_quality"] = 0
 	reset_keys()
 
 
@@ -201,7 +214,19 @@ static func apply_display() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-## Applies audio and display settings.
+## Applies the frame-rate cap: the "max_fps" setting, or 60 on phones / tablets (saves battery and heat).
+static func apply_fps() -> void:
+	var f = int(get_value("max_fps"))
+	if f <= 0 and TouchMode.is_mobile_os():
+		f = 60
+	Engine.max_fps = maxi(f, 0)
+
+
+## Applies audio, display and frame-rate settings.
 static func apply_all() -> void:
 	apply_audio()
 	apply_display()
+	apply_fps()
+	var loop = Engine.get_main_loop()
+	if loop is SceneTree:
+		TouchMode.apply_window((loop as SceneTree).root)
