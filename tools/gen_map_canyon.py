@@ -12,6 +12,9 @@ is the reflection of the top lane across the main diagonal; jungle camps are poi
 import json
 import math
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HALF = 84.0
 THRONE0 = (-70.0, 70.0)
@@ -123,6 +126,109 @@ while v <= 128.0 + 0.01:
 boss_pos = r1(uv_to_xz(0, -48))   # north-west pit (top-lane side of the river)
 beast_pos = r1(uv_to_xz(0, 48))   # south-east pit (bot-lane side)
 
+
+# ---------------------------------------------------------------- terrain: bushes (草丛), obstacles, jungle walls
+import gen_map_terrain as GT   # noqa: E402  (tools/ is on sys.path when run as a script)
+
+WALL_R = 1.5
+LANE_W = 7.5
+lane_pts = [top, mid, bot]
+lane_point_ = GT.lane_point
+camp_xz = [tuple(c["pos"]) for c in camps]
+
+
+def nearest_lane_pt(p):
+    best = None
+    for l in lane_pts:
+        for i in range(len(l) - 1):
+            q = GT.seg_closest(p, l[i], l[i + 1])
+            d = math.dist(p, q)
+            if best is None or d < best[0]:
+                best = (d, q)
+    return best[1]
+
+
+corridors = [(c, nearest_lane_pt(c)) for c in camp_xz]
+thrones_xz = [tuple(structures["0"]["throne"]), tuple(structures["1"]["throne"])]
+fount_xz = [tuple(fountain["0"]), tuple(fountain["1"])]
+pits_xz = [tuple(boss_pos), tuple(beast_pos)]
+
+
+def river_dist(p):
+    return GT.poly_dist(p, [tuple(q) for q in river_pts])
+
+
+def wall_clear(p, r):
+    for t in thrones_xz:
+        if math.dist(p, t) < 24.0:
+            return False
+    for f in fount_xz:
+        if math.dist(p, f) < 9.0:
+            return False
+    for c, q in corridors:
+        if GT.seg_dist(p, c, q) < 4.6 or math.dist(p, c) < 8.0:
+            return False
+    for q in pits_xz:
+        if math.dist(p, q) < 15.0:
+            return False
+    if river_dist(p) < 5.5 + 3.5:
+        return False
+    return True
+
+
+def dom_ok(li, s, side):
+    if li == 0:
+        return s <= 0.5 + 1e-9
+    if li == 1:
+        return s <= 0.5 + 1e-9 and side < 0
+    return False
+
+
+T = GT.Terrain({"lanes": lane_pts, "lane_w": LANE_W, "half": (HALF, HALF)}, GT.canyon_group())
+# --- design (domain = team 0 / top-lane side, i.e. u<0, v<0; written in (u,v) or xz; the group mirrors it to all four quadrants)
+U = GT.uv_to_xz
+# jungle shortcuts through the lane walls (the walls also open at every camp corridor)
+for u in (-52.0, -33.0, -17.0):
+    T.gap(U(u, -7.6), 3.6)   # mid lane flank entrances
+T.gap(U(-60.0, -52.0), 0.1)
+T.walls(WALL_R, 2.4, 2.2, dom_ok, wall_clear, 11.0)
+
+# obstacles: rocks, ruin walls and thickets that make cover, chokes and shortcuts inside the west jungle wedge
+for u, v, r, vis in [(-41, -14, 2.2, "rock"), (-24, -17, 2.0, "rock"), (-45, -24, 1.7, "rock"), (-57, -36, 1.7, "rock"),
+                     (-34, -49, 2.4, "tree"), (-44, -40, 2.4, "tree"), (-56, -16, 2.2, "tree"), (-20, -33, 1.5, "pillar"),
+                     (-22, -63, 1.5, "pillar"), (-40, -28, 1.4, "pillar")]:
+    T.rock(U(u, v), r, vis)
+T.box(U(-12.0, -27.0), (9.0, 2.0), 45.0, "ruin")     # parallel to the river: west-bank gate north of the pit
+T.box(U(-12.0, -69.0), (9.0, 2.0), 45.0, "ruin")     # south of the pit
+T.box(U(-30.0, -24.0), (2.0, 7.0), 45.0, "wall")     # a short spur: forces a detour between the mid gap and the camps
+T.box(U(-46.0, -40.0), (7.0, 2.0), 45.0, "wall")
+
+# bushes: lane ambush strips on the outer edge of the top lane, camp flanks, river banks, wall gap pockets
+tl = top
+for s_, ang in ((0.15, 0.0), (0.27, 0.0), (0.39, 0.0)):
+    T.bush(lane_point_(tl, s_, -7.1), 3.1, "l")
+for s_ in (0.21, 0.33, 0.45):
+    q = lane_point_(tl, s_, -7.6)
+    T.bush(q, 2.4, "l")
+for c in camps[:4]:
+    cp = tuple(c["pos"])
+    lq = nearest_lane_pt(cp)
+    dx, dz = lq[0] - cp[0], lq[1] - cp[1]
+    dl = math.hypot(dx, dz)
+    px, pz = -dz / dl, dx / dl
+    T.bush((cp[0] + px * 7.0 + dx / dl * 1.0, cp[1] + pz * 7.0 + dz / dl * 1.0), 2.7, "c")
+for u, v, r in [(-10, -41, 3.2), (-10, -57, 3.2), (-9, -9, 2.5), (-10, -79, 3.0), (-52, -11.5, 3.0), (-33, -11.5, 3.0), (-17, -12, 2.6)]:
+    T.bush(U(u, v), r, "r")
+T.bush_poly(*U(-42, -52), 4.2, 2.2, 45.0, 11, "j")
+T.bush_poly(*U(-55, -32), 3.6, 2.0, -30.0, 12, "j")
+T.bush_poly(*U(-27, -42), 3.0, 2.6, 0.0, 13, "j")
+T.bush_poly(*U(-48, -18), 3.6, 2.2, 45.0, 14, "j")
+terrain_json = T.to_json()
+if os.environ.get("PREVIEW"):
+    GT.preview({"lanes": lane_pts, "lane_w": LANE_W, "half": (HALF, HALF), "river": river_pts, "river_w": 11.0, "camps": camp_xz,
+                "pits": pits_xz, "structs": [tuple(p) for t in structures.values() for l in t["lanes"] for p in (l["t1"], l["t2"], l["seal"])] + thrones_xz},
+               terrain_json, os.environ["PREVIEW"], 6.0)
+
 out = {
     "id": "canyon",
     "name": "魔王峡谷",
@@ -154,13 +260,16 @@ out = {
     "camps": camps,
     "river": {"width": 11.0, "points": river_pts, "bridge_lanes": [0, 1, 2]},
     "torch_spacing": 15.0,
+    "bushes": terrain_json["bushes"],
+    "obstacles": terrain_json["obstacles"],
+    "terrain": {"reveal_range": 3.5, "reveal_time": 1.5, "unit_margin": 0.45, "nav_cell": 1.5},
     "scenery": {
         "seed": 4242,
         "wall_inner": 2.4,
         "wall_outer": 7.8,
         "wall_spacing": 2.4,
         "gap_noise_freq": 0.045,
-        "gap_threshold": -0.3,
+        "gap_threshold": -3.0,
         "camp_clear": 8.5,
         "pit_clear": 14.0,
         "base_clear": 21.0,

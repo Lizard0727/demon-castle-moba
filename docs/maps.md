@@ -15,16 +15,17 @@ screen, so "bottom-left" is `(-x, +z)` and "top-right" is `(+x, -z)`. There is n
 
 | piece | file | role |
 |---|---|---|
-| `MapData` | `src/gameplay/map_data.gd` | loads classic (from `match_balance.json`) or canyon, merges the map JSON over `balance["map"]`, exposes accessors: `throne_pos`, `nexus_positions`, `structure_pos`, `spawn_point`, `fountain_pos`, `camps`, `beast_pos`, `boss_pos`, `river`, `scenery`, `lane_for_role`, `half` |
+| `MapData` | `src/gameplay/map_data.gd` | loads classic (from `match_balance.json` + `map_classic.json`) or canyon, merges the map JSON over `balance["map"]`, exposes accessors: `throne_pos`, `nexus_positions`, `structure_pos`, `spawn_point`, `fountain_pos`, `camps`, `beast_pos`, `boss_pos`, `river`, `scenery`, `bushes`, `obstacles`, `terrain_cfg`, `lane_for_role`, `half` |
+| `MapTerrain` | `src/gameplay/map_terrain.gd` | gameplay side of bushes and obstacles: movement collision (`push_out`), detours (`steer`, `find_path`), bush hiding (`tick`, `hides`, `reveal`). `Arena.terrain` |
 | `MapGeo` | `src/gameplay/map_geo.gd` | lane polylines: `sample`, `project`, `dist_to_lane(s)`, `path_for(team, lane)` (unchanged API) |
 | `Arena.map` | `src/gameplay/arena.gd` | created in `start()`; `balance["map"] = map.cfg`, so every legacy `balance["map"][...]` reader (lane_width, shop_radius, light_radius, boss_aura, half_size ...) sees the selected map. Structures, spawns, camps, pits and lane roles come from `map.*` |
 | `Atmosphere` | `src/gameplay/atmosphere.gd` | ground tiles, lane strips (cut into 10 u pieces on the canyon so torches light them locally), courtyards, torches. Delegates the canyon river/jungle to `MapScenery` |
-| `MapScenery` | `src/gameplay/map_scenery.gd` | diagonal river strips, bridges (shallows + posts) at lane crossings, objective pit discs, camp rings, irregular jungle walls from the existing prop sprites, batched in `MultiMesh`es per 28 u cell (about 620 sprites) |
-| `Minimap` | `src/ui/minimap.gd` | world -> minimap uses `arena._half()` and fits the world rectangle (square panel for the canyon); the river is drawn from `map.river` |
-| generator | `tools/gen_map_canyon.py` | writes `map_canyon.json` from a few control points so the symmetry is exact |
-| test | `tests/integration/map_test.gd` | validates every map (bounds, symmetry, lanes base-to-base, camps off lanes, fountain behind throne ...) |
+| `MapScenery` | `src/gameplay/map_scenery.gd` | diagonal river strips, bridges (shallows + posts) at lane crossings, objective pit discs, camp rings, border / interior decor from the existing prop sprites, batched in `MultiMesh`es per 28 u cell. `build_terrain()` (both maps) draws the bushes (floor tint + `prop_bush` sprites) and the obstacle visuals (stone blocks, pillars, rocks, tree walls) |
+| `Minimap` | `src/ui/minimap.gd` | world -> minimap uses `arena._half()` and fits the world rectangle (square panel for the canyon); the river is drawn from `map.river`, bushes as subtle green patches |
+| generators | `tools/gen_map_canyon.py`, `tools/gen_map_classic.py`, helper `tools/gen_map_terrain.py` | write `map_canyon.json` / `map_classic.json` from a few control points; bushes, obstacles and walls are designed in one quadrant and mirrored, so the symmetry is exact (`PREVIEW=out.png python3 tools/gen_map_canyon.py` renders a debug picture) |
+| test | `tests/integration/map_test.gd` | validates every map (bounds, symmetry, lanes base-to-base, camps off lanes, fountain behind throne ...), the terrain data, collision, path finding, bush vision rules, and a 300 s AI-vs-AI stuck check per map (`-- --no-sim` skips the simulation) |
 
-AI needs no map-specific code: heroes use `arena.base_point(team)`, `arena.geo` lane samples / projections, `arena.slots`
+AI needs no map-specific code (obstacles are handled inside `Unit.move_toward_point`, see Terrain): heroes use `arena.base_point(team)`, `arena.geo` lane samples / projections, `arena.slots`
 (camp / beast / boss positions) and `arena.fountain_point(team)`; minions walk `geo.path_for(team, lane)`.
 
 ## Data schema (`map_canyon.json`)
@@ -49,8 +50,18 @@ shop_radius, light_radius, boss_aura, lane_dark_margin, vision, camera_height, c
 river {width, points:[[x,z]...], bridge_lanes:[lane idx]}   canyon only; absent = classic straight river
 torch_spacing               one torch every N units along a lane (absent = classic 9 per lane)
 scenery {seed, wall_inner, wall_outer, wall_spacing, gap_noise_freq, gap_threshold, camp_clear, pit_clear,
-         base_clear, corridor_width, interior_spacing, max_props, cliff_chance}   MapScenery tuning
+         base_clear, corridor_width, interior_spacing, max_props, cliff_chance}   MapScenery tuning (decor only)
+terrain {reveal_range, reveal_time, unit_margin, nav_cell}   bush / collision tuning (defaults 3.5 u, 1.5 s, 0.45 u, 1.5 u)
+bushes    [{id, shape:"circle", pos:[x,z], r} | {id, shape:"poly", points:[[x,z]...]}]
+obstacles [{id, shape:"circle", pos, r, visual: rock|tree|pillar|ruin}
+           {id, shape:"box", pos, size:[w,d], rot: degrees, visual: wall|ruin}
+           {id, shape:"wall", points:[[x,z]...], r, visual: cliff}]      thick polyline = chain of capsules
 ```
+
+```
+
+`map_classic.json` holds only the terrain layer (`bushes`, `obstacles`, `terrain`, `pillar_count: 0`); the classic geometry stays in
+`match_balance.json -> map` and the file is merged over it like the canyon file.
 
 Not map-specific and therefore global: minion / tower / camp / boss stats, wave timing, dark tide.
 
@@ -123,12 +134,55 @@ Return / recall (`base_point` -> outer tower of the lane, hero 5.4 u/s):
 The river is 11 u wide: a hero crosses it in 2.0 s; a wave in 3.4 s. A hero walking from a base to either pit covers 107 u
 (20 s). Crossing the whole map base-to-base in a straight line takes 37 s.
 
+## Terrain: bushes (草丛) and obstacles
+
+Code: `MapTerrain` (`Arena.terrain`), visuals in `MapScenery.build_terrain`, data in the map JSON (schema above).
+
+**Bushes.** Only heroes hide. A hero standing in a bush is invisible to the enemy team: `Unit.visible_to` is false for it (no auto
+target, no click pick, no basic attack target) and `Arena.update_vision` clears `seen` (hidden on screen and on the minimap).
+Hiding ends when (rules in `MapTerrain.tick`, recomputed every 0.2 s with the fog):
+* an enemy hero stands in the same bush, or within `reveal_range` (3.5 u) of the hidden hero, or
+* the hero attacked or cast (`Unit.try_attack` / `cast_skill` call `reveal`): visible to all for `reveal_time` (1.5 s).
+Towers, seals and the throne, neutral monsters and minions are not blinded; area skills still hit a hidden hero. Heroes of the hero's
+own team always see it. A friendly hero inside a bush is drawn translucent (alpha 0.55) and the bush floor tint brightens.
+The online client replica runs the same code on replicated positions, so it hides enemies in bushes the same way; the host's
+`anim` events (swing / cast) trigger `terrain.reveal` in `ClientArena`. Bush visuals: translucent green floor patch (circle / polygon) plus foliage sprites
+(`assets/art/prop_bush.png`), sparse in the middle so a hero inside stays visible; subtle green patches on the minimap.
+
+**Obstacles** block movement only (units, dashes, knockbacks, click targets all go through `Arena.clamp_point` -> `MapTerrain.push_out`,
+the unit radius is `unit_margin`). They do not block projectiles, skills or vision (the engine has no line-of-sight test).
+`Unit.move_toward_point` asks `MapTerrain.steer` for the next waypoint: while the straight way (10 u look-ahead) is clear the unit walks
+straight, otherwise `find_path` (`AStarGrid2D` on a `nav_cell` grid, obstacles inflated by the unit radius, string-pulled) gives a cached
+detour, replanned every 2.5 s or when the goal moves 4 u. So AI heroes, chasing minions, returning monsters and the player's click
+orders walk around walls instead of sticking to them. Obstacles never touch lane stone, structures, camps, pits, fountains or spawns
+(checked by `map_test`), so minion pathing is unchanged.
+
+Canyon: the jungle walls along every lane (formerly visual only) are `wall` obstacles (chains of capsules, 1.5 u radius, 2.2 u off
+the lane stone). They open at every camp corridor, at the river crossings and at explicit shortcut gaps on the mid lane flank
+(`Terrain.gap` in `gen_map_canyon.py`), which gives the jungle real choke points. Inside the wedges, rocks, tree thickets, pillars and
+short ruin walls make cover and detours. The old random lane-band props were removed; only border and low interior decor remain
+(decor does not collide, so tall trees are not used there).
+
+Classic: the 80 random decorative pillars are replaced by collidable obstacles (`pillar_count: 0`): a screen wall in front of each camp
+cluster, a ruin wall west / east of each pit, rocks, pillars and a thicket.
+
+Counts: classic 64 bushes + 32 obstacles; canyon 84 bushes + 88 obstacles (52 wall chains = 136 capsules, 36 rocks / ruins).
+
 ## Notes
 
-* Nothing collides with the jungle props (the game has no unit collision); walls are visual and gaps are kept at every camp
-  corridor, lane exit and base.
+* The game has no unit-to-unit collision; only terrain obstacles block movement.
 * The fog / vision radius is global (`vision`, 15 u) and works unchanged on the larger map; the Compatibility renderer
   allows 8 lights per mesh, so ground tiles and lane strips are short (10 u) and props are batched per 28 u cell.
+
+### Known limits
+
+* Obstacles do not block projectiles / skills / vision. Blink and similar teleports (`clamp_point` of the end point only) can still
+  jump over a thin wall.
+* Detours are grid based (1.5 u): a gap narrower than about 2.4 u between obstacles counts as closed for path finding although a
+  unit could squeeze through it by hand; stationary units never get pushed by moving ones.
+* Hidden enemies are still present in the online snapshot (a modified client could read them: no anti-cheat). The client reveal
+  follows the host's `anim` events, so it can differ from the host by a snapshot interval.
+* Decor props (camp rings, pit rings, river bank rocks, border trees) do not collide.
 
 ## Verification (headless AI-vs-AI, `smoke_test.gd -- --map=<id> --ai-player`)
 
@@ -140,3 +194,8 @@ The river is 11 u wide: a hero crosses it in 2.0 s; a wave in 3.4 s. A hero walk
 On the canyon all three lanes see waves meet and fight (progress per lane reaches 0.3 / 0.5 / 0.7 of the lane), heroes reach
 all lanes and the jungle, and the match ends by nexus destruction. Evidence screenshots: `production/qa/evidence/map_canyon/`.
 Run the data validation with `godot --headless --path . --script res://tests/integration/map_test.gd`.
+
+Terrain verification (`map_test.gd`, 300 s AI-vs-AI per map, units in contact with an obstacle and not moving for 14 s fail the test):
+classic worst stall 7 s, 253 detours planned; canyon worst stall 4 s, 218 detours planned; waves advanced in all lanes on both maps.
+Evidence screenshots: `production/qa/evidence/map_terrain/{classic,canyon}/` (overviews, bush strips, walls and gaps, an ally translucent
+in a bush, an enemy hidden in a bush and the same enemy revealed after attacking).

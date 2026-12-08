@@ -22,6 +22,7 @@ var _map = null   # MapData (null = classic layout)
 var _lane_mat = null
 var props_placed = 0   # sprite props placed by MapScenery (canyon)
 var _river_mat = null
+var bush_mats: Dictionary = {}   # bush index -> floor tint material (MapScenery.build_terrain), tinted by MapTerrain
 
 
 ## Builds all scenery. half = [x, z] half-extents of the playfield; map = MapData (optional, classic when omitted).
@@ -34,6 +35,8 @@ func build(balance, half, geo, map = null):
 	_build_fog(half)
 	_build_torches(half)
 	_build_props(half)
+	if _map != null:
+		bush_mats = MapScenery.build_terrain(self, _map, _stone_mat)   # bushes + collidable obstacles of the map JSON
 
 
 ## Dark Tide event: 0 = normal, 1 = darkest. Smoothly applied in _process.

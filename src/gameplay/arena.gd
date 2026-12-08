@@ -21,6 +21,7 @@ var player_team = 0
 var match_config: Dictionary = {}
 var camera = null
 var geo = null            # MapGeo
+var terrain = null        # MapTerrain: obstacles (collision, path finding) and bushes (hiding); see docs/maps.md
 var map = null            # MapData: per-map positions (lanes, structures, spawns, camps, river); chosen by match_config["map"]
 var elapsed = 0.0
 var towers = {0: [], 1: []}       # lane towers + nexus towers still standing
@@ -89,6 +90,7 @@ func start(config_or_hero):
 	map = MapData.new(str(match_config.get("map", "classic")), balance)
 	balance["map"] = map.cfg   # merged map numbers: every balance["map"] reader sees the selected map
 	geo = map.geo
+	terrain = MapTerrain.new(map)
 	audio = AudioFx.new()
 	add_child(audio)
 	audio.start_music()
@@ -98,6 +100,7 @@ func start(config_or_hero):
 	atmo = Atmosphere.new()
 	add_child(atmo)
 	atmo.build(balance, _half(), geo, map)
+	terrain.decals = atmo.bush_mats
 	tower_rings = TowerRings.new()
 	add_child(tower_rings)
 	tower_rings.setup(self)
@@ -1146,7 +1149,8 @@ func pick_enemy(player_unit, point):
 
 func clamp_point(p):
 	var half = _half()
-	return Vector3(clamp(p.x, -half[0], half[0]), 0.0, clamp(p.z, -half[1], half[1]))
+	var q = Vector3(clamp(p.x, -half[0], half[0]), 0.0, clamp(p.z, -half[1], half[1]))
+	return terrain.push_out(q) if terrain != null else q   # obstacles block movement
 
 
 func throne_point(team):
@@ -1214,6 +1218,8 @@ func dark_drain(u):
 
 ## Fog of war: an enemy unit is `seen` when within sight range of any living allied unit or structure.
 func update_vision():
+	if terrain != null:
+		terrain.tick(self)
 	var sight = balance["map"].get("vision", 15.0)
 	var allies = []
 	for u in units:
@@ -1232,7 +1238,7 @@ func update_vision():
 			if Vector2(a.x - p.x, a.z - p.z).length_squared() <= sight * sight:
 				vis = true
 				break
-		u.seen = vis
+		u.seen = vis and not (u.kind == "hero" and terrain != null and terrain.hides(u, player_team))   # heroes in a bush stay hidden
 
 
 ## Sends a chat line from `slot` (the player's slot for typed messages) to team chat; AI teammates may

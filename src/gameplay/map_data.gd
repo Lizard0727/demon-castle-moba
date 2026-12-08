@@ -10,8 +10,9 @@ extends RefCounted
 const CLASSIC = "classic"
 const CANYON = "canyon"
 const CANYON_PATH = "res://assets/data/map_canyon.json"
+const CLASSIC_PATH = "res://assets/data/map_classic.json"   # terrain layer only (bushes, obstacles); geometry stays in match_balance.json
 const MAPS = {
-	"classic": {"name": "经典", "path": ""},
+	"classic": {"name": "经典", "path": CLASSIC_PATH},
 	"canyon": {"name": "峡谷", "path": CANYON_PATH},
 }
 
@@ -24,11 +25,10 @@ var geo: MapGeo = null
 func _init(map_id: String, balance: Dictionary):
 	id = map_id if MAPS.has(map_id) else CLASSIC
 	cfg = (balance["map"] as Dictionary).duplicate(true)
-	if id != CLASSIC:
-		var extra = GameData.load_json(MAPS[id]["path"])
-		if extra is Dictionary:
-			for k in extra.keys():
-				cfg[k] = extra[k]
+	var extra = GameData.load_json(MAPS[id]["path"])
+	if extra is Dictionary:
+		for k in extra.keys():
+			cfg[k] = extra[k]
 	geo = MapGeo.new(cfg)
 
 
@@ -150,6 +150,28 @@ func river() -> Dictionary:
 func scenery() -> Dictionary:
 	var s = cfg.get("scenery", {})
 	return s if s is Dictionary else {}
+
+
+## Bush (草丛) list: [{id, shape: "circle"|"poly", pos / r | points}] (see docs/maps.md). Empty when the map has none.
+func bushes() -> Array:
+	var b = cfg.get("bushes", [])
+	return b if b is Array else []
+
+
+## Obstacle list (movement blockers): [{id, shape: "circle"|"box"|"wall", visual, ...}] (see docs/maps.md).
+func obstacles() -> Array:
+	var o = cfg.get("obstacles", [])
+	return o if o is Array else []
+
+
+## Terrain tuning: reveal_range, reveal_time, unit_margin, nav_cell (defaults when the key is absent).
+func terrain_cfg() -> Dictionary:
+	var d = {"reveal_range": 3.5, "reveal_time": 1.5, "unit_margin": 0.45, "nav_cell": 1.5}
+	var t = cfg.get("terrain", {})
+	if t is Dictionary:
+		for k in t.keys():
+			d[k] = t[k]
+	return d
 
 
 func river_points() -> Array:

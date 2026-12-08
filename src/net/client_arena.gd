@@ -483,6 +483,8 @@ func _apply_event(ev: Array) -> void:
 		"anim":
 			var u = net_by_id.get(int(ev[1]), null)
 			if u != null and is_instance_valid(u) and ev[3] != null:
+				if terrain != null:
+					terrain.reveal(u)   # attacking / casting from a bush reveals the hero (same rule as the host)
 				if str(ev[2]) == "cast":
 					u._cast = 0.45
 				else:

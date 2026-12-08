@@ -563,6 +563,8 @@ func is_targetable():
 
 ## True when `viewer` (an enemy) can see/target this unit (stealth reveals within a short range).
 func visible_to(viewer):
+	if kind == "hero" and viewer != null and viewer.team != team and arena != null and arena.terrain != null and viewer.kind not in ["tower", "seal", "throne"] and arena.terrain.hides(self, viewer.team):
+		return false   # hiding in a bush
 	if not status.has("stealth") or status.has("revealed"):
 		return true
 	return viewer == null or viewer.team == team or distance_to(viewer) < 3.0
@@ -829,7 +831,8 @@ func face_point(p):
 
 
 func move_toward_point(p, delta):
-	var d = p - global_position
+	var goal = arena.terrain.steer(self, p) if arena.terrain != null else p   # detour around obstacles
+	var d = goal - global_position
 	d.y = 0.0
 	var dist = d.length()
 	var step = current_speed() * delta
@@ -838,9 +841,9 @@ func move_toward_point(p, delta):
 	if recall_left > 0.0:
 		cancel_recall()
 	if dist <= step:
-		global_position = arena.clamp_point(Vector3(p.x, 0, p.z))
-		return true
-	face_point(p)
+		global_position = arena.clamp_point(Vector3(goal.x, 0, goal.z))
+		return goal == p
+	face_point(goal)
 	global_position = arena.clamp_point(global_position + d.normalized() * step)
 	return false
 
@@ -860,6 +863,8 @@ func try_attack(target):
 	if not target.visible_to(self):
 		return false
 	cancel_recall()
+	if arena.terrain != null:
+		arena.terrain.reveal(self)
 	atk_timer = attack_interval()
 	_swing = 0.3
 	if arena.net_tap.is_valid():
@@ -938,6 +943,8 @@ func cast_skill(idx, point):
 	var ok = Skills.cast(self, idx, point)
 	if ok:
 		cancel_recall()
+		if arena.terrain != null:
+			arena.terrain.reveal(self)
 		if arena.net_tap.is_valid():
 			arena.net_tap.call("anim", self, "cast", point)
 		if idx == 3 and arena.announcer != null:
@@ -1128,6 +1135,8 @@ func _update_visual(delta):
 		state_color = Color(0.6, 0.9, 0.5)
 		amount = 0.3
 	var alpha = 1.0
+	if kind == "hero" and team == arena.player_team and arena.terrain != null and arena.terrain.in_bush(self):
+		alpha = 0.55   # allies standing in a bush look translucent
 	var stealthed = status.has("stealth")
 	if stealthed:
 		var seen = team == arena.player_team or visible_to(arena.player)

@@ -70,6 +70,23 @@ func _gui_input(event):
 		accept_event()
 
 
+## Bushes (草丛) as subtle green patches.
+func _draw_bushes():
+	if arena.terrain == null:
+		return
+	var col = Color(0.16, 0.5, 0.3, 0.38 if big else 0.3)
+	for b in arena.terrain.bushes:
+		if b["shape"] == "circle":
+			var c = b["c"]
+			draw_circle(to_map(Vector3(c.x, 0, c.y)), maxf(float(b["r"]) / (_half[0] * 2.0) * _rect().size.x, 1.5), col)
+		else:
+			var pts = PackedVector2Array()
+			for p in b["pts"]:
+				pts.append(to_map(Vector3(p.x, 0, p.y)))
+			if pts.size() > 2 and not Geometry2D.triangulate_polygon(pts).is_empty():
+				draw_colored_polygon(pts, col)
+
+
 func _draw():
 	if arena == null:
 		return
@@ -90,6 +107,7 @@ func _draw():
 		draw_rect(Rect2(rx0, box.position.y, rx1 - rx0, box.size.y), Color(0.1, 0.2, 0.3, 0.55))
 	# jungle tint
 	draw_rect(box, Color(0.05, 0.1, 0.08, 0.25))
+	_draw_bushes()
 	# lanes
 	var lw = float(arena.balance["map"]["lane_width"]) / (_half[1] * 2.0) * box.size.y
 	for lane in arena.geo.lanes.size():

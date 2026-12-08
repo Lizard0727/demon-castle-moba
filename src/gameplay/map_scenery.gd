@@ -15,6 +15,7 @@ const PROP_SIZES = {
 	"prop_bones": Vector2(0.9, 1.4),
 	"prop_brazier": Vector2(1.6, 2.0),
 	"prop_lantern_well": Vector2(1.8, 2.4),
+	"prop_bush": Vector2(2.6, 2.5),   # tall quad: the fixed camera looks down steeply, so it is foreshortened to about half
 }
 
 var _parent: Node3D = null
@@ -25,6 +26,7 @@ var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var _cells: Dictionary = {}      # "cx,cz,name" -> Array[Transform3D]
 var _box_cells: Dictionary = {}  # "cx,cz" -> Array[Transform3D]
+var _stone_cells: Dictionary = {}  # same, lighter ruin stone for obstacle bases / walls
 var _tex_cache: Dictionary = {}
 var prop_count: int = 0
 var box_count: int = 0
@@ -259,9 +261,9 @@ func _scatter(sc: Dictionary) -> void:
 			if dl < inner:
 				continue
 			var border = maxf(absf(p.x) - (half[0] - 8.0), absf(p.z) - (half[1] - 8.0)) > 0.0
-			if dl > outer and not border:
-				continue
-			if _is_clear(p, sc, camps, corridors):
+			if not border:
+				continue   # the lane walls are collidable obstacles now (map JSON "obstacles"); see build_terrain()
+			if _is_clear(p, sc, camps, corridors) or _on_bush(p, 1.5):
 				continue
 			var n = _noise.get_noise_2d(p.x, p.z)
 			if n < thr and not border:
@@ -290,7 +292,7 @@ func _scatter(sc: Dictionary) -> void:
 			z += isp
 			if prop_count >= budget or absf(p.x) > half[0] - 2.0 or absf(p.z) > half[1] - 2.0:
 				continue
-			if _geo.dist_to_lanes(p) < outer + 1.5 or _is_clear(p, sc, camps, corridors):
+			if _geo.dist_to_lanes(p) < outer + 1.5 or _is_clear(p, sc, camps, corridors) or _on_bush(p, 1.0):
 				continue
 			if _rng.randf() < 0.65:
 				_place_interior_prop(p)
@@ -311,9 +313,28 @@ func _scatter(sc: Dictionary) -> void:
 					var p = Vector3(q.x, 0.0, q.y)
 					if prop_count >= budget or absf(p.x) > half[0] - 1.0 or absf(p.z) > half[1] - 1.0:
 						continue
-					if _geo.dist_to_lanes(p) < inner + 1.0 or _is_clear_no_river(p, sc, camps):
+					if _geo.dist_to_lanes(p) < inner + 1.0 or _is_clear_no_river(p, sc, camps) or _on_bush(p, 1.0):
 						continue
 					_add_prop("prop_rock_cluster" if _rng.randf() < 0.6 else "prop_coral_spire", p, _rng.randf_range(0.8, 1.2))
+
+
+## True when p lies on (or right next to) a bush: decor props keep out so the bushes read clearly.
+func _on_bush(p: Vector3, pad: float) -> bool:
+	for b in _map.bushes():
+		var c = Vector2.ZERO
+		var r = 0.0
+		if str(b["shape"]) == "circle":
+			c = Vector2(float(b["pos"][0]), float(b["pos"][1]))
+			r = float(b["r"])
+		else:
+			for q in b["points"]:
+				c += Vector2(float(q[0]), float(q[1]))
+			c /= float(b["points"].size())
+			for q in b["points"]:
+				r = maxf(r, c.distance_to(Vector2(float(q[0]), float(q[1]))))
+		if Vector2(p.x, p.z).distance_to(c) < r + pad:
+			return true
+	return false
 
 
 func _is_clear_no_river(p: Vector3, sc: Dictionary, camps: Array) -> bool:
@@ -349,8 +370,9 @@ func _place_wall_prop(p: Vector3) -> void:
 
 
 func _place_interior_prop(p: Vector3) -> void:
-	var names = ["prop_tree_dead", "prop_rock_cluster", "prop_bones", "prop_gravestone", "prop_coral_spire", "prop_ruin_pillar"]
-	_add_prop(names[_rng.randi() % names.size()], p, _rng.randf_range(0.75, 1.15))
+	# low decor only: tall trees / pillars would look like obstacles you can walk through
+	var names = ["prop_rock_cluster", "prop_bones", "prop_gravestone", "prop_bones", "prop_rock_cluster"]
+	_add_prop(names[_rng.randi() % names.size()], p, _rng.randf_range(0.55, 0.85))
 
 
 ## Queues one billboard sprite; `scale_k` multiplies the base size of the prop kind.
@@ -377,6 +399,191 @@ func _add_box(pos: Vector3) -> void:
 		_box_cells[key] = []
 	var basis = Basis.from_euler(Vector3(0, _rng.randf() * PI, 0)).scaled(Vector3(w, h, w * _rng.randf_range(0.7, 1.2)))
 	_box_cells[key].append(Transform3D(basis, pos + Vector3(0, h * 0.5 - 0.15, 0)))
+	box_count += 1
+
+
+# ---------------------------------------------------------------- bushes and obstacles (both maps)
+
+var bush_mats: Dictionary = {}   # bush index -> floor tint material (MapTerrain tints it while a local-team hero hides inside)
+
+
+## Builds the bush floor tints + foliage sprites and the obstacle visuals described by the map JSON.
+## Returns {bush index: StandardMaterial3D} so MapTerrain can tint bushes that allies stand in.
+static func build_terrain(parent: Node3D, map: MapData, stone_mat) -> Dictionary:
+	var s = MapScenery.new()
+	s._parent = parent
+	s._map = map
+	s._geo = map.geo
+	s._stone_mat = stone_mat
+	s._rng.seed = int(map.scenery().get("seed", 1)) + 77
+	s._build_bushes()
+	s._build_obstacles()
+	s._flush()
+	return s.bush_mats
+
+
+func _poly_area(pts: PackedVector2Array) -> float:
+	var a = 0.0
+	for i in pts.size():
+		var p = pts[i]
+		var q = pts[(i + 1) % pts.size()]
+		a += p.x * q.y - q.x * p.y
+	return absf(a) * 0.5
+
+
+func _build_bushes() -> void:
+	var list = _map.bushes()
+	for i in list.size():
+		var b = list[i]
+		var pts = PackedVector2Array()
+		var area = 0.0
+		var c = Vector2.ZERO
+		var rect = Rect2()
+		if str(b["shape"]) == "circle":
+			c = Vector2(float(b["pos"][0]), float(b["pos"][1]))
+			var r = float(b["r"])
+			for k in 20:
+				var a = TAU * k / 20.0
+				pts.append(c + Vector2(cos(a), sin(a)) * r)
+			area = PI * r * r
+			rect = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+		else:
+			for p in b["points"]:
+				pts.append(Vector2(float(p[0]), float(p[1])))
+			area = _poly_area(pts)
+			rect = Rect2(pts[0], Vector2.ZERO)
+			for p in pts:
+				rect = rect.expand(p)
+		# floor tint: a translucent dark-green patch (brighter while allies hide inside, see MapTerrain._tint_decals)
+		var mi = MeshInstance3D.new()
+		var tri = Geometry2D.triangulate_polygon(pts)
+		var st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for idx in tri:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(pts[idx].x, 0.0, pts[idx].y))
+		mi.mesh = st.commit()
+		var m = StandardMaterial3D.new()
+		m.albedo_color = Color(0.12, 0.42, 0.28, 0.4)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = m
+		mi.position = Vector3(0, 0.06, 0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_parent.add_child(mi)
+		bush_mats[i] = m
+		# foliage sprites scattered inside the shape (denser towards the edge so the outline reads)
+		var cen = Vector2.ZERO
+		for p in pts:
+			cen += p
+		cen /= pts.size()
+		var rmax = 0.1
+		for p in pts:
+			rmax = maxf(rmax, p.distance_to(cen))
+		var n = maxi(4, int(area / 2.6))
+		var placed = 0
+		var guard = 0
+		while placed < n and guard < n * 16:
+			guard += 1
+			var q = Vector2(rect.position.x + _rng.randf() * rect.size.x, rect.position.y + _rng.randf() * rect.size.y)
+			if not Geometry2D.is_point_in_polygon(q, pts):
+				continue
+			# keep the middle sparse so a hero standing in the bush stays visible through the foliage
+			if q.distance_to(cen) < rmax * 0.5 and _rng.randf() > 0.15:
+				continue
+			_add_prop("prop_bush", Vector3(q.x, 0.0, q.y), _rng.randf_range(0.75, 1.05))
+			placed += 1
+
+
+func _build_obstacles() -> void:
+	for o in _map.obstacles():
+		var vis = str(o.get("visual", "rock"))
+		match str(o["shape"]):
+			"circle":
+				_circle_obstacle(Vector3(float(o["pos"][0]), 0.0, float(o["pos"][1])), float(o["r"]), vis)
+			"box":
+				_box_obstacle(Vector3(float(o["pos"][0]), 0.0, float(o["pos"][1])), Vector2(float(o["size"][0]), float(o["size"][1])), float(o.get("rot", 0.0)), vis)
+			"wall":
+				_wall_obstacle(o["points"], float(o["r"]))
+
+
+func _circle_obstacle(c: Vector3, r: float, vis: String) -> void:
+	match vis:
+		"tree":
+			for k in maxi(3, int(r * 2.0)):
+				var a = TAU * k / maxf(3.0, r * 2.0) + _rng.randf() * 0.5
+				_add_prop("prop_tree_dead", c + Vector3(cos(a), 0, sin(a)) * r * _rng.randf_range(0.25, 0.7), _rng.randf_range(0.85, 1.2))
+		"pillar":
+			_add_box_t(c, Vector3(r * 1.5, 0.45, r * 1.5), _rng.randf() * PI)
+			_add_prop("prop_ruin_pillar", c, _rng.randf_range(1.0, 1.25))
+			_add_prop("prop_rock_cluster", c + Vector3(r * 0.5, 0, r * 0.4), 0.55)
+		"ruin":
+			_add_box_t(c, Vector3(r * 1.6, 0.4, r * 1.6), _rng.randf() * PI)
+			_add_prop("prop_ruin_pillar", c + Vector3(-r * 0.3, 0, 0), 1.0)
+			_add_prop("prop_gravestone", c + Vector3(r * 0.4, 0, r * 0.3), 1.0)
+			_add_prop("prop_bones", c + Vector3(0, 0, r * 0.7), 1.0)
+		_:
+			for k in maxi(2, int(r * 1.3)):
+				var a = TAU * k / maxf(2.0, r * 1.3) + _rng.randf() * 0.8
+				_add_prop("prop_rock_cluster", c + Vector3(cos(a), 0, sin(a)) * r * _rng.randf_range(0.0, 0.5), _rng.randf_range(1.0, 1.5) * r / 1.8)
+
+
+func _box_obstacle(c: Vector3, size: Vector2, rot_deg: float, vis: String) -> void:
+	var yaw = -deg_to_rad(rot_deg)
+	_add_box_t(c, Vector3(size.x, 1.3 if vis == "wall" else 1.0, size.y), yaw)
+	# props along the long axis: pillars at the ends, rubble between
+	var along = Vector3(cos(deg_to_rad(rot_deg)), 0, sin(deg_to_rad(rot_deg)))
+	var half_l = size.x * 0.5
+	if size.y > size.x:
+		along = Vector3(-sin(deg_to_rad(rot_deg)), 0, cos(deg_to_rad(rot_deg)))
+		half_l = size.y * 0.5
+	var n = maxi(2, int(half_l * 2.0 / 3.2) + 1)
+	for k in n:
+		var t = -half_l + half_l * 2.0 * (k + 0.0) / maxf(1.0, n - 1.0)
+		var name = "prop_ruin_pillar" if (k == 0 or k == n - 1 or k % 2 == 0) else "prop_rock_cluster"
+		_add_prop(name, c + along * t, _rng.randf_range(0.9, 1.15) if name == "prop_ruin_pillar" else _rng.randf_range(0.7, 0.9))
+
+
+func _wall_obstacle(pts: Array, r: float) -> void:
+	var last = null
+	for i in range(pts.size() - 1):
+		var a = Vector3(float(pts[i][0]), 0.0, float(pts[i][1]))
+		var b = Vector3(float(pts[i + 1][0]), 0.0, float(pts[i + 1][1]))
+		var l = a.distance_to(b)
+		var dir = (b - a) / maxf(l, 0.001)
+		var yaw = atan2(-dir.z, dir.x)
+		_add_box_t((a + b) * 0.5, Vector3(l + 0.5, 0.9, r * 1.5), yaw)
+		var step = 1.6
+		var t = 0.0
+		while t < l or last == null:
+			var p = a + dir * minf(t, l) + Vector3(-dir.z, 0, dir.x) * _rng.randf_range(-0.5, 0.5)
+			t += step
+			if last != null and last.distance_to(p) < 1.2:
+				continue
+			last = p
+			var rr = _rng.randf()
+			var name = "prop_tree_dead"
+			if rr > 0.5:
+				name = "prop_rock_cluster"
+			if rr > 0.78:
+				name = "prop_coral_spire"
+			if rr > 0.9:
+				name = "prop_ruin_pillar"
+			_add_prop(name, p, _rng.randf_range(0.95, 1.35))
+			if l <= 0.001:
+				break
+
+
+## Queues a stone block (shares the cliff material of _flush); yaw in radians around Y.
+func _add_box_t(pos: Vector3, size: Vector3, yaw: float) -> void:
+	var cx = int(floor(pos.x / CELL))
+	var cz = int(floor(pos.z / CELL))
+	var key = "%d,%d" % [cx, cz]
+	if not _stone_cells.has(key):
+		_stone_cells[key] = []
+	var basis = Basis.from_euler(Vector3(0, yaw, 0)) * Basis.from_scale(size)
+	_stone_cells[key].append(Transform3D(basis, pos + Vector3(0, size.y * 0.5 - 0.1, 0)))
 	box_count += 1
 
 
@@ -422,6 +629,18 @@ func _flush() -> void:
 	cliff.roughness = 1.0
 	for key in _box_cells.keys():
 		_add_multimesh(box, cliff, _box_cells[key])
+	var ruin = StandardMaterial3D.new()
+	ruin.albedo_texture = _stone_mat.albedo_texture
+	ruin.albedo_color = Color(0.78, 0.76, 0.9)
+	ruin.uv1_triplanar = true
+	ruin.uv1_world_triplanar = true
+	ruin.uv1_scale = Vector3(0.5, 0.5, 0.5)
+	ruin.roughness = 1.0
+	ruin.emission_enabled = true   # lit like the lane stone: pale enough to read against the dark jungle floor
+	ruin.emission = Color(0.3, 0.29, 0.38)
+	ruin.emission_energy_multiplier = 0.3
+	for key in _stone_cells.keys():
+		_add_multimesh(box, ruin, _stone_cells[key])
 
 
 func _add_multimesh(mesh: Mesh, mat, xforms: Array) -> void:
