@@ -1,0 +1,25 @@
+name: Publish release from downloads branch
+# Manual only: Actions tab > "Publish release from downloads branch" > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        default: "v0.6.0"
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: downloads
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" \
+            --title "魔王城 ${{ inputs.tag }}" --notes-file README.md \
+            MoWangCheng-windows.zip MoWangCheng-macos.zip MoWangCheng-linux.zip MoWangCheng-android.apk
