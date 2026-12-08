@@ -6,6 +6,7 @@ extends MetaScreen
 signal play_5v5
 signal play_practice
 signal play_online
+signal play_ranked
 signal open_heroes
 signal open_history
 signal open_profile
@@ -29,6 +30,8 @@ var _rot_idx: int = 0
 var _tip_label: Label
 var _tip_idx: int = 0
 var _title: Label
+var _rank_chip: MetaRankChip
+var _ranked_btn: MetaButton
 
 
 func _build() -> void:
@@ -38,6 +41,7 @@ func _build() -> void:
 	_build_left()
 	_build_news()
 	_build_rotation()
+	_build_ranked()
 	refresh()
 	# rotating things
 	var tw = create_tween().set_loops()
@@ -81,6 +85,7 @@ func refresh() -> void:
 	_xp_text.text = "%d / %d" % [int(lp["into"]), int(lp["need"])] if int(lp["need"]) > 0 else "满级"
 	_gold_label.text = str(profile.gold())
 	_essence_label.text = str(profile.essence())
+	_refresh_ranked()
 
 
 func _build_art() -> void:
@@ -211,21 +216,84 @@ func _build_left() -> void:
 		["开始对战   5v5 匹配", MetaButton.Kind.PRIMARY, play_5v5, 62],
 		["练习模式", MetaButton.Kind.MENU, play_practice, 46],
 		["联机对战", MetaButton.Kind.MENU, play_online, 46],
-		["英雄", MetaButton.Kind.MENU, open_heroes, 46],
+		["英雄", MetaButton.Kind.MENU, open_heroes, 46, true],
 		["战绩", MetaButton.Kind.MENU, open_history, 46],
-		["个人资料", MetaButton.Kind.MENU, open_profile, 46],
+		["个人资料", MetaButton.Kind.MENU, open_profile, 46, true],
 		["设置", MetaButton.Kind.MENU, open_settings, 46],
 		["退出", MetaButton.Kind.MENU, quit_game, 46],
 	]
 	if TouchMode.is_mobile_os() or OS.has_feature("web"):
 		defs.pop_back()   # phones / browsers have no "quit" (the OS owns the app lifecycle)
+	var pair_row: HBoxContainer = null   # entries flagged `true` share a row with the next one (keeps the column short)
 	for d in defs:
-		var b = MetaButton.new(d[0], d[1], Vector2(292, d[3]))
+		var paired = d.size() > 4 and bool(d[4])
+		var half = pair_row != null or paired
+		var b = MetaButton.new(d[0], d[1], Vector2(143 if half else 292, d[3]))
 		var sig: Signal = d[2]
 		b.pressed.connect(func(): sig.emit())
 		if d[1] == MetaButton.Kind.PRIMARY:
 			b.hover_sound = true
-		_menu_box.add_child(b)
+		if paired:
+			pair_row = MetaUI.hbox(6)
+			_menu_box.add_child(pair_row)
+			pair_row.add_child(b)
+		elif pair_row != null:
+			pair_row.add_child(b)
+			pair_row = null
+		else:
+			_menu_box.add_child(b)
+
+
+## 排位赛: rank chip in the top bar and a button under the main play button (gate message when under 4 heroes).
+func _build_ranked() -> void:
+	_rank_chip = MetaRankChip.new(46.0, 15)
+	_rank_chip.sub.visible = false
+	_rank_chip.set_state(profile.ranked_state() if profile != null else Ranked.default_state(1))
+	var bar_row: HBoxContainer = _name_label.get_parent().get_parent()
+	bar_row.add_child(_rank_chip)
+	bar_row.move_child(_rank_chip, 2)
+	_ranked_btn = MetaButton.new("排位赛", MetaButton.Kind.MENU, Vector2(292, 46))
+	_ranked_btn.accent = Ranked.tier_color(int(profile.ranked_state()["tier"])) if profile != null else MetaUI.GOLD_HI
+	_ranked_btn.pressed.connect(_on_ranked_pressed)
+	_menu_box.add_child(_ranked_btn)
+	_menu_box.move_child(_ranked_btn, 1)
+	_refresh_ranked()
+	if profile != null and not profile.ranked_pending_season().is_empty():
+		_show_season_summary.call_deferred(profile.ranked_pending_season())
+
+
+func _refresh_ranked() -> void:
+	if _ranked_btn == null or profile == null:
+		return
+	var st = profile.ranked_state()
+	_rank_chip.set_state(st)
+	var gate = profile.ranked_gate()
+	if bool(gate["ok"]):
+		_ranked_btn.text = "排位赛   %s" % Ranked.rank_title(st)
+		_ranked_btn.tooltip_text = "5v5 排位赛（对战 AI）：升星晋级，赛季奖励。"
+	else:
+		_ranked_btn.text = "排位赛   需 %d 位英雄" % int(gate["need"])
+		_ranked_btn.tooltip_text = str(gate["message"])
+
+
+func _on_ranked_pressed() -> void:
+	var gate = profile.ranked_gate() if profile != null else {"ok": true}
+	if bool(gate["ok"]):
+		play_ranked.emit()
+		return
+	var d = MetaDialog.ask(self, "暂时无法进入排位赛", "%s\n\n%s" % [gate["message"], gate["hint"]], "前往英雄页", "知道了")
+	d.confirmed.connect(func(): open_heroes.emit())
+
+
+func _show_season_summary(sm: Dictionary) -> void:
+	var rw: Dictionary = sm.get("rewards", {})
+	var best = int(sm.get("best_tier", 0))
+	var text = "「%s」结束。最高段位：%s\n新赛季段位：%s\n赛季奖励：旧印 +%d  精粹 +%d  保星卡 +%d" % [sm.get("season_name", ""), Ranked.tier_name(best),
+		Ranked.rank_title(sm.get("to", {})), int(rw.get("gold", 0)), int(rw.get("essence", 0)), int(rw.get("shields", 0))]
+	var d = MetaDialog.ask(self, "新赛季开始", text, "继续", "")
+	d.confirmed.connect(func():
+		profile.ranked_clear_pending_season()
+		refresh())
 
 
 func _build_news() -> void:

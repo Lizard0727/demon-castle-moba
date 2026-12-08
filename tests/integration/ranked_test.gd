@@ -33,9 +33,11 @@ func _initialize() -> void:
 	_test_draft_plan()
 	_test_bans_and_picks()
 	_test_profile()
+	await _test_draft_screen()
 	if shots_dir != "":
 		await _shots()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+	for f in [TMP, "user://ranked_draft_profile.json", "user://ranked_shot_profile.json"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	print("ranked_test: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -655,7 +657,389 @@ func _test_profile() -> void:
 
 # ----------------------------------------------------------------------------- screenshots (visual evidence)
 
+## Ranked lobby with AI levels for `tier` and the ranked snapshot the flow would attach.
+func _ranked_lobby(tier: int, seed_value: int = 777) -> Dictionary:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var lobby = MatchBuilder.make_lobby("ranked", seed_value, "测试者", {"levels": Ranked.ai_levels_for(tier, rng)})
+	lobby["ranked"] = {"tier": tier, "div": 2, "stars": 1, "points": 0, "season": 1, "shield": false, "bans_per_team": Ranked.ban_count(tier)}
+	return lobby
+
+
+## Plays the human's turn: bans / picks the first legal hero.
+func _auto_human(s: MetaRankedDraftScreen) -> bool:
+	if not s._is_my_turn() or s._player_locked:
+		return false
+	var heroes = MetaData.hero_ids()
+	if s._current_kind() == "ban":
+		for id in heroes:
+			if not s._owned.has(id) and not s._is_banned(id):
+				s._on_pick_hero(id)
+				break
+	else:
+		for id in s._owned:
+			if Ranked.pick_error(id, s._banned, s._team_picked(0), s._owned) == "":
+				s._on_pick_hero(id)
+				break
+	s._on_lock()
+	return true
+
+
+func _test_draft_screen() -> void:
+	print("ranked draft screen (headless run)")
+	for tier in [1, 5, 8]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://ranked_draft_profile.json"))
+		var prof = ProfileStore.new("user://ranked_draft_profile.json", false)
+		var host = MetaFlowShotHost.new()
+		root.add_child(host)
+		var s = MetaRankedDraftScreen.new()
+		s.profile = prof
+		s.lobby = _ranked_lobby(tier)
+		s.time_scale = 40.0
+		var done = [false, {}]
+		s.finished.connect(func(cfg: Dictionary):
+			done[0] = true
+			done[1] = cfg)
+		host.add_child(s)
+		var guard = 0
+		while not done[0] and guard < 3000:
+			_auto_human(s)
+			await process_frame
+			guard += 1
+		check(done[0], "tier %d: draft finishes by itself (%d frames)" % [tier, guard])
+		if done[0]:
+			var cfg: Dictionary = done[1]
+			check(MatchBuilder.validate(cfg).is_empty(), "tier %d: resulting MatchConfig is valid %s" % [tier, str(MatchBuilder.validate(cfg))])
+			check(str(cfg["mode"]) == "ranked" and cfg.has("ranked") and cfg.has("bans"), "tier %d: config carries mode, rank snapshot and bans" % tier)
+			var bans: Array = cfg["bans"]
+			check((bans[0] as Array).size() == Ranked.ban_count(tier) and (bans[1] as Array).size() == Ranked.ban_count(tier), "tier %d: %d bans per team recorded" % [tier, Ranked.ban_count(tier)])
+			var all_banned = (bans[0] as Array) + (bans[1] as Array)
+			var clash = false
+			var unowned_pick = false
+			for pl in cfg["players"]:
+				if all_banned.has(pl["hero"]):
+					clash = true
+				if bool(pl["is_player"]) and not prof.owns(str(pl["hero"])):
+					unowned_pick = true
+			check(not clash, "tier %d: nobody picked a banned hero" % tier)
+			check(not unowned_pick, "tier %d: the human picked an owned hero" % tier)
+			var smite_ok = true
+			for pl in cfg["players"]:
+				var lane = Ranked.hero_lane(str(pl["hero"]))
+				if ("smite" in pl["spells"]) and lane != "jungle":
+					smite_ok = false
+				if lane == "jungle" and not ("smite" in pl["spells"]):
+					smite_ok = false
+			check(smite_ok, "tier %d: 猎杀 only on jungle heroes (and always on them)" % tier)
+		host.queue_free()
+		await _frames(2)
+	_test_spell_rule()
+
+
+## The base draft screen's spell picker: 猎杀 is jungle only.
+func _test_spell_rule() -> void:
+	var host = MetaFlowShotHost.new()
+	root.add_child(host)
+	var s = MetaDraftScreen.new()
+	s.profile = ProfileStore.new("user://ranked_draft_profile.json", false)
+	s.lobby = MatchBuilder.make_lobby("5v5", 5, "测试者")
+	host.add_child(s)
+	var jungle = ""
+	var other = ""
+	for id in MetaData.hero_ids():
+		if Ranked.hero_lane(id) == "jungle" and jungle == "":
+			jungle = id
+		elif Ranked.hero_lane(id) != "jungle" and other == "":
+			other = id
+	s._selected = ""
+	check(not s._spell_allowed("smite") and s._spell_allowed("flash"), "no hero selected: 猎杀 unavailable")
+	s._selected = other
+	check(not s._spell_allowed("smite"), "non-jungle hero cannot take 猎杀")
+	s._spells = ["flash", "smite"]
+	s._normalize_spells()
+	check(not ("smite" in s._spells) and s._spells.size() == 2, "normalising drops 猎杀 for a non-jungle hero")
+	check((s._spell_buttons["smite"] as Button).disabled, "猎杀 button is disabled for a non-jungle hero")
+	s._selected = jungle
+	s._spells = ["flash", "ignite"]
+	s._normalize_spells()
+	check("smite" in s._spells, "jungle hero is given 猎杀")
+	check(not (s._spell_buttons["smite"] as Button).disabled, "猎杀 button is enabled for a jungle hero")
+	host.queue_free()
+	await _frames(2)
+
+
+func _frames(n: int) -> void:
+	for _i in range(n):
+		await process_frame
+
+
+func _snap(name: String, wait: float = 0.3) -> void:
+	await _frames(4)
+	await create_timer(wait).timeout
+	var img: Image = root.get_texture().get_image()
+	var path = "res://%s/%s.png" % [shots_dir, name]
+	img.save_png(ProjectSettings.globalize_path(path))
+	print("saved ", path)
+
+
+func _clear_root() -> void:
+	for c in root.get_children():
+		c.queue_free()
+	await _frames(2)
+
+
 func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://" + shots_dir))
-	# placeholder: filled in by the screen milestones
-	await process_frame
+	await _shot_badges()
+	await _shot_menu()
+	await _shot_queue()
+	await _shot_draft()
+	await _shot_profile_screen()
+	await _shot_result()
+
+
+func _host() -> Control:
+	var host = MetaFlowShotHost.new()
+	root.add_child(host)
+	return host
+
+
+## Profile for screenshots: owns the free rotation, rank set by the caller.
+func _shot_profile(tier: int, div: int, stars: int) -> ProfileStore:
+	var p = ProfileStore.new("user://ranked_shot_profile.json", false)
+	var st = p.ranked_state()
+	st["tier"] = tier
+	st["div"] = div
+	st["stars"] = stars
+	st["points"] = 340
+	st["best_tier"] = tier
+	st["best_ever"] = tier
+	st["games"] = 31
+	st["wins"] = 19
+	st["win_streak"] = 2
+	st["shields"] = 2
+	for i in range(tier + 1):
+		if not (Ranked.tier_id(i) in st["reached"]):
+			st["reached"].append(Ranked.tier_id(i))
+	p.data["gold"] = 4200
+	p.data["xp"] = 900
+	return p
+
+
+func _shot_profile_screen() -> void:
+	var host = _host()
+	var sc = MetaProfileScreen.new()
+	sc.profile = _shot_profile(5, 2, 3)
+	host.add_child(sc)
+	await _snap("profile_rank_panel", 0.8)
+	sc.queue_free()
+	var top = _shot_profile(Ranked.top_tier(), 0, 0)
+	var sc2 = MetaProfileScreen.new()
+	sc2.profile = top
+	host.add_child(sc2)
+	await _snap("profile_rank_panel_top", 0.8)
+	host.queue_free()
+
+
+## Result screen of a ranked match: `kind` win | promo | tierup | lose | demote | shield.
+func _result_screen(kind: String) -> MetaResultScreen:
+	var lobby = MatchBuilder.make_lobby("ranked", 4243, "测试者")
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 9
+	var taken = [[], []]
+	for p in lobby["players"]:
+		var h = MatchBuilder.pick_bot_hero(rng, taken[int(p["team"])])
+		p["hero"] = h
+		taken[int(p["team"])].append(h)
+	var config = MatchBuilder.finalize(lobby)
+	var win = kind in ["win", "promo", "tierup"]
+	var result = MatchBuilder.normalize_result(MatchBuilder.fake_result(config, 0 if win else 1, 13), config)
+	result["mode"] = "ranked"
+	if not win:
+		result["svp_slot"] = 3   # a teammate was the best loser, not the human
+	var demo = _shot_profile(3, 1, 2)
+	var st = demo.ranked_state()
+	st["win_streak"] = 2 if win else 0
+	match kind:
+		"promo":
+			st["stars"] = Ranked.stars_cap(3)
+		"tierup":
+			st["div"] = Ranked.div_count(3) - 1
+			st["stars"] = Ranked.stars_cap(3)
+		"demote":
+			st["div"] = 0
+			st["stars"] = 0
+			st["shields"] = 0
+		"shield":
+			st["shield_armed"] = true
+	result["ranked"] = {"tier": int(st["tier"]), "div": int(st["div"]), "stars": int(st["stars"])}
+	var rewards = demo.add_rewards(result)
+	var r = MetaResultScreen.new()
+	r.profile = demo
+	r.result = result
+	r.rewards = rewards
+	return r
+
+
+func _shot_result() -> void:
+	var host = _host()
+	for kind in ["win", "tierup", "lose", "demote", "shield"]:
+		var r = _result_screen(kind)
+		host.add_child(r)
+		await _snap("result_%s_screen" % kind, 0.6)
+		# the result screen opens the rank card itself once the reward bars are done
+		var card: MetaRankResultCard = null
+		var n = 0
+		while card == null and n < 900:
+			await process_frame
+			n += 1
+			for c in r.get_children():
+				if c is MetaRankResultCard:
+					card = c
+		check(card != null, "result screen opens the rank card (%s)" % kind)
+		await _snap("result_%s_card_start" % kind, 1.1)
+		n = 0
+		while not card.is_done() and n < 900:
+			await process_frame
+			n += 1
+		print("   card note [%s]: %s" % [kind, card._note.text.replace("\n", " | ")])
+		await _snap("result_%s_card_end" % kind, 0.9)
+		r.queue_free()
+	host.queue_free()
+	await _frames(2)
+
+
+func _shot_queue() -> void:
+	var host = _host()
+	var q = MetaRankedQueueScreen.new()
+	q.profile = _shot_profile(5, 2, 3)
+	q.mode_text = "排位赛 · 5v5"
+	host.add_child(q)
+	await _snap("queue_ranked", 3.0)
+	q.queue_free()
+	var saved_rot = int(MetaData.config()["free_rotation"]["count"])
+	MetaData.config()["free_rotation"]["count"] = 3
+	var g = MetaRankedQueueScreen.new()
+	g.profile = _shot_profile(0, 0, 0)
+	host.add_child(g)
+	await _snap("queue_ranked_gate", 0.5)
+	MetaData.config()["free_rotation"]["count"] = saved_rot
+	host.queue_free()
+
+
+## Runs the draft screen until `cond` is true (speeding the turns up), auto-playing nothing.
+func _run_until(s: MetaRankedDraftScreen, cond: Callable, max_frames: int = 4000) -> void:
+	var n = 0
+	while not cond.call() and n < max_frames:
+		await process_frame
+		n += 1
+
+
+func _shot_draft() -> void:
+	var host = _host()
+	var prof = _shot_profile(5, 2, 3)
+	prof.data["gold"] = 40000
+	for id in MetaData.hero_ids().slice(6, 9):
+		prof.buy_hero(id)
+	prof.data["mastery"] = {MetaData.hero_ids()[2]: 900, MetaData.hero_ids()[1]: 300}
+	var s = MetaRankedDraftScreen.new()
+	s.profile = prof
+	s.lobby = _ranked_lobby(5, 31)
+	host.add_child(s)
+	s.time_scale = 6.0
+	# 1. ban phase, the human's turn
+	await _run_until(s, func(): return s._is_my_turn() and s._current_kind() == "ban")
+	s.time_scale = 0.0
+	await _snap("draft_ban_phase_my_turn", 0.6)
+	# pick a hero to ban and show it selected
+	var target = ""
+	for id in MetaData.hero_ids():
+		if not prof.owns(id) and not s._is_banned(id):
+			target = id
+			break
+	s._on_pick_hero(target)
+	await _snap("draft_ban_phase_selected", 0.5)
+	s._on_lock()
+	s.time_scale = 6.0
+	# 2. pick phase, the human's turn
+	await _run_until(s, func(): return s._is_my_turn() and s._current_kind() == "pick")
+	s.time_scale = 0.0
+	await _snap("draft_pick_phase_my_turn", 0.6)
+	for id in s._owned:
+		if Ranked.pick_error(id, s._banned, s._team_picked(0), s._owned) == "":
+			s._on_pick_hero(id)
+			break
+	await _snap("draft_pick_selected", 0.5)
+	s._on_lock()
+	s.time_scale = 6.0
+	await _run_until(s, func(): return s._done)
+	s.time_scale = 0.0
+	await _snap("draft_complete", 0.6)
+	host.queue_free()
+	await _frames(2)
+
+
+func _shot_menu() -> void:
+	var host = _host()
+	var m = MetaMainMenu.new()
+	m.profile = _shot_profile(3, 1, 2)
+	host.add_child(m)
+	await _snap("menu_ranked", 1.2)
+	m.queue_free()
+	# gated: only 3 heroes owned
+	var saved_rot = int(MetaData.config()["free_rotation"]["count"])
+	MetaData.config()["free_rotation"]["count"] = 3
+	var m2 = MetaMainMenu.new()
+	m2.profile = _shot_profile(0, 0, 0)
+	host.add_child(m2)
+	await _frames(10)
+	m2._on_ranked_pressed()
+	await _snap("menu_ranked_gate", 0.8)
+	MetaData.config()["free_rotation"]["count"] = saved_rot
+	host.queue_free()
+func _shot_badges() -> void:
+	var host = MetaFlowShotHost.new()
+	root.add_child(host)
+	var bg = ColorRect.new()
+	bg.color = Color(0.05, 0.04, 0.08)
+	MetaUI.fill(bg)
+	host.add_child(bg)
+	var v = MetaUI.vbox(10)
+	v.position = Vector2(20, 20)
+	host.add_child(v)
+	v.add_child(MetaUI.label("段位徽章  Ranked badges", 26, MetaUI.GOLD_HI))
+	var row = MetaUI.hbox(8)
+	v.add_child(row)
+	for t in range(Ranked.tier_count()):
+		var col = MetaUI.vbox(4)
+		col.custom_minimum_size = Vector2(134, 0)
+		col.add_child(MetaRankBadge.new(t, 1 if t < Ranked.top_tier() else 0, 120.0))
+		var nm = MetaUI.label(Ranked.tier_name(t), 15, Ranked.tier_color(t).lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER)
+		col.add_child(nm)
+		var stars = MetaRankStars.new(t, 2, 9.0)
+		stars.align_center = true
+		stars.points = 340
+		stars.custom_minimum_size = Vector2(134, 22)
+		col.add_child(stars)
+		row.add_child(col)
+	v.add_child(MetaUI.label("小徽章 / chips", 18, MetaUI.DIM))
+	var row2 = MetaUI.hbox(18)
+	v.add_child(row2)
+	for t in [0, 2, 4, 6, 8]:
+		var chip = MetaRankChip.new(56.0, 16)
+		var st = Ranked.default_state(1)
+		st["tier"] = t
+		st["div"] = 2 if t < 8 else 0
+		st["stars"] = 1
+		st["points"] = 420
+		chip.set_state(st)
+		row2.add_child(chip)
+	await _snap("badges")
+	host.queue_free()
+
+
+## Control root with the meta theme (stands in for MetaFlow's root when a screen is shown on its own).
+class MetaFlowShotHost extends Control:
+	func _init() -> void:
+		theme = MetaUI.theme()
+		MetaUI.fill(self)

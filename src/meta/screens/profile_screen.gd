@@ -13,7 +13,13 @@ func _build() -> void:
 	var split = MetaUI.hbox(16)
 	_content.add_child(split)
 	split.add_child(_build_account())
-	split.add_child(_build_stats())
+	var right = MetaUI.vbox(10)   # rank panel above the lifetime stats
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(MetaRankProfilePanel.new(profile))
+	var stats = _build_stats()
+	stats.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(stats)
+	split.add_child(right)
 
 
 func _build_account() -> Control:

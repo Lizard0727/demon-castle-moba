@@ -11,6 +11,8 @@ signal to_lobby
 var result: Dictionary = {}
 var rewards: Dictionary = {}
 var review: bool = false
+## Review mode (match history): the rank change stored with the match (entry["rank"]).
+var rank_change: Dictionary = {}
 
 const COL_PORTRAIT := 38
 const COL_NAME := 140
@@ -62,6 +64,8 @@ func _build() -> void:
 		left.add_child(_build_table(t, mvp, you))
 	split.add_child(_build_side(you))
 	_play_intro()
+	if not review and rewards.has("ranked"):
+		get_tree().create_timer(2.7).timeout.connect(_open_rank_card)   # after the reward bars finished
 
 
 # ----------------------------------------------------------------------------- banner
@@ -80,7 +84,7 @@ func _build_banner(parent: Control) -> void:
 	_banner_label.anchor_bottom = 1.0
 	_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_banner.add_child(_banner_label)
-	var info = MetaUI.label("%s  ·  用时 %s" % ["练习模式" if str(result.get("mode", "5v5")) == "practice" else "5v5 对战", MetaData.fmt_time(float(result.get("duration", 0.0)))], 15, MetaUI.DIM)
+	var info = MetaUI.label("%s  ·  用时 %s" % [{"practice": "练习模式", "ranked": "排位赛"}.get(str(result.get("mode", "5v5")), "5v5 对战"), MetaData.fmt_time(float(result.get("duration", 0.0)))], 15, MetaUI.DIM)
 	info.position = Vector2(8, 6)
 	_banner.add_child(info)
 	_banner.resized.connect(func(): _banner_label.pivot_offset = _banner.size * 0.5)
@@ -326,6 +330,10 @@ func _build_side(you_slot: int) -> Control:
 			mrow.add_child(MetaUI.label("Lv.%d" % int(mb["level"]), 14, MetaUI.DIM))
 		v.add_child(mrow)
 		_animate_rewards(xp_label, grow["label"], erow["label"], ml)
+	var rc: Dictionary = rewards.get("ranked", {}) if not review else rank_change
+	if not rc.is_empty():
+		v.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
+		v.add_child(_rank_row(rc))
 	v.add_child(MetaUI.spacer(false))
 	if review:
 		var back = MetaButton.new("返回", MetaButton.Kind.PRIMARY, Vector2(0, 52))
@@ -339,6 +347,43 @@ func _build_side(you_slot: int) -> Control:
 		b.pressed.connect(func(): to_lobby.emit())
 		v.add_child(b)
 	return p
+
+
+## One-line rank summary for the side panel: small badge, new rank, star / point change, promotion / demotion tag.
+func _rank_row(rc: Dictionary) -> Control:
+	var to: Dictionary = rc.get("to", {})
+	var row = MetaUI.hbox(8)
+	row.add_child(MetaRankBadge.new(int(to.get("tier", 0)), int(to.get("div", 0)), 44.0))
+	var col = MetaUI.vbox(0)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(col)
+	col.add_child(MetaUI.label("排位  " + Ranked.rank_title(to), 15, Ranked.tier_color(int(to.get("tier", 0))).lightened(0.25)))
+	var bits = []
+	if Ranked.is_ladder(int(to.get("tier", 0))):
+		bits.append("%+d 点" % int(rc.get("points_delta", 0)))
+	else:
+		var sd = int(rc.get("stars_delta", 0))
+		bits.append(("%+d 星" % sd) if sd != 0 else "星数不变")
+	if bool(rc.get("tier_up", false)):
+		bits.append("段位晋升")
+	elif bool(rc.get("promoted", false)):
+		bits.append("晋级")
+	elif bool(rc.get("tier_down", false)):
+		bits.append("跌段")
+	elif bool(rc.get("demoted", false)):
+		bits.append("降级")
+	var good = bool(rc.get("win", false))
+	col.add_child(MetaUI.label("  ".join(bits), 13, MetaUI.GREEN if good else (MetaUI.DIM if str(rc.get("protected", "")) != "" else MetaUI.RED)))
+	return row
+
+
+## Opens the animated rank card (promotion / demotion banner, stars).
+func _open_rank_card() -> void:
+	if not is_inside_tree() or review or not rewards.has("ranked"):
+		return
+	var card = MetaRankResultCard.new()
+	card.change = rewards["ranked"]
+	add_child(card)
 
 
 func _reward_row(kind: String, text: String) -> Dictionary:

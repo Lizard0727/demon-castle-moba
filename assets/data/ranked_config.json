@@ -82,6 +82,8 @@
     "ban_secs": 15.0,
     "pick_secs": 30.0,
     "finish_delay": 1.6,
+    "afk_turn_secs": 8.0,
+    "dodge_penalty": true,
     "bot_think": { "default": [2.0, 5.5], "afk": [999.0, 999.0], "noob": [4.0, 9.0], "pig": [3.5, 8.0], "normal": [2.5, 6.0], "good": [2.0, 5.0], "strong": [1.6, 4.0], "expert": [1.2, 3.0], "terrifying": [1.0, 2.4], "pro": [0.8, 2.0] },
     "bot_ban_think": [1.8, 4.0],
     "pick_smart": { "afk": 0.0, "noob": 0.1, "pig": 0.15, "normal": 0.4, "good": 0.6, "strong": 0.75, "expert": 0.9, "terrifying": 1.0, "pro": 1.0 },

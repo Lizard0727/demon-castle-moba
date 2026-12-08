@@ -4,7 +4,7 @@ extends Node
 ## MAIN_MENU -> (PRACTICE_SETUP | QUEUE -> MATCH_FOUND) -> DRAFT -> LOADING -> IN_MATCH -> RESULT -> MAIN_MENU.
 ## Also hosts HEROES / HISTORY / PROFILE sub-screens and the shared SettingsPanel.
 ## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
-## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings>`.
+## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings|ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote>`.
 
 enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY }
 
@@ -133,6 +133,7 @@ func goto_menu() -> void:
 	m.play_5v5.connect(func(): start_queue("5v5"))
 	m.play_practice.connect(open_practice)
 	m.play_online.connect(open_net_menu)
+	m.play_ranked.connect(start_ranked)
 	m.open_heroes.connect(open_heroes)
 	m.open_history.connect(open_history)
 	m.open_profile.connect(open_profile)
@@ -157,6 +158,7 @@ func open_history() -> void:
 		var r = MetaResultScreen.new()
 		r.result = MatchBuilder.normalize_result(res, {"players": res.get("players", []), "player_slot": res.get("player_slot", 0), "mode": entry.get("mode", "5v5")})
 		r.review = true
+		r.rank_change = entry.get("rank", {})
 		r.to_lobby.connect(open_history)
 		_show(r)
 		_set_state(State.RESULT))
@@ -298,6 +300,46 @@ func start_queue(mode: String) -> void:
 	_set_state(State.QUEUE)
 
 
+## 排位赛 (local, vs bots): the ranked queue; it shows the hero-ownership requirement instead when the gate fails (docs/ranked.md).
+func start_ranked() -> void:
+	_mode = "ranked"
+	_overrides = {}
+	_queue_map = profile.last_map() if profile != null else "classic"
+	profile.ranked_sync_season()
+	var q = MetaRankedQueueScreen.new()
+	q.mode_text = "排位赛 · 5v5"
+	q.map_id = _queue_map
+	q.map_changed.connect(func(id: String):
+		_queue_map = id
+		if profile != null:
+			profile.set_last_map(id))
+	q.cancelled.connect(goto_menu)
+	q.back_requested.connect(goto_menu)
+	q.open_heroes.connect(open_heroes)
+	q.match_found.connect(_on_match_found)
+	_show(q)
+	_set_state(State.QUEUE)
+
+
+## Ranked champion select: tier-scaled AI opponents, ban phase (tier dependent) and snake pick.
+func start_ranked_draft() -> void:
+	_mode = "ranked"
+	var st = profile.ranked_state()
+	var seed_value = randi()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var levels = Ranked.ai_levels_for(int(st["tier"]), rng, int(st["loss_streak"]))
+	var lobby = MatchBuilder.make_lobby("ranked", seed_value, profile.account_name(), {"map": _queue_map, "levels": levels})
+	lobby["ranked"] = {"tier": int(st["tier"]), "div": int(st["div"]), "stars": int(st["stars"]), "points": int(st["points"]),
+		"season": int(st["season"]), "shield": bool(st["shield_armed"]), "bans_per_team": Ranked.ban_count(int(st["tier"]))}
+	var d = MetaRankedDraftScreen.new()
+	d.lobby = lobby
+	d.finished.connect(start_loading)
+	d.back_requested.connect(goto_menu)
+	_show(d)
+	_set_state(State.DRAFT)
+
+
 func _on_match_found() -> void:
 	_set_state(State.MATCH_FOUND)
 	_found = MetaMatchFound.new()
@@ -305,7 +347,10 @@ func _on_match_found() -> void:
 	_found.accepted.connect(func():
 		_found.queue_free()
 		_found = null
-		start_draft(_mode, {"map": _queue_map}))
+		if _mode == "ranked":
+			start_ranked_draft()
+		else:
+			start_draft(_mode, {"map": _queue_map}))
 	_found.declined.connect(func(reason: String):
 		_found.queue_free()
 		_found = null
@@ -397,6 +442,9 @@ func _on_match_ended(raw) -> void:
 	var delay = float(MetaData.config().get("result", {}).get("delay_after_match", 2.5))
 	await get_tree().create_timer(delay).timeout
 	var result = MatchBuilder.normalize_result(raw, _config)
+	if str(result.get("mode", "")) == "ranked":
+		result["ranked"] = _config.get("ranked", {})   # rank snapshot at queue time (reward multiplier, history)
+		result["bans"] = _config.get("bans", [[], []])
 	var rewards = profile.add_rewards(result)
 	_show_result(result, rewards)
 
@@ -421,6 +469,8 @@ func _on_again() -> void:
 		goto_menu()
 	elif _mode == "practice":
 		open_practice()
+	elif _mode == "ranked":
+		start_ranked()
 	else:
 		start_queue(_mode)
 
@@ -463,6 +513,15 @@ func debug_open(screen_name: String) -> bool:
 		"practice": open_practice()
 		"netmenu": open_net_menu()
 		"queue": start_queue("5v5")
+		"ranked_queue": start_ranked()
+		"ranked_draft":
+			start_ranked()
+			_queue_map = profile.last_map()
+			start_ranked_draft()
+		"ranked_result": show_ranked_result_demo("win")
+		"ranked_promo": show_ranked_result_demo("promo")
+		"ranked_lose": show_ranked_result_demo("lose")
+		"ranked_demote": show_ranked_result_demo("demote")
 		"found":
 			start_queue("5v5")
 			_on_match_found()
@@ -498,6 +557,37 @@ func show_result_demo(win: bool = true) -> void:
 	var result = MatchBuilder.normalize_result(MatchBuilder.fake_result(config, 0 if win else 1, 11), config)
 	var demo = ProfileStore.new("user://result_demo_profile.json", false)
 	demo.data["xp"] = demo.xp_to_next(1) - 25
+	var rewards = demo.add_rewards(result)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://result_demo_profile.json"))
+	_show_result(result, rewards)
+
+
+## Result screen with a fake ranked match (debug: `--meta-demo=ranked_result|ranked_promo|ranked_lose|ranked_demote`).
+func show_ranked_result_demo(kind: String) -> void:
+	var lobby = MatchBuilder.make_lobby("ranked", 4243, profile.account_name())
+	_fill_heroes(lobby)
+	var config = MatchBuilder.finalize(lobby)
+	_config = config
+	var win = kind in ["win", "promo"]
+	var result = MatchBuilder.normalize_result(MatchBuilder.fake_result(config, 0 if win else 1, 13), config)
+	result["mode"] = "ranked"
+	var demo = ProfileStore.new("user://result_demo_profile.json", false)
+	var st = Ranked.default_state(int(Ranked.season_at()["id"]))
+	st["tier"] = 3
+	st["div"] = 1
+	st["stars"] = 2
+	st["best_tier"] = 3
+	st["win_streak"] = 2 if win else 0
+	st["reached"] = ["mist", "apprentice", "lamplighter", "sealbearer"]
+	match kind:
+		"promo":
+			st["stars"] = Ranked.stars_cap(3)
+		"demote":
+			st["div"] = 0
+			st["stars"] = 0
+			st["shields"] = 0
+	demo.data["ranked"] = st
+	result["ranked"] = {"tier": 3, "div": int(st["div"]), "stars": int(st["stars"])}
 	var rewards = demo.add_rewards(result)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://result_demo_profile.json"))
 	_show_result(result, rewards)

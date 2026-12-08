@@ -1,0 +1,84 @@
+# Ranked mode (排位赛)
+
+Local 5v5 ranked ladder against bots. Logic: `src/meta/ranked.gd` (class `Ranked`, pure, unit tested). All numbers:
+`assets/data/ranked_config.json`. Screens: `src/meta/screens/ranked_*.gd`. Tests: `tests/integration/ranked_test.gd`.
+Screenshots: `production/qa/evidence/ranked/`.
+
+**Online status:** ranked is local only (you + 9 bots). There is no matchmaking server, so ranks are per save file and
+the netplay lobby (联机对战) is unranked. A future online version needs a server-side rating; `Ranked.apply_result` is
+pure and could run there unchanged.
+
+## Flow
+Main menu 排位赛 -> `MetaFlow.start_ranked()` -> `MetaRankedQueueScreen` (rank card, 保星卡 toggle; shows the hero
+requirement instead when the gate fails) -> match found -> `MetaRankedDraftScreen` (ban phase, then snake pick) ->
+loading -> match (`mode = "ranked"`, config carries `ranked` and `bans`) -> `ProfileStore.add_rewards` applies the
+rank change -> result screen (`MetaRankResultCard` animation) -> history entry gets `rank`.
+
+## Entry requirement
+Own at least `entry.min_owned` (4) heroes. Ownership is `ProfileStore.owns()`: the free rotation (`meta_config.json`
+`free_rotation.count`, default 6) plus bought heroes, so a default save already qualifies; the gate bites when the free
+rotation is shrunk or the roster rules change. Below the limit the main menu button says "需 4 位英雄" and opens a
+dialog (需要拥有至少 4 位英雄才能进入排位赛 + how to get more, 前往英雄页); the queue screen shows the same panel.
+
+## Tiers
+9 major tiers, divisions listed IV -> I (lowest first), stars per division, top tier = points ladder.
+
+| # | Tier | Divisions x stars | Colour | Protection | Bans / team | Reward x | AI mix (main levels) |
+|---|------|-------------------|--------|------------|-------------|----------|----------------------|
+| 0 | 迷雾旅人 | 4 x 2 | `#8d96a3` | no star loss, no demotion | 0 | 1.00 | 菜鸟 / 普通 |
+| 1 | 守夜学徒 | 4 x 3 | `#b87a3d` | no star loss, no demotion | 0 | 1.00 | 普通 / 不错 |
+| 2 | 提灯守夜人 | 4 x 3 | `#e0b04a` | tier floor (cannot fall out of the tier) | 0 | 1.10 | 普通 / 不错 |
+| 3 | 古印持有者 | 4 x 4 | `#a9bccd` | - | 1 | 1.15 | 不错 / 普通 |
+| 4 | 低语听者 | 4 x 4 | `#6fb7e8` | - | 1 | 1.20 | 不错 / 有实力 |
+| 5 | 深潜祭司 | 4 x 5 | `#38b8a0` | - | 2 | 1.30 | 有实力 / 不错 |
+| 6 | 坠星预言者 | 3 x 5 | `#a070e8` | - | 2 | 1.40 | 有实力 / 高手 |
+| 7 | 不眠之眼 | 3 x 5 | `#e05a6a` | - | 3 | 1.50 | 高手 / 有实力 |
+| 8 | 深渊之主 | points ladder | `#f2d676` | - | 3 | 1.60 | 高手 / 可怕 / 职业 |
+
+Climbing from the bottom to 深渊之主 takes `Ranked.total_stars_to_top()` stars (114 with the shipped numbers).
+Ladder tier: win +25 points, loss -20, shown with a pseudo leaderboard place (`ladder_rank`, config `top.ladder_*`).
+
+## Star rules (`ranked_config.json` -> `stars`, `top`)
+- Win: +1 star. Win streak >= 3 (from tier 2): +1 extra. Winning MVP (tier <= 6): +1 extra. Max +3 per game.
+- Stars above the division cap promote; the overflow carries into the new division. The top division of a tier
+  promotes into the next tier.
+- Loss: -1 star unless protected, in this order (free protections first): lowest tiers (`protect`); best loser (the best
+  scorer of the losing team with score >= 6, tier >= 2); first loss after a promotion (`fresh`); an armed 保星卡
+  (consumed only when it actually saves a star). Ladder: best loser pays half the points.
+- Loss at 0 stars: demotion to the previous division (cap-1 stars), or the previous tier. Not below a `floor` tier, and a
+  tier promotion grants one demotion-guard game that absorbs the first demotion.
+- Win and loss streaks are stored (`win_streak`, `loss_streak`). A loss streak of 3 eases the AI one tier
+  (`ai.loss_streak_relief`).
+- Leaving the ranked draft after the match was found counts as a loss (`draft.dodge_penalty`).
+- 保星卡: start 1, max 5, earned from first-reach and season rewards; toggled on the queue screen per match.
+
+## Rewards and seasons
+- Match rewards (gold 旧印, xp, essence, mastery) are multiplied by `reward_mult[tier]` (tier at queue time).
+- First reach of a tier pays `first_reach[tier]` (旧印, 精粹, 经验, 保星卡) once, ever (`reached` list).
+- Seasons: `season.start` + `season.days` (91) define consecutive season ids; names cycle through `season.names`.
+  When the profile's season is behind, `ProfileStore.ranked_sync_season()` runs a soft reset (drop 2 divisions, stars,
+  points, streaks cleared; `mode: "tier"` drops a whole tier instead), pays `season_end[best_tier]` and +1 保星卡, and
+  keeps a summary the main menu shows once.
+
+## Draft (`draft.*`, `bans.*`)
+- No bans below 古印持有者; then 1 / 2 / 3 per team. Bans alternate (a random team starts). The human makes
+  `bans.player_share` of their team's bans, an AI teammate the rest.
+- Picks follow the snake `draft.pick_pattern` 1-2-2-2-2-1 (first team random), each team's order shuffled; ban timer 15 s,
+  pick timer 30 s, a timed-out turn is played by the system. Banned heroes are crossed out and cannot be selected; the
+  human can only pick owned heroes minus bans minus teammates' picks; the ban rules never leave the human without a
+  usable hero (`bans.protect_pool_min`, bots never take the human's last usable hero).
+- AI bans (`Ranked.ban_ranking`): hero power from roster stats + popularity in the match history + (smartness by tier)
+  the human's most mastered heroes and role counters (`role_counters`). Ally AI bans counters to the human's likely pick.
+- AI picks (`Ranked.ai_pick`): lane coverage from `hero.lane`, power, counters to the enemy's picks; careless levels
+  (noob, pig) are noisy.
+- Summoner spell picker (all draft screens): 猎杀 (`only_lanes: ["jungle"]`) is only selectable for jungle heroes and is
+  forced on them; bots get a legal pair too.
+
+## Data written to the profile (`profile.json`, key `ranked`, defaults when missing)
+`season, tier, div, stars, points, win_streak, loss_streak, best_tier, best_ever, games, wins, shields, shield_armed,
+demote_guard, fresh, reached[], pending_season{}`. History entries gain `rank` (the change summary) and mode `ranked`.
+
+## Debug
+`godot --path . -- --meta-demo=ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote`.
+Tests: `godot --headless --path . --script res://tests/integration/ranked_test.gd`; screenshots: add
+`-- --shots=production/qa/evidence/ranked` and run under `xvfb-run` with `--rendering-driver opengl3`.

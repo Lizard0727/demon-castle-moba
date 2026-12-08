@@ -422,6 +422,16 @@ func ranked_set_shield(on: bool) -> void:
 	changed.emit()
 
 
+## Leaving a ranked draft after the match was found counts as a loss (no shield, no MVP). Returns the rank change.
+func ranked_dodge() -> Dictionary:
+	ranked_sync_season()
+	var res = Ranked.apply_result(Ranked.set_shield_armed(ranked_state(), false), {"win": false, "mvp": false, "svp": false})
+	data["ranked"] = res["state"]
+	save()
+	changed.emit()
+	return res["change"]
+
+
 ## Applies a ranked MatchResult to the rank (called by add_rewards) and pays first-reach rewards.
 func _apply_ranked(result: Dictionary, rw: Dictionary) -> Dictionary:
 	ranked_sync_season()

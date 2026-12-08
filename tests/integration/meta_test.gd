@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_test_result_helpers()
 	_test_settings_rebind()
 	_test_data_driven()
+	_test_ranked_hooks()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("meta_test: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -222,3 +223,27 @@ func _test_data_driven() -> void:
 			print("  warn hero ", h["id"], " role '", h.get("role", ""), "' has no role tab keyword")
 		check(MetaData.hero_price(str(h["id"])) > 0, "price for " + str(h["id"]))
 	check(MetaData.free_rotation_ids().size() == mini(int(MetaData.config()["free_rotation"]["count"]), MetaData.heroes().size()), "free rotation size")
+
+
+## Ranked mode hooks in the meta layer (full coverage: tests/integration/ranked_test.gd).
+func _test_ranked_hooks() -> void:
+	print("ranked hooks")
+	var p = _fresh()
+	check(p.data.has("ranked") and int(p.ranked_state()["tier"]) == 0, "profile has a ranked block with defaults")
+	var cfg = _lobby_config(9)
+	var res = MatchBuilder.normalize_result(MatchBuilder.fake_result(cfg, 0, 3), cfg)
+	res["mode"] = "ranked"
+	res["ranked"] = {"tier": 4}
+	var plain = res.duplicate(true)
+	plain["mode"] = "5v5"
+	check(int(p.compute_rewards(res)["gold"]) > int(p.compute_rewards(plain)["gold"]), "ranked rewards scale with the tier multiplier")
+	var rw = p.add_rewards(res)
+	check(rw.has("ranked") and not p.history().is_empty() and p.history()[0].has("rank"), "ranked match records the rank change in history")
+	check(not p.add_rewards(plain).has("ranked"), "normal matches carry no rank change")
+	var lobby = MatchBuilder.make_lobby("ranked", 1, "测试者")
+	lobby["ranked"] = {"tier": 2}
+	lobby["bans"] = [["a"], ["b"]]
+	for pl in lobby["players"]:
+		pl["hero"] = "x"
+	var conf = MatchBuilder.finalize(lobby)
+	check(conf.has("ranked") and conf.has("bans"), "finalize passes the ranked snapshot and bans through")

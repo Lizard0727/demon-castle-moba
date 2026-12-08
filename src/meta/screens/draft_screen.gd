@@ -77,7 +77,7 @@ func _build_top(root: Control) -> void:
 	leave.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	leave.pressed.connect(_on_leave)
 	top.add_child(leave)
-	var mode_txt = "练习模式" if str(lobby.get("mode", "5v5")) == "practice" else "5v5 匹配对战"
+	var mode_txt = {"practice": "练习模式", "ranked": "排位赛"}.get(str(lobby.get("mode", "5v5")), "5v5 匹配对战")
 	var ml = MetaUI.label(mode_txt, 16, MetaUI.DIM)
 	ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(ml)
@@ -163,7 +163,7 @@ func _build_bottom(root: Control) -> void:
 	root.add_child(bottom)
 	# chat
 	var chat = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.9), MetaUI.GOLD_DIM, 1, 4, 6)
-	chat.custom_minimum_size = Vector2(250, 100)
+	chat.custom_minimum_size = Vector2(230, 100)
 	chat.clip_contents = true
 	bottom.add_child(chat)
 	_chat_box = MetaUI.vbox(1)
@@ -178,14 +178,14 @@ func _build_bottom(root: Control) -> void:
 	sp_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	mid.add_child(sp_col)
 	sp_col.add_child(MetaUI.label("召唤师技能（选择 2 个）", 14, MetaUI.DIM))
-	var sp_row = MetaUI.hbox(6)
+	var sp_row = MetaUI.hbox(4)   # 10 spells: keep the bottom row inside 1280 px
 	sp_col.add_child(sp_row)
 	var player_spells: Array = (lobby["players"][_player_slot]["spells"] as Array).duplicate()
 	_spells = player_spells
 	for s in MetaData.spells():
 		var id = str(s["id"])
-		var b = MetaButton.new(str(s["icon"]), MetaButton.Kind.TAB, Vector2(50, 50))
-		b.add_theme_font_size_override("font_size", 24)
+		var b = MetaButton.new(str(s["icon"]), MetaButton.Kind.TAB, Vector2(42, 46))
+		b.add_theme_font_size_override("font_size", 22)
 		var c = Color.from_string(str(s["color"]), MetaUI.CREAM)
 		b.add_theme_color_override("font_color", c)
 		b.add_theme_color_override("font_pressed_color", c)
@@ -196,13 +196,13 @@ func _build_bottom(root: Control) -> void:
 		sp_row.add_child(b)
 		_spell_buttons[id] = b
 	_sync_spells()
-	_lock_btn = MetaButton.new("锁定英雄", MetaButton.Kind.PRIMARY, Vector2(220, 60))
+	_lock_btn = MetaButton.new("锁定英雄", MetaButton.Kind.PRIMARY, Vector2(190, 60))
 	_lock_btn.disabled = true
 	_lock_btn.pressed.connect(_on_lock)
 	mid.add_child(_lock_btn)
 	# status
 	var st = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.9), MetaUI.GOLD_DIM, 1, 4, 10)
-	st.custom_minimum_size = Vector2(250, 100)
+	st.custom_minimum_size = Vector2(230, 100)
 	bottom.add_child(st)
 	var sv = MetaUI.vbox(4)
 	sv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -305,6 +305,7 @@ func _on_pick_hero(id: String) -> void:
 	if me != null:
 		me.set_hero(id, false)
 	_lock_btn.disabled = false
+	_normalize_spells()
 
 
 func _set_preview(id: String) -> void:
@@ -350,11 +351,37 @@ func _set_preview(id: String) -> void:
 
 # ----------------------------------------------------------------------------- spells
 
+## True when the spell may be taken with the currently selected hero (猎杀 is jungle-only: `only_lanes` in
+## summoner_spells.json). With no hero selected, lane-restricted spells stay off.
+func _spell_allowed(id: String) -> bool:
+	var sp = SummonerSpells.get_spell(id)
+	if sp.is_empty() or (sp.get("only_lanes", []) as Array).is_empty():
+		return true
+	var h = MetaData.hero(_selected)
+	return not h.is_empty() and SummonerSpells.allowed(sp, h)
+
+
+## Makes the player's two spells legal for the selected hero (drops 猎杀 for non-jungle heroes, forces it for jungle).
+func _normalize_spells() -> void:
+	var h = MetaData.hero(_selected)
+	if not h.is_empty():
+		_spells = SummonerSpells.fix_choice(_spells, h, _rng)
+		_player_dict(_player_slot)["spells"] = _spells.duplicate()
+		var me = _card_for(_player_slot)
+		if me != null:
+			me.player["spells"] = _spells.duplicate()
+	_sync_spells()
+
+
 func _on_spell(id: String) -> void:
 	if _player_locked:
 		_sync_spells()
 		return
 	if _spells.has(id):
+		_sync_spells()
+		return
+	if not _spell_allowed(id):
+		MetaUI.toast(self, "「%s」只有拾荒者（打野）英雄可以携带" % str(MetaData.spell(id).get("name", "")), MetaUI.RED)
 		_sync_spells()
 		return
 	_spells.pop_front()
@@ -368,7 +395,9 @@ func _on_spell(id: String) -> void:
 
 func _sync_spells() -> void:
 	for id in _spell_buttons.keys():
-		(_spell_buttons[id] as Button).button_pressed = _spells.has(id)
+		var b: Button = _spell_buttons[id]
+		b.button_pressed = _spells.has(id)
+		b.disabled = _player_locked or not _spell_allowed(id)
 
 
 # ----------------------------------------------------------------------------- locking
@@ -387,8 +416,9 @@ func _on_lock() -> void:
 
 
 func _lock_player(id: String) -> void:
-	_player_locked = true
 	_selected = id
+	_normalize_spells()
+	_player_locked = true
 	var p = _player_dict(_player_slot)
 	p["hero"] = id
 	(_locked_heroes[int(p["team"])] as Dictionary)[id] = _player_slot
@@ -420,6 +450,7 @@ func _lock_bot(slot: int) -> void:
 		if pick == "":
 			pick = MatchBuilder.pick_bot_hero(_rng, taken)
 	p["hero"] = pick
+	p["spells"] = SummonerSpells.fix_choice(p.get("spells", []), MetaData.hero(pick), _rng)   # 猎杀 only for jungle heroes
 	(_locked_heroes[team] as Dictionary)[pick] = slot
 	var card = _card_for(slot)
 	if card != null:
@@ -451,7 +482,7 @@ func on_escape() -> void:
 func _chat_add(who: String, text: String, color: Color = MetaUI.CREAM) -> void:
 	var l = MetaUI.label("%s: %s" % [who, text] if who != "" else text, 13, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(230, 0)
+	l.custom_minimum_size = Vector2(210, 0)
 	_chat_box.add_child(l)
 	while _chat_box.get_child_count() > 6:
 		_chat_box.get_child(0).free()

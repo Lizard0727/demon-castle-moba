@@ -58,6 +58,14 @@ func set_hero(id: String, locked: bool) -> void:
 	_portrait.queue_redraw()
 
 
+## Overrides the small status line (ranked draft: "禁用中…", "第3手") unless the slot is locked.
+func set_note(text: String, color: Color = MetaUI.DIM) -> void:
+	if state == "locked":
+		return
+	_status.text = text
+	_status.add_theme_color_override("font_color", color)
+
+
 func set_state(s: String) -> void:
 	state = s
 	if s == "picking":

@@ -98,7 +98,7 @@ static func finalize(lobby: Dictionary) -> Dictionary:
 		players.append({"slot": int(p["slot"]), "team": int(p["team"]), "name": str(p["name"]), "hero": str(p["hero"]),
 			"is_player": bool(p["is_player"]), "ai_level": str(p["ai_level"]), "spells": (p["spells"] as Array).duplicate()})
 	var map_id = str(lobby.get("map", "classic"))
-	return {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0)),
+	var config = {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0)),
 		"map": map_id if MapData.MAPS.has(map_id) else "classic"}
 
 
@@ -120,6 +120,10 @@ static func validate(config: Dictionary) -> Array:
 				errs.append("同队重复英雄: " + h)
 			seen[t][h] = true
 		if bool(p.get("is_player", false)):
+	for k in ["ranked", "bans"]:   # ranked draft extras (src/meta/ranked.gd): rank snapshot at queue time, banned heroes per team
+		if lobby.has(k):
+			config[k] = lobby[k]
+	return config
 			player_count += 1
 		else:
 			if MetaData.ai_level(str(p.get("ai_level", ""))).is_empty():
