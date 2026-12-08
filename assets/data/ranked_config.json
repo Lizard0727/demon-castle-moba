@@ -1,0 +1,115 @@
+{
+  "_doc": "Ranked mode (排位赛) tuning. Read by src/meta/ranked.gd (class Ranked). Tiers: `divisions` sub-divisions (listed lowest first, shown IV..I), `stars` per division, `protect` = a loss never costs a star (and never demotes), `floor` = cannot fall into the tier below, `ladder` = top tier that uses a points number instead of stars. Per-tier arrays (bans, ban_smart, reward_mult, ai) are indexed like `tiers`. See docs/ranked.md.",
+  "entry": {
+    "min_owned": 4,
+    "count_free_rotation": true,
+    "message": "需要拥有至少 4 位英雄才能进入排位赛",
+    "hint": "在「英雄」页用旧印解锁新英雄，每局对战都会获得旧印。"
+  },
+  "season": {
+    "id_base": 1,
+    "start": "2026-12-01",
+    "days": 91,
+    "names": ["潮声", "灯火", "失语", "星坠", "深潜", "长夜"]
+  },
+  "tiers": [
+    { "id": "mist",       "name": "迷雾旅人",   "color": "#8d96a3", "divisions": 4, "stars": 2, "protect": true,  "floor": true,  "glyph": "mist" },
+    { "id": "apprentice", "name": "守夜学徒",   "color": "#b87a3d", "divisions": 4, "stars": 3, "protect": true,  "floor": true,  "glyph": "candle" },
+    { "id": "lamplighter","name": "提灯守夜人", "color": "#e0b04a", "divisions": 4, "stars": 3, "protect": false, "floor": true,  "glyph": "lantern" },
+    { "id": "sealbearer", "name": "古印持有者", "color": "#a9bccd", "divisions": 4, "stars": 4, "protect": false, "floor": false, "glyph": "seal" },
+    { "id": "whisperer",  "name": "低语听者",   "color": "#6fb7e8", "divisions": 4, "stars": 4, "protect": false, "floor": false, "glyph": "whisper" },
+    { "id": "diver",      "name": "深潜祭司",   "color": "#38b8a0", "divisions": 4, "stars": 5, "protect": false, "floor": false, "glyph": "wave" },
+    { "id": "stargazer",  "name": "坠星预言者", "color": "#a070e8", "divisions": 3, "stars": 5, "protect": false, "floor": false, "glyph": "star" },
+    { "id": "sleepless",  "name": "不眠之眼",   "color": "#e05a6a", "divisions": 3, "stars": 5, "protect": false, "floor": false, "glyph": "eye" },
+    { "id": "abyss",      "name": "深渊之主",   "color": "#f2d676", "divisions": 1, "stars": 0, "protect": false, "floor": false, "glyph": "abyss", "ladder": true }
+  ],
+  "stars": {
+    "win": 1,
+    "max_gain": 3,
+    "streak": { "min_wins": 3, "from_tier": 2, "extra": 1 },
+    "win_mvp": { "bonus": 1, "max_tier": 6 },
+    "loss": 1,
+    "best_loser": { "saves_star": true, "min_score": 6.0, "from_tier": 2 },
+    "first_loss_free": true,
+    "promotion_carry": true,
+    "demote_stars_below_cap": 1,
+    "demotion_guard_games": 1
+  },
+  "top": {
+    "win": 25, "streak_extra": 10, "win_mvp": 5, "loss": 20, "best_loser_loss": 10,
+    "demote_stars_below_cap": 1,
+    "ladder_size": 2000, "ladder_scale": 160
+  },
+  "shields": {
+    "start": 1,
+    "max": 5
+  },
+  "first_reach": [
+    { "gold": 0, "essence": 0, "xp": 0, "shields": 0 },
+    { "gold": 250, "essence": 8, "xp": 60, "shields": 0 },
+    { "gold": 400, "essence": 12, "xp": 90, "shields": 1 },
+    { "gold": 650, "essence": 16, "xp": 130, "shields": 0 },
+    { "gold": 900, "essence": 22, "xp": 180, "shields": 1 },
+    { "gold": 1300, "essence": 30, "xp": 240, "shields": 0 },
+    { "gold": 1800, "essence": 42, "xp": 320, "shields": 1 },
+    { "gold": 2600, "essence": 60, "xp": 420, "shields": 1 },
+    { "gold": 4000, "essence": 100, "xp": 600, "shields": 2 }
+  ],
+  "season_end": [
+    { "gold": 0, "essence": 0, "shields": 0 },
+    { "gold": 100, "essence": 4, "shields": 0 },
+    { "gold": 200, "essence": 8, "shields": 1 },
+    { "gold": 350, "essence": 12, "shields": 1 },
+    { "gold": 550, "essence": 18, "shields": 1 },
+    { "gold": 800, "essence": 26, "shields": 1 },
+    { "gold": 1150, "essence": 36, "shields": 2 },
+    { "gold": 1600, "essence": 50, "shields": 2 },
+    { "gold": 2400, "essence": 80, "shields": 3 }
+  ],
+  "soft_reset": { "mode": "divisions", "divisions": 2, "tiers": 1, "keep_stars": false, "shields": 1 },
+  "reward_mult": [1.0, 1.0, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6],
+  "bans": {
+    "per_team": [0, 0, 0, 1, 1, 2, 2, 3, 3],
+    "player_share": [0, 0, 0, 1, 1, 1, 1, 2, 2],
+    "smart": [0.0, 0.0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1.0],
+    "protect_pool_min": 2,
+    "player_pool_min": 1,
+    "weights": { "power": 1.0, "popularity": 0.6, "player_mastery": 1.4, "counter": 0.9, "noise": 0.6 }
+  },
+  "draft": {
+    "first_team_random": true,
+    "pick_pattern": [1, 2, 2, 2, 2, 1],
+    "ban_secs": 15.0,
+    "pick_secs": 30.0,
+    "finish_delay": 1.6,
+    "bot_think": { "default": [2.0, 5.5], "afk": [999.0, 999.0], "noob": [4.0, 9.0], "pig": [3.5, 8.0], "normal": [2.5, 6.0], "good": [2.0, 5.0], "strong": [1.6, 4.0], "expert": [1.2, 3.0], "terrifying": [1.0, 2.4], "pro": [0.8, 2.0] },
+    "bot_ban_think": [1.8, 4.0],
+    "pick_smart": { "afk": 0.0, "noob": 0.1, "pig": 0.15, "normal": 0.4, "good": 0.6, "strong": 0.75, "expert": 0.9, "terrifying": 1.0, "pro": 1.0 },
+    "weights": { "lane_open": 1.6, "lane_taken": -1.4, "power": 0.9, "counter": 0.7, "noise": 0.5 },
+    "protect_pool_min": 1
+  },
+  "role_counters": {
+    "assassin": ["marksman", "mage", "support"],
+    "mage": ["tank", "fighter"],
+    "marksman": ["tank", "fighter"],
+    "tank": ["assassin", "marksman"],
+    "fighter": ["assassin", "mage"],
+    "support": ["assassin"]
+  },
+  "power": { "hp": 0.45, "atk": 0.55, "bonus": {} },
+  "ai": {
+    "level_power": { "afk": 0.0, "noob": 1.0, "pig": 1.5, "normal": 3.0, "good": 4.0, "strong": 5.0, "expert": 6.0, "terrifying": 7.0, "pro": 8.0 },
+    "by_tier": [
+      { "noob": 30, "pig": 15, "normal": 45, "good": 10 },
+      { "noob": 20, "pig": 10, "normal": 45, "good": 25 },
+      { "noob": 10, "pig": 5, "normal": 45, "good": 35, "strong": 5 },
+      { "pig": 3, "normal": 35, "good": 40, "strong": 20, "expert": 2 },
+      { "normal": 20, "good": 40, "strong": 30, "expert": 10 },
+      { "normal": 10, "good": 30, "strong": 40, "expert": 20 },
+      { "good": 15, "strong": 40, "expert": 35, "terrifying": 10 },
+      { "good": 5, "strong": 30, "expert": 40, "terrifying": 25 },
+      { "strong": 15, "expert": 40, "terrifying": 30, "pro": 15 }
+    ],
+    "loss_streak_relief": { "after": 3, "tier_drop": 1 }
+  }
+}

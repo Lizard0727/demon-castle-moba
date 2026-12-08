@@ -53,6 +53,7 @@ func default_data() -> Dictionary:
 		"stats": {"matches": 0, "wins": 0, "kills": 0, "deaths": 0, "assists": 0, "seconds": 0,
 			"minions": 0, "damage": 0, "healing": 0, "towers": 0, "mvps": 0},
 		"last_map": "classic",
+		"ranked": Ranked.default_state(int(Ranked.season_at()["id"])),
 		"created": int(Time.get_unix_time_from_system()),
 	}
 
@@ -77,6 +78,8 @@ func load_profile() -> bool:
 	var st = base["stats"]
 	for k in st.keys():
 		st[k] = int(st[k])
+	# ranked block: older saves have none (defaults = current season); newer ones are clamped / completed
+	base["ranked"] = Ranked.migrate(parsed["ranked"]) if parsed.get("ranked") is Dictionary else base["ranked"]
 	var defaults_stats = default_data()["stats"]
 	for k in defaults_stats.keys():
 		if not st.has(k):
@@ -279,6 +282,8 @@ func compute_rewards(result: Dictionary) -> Dictionary:
 	var win = int(result.get("winner", -1)) == team
 	var mode = str(result.get("mode", "5v5"))
 	var mult = float(rw.get("mode_mult", {}).get(mode, 1.0))
+	if mode == "ranked":
+		mult *= Ranked.reward_mult(int((result.get("ranked", {}) as Dictionary).get("tier", ranked_state()["tier"])))   # 排位赛：按段位加成
 	var kills = int(p.get("kills", 0))
 	var assists = int(p.get("assists", 0))
 	var towers = int(p.get("towers", 0))
@@ -336,6 +341,8 @@ func add_rewards(result: Dictionary) -> Dictionary:
 	rw["leveled_up"] = int(after["level"]) > int(before["level"])
 	rw["mastery_before"] = mastery_before
 	rw["mastery_after"] = hero_mastery(rw["hero"]) if rw["hero"] != "" else {}
+	if rw["mode"] == "ranked":
+		rw["ranked"] = _apply_ranked(result, rw)
 	_push_history(result, rw)
 	save()
 	changed.emit()
@@ -346,6 +353,8 @@ func _push_history(result: Dictionary, rw: Dictionary) -> void:
 	var entry = {"time": int(Time.get_unix_time_from_system()), "mode": rw["mode"], "win": rw["win"],
 		"hero": rw["hero"], "rewards": {"xp": rw["xp"], "gold": rw["gold"], "essence": rw["essence"], "mastery_xp": rw["mastery_xp"]},
 		"result": JSON.parse_string(JSON.stringify(result))}
+	if rw.has("ranked"):
+		entry["rank"] = JSON.parse_string(JSON.stringify(rw["ranked"]))
 	var h = data["history"] as Array
 	h.push_front(entry)
 	while h.size() > HISTORY_MAX:
@@ -364,6 +373,69 @@ func stats() -> Dictionary:
 func win_rate() -> float:
 	var m = int(data["stats"]["matches"])
 	return float(data["stats"]["wins"]) / float(m) if m > 0 else 0.0
+
+
+# ----------------------------------------------------------------------------- ranked (排位赛)
+
+## The ranked block (live dictionary, see Ranked.default_state).
+func ranked_state() -> Dictionary:
+	if not (data.get("ranked") is Dictionary):
+		data["ranked"] = Ranked.default_state(int(Ranked.season_at()["id"]))
+	return data["ranked"]
+
+
+## {ok, owned, need, message, hint}: ranked needs at least `entry.min_owned` owned heroes.
+func ranked_gate() -> Dictionary:
+	return Ranked.gate(owned_ids().size())
+
+
+## Moves the profile into the current season (soft reset + season reward). Returns the summary, empty when nothing changed.
+## The summary is kept in ranked["pending_season"] until the menu has shown it (ranked_clear_pending_season).
+func ranked_sync_season(now: int = -1) -> Dictionary:
+	var res = Ranked.sync_season(ranked_state(), int(Ranked.season_at(now)["id"]))
+	if (res["summary"] as Dictionary).is_empty():
+		return {}
+	data["ranked"] = res["state"]
+	var rw: Dictionary = res["summary"]["rewards"]
+	data["gold"] = gold() + int(rw["gold"])
+	data["essence"] = essence() + int(rw["essence"])
+	data["ranked"]["pending_season"] = res["summary"]
+	save()
+	changed.emit()
+	return res["summary"]
+
+
+func ranked_pending_season() -> Dictionary:
+	var p = ranked_state().get("pending_season", {})
+	return p if p is Dictionary else {}
+
+
+func ranked_clear_pending_season() -> void:
+	ranked_state()["pending_season"] = {}
+	save()
+
+
+## Arms / disarms the 保星 shield for the next ranked match.
+func ranked_set_shield(on: bool) -> void:
+	data["ranked"] = Ranked.set_shield_armed(ranked_state(), on)
+	save()
+	changed.emit()
+
+
+## Applies a ranked MatchResult to the rank (called by add_rewards) and pays first-reach rewards.
+func _apply_ranked(result: Dictionary, rw: Dictionary) -> Dictionary:
+	ranked_sync_season()
+	var res = Ranked.apply_result(ranked_state(), Ranked.outcome_from_result(result))
+	var ch: Dictionary = res["change"]
+	data["ranked"] = res["state"]
+	var bonus: Dictionary = ch["rewards"]
+	data["gold"] = gold() + int(bonus["gold"])
+	data["essence"] = essence() + int(bonus["essence"])
+	data["xp"] = xp_total() + int(bonus["xp"])
+	ch["reward_mult"] = Ranked.reward_mult(int((result.get("ranked", {}) as Dictionary).get("tier", ch["from"]["tier"])))
+	ch["mvp"] = bool(Ranked.outcome_from_result(result)["mvp"])
+	ch["svp"] = bool(Ranked.outcome_from_result(result)["svp"])
+	return ch
 
 
 # ----------------------------------------------------------------------------- settings (delegated)
