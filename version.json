@@ -1,0 +1,12 @@
+{
+  "version": "0.6.0",
+  "build": 1,
+  "notes": "新增：游戏内更新提示、新图标、拖拽视角、技能取消、手机版按键重排、地图可关闭",
+  "force": false,
+  "files": {
+    "windows": "MoWangCheng-windows.zip",
+    "macos": "MoWangCheng-macos.zip",
+    "linux": "MoWangCheng-linux.zip",
+    "android": "MoWangCheng-android.apk"
+  }
+}
