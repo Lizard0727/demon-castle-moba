@@ -1,7 +1,7 @@
 # 英雄扩展 C 批 (3 位)
 
 数据：`assets/data/hero_roster_ext_c.json`、`assets/data/unit_models_ext_c.json`、`unit_anim.json`(units 追加)；美术 `assets/art/{sprite,portrait,concept,skill}_<id>*.png`
-（本批为 PIL 程序化绘制的剪影占位美术，风格与前几批的 Figma 概念图不同，建议后续替换）。
+（Figma gpt-image-2.5-flare 生成概念图/立绘/头像/技能图标 + PIL 抠图与缩放，风格与 A/B 批一致；立绘白底泛洪抠为真 alpha 304x396，技能图标圆形 alpha 128x128）。
 测试：`kit_test.gd` fails=0 warns=0；`tests/integration/hero_probe_c_test.gd`（`--seconds=N --hero=<id> --shots=<dir>`）90 秒对局无脚本错误。截图见 `production/qa/evidence/heroes_c/`。
 
 | id | 名称 / 职业 | 路线 | 伤害 | 标志机制 | 被动 | 技能概要 |
@@ -18,4 +18,4 @@
 ## 说明 / 缺口
 
 * 全部为现有引擎功能：无需新增引擎代码。`cd_refund` 对全部技能生效（非指定技能）。
-* 美术为程序化占位，游戏内立绘偏暗偏小；`unit_models_ext_c.json` 的 light/height 与批次 B 相同。
+* 美术已替换为 AI 生成图（原 PIL 占位已废弃）；三位立绘整体偏暗，游戏内偏小，`unit_models_ext_c.json` 的 light/height 与批次 B 相同。
