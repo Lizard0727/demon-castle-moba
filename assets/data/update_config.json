@@ -1,0 +1,8 @@
+{
+  "manifest_url": "https://raw.githubusercontent.com/Lizard0727/demon-castle-moba/downloads/version.json",
+  "download_base": "https://raw.githubusercontent.com/Lizard0727/demon-castle-moba/downloads/",
+  "check_interval_sec": 1800,
+  "manifest_timeout_sec": 6.0,
+  "download_timeout_sec": 30.0,
+  "download_dir": "user://updates"
+}

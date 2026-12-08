@@ -42,6 +42,7 @@ func _build() -> void:
 	_build_news()
 	_build_rotation()
 	_build_ranked()
+	_build_version()
 	refresh()
 	# rotating things
 	var tw = create_tween().set_loops()
@@ -194,6 +195,19 @@ func _build_top_bar() -> void:
 	ewrap.add_child(MetaUI.label("精粹", 14, MetaUI.DIM))
 	ewrap.add_child(e["box"])
 	row.add_child(ewrap)
+
+
+## Version text (assets/data/version.json) in the bottom-left corner.
+func _build_version() -> void:
+	var l = MetaUI.label(Updater.version_text(), 13, Color(0.85, 0.8, 0.9, 0.95))
+	l.name = "VersionLabel"
+	l.anchor_top = 1.0
+	l.anchor_bottom = 1.0
+	l.offset_left = 12
+	l.offset_top = -26
+	l.offset_bottom = -6
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
 
 
 func _build_left() -> void:

@@ -33,6 +33,8 @@ var _found: MetaMatchFound = null
 var _net: NetSession = null           # online play (src/net/*, docs/netplay.md)
 var _net_host: NetHost = null
 var _online: bool = false
+var _updater: Updater = null          # update check (src/core/updater.gd, docs/updates.md)
+var _update_dialog: UpdateDialog = null
 
 
 func _ready() -> void:
@@ -73,6 +75,10 @@ func _ready() -> void:
 	_fps_label.offset_right = -8
 	_fps_label.offset_top = 4
 	_fps_layer.add_child(_fps_label)
+	_updater = Updater.new()
+	_updater.name = "Updater"
+	add_child(_updater)
+	_updater.update_found.connect(_on_update_found)
 	if not _handle_debug_args():
 		goto_menu()
 
@@ -141,6 +147,14 @@ func goto_menu() -> void:
 	m.quit_game.connect(func(): get_tree().quit())
 	_show(m)
 	_set_state(State.MAIN_MENU)
+	if _updater != null and _updater.auto_enabled():
+		_updater.check()   # at start and on returning to the menu, at most every update_config.check_interval_sec
+
+
+func _on_update_found(info: Dictionary) -> void:
+	if state != State.MAIN_MENU or (_update_dialog != null and is_instance_valid(_update_dialog)):
+		return
+	_update_dialog = UpdateDialog.show_for(_root, _updater, info)
 
 
 func open_heroes() -> void:

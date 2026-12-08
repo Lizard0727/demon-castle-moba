@@ -1,0 +1,12 @@
+{
+  "version": "0.6.0",
+  "build": 1,
+  "notes": "新增：游戏内更新提示。\n新增：游戏图标。",
+  "force": false,
+  "files": {
+    "windows": "MoWangCheng-windows.zip",
+    "macos": "MoWangCheng-macos.zip",
+    "linux": "MoWangCheng-linux.zip",
+    "android": "MoWangCheng-android.apk"
+  }
+}
