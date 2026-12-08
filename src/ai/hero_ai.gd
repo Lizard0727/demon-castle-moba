@@ -5,9 +5,13 @@ extends RefCounted
 ## obedience to player commands, mistakes, decision rate, team-fight appetite, roaming, item quality.
 ##
 ## Modes (b["mode"]): recall, fight, order, farm, jungle, objective, push, return, follow, idle.
-## Roles (b["role"], set by Arena): top, mid, bot, jungle, support.
+## Roles (AiRoles.role_of: top, mid, bot, jungle, support) are assigned by TeamBrain / AiRoles (class based, one per lane)
+## and played by RoleAI (assets/data/ai_roles.json, docs/ai-roles.md); modes added by roles: gank, roam via order, wander.
 
 const SIGHT = 14.0
+const AiRoles = preload("res://src/ai/ai_roles.gd")
+const TeamBrain = preload("res://src/ai/team_brain.gd")
+const RoleAI = preload("res://src/ai/role_ai.gd")
 
 
 static func update(u, delta):
@@ -16,7 +20,10 @@ static func update(u, delta):
 		return
 	var arena = u.arena
 	var b = u.brain
+	var tb = TeamBrain.of(arena, u.team)
+	tb.tick()
 	if not b.has("P"):
+		b["role"] = AiRoles.role_of(u)
 		b["P"] = AiLevels.params(u.ai_level if u.ai_level != "" else "normal")
 		b["mode"] = "return"
 		b["t"] = randf() * 0.5
@@ -64,7 +71,6 @@ static func _think(u):
 	var arena = u.arena
 	var b = u.brain
 	var P = b["P"]
-	var role = b.get("role", "mid")
 	var hp_r = u.hp / u.max_hp
 	var near_enemy = _best_enemy_hero(u)
 	var allies_near = _count_near(u, u.team, 10.0)
@@ -105,6 +111,8 @@ static func _think(u):
 			_follow_order(u, order, near_enemy)
 			return
 	# fight
+	if near_enemy != null and not RoleAI.allow_fight(u, near_enemy, TeamBrain.of(arena, u.team)):
+		near_enemy = null
 	if near_enemy != null:
 		var power = _power_ratio(u, near_enemy, allies_near, enemies_near)
 		var under_tower = _under_enemy_tower(u, near_enemy)
@@ -121,36 +129,16 @@ static func _think(u):
 			b["mode"] = "return"
 			b["goal"] = _lane_goal(u, 0.12)
 			return
-	# objectives
-	var obj = _objective_target(u, P)
-	if obj != null:
-		b["mode"] = "objective"
-		b["target"] = obj
-		b["goal"] = obj.global_position
+	# role plan: objective calls, jungle / support / lane behaviour (RoleAI)
+	var plan = RoleAI.plan(u, TeamBrain.of(arena, u.team))
+	if not plan.is_empty():
+		b["mode"] = plan["mode"]
+		b["goal"] = plan["goal"]
+		b["why"] = plan.get("why", "")
+		b["target"] = plan.get("target", null)
 		return
-	# roles
-	match role:
-		"jungle":
-			var camp = _nearest_camp(u)
-			if camp != null and randf() < 0.5 + P["farm"] * 0.5:
-				b["mode"] = "jungle"
-				b["target"] = camp
-				b["goal"] = camp.global_position
-				return
-			b["mode"] = "return"
-			b["goal"] = _lane_goal(u, 0.0, _gank_lane(u, P))
-			return
-		"support":
-			var carry = _support_anchor(u)
-			if carry != null and u.distance_to(carry) > 4.0:
-				b["mode"] = "follow"
-				b["goal"] = carry.global_position + Vector3(0, 0, 1.5)
-				return
 	# lane farming and pushing
-	if randf() < P["roam"] * 0.12 and role in ["mid", "jungle"]:
-		b["mode"] = "return"
-		b["goal"] = _lane_goal(u, 0.0, (u.lane + 1 + randi() % 2) % 3)
-		return
+	b["why"] = "lane"
 	b["mode"] = "farm" if P["farm"] > randf() else "return"
 	b["goal"] = _lane_goal(u, 0.0)
 
@@ -254,7 +242,7 @@ static func _goto_goal(u, delta):
 
 static func _auto_attack(u, prefer_last_hit):
 	var arena = u.arena
-	var t = arena.nearest_enemy(u, u.atk_range + 0.6, u.brain.get("role", "") == "jungle" or u.brain["mode"] in ["jungle", "objective"], "hero")
+	var t = arena.nearest_enemy(u, u.atk_range + 0.6, AiRoles.role_of(u) == "jungle" or u.brain["mode"] in ["jungle", "objective"] or u.brain.get("neutral_ok", false), "hero")
 	if t == null:
 		return false
 	if prefer_last_hit and t.kind in ["minion", "ranged_minion", "cannon", "super_minion"]:
@@ -699,7 +687,7 @@ static func _prefs(u):
 		prefs = {"atk": 1.0, "armor_pen": 0.3, "lifesteal": 0.3, "atk_speed": 0.4, "hp": 0.4, "armor": 0.3, "cdr": 0.2, "speed": 0.3}
 	else:
 		prefs = {"skill_dmg": 1.0, "magic_pen": 0.3, "cdr": 0.5, "hp": 0.4, "mr": 0.3, "sanity_regen": 0.3, "spell_vamp": 0.2, "speed": 0.3}
-	var role = u.brain.get("role", "")
+	var role = AiRoles.role_of(u)
 	if role == "jungle":
 		prefs["jungle_dmg"] = 1.0
 		prefs["camp_gold"] = 0.8

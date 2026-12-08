@@ -4,6 +4,7 @@ extends RefCounted
 ## All functions are static and scene-free so they can be unit tested.
 
 const TEAM_SIZE := 5
+const AiRoles = preload("res://src/ai/ai_roles.gd")
 
 
 ## Weighted random AI level id (weights from ai_levels.json).
@@ -46,7 +47,8 @@ static func random_spells(rng: RandomNumberGenerator) -> Array:
 	return [first, second]
 
 
-## Random hero id that is not in `taken`; empty string if none is left.
+## Random hero id that is not in `taken`; empty string if none is left. Weighted towards heroes that fit a lane the
+## team (`taken` = its locked / reserved hero ids) still lacks (src/ai/ai_roles.gd, assets/data/ai_roles.json).
 static func pick_bot_hero(rng: RandomNumberGenerator, taken: Array) -> String:
 	var pool = []
 	for id in MetaData.hero_ids():
@@ -54,7 +56,25 @@ static func pick_bot_hero(rng: RandomNumberGenerator, taken: Array) -> String:
 			pool.append(id)
 	if pool.is_empty():
 		return ""
-	return pool[rng.randi() % pool.size()]
+	var team_heroes = []
+	for id in taken:
+		var d = MetaData.hero(str(id))
+		if not d.is_empty():
+			team_heroes.append(d)
+	if team_heroes.size() >= TEAM_SIZE:
+		return pool[rng.randi() % pool.size()]
+	var weights = []
+	var total = 0.0
+	for id in pool:
+		var w = AiRoles.draft_weight(MetaData.hero(str(id)), team_heroes)
+		weights.append(w)
+		total += w
+	var r = rng.randf() * total
+	for i in range(pool.size()):
+		r -= weights[i]
+		if r <= 0.0:
+			return pool[i]
+	return pool[pool.size() - 1]
 
 
 ## Lobby before champion select: 10 players with names, AI levels, spells; `hero` is "" until picked.
@@ -100,6 +120,10 @@ static func finalize(lobby: Dictionary) -> Dictionary:
 	var map_id = str(lobby.get("map", "classic"))
 	var config = {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0)),
 		"map": map_id if MapData.MAPS.has(map_id) else "classic"}
+	for k in ["ranked", "bans"]:   # ranked draft extras (src/meta/ranked.gd): rank snapshot at queue time, banned heroes per team
+		if lobby.has(k):
+			config[k] = lobby[k]
+	return config
 
 
 ## Returns a list of problems with a MatchConfig (empty when valid).
@@ -120,10 +144,6 @@ static func validate(config: Dictionary) -> Array:
 				errs.append("同队重复英雄: " + h)
 			seen[t][h] = true
 		if bool(p.get("is_player", false)):
-	for k in ["ranked", "bans"]:   # ranked draft extras (src/meta/ranked.gd): rank snapshot at queue time, banned heroes per team
-		if lobby.has(k):
-			config[k] = lobby[k]
-	return config
 			player_count += 1
 		else:
 			if MetaData.ai_level(str(p.get("ai_level", ""))).is_empty():

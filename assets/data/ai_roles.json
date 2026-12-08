@@ -1,0 +1,104 @@
+{
+ "_doc": "AI lane / role system (src/ai/ai_roles.gd, team_brain.gd, role_ai.gd). Roles = lobby slot lanes: top mid bot jungle support (display names in role_names.json). See docs/ai-roles.md. All times in seconds, distances in world units, ratios 0..1.",
+
+ "assign": {
+  "_doc": "Lane choice for a hero = class score. A hero's class string (hero_roster.json -> role, e.g. '法师/控制') is split on '/', token i gets pos_weights[i]; each token adds class_lanes[token][lane]. The roster's own `lane` key adds roster_lane_bonus. The best conflict-free assignment (one hero per lane per team) wins; humans keep their lane.",
+  "pos_weights": [1.0, 0.6, 0.4],
+  "roster_lane_bonus": 0.9,
+  "class_lanes": {
+   "战士": {"top": 1.0, "jungle": 0.45, "mid": 0.3},
+   "坦克": {"top": 1.0, "support": 0.6, "jungle": 0.5},
+   "法师": {"mid": 1.0, "support": 0.45, "bot": 0.3},
+   "射手": {"bot": 1.0, "mid": 0.3},
+   "刺客": {"jungle": 1.0, "mid": 0.6, "bot": 0.3},
+   "拾荒": {"jungle": 1.0},
+   "辅助": {"support": 1.0},
+   "治疗": {"support": 1.0},
+   "守灯": {"support": 1.0},
+   "护盾": {"support": 0.8},
+   "控制": {"support": 0.7, "mid": 0.4}
+  },
+  "draft_fit_floor": 0.15,
+  "draft_fit_power": 3.0
+ },
+
+ "roles": {
+  "top": {"lane": "top", "group_priority": 0.55, "leave_hp": 0.5, "lane_leash": 11.0, "roam": 0.0, "defend_help": 0.3},
+  "mid": {"lane": "mid", "group_priority": 0.85, "leave_hp": 0.5, "lane_leash": 12.0, "roam": 1.0, "defend_help": 0.8},
+  "bot": {"lane": "bot", "group_priority": 0.75, "leave_hp": 0.5, "lane_leash": 11.0, "roam": 0.0, "defend_help": 0.3},
+  "jungle": {"lane": "jungle", "group_priority": 1.0, "leave_hp": 0.4, "lane_leash": 99.0, "roam": 1.0, "defend_help": 0.9},
+  "support": {"lane": "support", "group_priority": 0.9, "leave_hp": 0.4, "lane_leash": 99.0, "roam": 1.0, "defend_help": 0.8}
+ },
+
+ "lane_state": {
+  "_doc": "A laner may leave for a call only when its wave is cleared (<= wave_clear_enemy_minions enemy minions within scan_radius) and the own tower is safe (<= tower_safe_enemy_minions enemy minions near it) and no enemy hero is close.",
+  "scan_radius": 11.0,
+  "wave_clear_enemy_minions": 1,
+  "tower_safe_enemy_minions": 2,
+  "enemy_hero_radius": 11.0,
+  "roam_return_secs": 28.0,
+  "max_off_lane": 0.3
+ },
+
+ "objectives": {
+  "_doc": "Beast / boss grouping. The jungler (else support / mid) calls the team call_lead seconds before the spawn (level-scaled between lead_min and lead_max); members gather at the staging point (stage_dist toward the own base) and attack when min_group heroes are present.",
+  "lead_min": 30.0,
+  "lead_max": 45.0,
+  "min_group": {"beast": 3, "boss": 4},
+  "kind_priority": {"beast": 1.0, "boss": 1.7},
+  "stage_dist": 9.0,
+  "laner_margin": 8.0,
+  "gather_radius": 10.0,
+  "group_size": {"beast": 4, "boss": 5},
+  "abort_enemy_surplus": 2,
+  "abort_cooldown": 25.0,
+  "call_life_after_spawn": 60.0,
+  "no_commit_life": 8.0,
+  "solo_beast_level": 7,
+  "solo_beast_hp": 0.8,
+  "min_boss_time": 0.0
+ },
+
+ "jungle": {
+  "_doc": "Clear route: own side camps (buff camps first), nearest-neighbour weighted by respawn state. Gank when gank_min_time passed, level >= gank_min_level, hp >= gank_hp and at least camps_before_gank camps cleared since the last gank.",
+  "gank_min_time": 95.0,
+  "gank_min_level": 3,
+  "gank_hp": 0.6,
+  "gank_cooldown": 40.0,
+  "gank_timeout": 24.0,
+  "camps_before_gank": 3,
+  "gank_weights": {"low_hp": 1.5, "pushed": 1.0, "ally_near": 0.8, "cd_down": 0.9, "unseen_penalty": 0.7, "dist_penalty": 0.012, "recent_penalty": 0.8},
+  "counter_jungle": {"min_level": 4, "hp": 0.7, "seen_secs": 14.0, "cooldown": 50.0, "duration": 18.0},
+  "steal_hp_ratio": 0.45,
+  "_camps": "Route cost = travel time + remaining respawn wait; buff camps get a 3 s bonus."
+ },
+
+ "support": {
+  "_doc": "Two openers, chosen per match (kit weights below, or arena meta ai_force_opener). jungle_help: follow the jungler for `secs`, then go mid. protect_adc: stay with the marksman (bot lane) for the whole laning phase, follow back to base. After the opener: roam with allies, peel for carries, heal / shield.",
+  "openers": {
+   "jungle_help": {"secs": 90.0, "follow_dist": 3.2, "then": "mid"},
+   "protect_adc": {"secs": 240.0, "follow_dist": 3.6, "then": "roam"}
+  },
+  "kit_weights": {
+   "healer": {"jungle_help": 0.2, "protect_adc": 0.8},
+   "tank": {"jungle_help": 0.6, "protect_adc": 0.4},
+   "default": {"jungle_help": 0.5, "protect_adc": 0.5}
+  },
+  "roam": {"peel_hp": 0.55, "follow_dist": 4.2, "swap_secs": 40.0},
+  "recall_with_adc": true
+ },
+
+ "tiers": {
+  "_doc": "Per AI level. discipline = chance a think follows the role plan instead of drifting (noob follows roles loosely); call_lead 0..1 scales how early calls / staging begin (0 = only react to a live objective); gank_skill 0..1 = quality of gank target choice; counter_jungle / steal = enabled; opener = 0..1 obedience to the support opener. Unknown levels use `default`.",
+  "default": {"discipline": 0.85, "call_lead": 0.5, "gank_skill": 0.5, "counter_jungle": false, "steal": false, "cd_aware": false, "opener": 0.8, "roam_mid": true},
+  "afk": {"discipline": 0.0, "call_lead": 0.0, "gank_skill": 0.0, "counter_jungle": false, "steal": false, "cd_aware": false, "opener": 0.0, "roam_mid": false},
+  "noob": {"discipline": 0.7, "call_lead": 0.0, "gank_skill": 0.1, "counter_jungle": false, "steal": false, "cd_aware": false, "opener": 0.5, "roam_mid": false},
+  "pig": {"discipline": 0.55, "call_lead": 0.0, "gank_skill": 0.0, "counter_jungle": false, "steal": false, "cd_aware": false, "opener": 0.3, "roam_mid": false},
+  "normal": {"discipline": 0.86, "call_lead": 0.4, "gank_skill": 0.4, "counter_jungle": false, "steal": false, "cd_aware": false, "opener": 0.8, "roam_mid": true},
+  "good": {"discipline": 0.92, "call_lead": 0.65, "gank_skill": 0.6, "counter_jungle": false, "steal": true, "cd_aware": false, "opener": 0.9, "roam_mid": true},
+  "strong": {"discipline": 0.95, "call_lead": 0.8, "gank_skill": 0.75, "counter_jungle": true, "steal": true, "cd_aware": true, "opener": 0.95, "roam_mid": true},
+  "expert": {"discipline": 0.97, "call_lead": 0.9, "gank_skill": 0.9, "counter_jungle": true, "steal": true, "cd_aware": true, "opener": 1.0, "roam_mid": true},
+  "terrifying": {"discipline": 0.99, "call_lead": 1.0, "gank_skill": 1.0, "counter_jungle": true, "steal": true, "cd_aware": true, "opener": 1.0, "roam_mid": true},
+  "pro": {"discipline": 1.0, "call_lead": 1.0, "gank_skill": 1.0, "counter_jungle": true, "steal": true, "cd_aware": true, "opener": 1.0, "roam_mid": true}
+ }
+}
