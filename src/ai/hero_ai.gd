@@ -478,22 +478,6 @@ static func _safe_progress(u, lane):
 	return limit
 
 
-static func _gank_lane(u, P):
-	var arena = u.arena
-	var best_lane = u.lane
-	var best = -1.0
-	for lane in range(3):
-		var score = randf() * 0.3
-		for e in arena.heroes:
-			if e.team != u.team and not e.dead and e.lane == lane:
-				score += 1.0 - e.hp / e.max_hp
-		score += P["roam"]
-		if score > best:
-			best = score
-			best_lane = lane
-	return best_lane
-
-
 static func _nearest_camp(u):
 	var arena = u.arena
 	var best = null
@@ -520,29 +504,6 @@ static func _alive_objective(u):
 			if d < bd:
 				bd = d
 				best = s["unit"]
-	return best
-
-
-static func _objective_target(u, P):
-	var obj = _alive_objective(u)
-	if obj == null:
-		return null
-	if randf() > P["objective"] * 0.7:
-		return null
-	# need a few allies in the neighbourhood, or be the jungler
-	var allies = _count_near_point(u, obj.global_position, 18.0, u.team, true)
-	var enemies = _count_near_point(u, obj.global_position, 18.0, 1 - u.team, true)
-	if (allies >= 3 and allies >= enemies) or (u.brain.get("role", "") == "jungle" and enemies == 0 and u.hp / u.max_hp > 0.7):
-		return obj
-	return null
-
-
-static func _support_anchor(u):
-	var best = null
-	for h in u.arena.heroes:
-		if h.team == u.team and not h.dead and h != u and h.brain.get("role", "") in ["bot", "mid", "top"]:
-			if best == null or h.lane == 2:
-				best = h
 	return best
 
 

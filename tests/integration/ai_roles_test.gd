@@ -38,6 +38,7 @@ var win_ok: Dictionary = {}
 var roles_seen: Dictionary = {}
 var events: Dictionary = {}
 var winner := -1
+var map_id := "classic"
 var trace_slot := -1
 var trace_next := 0.0
 var trace_until := 130.0
@@ -65,6 +66,8 @@ func _initialize() -> void:
 			limit = float(a.split("=")[1])
 		elif a.begins_with("--level="):
 			level = a.split("=")[1]
+		elif a.begins_with("--map="):
+			map_id = a.split("=")[1]
 		elif a.begins_with("--opener="):
 			opener = a.split("=")[1]
 		elif a.begins_with("--trace="):
@@ -127,6 +130,7 @@ func _config() -> Dictionary:
 		pl["is_player"] = false
 		pl["name"] = "bot%d" % int(pl["slot"])
 	cfg["player_slot"] = 0
+	cfg["map"] = map_id
 	return cfg
 
 
