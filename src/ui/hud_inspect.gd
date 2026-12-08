@@ -71,7 +71,7 @@ func hide_hero():
 
 
 func _unhandled_input(event):
-	if visible and pinned and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if visible and pinned and TouchMode.is_cancel_key(event):
 		hide_hero()
 		get_viewport().set_input_as_handled()
 

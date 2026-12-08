@@ -194,7 +194,7 @@ func _draw():
 	if arena.camera != null and not big:
 		var c = arena.camera_target()
 		if c != null:
-			var cp = to_map(c.global_position)
+			var cp = to_map(arena.cam_focus if arena.cam_focus != Vector3.ZERO else c.global_position)
 			var bw = 40.0 / (_half[0] * 2.0) * box.size.x
 			var bh = 24.0 / (_half[1] * 2.0) * box.size.y
 			draw_rect(Rect2(cp - Vector2(bw, bh) * 0.5, Vector2(bw, bh)), Color(1, 1, 1, 0.5), false, 1.0)

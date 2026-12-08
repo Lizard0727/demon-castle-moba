@@ -39,9 +39,21 @@ static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
 	zone._trap = p_z.get("trap", false)
 	zone._color = Color.html(p_z.get("color", p_sk.get("vfx_color", "#ffffff")))
 	p_arena.add_child(zone)
+	if p_z.get("channel", false):
+		zone.add_to_group("channel_zone")
 	zone.global_position = Vector3(center.x, 0.0, center.z)
 	zone._build()
 	return zone
+
+
+## Ends a channel early (Unit.cancel_cast). Returns true when this zone was a live channel of its caster.
+func cancel_channel() -> bool:
+	if not z.get("channel", false) or is_queued_for_deletion():
+		return false
+	if is_instance_valid(caster):
+		caster.status.erase("channel_root")
+	queue_free()
+	return true
 
 
 func _disc(r, alpha, y):

@@ -57,6 +57,8 @@ var armor = 0.0
 var mr = 0.0               # magic resist (see design/roadmap-v3.md)
 var tower_target = null    # towers: current target (read by TowerRings / HUD)
 var spells = []            # summoner spells [{id, cd_left}], keys D / F
+var channel_zone = null    # SkillZone of the channel being cast (Unit.cancel_cast ends it)
+var channel_slot = null    # skill slot Dictionary of that channel (cooldown refund on cancel)
 var recall_left = -1.0     # >0 while channelling a recall (B)
 var skill_cast_count = 0
 var status = {}            # status effects: name -> {left: secs, ...data}, see add_status
@@ -951,6 +953,36 @@ func cast_skill(idx, point):
 			arena.announcer.hero_voice(self, "ult")
 		_cast = 0.45
 		_atk_dir = 1.0 if point.x >= global_position.x else -1.0
+	return ok
+
+
+## True while a channelled skill is being cast (the hero is rooted by it, or its zone is alive).
+func is_channeling() -> bool:
+	return channel_zone != null and is_instance_valid(channel_zone) and not channel_zone.is_queued_for_deletion()
+
+
+## Aborts a channelled skill that is still running (there is no separate windup phase in the skill data: every
+## skill releases at once, a channel is the only "cast in progress"). The skill's cooldown is refunded by
+## match_balance.json hero.cancel_cd_refund (default 0.5 of the full cooldown). Returns true when something was
+## cancelled. On an online client this sends a `cancel` command; the host does the real work.
+func cancel_cast():
+	if puppet:
+		arena.net_send({"t": "cancel"})
+		return true
+	if not is_channeling():
+		return false
+	var slot = channel_slot
+	var zone = channel_zone
+	channel_zone = null
+	channel_slot = null
+	var ok = zone.cancel_channel()
+	if ok and slot != null:
+		var cfg = arena.balance["hero"]
+		var refund = clampf(float(cfg.get("cancel_cd_refund", 0.5)), 0.0, 1.0)
+		var total = Skills.cooldown_of(self, slot)
+		slot["cd_left"] = maxf(0.0, float(slot["cd_left"]) - total * refund)
+	if ok:
+		arena.spawn_popup(global_position + Vector3(0, 3.0, 0), "施法取消", Color(0.8, 0.8, 0.8))
 	return ok
 
 

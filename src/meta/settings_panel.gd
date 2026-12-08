@@ -172,12 +172,12 @@ func _choice_row(text: String, key: String, options: Array, on_change: Callable 
 	var btns = []
 	for o in options:
 		var b = MetaButton.new(str(o[0]), MetaButton.Kind.TAB, Vector2(96, 38))
-		b.button_pressed = int(Settings.get_value(key)) == int(o[1])
+		b.button_pressed = is_equal_approx(float(Settings.get_value(key)), float(o[1]))
 		btns.append(b)
 		row.add_child(b)
 	for i in range(options.size()):
 		btns[i].pressed.connect(func():
-			Settings.set_value(key, int(options[i][1]))
+			Settings.set_value(key, options[i][1])
 			for k in range(btns.size()):
 				(btns[k] as Button).button_pressed = (k == i)
 			if on_change.is_valid():
@@ -264,13 +264,15 @@ func _build_video() -> void:
 func _build_game() -> void:
 	_content.add_child(_toggle_row("语音播报（解说）", "announcer"))
 	_content.add_child(_toggle_row("自动加点（关闭后由你自己选择技能）", "auto_learn"))
+	_content.add_child(_toggle_row("智能施法（按键立即释放；关闭后按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_corner_row())
 	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
 	_content.add_child(MetaUI.label("触控（手机 / 平板）", 17, MetaUI.GOLD_HI))
 	_content.add_child(_choice_row("触控按键", "touch_controls", [["自动", 0], ["开启", 1], ["关闭", 2]], func(): _touch_changed()))
-	_content.add_child(_range_row("按键大小", "touch_scale", 0.6, 1.6))
-	_content.add_child(_range_row("按键透明度", "touch_opacity", 0.3, 1.0))
+	_content.add_child(_choice_row("按键大小", "touch_scale", [["小", 0.85], ["中", 1.0], ["大", 1.15]]))
+	_content.add_child(_range_row("按键透明度", "touch_opacity", 0.25, 1.0))
+	_content.add_child(_toggle_row("左手布局（按键在左，摇杆在右）", "touch_left_hand"))
 	_content.add_child(MetaUI.label("自动：在手机 / 平板上显示虚拟摇杆和技能键。改动在下一局开始时生效。", 14, MetaUI.DIM))
 	_content.add_child(MetaUI.label("关闭后仍保留音效，仅关闭战局语音提示。", 14, MetaUI.DIM))
 
@@ -363,7 +365,7 @@ func _reset_tab() -> void:
 		2:
 			Settings.reset_keys()
 		3:
-			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity"]:
+			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"
@@ -382,12 +384,12 @@ func _input(event: InputEvent) -> void:
 				_message.add_theme_color_override("font_color", MetaUI.DIM)
 				return
 			var kc = int(event.keycode) if int(event.keycode) != 0 else int(event.physical_keycode)
-			if kc in [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK]:
+			if kc in [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_CAPSLOCK] and _rebinding != "cam_drag":
 				return
 			var action = _rebinding
 			_end_rebind()
 			_apply_rebind(action, kc)
 			return
-		if event.keycode == KEY_ESCAPE:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK:
 			get_viewport().set_input_as_handled()
 			close()

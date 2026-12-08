@@ -63,7 +63,7 @@ static func apply_window(window: Window) -> void:
 ## Multiplier for on-screen button sizes: the user's "touch_scale" times a boost for physically small screens
 ## (a 6 inch phone shows the 720 unit tall HUD only ~2.9 inch high; tablets need no boost).
 static func scale() -> float:
-	var user = clampf(float(Settings.get_value("touch_scale")), 0.6, 1.6)
+	var user = clampf(float(Settings.get_value("touch_scale")), 0.6, 1.3)
 	var auto = 1.0
 	if is_mobile_os():
 		var dpi = float(DisplayServer.screen_get_dpi())
@@ -112,3 +112,8 @@ static func ensure_target(c: Control, min_w: float = MIN_TARGET, min_h: float = 
 	if not enabled() or c == null:
 		return
 	c.custom_minimum_size = Vector2(maxf(c.custom_minimum_size.x, min_w), maxf(c.custom_minimum_size.y, min_h))
+
+
+## True for a fresh Esc / Android back-button key press: the one "close / go back" key every overlay listens to.
+static func is_cancel_key(event: InputEvent) -> bool:
+	return event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK)

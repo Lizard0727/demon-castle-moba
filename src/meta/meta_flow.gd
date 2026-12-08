@@ -594,9 +594,9 @@ func show_ranked_result_demo(kind: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if TouchMode.is_cancel_key(event):
 		if _settings.visible or _screen == null or not _layer.visible:
 			return
-		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT]:
+		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY]:
 			get_viewport().set_input_as_handled()
 			_screen.on_escape()

@@ -51,7 +51,16 @@ var team_dragons = [0, 0]
 var team_bosses = [0, 0]
 var first_blood_slot = -1
 var spectate_target = null
-var cam_free = false
+var cam_free = false           ## true: the camera is detached from the followed unit and looks at cam_free_pos (drag / edge pan)
+var cam_free_pos = Vector3.ZERO ## world point a detached camera looks at
+var cam_locked = false         ## true: panning is disabled and the camera always follows (touch lock toggle / Y key)
+var _cam_drag = false          ## a left-drag camera pan (Alt + drag, or a touch drag on empty ground) is in progress
+var _cam_drag_moved = false
+var _cam_drag_start = Vector2.ZERO
+var _tap_pending = false       ## touch mode: a world tap waits for its release (a drag becomes a camera pan instead of an order)
+var _tap_pos = Vector2.ZERO
+var aim_idx = -1               ## smart_cast off: the skill (0-3) that is being aimed with the mouse, else -1
+var _aim_node = null
 var orders = {0: [], 1: []}   # player commands for AI teammates, see issue_command()
 var ping_list = []          # recent pings: {pos, type, team, slot, time}
 var _vision_t = 0.0
@@ -253,6 +262,76 @@ func _build_camera():
 	camera.look_at(Vector3.ZERO)
 
 
+var _cam_tgt = null
+
+
+## Detaches the camera (if needed) and moves its focus by a world vector, clamped to the map. No-op while locked.
+func cam_pan_world(d: Vector3) -> void:
+	if cam_locked or camera == null:
+		return
+	if not cam_free:
+		var tgt = camera_target()
+		if tgt == null:
+			return
+		cam_free = true
+		cam_free_pos = tgt.global_position
+		_cam_tgt = tgt
+	var half = _half()
+	cam_free_pos = Vector3(clampf(cam_free_pos.x + d.x, -half[0], half[0]), 0.0, clampf(cam_free_pos.z + d.z, -half[1], half[1]))
+
+
+## Pans the camera so the ground under the screen point `from` ends up under `to` (finger / mouse drag).
+func cam_pan_screen(from: Vector2, to: Vector2) -> void:
+	var a = ground_point(from)
+	var b = ground_point(to)
+	if a == null or b == null:
+		return
+	cam_pan_world(Vector3(a.x - b.x, 0.0, a.z - b.z))
+
+
+## Puts the camera back on the followed hero ("视角回到英雄", Space, portrait double click, touch button).
+func cam_recenter() -> void:
+	cam_free = false
+	_cam_drag = false
+
+
+## True while the camera is detached from the followed unit.
+func cam_detached() -> bool:
+	return cam_free
+
+
+## Locks (follow, no panning) or unlocks the camera.
+func cam_set_locked(v: bool) -> void:
+	cam_locked = v
+	if v:
+		cam_recenter()
+
+
+## Moves the camera with the mouse at a window edge (setting camera_edge_pan; desktop, not in touch mode).
+func _tick_edge_pan(delta: float) -> void:
+	if not Settings.get_value("camera_edge_pan") or TouchMode.enabled() or cam_locked or camera == null or not DisplayServer.window_is_focused():
+		return
+	if Input.is_key_pressed(Settings.key_for("center_cam")):
+		return
+	var vp = get_viewport()
+	var sz = vp.get_visible_rect().size
+	var mp = vp.get_mouse_position()
+	if mp.x < 0 or mp.y < 0 or mp.x > sz.x or mp.y > sz.y:
+		return
+	var m = 6.0
+	var v = Vector3.ZERO
+	if mp.x <= m:
+		v.x = -1.0
+	elif mp.x >= sz.x - m:
+		v.x = 1.0
+	if mp.y <= m:
+		v.z = -1.0
+	elif mp.y >= sz.y - m:
+		v.z = 1.0
+	if v != Vector3.ZERO:
+		cam_pan_world(v.normalized() * 28.0 * delta)
+
+
 ## The unit the camera follows: the player, or (while dead / spectating) an ally.
 func camera_target():
 	if player != null and is_instance_valid(player) and not player.dead and spectate_target == null:
@@ -293,8 +372,16 @@ func _update_camera(delta):
 	if tgt == null:
 		return
 	var offset = Vector3(0, balance["map"]["camera_height"], balance["map"]["camera_back"])
-	cam_focus = tgt.global_position
-	var target = tgt.global_position + offset
+	_tick_edge_pan(delta)
+	_tick_aim()
+	if cam_free and (cam_locked or tgt != _cam_tgt):
+		cam_free = false   # locked, or the followed unit changed (spectate / respawn): snap back
+	_cam_tgt = tgt
+	if cam_free:
+		cam_focus = cam_free_pos
+	else:
+		cam_focus = tgt.global_position
+	var target = cam_focus + offset
 	camera.global_position = camera.global_position.lerp(target, clamp(delta * 8.0, 0.0, 1.0))
 	camera.look_at(camera.global_position - offset)
 	if _shake > 0.0:
@@ -1444,13 +1531,128 @@ func order_stop():
 	player.move_target = null
 
 
+## Camera input (works while dead / spectating, offline and online): Space recentres, Y locks, middle mouse or
+## modifier (Alt) + left drag pans, in touch mode a one-finger drag on empty ground pans and a plain tap orders.
+## Returns true when the event was consumed.
+func _camera_input(event) -> bool:
+	if Settings.is_pressed(event, "center_cam"):
+		cam_recenter()
+		return true
+	if Settings.is_pressed(event, "cam_lock"):
+		cam_set_locked(not cam_locked)
+		notice.emit("视角已锁定（跟随英雄）" if cam_locked else "视角已解锁（可拖动）")
+		return true
+	var touch = TouchMode.enabled()
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_MIDDLE:
+			_cam_drag = event.pressed and not cam_locked
+			return true
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if get_viewport().gui_get_hovered_control() != null:
+					return false
+				if Input.is_key_pressed(Settings.key_for("cam_drag")) and Settings.key_for("cam_drag") != KEY_NONE and not touch:
+					_cam_drag = not cam_locked
+					return true
+				if touch and aim_idx < 0:
+					_tap_pending = true
+					_tap_pos = event.position
+					_cam_drag_moved = false
+					return true
+			else:
+				if _cam_drag:
+					_cam_drag = false
+					return true
+				if _tap_pending:
+					_tap_pending = false
+					if not _cam_drag_moved:
+						if player != null and not player.dead:
+							var p = ground_point(event.position)
+							if p != null:
+								order_ground(p)
+					_cam_drag_moved = false
+					return true
+	elif event is InputEventMouseMotion:
+		if _tap_pending and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			if not _cam_drag_moved and event.position.distance_to(_tap_pos) > 14.0 * TouchMode.scale():
+				_cam_drag_moved = true
+				if not cam_locked:
+					_cam_drag = true
+					_cam_drag_start = _tap_pos
+					cam_pan_screen(_tap_pos, event.position)
+				return true
+		if _cam_drag:
+			cam_pan_screen(event.position - event.relative, event.position)
+			return true
+	return false
+
+
+## Cancels a tap that is waiting for its release (a second finger went down: recentre gesture).
+func cancel_tap() -> void:
+	_tap_pending = false
+	_cam_drag = false
+
+
+## smart_cast off: starts aiming a skill with the mouse (indicator follows the cursor).
+func start_aim(idx: int) -> void:
+	aim_idx = idx
+	sfx("click")
+	if _aim_node == null:
+		_aim_node = AimIndicator.new()
+		add_child(_aim_node)
+
+
+## Stops aiming without casting. Returns true when an aim was active.
+func cancel_aim() -> bool:
+	var was = aim_idx >= 0
+	aim_idx = -1
+	if _aim_node != null:
+		_aim_node.visible = false
+	return was
+
+
+func _aim_needed(idx: int) -> bool:
+	var at = str(Skills.normalize(player.skills[idx]["data"]).get("at", "self"))
+	return at == "dir" or at == "point" or at == "target"
+
+
+func _tick_aim() -> void:
+	if aim_idx < 0:
+		return
+	if player == null or player.dead or aim_idx >= player.skills.size() or not Skills.can_cast(player, aim_idx):
+		cancel_aim()
+		return
+	var gp = ground_point()
+	if gp == null:
+		return
+	var sk = Skills.normalize(player.skills[aim_idx]["data"])
+	_aim_node.show_aim(player.global_position, gp, Skills.reach(sk), str(sk.get("at", "self")), float(sk.get("radius", 1.0)))
+
+
+## The player's own input: orders, skill keys, camera. Mouse + keyboard; touch mode reuses the click path for taps.
 func _unhandled_input(event):
 	if not running or player == null:
+		return
+	if _camera_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	if player.dead:
 		if Settings.is_pressed(event, "spectate_next"):
 			cycle_spectate(1)
 		return
+	if aim_idx >= 0 and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and get_viewport().gui_get_hovered_control() == null:
+			var ap = ground_point(event.position)
+			var ai = aim_idx
+			cancel_aim()
+			if ap != null:
+				player.cast_skill(ai, ap)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			cancel_aim()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_LEFT):
 		if get_viewport().gui_get_hovered_control() != null:
 			return
@@ -1463,9 +1665,16 @@ func _unhandled_input(event):
 		for i in 4:
 			if Settings.is_pressed(event, "skill_%d" % (i + 1)):
 				idx = i
+		if Settings.is_pressed(event, "cancel_cast"):
+			if not cancel_aim():
+				player.cancel_cast()
+			return
 		if Settings.is_pressed(event, "stop"):
 			player.attack_target = null
 			player.move_target = null
+			cancel_aim()
+			if player.is_channeling():
+				player.cancel_cast()
 		if idx >= 0 and event.ctrl_pressed:
 			if player.learn_skill(idx):
 				sfx("level_up")
@@ -1478,6 +1687,65 @@ func _unhandled_input(event):
 		if Settings.is_pressed(event, "recall"):
 			player.start_recall()
 		if idx >= 0:
+			if not Settings.get_value("smart_cast") and idx < player.skills.size() and _aim_needed(idx):
+				if aim_idx == idx:
+					cancel_aim()
+				elif Skills.can_cast(player, idx):
+					start_aim(idx)
+				return
+			cancel_aim()
 			var gp = ground_point()
 			if gp != null:
 				player.cast_skill(idx, gp)
+
+
+## Ground marker for mouse aiming (smart_cast off): a line from the hero to the cursor, a reach ring and an end disc.
+class AimIndicator extends Node3D:
+	var _line: MeshInstance3D
+	var _disc: MeshInstance3D
+	var _ring: MeshInstance3D
+
+	func _init() -> void:
+		visible = false
+		_line = _mk(BoxMesh.new(), Color(1.0, 0.9, 0.5, 0.55))
+		var cyl = CylinderMesh.new()
+		cyl.height = 0.02
+		cyl.radial_segments = 32
+		_disc = _mk(cyl, Color(1.0, 0.9, 0.5, 0.4))
+		var cyl2 = CylinderMesh.new()
+		cyl2.height = 0.02
+		cyl2.radial_segments = 48
+		_ring = _mk(cyl2, Color(1.0, 0.9, 0.5, 0.12))
+
+	func _mk(mesh, col: Color) -> MeshInstance3D:
+		var mi = MeshInstance3D.new()
+		mi.mesh = mesh
+		var m = StandardMaterial3D.new()
+		m.albedo_color = col
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.no_depth_test = true
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		return mi
+
+	func show_aim(from: Vector3, to: Vector3, reach: float, at: String, radius: float) -> void:
+		visible = true
+		from.y = 0.06
+		var d = to - from
+		d.y = 0.0
+		var len = minf(d.length(), maxf(reach, 2.0))
+		var dir = d.normalized() if d.length() > 0.01 else Vector3(0, 0, 1)
+		var end = from + dir * (len if at != "dir" else maxf(reach, 2.0))
+		_line.mesh.size = Vector3(0.25, 0.02, maxf((end - from).length(), 0.1))
+		_line.global_position = (from + end) * 0.5
+		_line.global_rotation = Vector3(0, atan2(dir.x, dir.z), 0)
+		var rr = maxf(radius, 0.6) if at != "dir" else 0.6
+		(_disc.mesh as CylinderMesh).top_radius = rr
+		(_disc.mesh as CylinderMesh).bottom_radius = rr
+		_disc.global_position = end
+		var rch = maxf(reach, 1.0)
+		(_ring.mesh as CylinderMesh).top_radius = rch
+		(_ring.mesh as CylinderMesh).bottom_radius = rch
+		_ring.global_position = from

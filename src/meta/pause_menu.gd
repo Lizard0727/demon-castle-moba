@@ -121,11 +121,18 @@ func _on_quit() -> void:
 		quit_requested.emit())
 
 
+## True while the settings sub-panel is shown on top of the menu.
+func is_settings_open() -> bool:
+	return _settings != null and _settings.visible
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not handle_escape:
+	if not TouchMode.is_cancel_key(event):
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if _settings != null and _settings.visible:
-			return
+	if is_settings_open():
+		return
+	# an open menu always closes with Esc / Android back; opening with the key only when handle_escape (the HUD
+	# opens it itself otherwise, after closing any panel that is in the way)
+	if _open or (handle_escape and event.keycode == KEY_ESCAPE):
 		get_viewport().set_input_as_handled()
 		toggle()

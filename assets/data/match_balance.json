@@ -118,7 +118,7 @@
   "cd_per_level": 0.06,
   "ult_cd_per_level": 0.08,
   "recall_secs": 6.0,
-  "recall_cancel_on_damage": true,
+  "recall_cancel_on_damage": true, "cancel_cd_refund": 0.5,
   "base_regen_pct": 0.12,
   "base_radius": 9.0,
   "cdr_cap": 0.4,

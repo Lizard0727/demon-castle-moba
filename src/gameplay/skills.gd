@@ -215,6 +215,8 @@ static func cast(caster, idx, point):
 	if sk.has("self_fx"):
 		apply_self_fx(caster, sk["self_fx"])
 	var cd = cooldown_of(caster, slot)
+	if sk.get("action", "") == "channel":
+		caster.channel_slot = slot
 	if recasting:
 		slot["recast_left"] = 0.0
 		slot["recast_pending"] = false
@@ -431,7 +433,8 @@ static func _channel(ctx):
 	var z = sk["zone"].duplicate()
 	z["follow"] = true
 	z["channel"] = true
-	SkillZone.spawn(ctx["arena"], caster, ctx["origin"], z, sk, ctx["power"])
+	var zone = SkillZone.spawn(ctx["arena"], caster, ctx["origin"], z, sk, ctx["power"])
+	caster.channel_zone = zone
 	if not z.get("movable", false):
 		caster.add_status("channel_root", z["duration"])
 		caster.move_target = null

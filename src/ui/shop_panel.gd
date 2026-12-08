@@ -1555,6 +1555,6 @@ func _on_sell(slot: int) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if visible and TouchMode.is_cancel_key(event):
 		close()
 		get_viewport().set_input_as_handled()

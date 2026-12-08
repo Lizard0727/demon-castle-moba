@@ -10,6 +10,10 @@ extends Control
 ##    Minimap: tap = walk there, hold = ping.
 ##  - long press (0.45 s) on any button shows its tooltip instead of triggering it.
 ##
+##  - camera: a one-finger drag on empty ground pans the camera (a plain tap still orders), two fingers on empty
+##    ground or the "回英雄" button recentre, the lock button toggles follow / free. While a skill button is dragged a
+##    ✕ cancel zone appears; releasing the finger inside it cancels the cast (so does dragging back onto the button).
+##
 ## Every order goes through the same Arena / Unit paths as mouse and keyboard (Arena.order_move / order_attack /
 ## order_ground, Unit.cast_skill / cast_spell / start_recall / learn_skill, Hud shop + ping code), so online clients
 ## (ClientArena) send the same net commands.
@@ -22,7 +26,7 @@ extends Control
 const LONG_PRESS := 0.45
 const AIM_R := 120.0          ## drag distance (units * scale) for full aim length
 const AIM_DEAD := 26.0        ## drag distance before a press becomes aiming
-const JOY_R := 84.0
+const JOY_R := 70.0
 const JOY_DEAD := 0.2
 const MOUSE_IDX := 99
 
@@ -51,6 +55,10 @@ var _last_dir := Vector3.ZERO  ## last movement direction (auto-aim fallback)
 # attack hold
 var _atk_idx := -1
 var _atk_next := 0.0
+var _world_fingers := {}      ## index -> true for touches that started on empty ground (camera pan / recentre gesture)
+var _left := false            ## left-handed layout (touch_left_hand setting): cluster on the left, stick on the right
+var _cz := Vector2.ZERO       ## centre of the skill cancel zone
+var _cz_pulse := 0.0
 var _vs := Vector2(1280, 720)
 var _ins := Vector4.ZERO
 
@@ -77,38 +85,64 @@ func setup(p_hud, p_arena) -> void:
 
 func _relayout() -> void:
 	s = TouchMode.scale()
-	op = clampf(float(Settings.get_value("touch_opacity")), 0.3, 1.0)
+	op = clampf(float(Settings.get_value("touch_opacity")), 0.25, 1.0)
+	_left = bool(Settings.get_value("touch_left_hand"))
 	_vs = get_viewport_rect().size
 	_ins = TouchMode.safe_insets(get_viewport())
 	var cx = _vs.x * 0.5
 	var right = _vs.x - _ins.z
 	var bottom = _vs.y - _ins.w
-	var c = Vector2(right - 116.0 * s, bottom - 110.0 * s)
+	# Right-hand layout (mirrored with `_mx` for the left-hand option). Visual radius `r`, hit radius `hr` >= 24 units.
+	# Attack 96 px, skills 72 px (R 80) in an arc around it, D / F / recall 56 px on an outer arc.
+	var c = Vector2(_mx(right - 130.0 * s), bottom - 74.0 * s)
+	var k = -1.0 if _left else 1.0
 	_btn.clear()
-	_put("attack", c, 56.0 * s, "攻击")
-	_put("skill_0", c + Vector2(-157, 51) * s, 40.0 * s, "Q")
-	_put("skill_1", c + Vector2(-153, -62) * s, 40.0 * s, "W")
-	_put("skill_2", c + Vector2(-77, -146) * s, 40.0 * s, "E")
-	_put("skill_3", c + Vector2(34, -161) * s, 42.0 * s, "R")
-	_put("spell_0", c + Vector2(-161, -206) * s, 30.0 * s, "D")
-	_put("spell_1", c + Vector2(-45, -258) * s, 30.0 * s, "F")
-	_put("recall", c + Vector2(-240, -107) * s, 30.0 * s, "回城")
+	_put("attack", c, 48.0 * s, "攻击", 56.0 * s)
+	_put("skill_0", c + Vector2(-104.0 * k, 0) * s, 36.0 * s, "Q", 40.0 * s)
+	_put("skill_1", c + Vector2(-80.0 * k, -67.0) * s, 36.0 * s, "W", 40.0 * s)
+	_put("skill_2", c + Vector2(-11.0 * k, -103.0) * s, 36.0 * s, "E", 40.0 * s)
+	_put("skill_3", c + Vector2(71.0 * k, -91.0) * s, 40.0 * s, "R", 44.0 * s)
+	_put("spell_0", c + Vector2(-164.0 * k, -44.0) * s, 28.0 * s, "D", 30.0 * s)
+	_put("spell_1", c + Vector2(-97.0 * k, -139.0) * s, 28.0 * s, "F", 30.0 * s)
+	_put("recall", c + Vector2(-6.0 * k, -176.0) * s, 28.0 * s, "回城", 30.0 * s)
 	for i in range(4):
 		var sb = _btn["skill_%d" % i]
-		_put("plus_%d" % i, sb["c"] + Vector2(sb["r"] * 0.78, -sb["r"] * 0.86), 26.0 * s, "+")
-	var ty = _ins.y + 40.0 * s
-	var u = 60.0 * s
-	_put("shop", Vector2(cx - 230.0 * s, ty), 27.0 * s, "商店")
-	_put("ping", Vector2(cx - 230.0 * s - u, ty), 27.0 * s, "信号")
-	_put("score", Vector2(cx - 230.0 * s - 2.0 * u, ty), 27.0 * s, "战绩")
-	_put("pause", Vector2(cx + 230.0 * s, ty), 27.0 * s, "暂停")
-	_put("chat", Vector2(cx + 230.0 * s + u, ty), 27.0 * s, "聊天")
-	_put("map", Vector2(cx + 230.0 * s + 2.0 * u, ty), 27.0 * s, "指挥")
+		_put("plus_%d" % i, sb["c"] + Vector2(sb["r"] * 0.72 * k, -sb["r"] * 0.86), 13.0 * s, "+", 24.0 * s)
+	_put("cancel_cast", c + Vector2(-185.0 * k, 20.0) * s, 26.0 * s, "取消", 28.0 * s)
 	_put("spectate", Vector2(cx, bottom - 110.0 * s), 30.0 * s, "观战 ▶")
+	# slim icon row on the top edge, left of the recommended-item strip (right edge of the HUD frame)
+	var ty = _ins.y + 28.0 * s
+	var u = 48.0 * s
+	var rx = right - 10.0 * s
+	if hud != null and hud._recommend != null and hud._recommend.visible and hud._recommend.size.x > 20.0:
+		rx = hud._recommend.get_global_rect().position.x - 6.0 * s
+	if _left:
+		rx = _ins.x + 6.0 * s + u * 6.0
+		if hud != null and hud._minimap != null:
+			rx = hud._minimap.get_global_rect().end.x + 12.0 * s + u * 6.0
+	var ids = ["pause", "chat", "map", "shop", "score", "ping"]
+	var labels = ["暂停", "聊天", "指挥", "商店", "战绩", "信号"]
+	for i in range(ids.size()):
+		_put(ids[i], Vector2(rx - u * (i + 0.5), ty), 20.0 * s, labels[i], 24.0 * s)
+	# camera buttons under the minimap (top-left)
+	var my = _ins.y + 196.0 * s
+	var mx = _ins.x + 40.0 * s
+	if hud != null and hud._minimap != null and hud._minimap.size.y > 20.0:
+		var mr = hud._minimap.get_global_rect()
+		my = mr.end.y + 30.0 * s
+		mx = maxf(mr.position.x + 26.0 * s, _ins.x + 30.0 * s)
+	_put("cam_lock", Vector2(mx, my), 22.0 * s, "视角", 24.0 * s)
+	_put("cam_home", Vector2(mx + 52.0 * s, my), 22.0 * s, "回英雄", 24.0 * s)
+	_cz = Vector2(_mx(right - 56.0 * s), bottom - 380.0 * s)
 
 
-func _put(id: String, c: Vector2, r: float, label: String) -> void:
-	_btn[id] = {"c": c, "r": r, "label": label}
+## Mirrors an x coordinate for the left-handed layout.
+func _mx(x: float) -> float:
+	return _vs.x - x if _left else x
+
+
+func _put(id: String, c: Vector2, r: float, label: String, hr: float = -1.0) -> void:
+	_btn[id] = {"c": c, "r": r, "hr": maxf(hr if hr > 0.0 else r, 24.0 * s), "label": label}
 
 
 ## Centre of a control in viewport coordinates (tests drive synthetic touches with it).
@@ -117,17 +151,21 @@ func button_center(id: String) -> Vector2:
 
 
 func button_radius(id: String) -> float:
-	return float(_btn[id]["r"]) if _btn.has(id) else 0.0
+	return float(_btn[id]["hr"]) if _btn.has(id) else 0.0
 
 
 ## Joystick: where a drag starts (centre of the idle ring) and its zone.
 func joystick_home() -> Vector2:
-	return Vector2(_ins.x + 190.0 * s, _vs.y - _ins.w - 170.0 * s)
+	return Vector2(_mx(_ins.x + 124.0 * s) if not _left else _mx(_ins.z + 124.0 * s), _vs.y - _ins.w - 112.0 * s)
 
 
 func _joy_zone() -> Rect2:
 	var home = joystick_home()
-	return Rect2(Vector2(0, home.y - 150.0 * s), Vector2(home.x + 190.0 * s, _vs.y - (home.y - 150.0 * s)))
+	var w = 160.0 * s
+	var top = home.y - 130.0 * s
+	var x0 = 0.0 if not _left else home.x - w
+	var x1 = home.x + w if not _left else _vs.x
+	return Rect2(Vector2(x0, top), Vector2(x1 - x0, _vs.y - top))
 
 
 ## All ids of the on-screen buttons that are visible right now.
@@ -144,6 +182,12 @@ func _button_visible(id: String) -> bool:
 		return false
 	if _modal_open():
 		return false
+	if id == "cam_lock":
+		return not (hud._events != null and hud._events.is_scoreboard_open())
+	if id == "cam_home":
+		return arena.cam_detached() and not (hud._events != null and hud._events.is_scoreboard_open())
+	if id == "cancel_cast":
+		return not player.dead and player.is_channeling()
 	var dead = player.dead
 	if hud._events != null and hud._events.is_scoreboard_open():
 		return id == "score"
@@ -171,7 +215,9 @@ func _modal_open() -> bool:
 		return true
 	if hud._pause != null and hud._pause.is_open():
 		return true
-	if hud._buffs != null and hud._buffs.is_popup_open():
+	if hud._buffs != null and (hud._buffs.is_popup_open() or hud._buffs.is_codex_open()):
+		return true
+	if hud._inspect != null and hud._inspect.visible and hud._inspect.pinned:
 		return true
 	return false
 
@@ -187,10 +233,10 @@ func _hit_test(pos: Vector2) -> Dictionary:
 	for id in _btn.keys():
 		if _button_visible(id):
 			order.append(id)
-	order.sort_custom(func(a, b): return _btn[a]["r"] < _btn[b]["r"])
+	order.sort_custom(func(a, b): return _btn[a]["hr"] < _btn[b]["hr"])
 	for id in order:
 		var b = _btn[id]
-		if pos.distance_to(b["c"]) <= float(b["r"]) + 4.0 * s:
+		if pos.distance_to(b["c"]) <= float(b["hr"]) + 4.0 * s:
 			return {"kind": "btn", "id": id}
 	if hud._events != null and hud._events.is_scoreboard_open():
 		return {}
@@ -222,8 +268,10 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			if _mouse_idx == -1:
 				_mouse_idx = idx
-			_begin(idx, event.position)
+			if not _begin(idx, event.position) and not _modal_open() and not arena.finished:
+				_world_touch(idx)
 		else:
+			_world_fingers.erase(idx)
 			_finish(idx, event.position)
 			if idx == _mouse_idx:
 				_mouse_idx = -1
@@ -243,9 +291,13 @@ func _input(event: InputEvent) -> void:
 			if event.pressed:
 				if _begin(MOUSE_IDX, event.position):
 					get_viewport().set_input_as_handled()
-			elif _fingers.has(MOUSE_IDX):
-				_finish(MOUSE_IDX, event.position)
-				get_viewport().set_input_as_handled()
+				elif not _modal_open() and not arena.finished:
+					_world_touch(MOUSE_IDX)
+			else:
+				_world_fingers.erase(MOUSE_IDX)
+				if _fingers.has(MOUSE_IDX):
+					_finish(MOUSE_IDX, event.position)
+					get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			if _swallow_mouse:
@@ -253,6 +305,16 @@ func _input(event: InputEvent) -> void:
 		elif TouchMode.mouse_stands_in() and _fingers.has(MOUSE_IDX):
 			_drag(MOUSE_IDX, event.position)
 			get_viewport().set_input_as_handled()
+
+
+## A finger went down on empty ground: two such fingers at once = recentre the camera (one finger = tap / pan, which
+## Arena handles through the emulated mouse).
+func _world_touch(idx: int) -> void:
+	_world_fingers[idx] = true
+	if _world_fingers.size() >= 2:
+		arena.cancel_tap()
+		arena.cam_recenter()
+		hud.notify("视角回到英雄", 1.0)
 
 
 func _begin(idx: int, pos: Vector2) -> bool:
@@ -302,6 +364,13 @@ func _drag(idx: int, pos: Vector2) -> void:
 			if moved > AIM_DEAD * s:
 				st["aim"] = true
 				_clear_tip(st)
+			if st["aim"]:
+				var inz = in_cancel_zone(pos)
+				if inz and not st.get("in_cancel", false):
+					_cz_pulse = 1.0
+					if TouchMode.is_mobile_os():
+						Input.vibrate_handheld(18)
+				st["in_cancel"] = inz
 
 
 func _finish(idx: int, pos: Vector2) -> void:
@@ -332,12 +401,24 @@ func _finish(idx: int, pos: Vector2) -> void:
 		_atk_idx = -1
 
 
+## Skill cancel zone (✕ circle shown while a skill / spell button is dragged): is `pos` inside it?
+func in_cancel_zone(pos: Vector2) -> bool:
+	return pos.distance_to(_cz) <= 44.0 * s * 1.25
+
+
+func cancel_zone_center() -> Vector2:
+	return _cz
+
+
 func _inside(id: String, pos: Vector2) -> bool:
-	return pos.distance_to(_btn[id]["c"]) <= float(_btn[id]["r"]) * 1.35 + 6.0 * s
+	return pos.distance_to(_btn[id]["c"]) <= float(_btn[id]["hr"]) * 1.35 + 6.0 * s
 
 
 func _release_button(id: String, st: Dictionary, pos: Vector2) -> void:
 	if id == "attack" or not _button_visible(id):
+		return
+	if (id.begins_with("skill_") or id.begins_with("spell_")) and st["aim"] and in_cancel_zone(pos):
+		hud.notify("已取消施法", 0.8)
 		return
 	if id.begins_with("skill_"):
 		var i = int(id.substr(6))
@@ -378,6 +459,13 @@ func _release_button(id: String, st: Dictionary, pos: Vector2) -> void:
 				hud._events.toggle_map()
 			"spectate":
 				arena.cycle_spectate(1)
+			"cancel_cast":
+				player.cancel_cast()
+			"cam_lock":
+				arena.cam_set_locked(not arena.cam_locked)
+				hud.notify("视角已锁定（跟随英雄）" if arena.cam_locked else "视角已解锁：单指拖动空地移动视角", 1.8)
+			"cam_home":
+				arena.cam_recenter()
 
 
 ## True while any finger rests on one of our controls (HudTip then stays quiet).
@@ -396,6 +484,7 @@ func _reset_input() -> void:
 	_joy_moving = false
 	_atk_idx = -1
 	_swallow_mouse = false
+	_world_fingers.clear()
 
 
 # ------------------------------------------------------------------------------------------------ actions
@@ -520,6 +609,9 @@ func _tip_text(st: Dictionary) -> String:
 		return hud._extras.skill_tip(int(id.substr(5)))
 	var names = {"attack": "攻击：自动攻击最近的敌人（英雄优先）；按住持续攻击。", "recall": "回城：原地读条回到泉水，受击或移动会被打断。",
 		"shop": "商店：在泉水 / 基地内购买与出售装备。", "ping": "信号：点此后再点地图或小地图，标记危险并通知队友。",
+		"cancel_cast": "取消施法：中断正在引导的技能（返还部分冷却）。",
+		"cam_lock": "视角锁定：锁定时镜头始终跟随英雄；解锁后单指拖动空地可移动视角。",
+		"cam_home": "回到英雄：镜头回到英雄身上（两指同时点空地也可以）。",
 		"score": "战绩：查看双方击杀、装备与经济。", "pause": "暂停菜单：设置、投降、回到大厅。", "chat": "聊天：发送文字，或下达指令。",
 		"map": "指挥地图：点击地图向队友下达进攻 / 撤退 / 集合等指令。"}
 	return str(names.get(id, ""))
@@ -617,7 +709,7 @@ func _text(txt: String, pos: Vector2, size_px: int, col: Color, width: float = -
 	var ts = _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, size_px)
 	var p = pos + Vector2(-ts.x * 0.5, ts.y * 0.3)
 	if outline:
-		draw_string_outline(_font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 5, Color(0, 0, 0, 0.9 * op))
+		draw_string_outline(_font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 5, Color(0, 0, 0, 0.9))
 	draw_string(_font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, col)
 
 
@@ -639,7 +731,7 @@ func _cd_sweep(c: Vector2, r: float, frac: float) -> void:
 	for k in range(41):
 		var a = lerpf(a0, a1, float(k) / 40.0)
 		pts.append(c + Vector2(cos(a), sin(a)) * r)
-	draw_colored_polygon(pts, Color(0, 0, 0, 0.66 * minf(op + 0.15, 1.0)))
+	draw_colored_polygon(pts, Color(0, 0, 0, 0.72))
 
 
 func _draw() -> void:
@@ -654,6 +746,12 @@ func _draw() -> void:
 	if _ping_armed and not player.dead:
 		_text("点击地图标记信号", Vector2(_vs.x * 0.5, _ins.y + 110.0 * s), 22, Color(1, 0.85, 0.4, 1))
 	_draw_aim()
+	_draw_cancel_zone()
+
+
+## Idle controls are see-through (touch_opacity, default 45%), a pressed one lights up to 90%.
+func _o(down: bool) -> float:
+	return 0.9 if down else op
 
 
 func _draw_joystick(gold: Color) -> void:
@@ -662,22 +760,27 @@ func _draw_joystick(gold: Color) -> void:
 	if hud._events != null and hud._events.is_scoreboard_open():
 		return
 	var r = JOY_R * s
-	var base = joystick_home() if _joy_idx == -1 else _joy_origin
-	draw_circle(base, r, _a(Color(0.05, 0.04, 0.08, 0.4)))
-	_ring(base, r, _a(gold, 0.55 if _joy_idx == -1 else 0.9), 3.0)
-	_ring(base, r * 0.42, _a(gold, 0.25), 2.0)
+	var active = _joy_idx != -1
+	var base = joystick_home() if not active else _joy_origin
+	var o = (0.9 if active else op * 0.8)
+	draw_circle(base, r, Color(0.05, 0.04, 0.08, 0.55 * o))
+	_ring(base, r, Color(gold.r, gold.g, gold.b, 0.9 * o), 1.8)
 	var knob = base
-	if _joy_idx != -1:
+	if active:
 		knob = base + (_joy_pos - base).limit_length(r)
-	draw_circle(knob, 34.0 * s, _a(Color(0.35, 0.22, 0.12, 0.85)))
-	_ring(knob, 34.0 * s, _a(gold), 3.0)
-	if _joy_idx == -1:
-		# arrows on the idle stick
-		for a in [0.0, PI * 0.5, PI, PI * 1.5]:
-			var d = Vector2(cos(a), sin(a))
-			var tip = base + d * (r - 12.0 * s)
-			var n = Vector2(-d.y, d.x)
-			draw_colored_polygon(PackedVector2Array([tip, tip - d * 12.0 * s + n * 8.0 * s, tip - d * 12.0 * s - n * 8.0 * s]), _a(gold, 0.45))
+	draw_circle(knob, 24.0 * s, Color(0.2, 0.14, 0.1, 0.8 * o))
+	_ring(knob, 24.0 * s, Color(gold.r, gold.g, gold.b, o), 2.0)
+
+
+## Dark disc with a thin gold rim: the shared base of every button.
+func _disc(c: Vector2, r: float, down: bool, fill: Color = Color(0.06, 0.045, 0.09), rim: Color = Color(0.95, 0.78, 0.4)) -> void:
+	var o = _o(down)
+	draw_circle(c, r, Color(fill.r, fill.g, fill.b, minf(0.85 * o + 0.1, 0.92)))
+	_ring(c, r, Color(rim.r, rim.g, rim.b, minf(o + 0.25, 1.0)), 2.0)
+
+
+func _glyph_col(down: bool) -> Color:
+	return Color(1, 0.93, 0.75, minf(_o(down) + 0.35, 1.0))
 
 
 func _draw_button(id: String, gold: Color) -> void:
@@ -686,24 +789,25 @@ func _draw_button(id: String, gold: Color) -> void:
 	var r: float = b["r"]
 	var down = _pressed(id)
 	if down:
-		r *= 0.92
+		r *= 0.94
 	if id == "spectate":
 		var rect = Rect2(c - Vector2(78, 26) * s, Vector2(156, 52) * s)
-		draw_rect(rect, _a(Color(0.08, 0.05, 0.12, 0.9)))
-		draw_rect(rect, _a(gold), false, 2.5)
-		_text(str(b["label"]), c, int(22 * s), _a(Color(1, 0.93, 0.75), 1.0 / op))
+		draw_rect(rect, Color(0.08, 0.05, 0.12, 0.9))
+		draw_rect(rect, gold, false, 2.0)
+		_text(str(b["label"]), c, int(22 * s), Color(1, 0.93, 0.75))
 		return
 	if id == "attack":
-		draw_circle(c, r, _a(Color(0.42, 0.1, 0.1, 0.92)))
-		draw_circle(c, r * 0.78, _a(Color(0.62, 0.16, 0.14, 0.95) if not down else Color(0.85, 0.3, 0.2, 0.95)))
-		_ring(c, r, _a(gold), 4.0)
-		_text("攻击", c, int(26 * s), Color(1, 0.95, 0.85))
+		_disc(c, r, down, Color(0.36, 0.08, 0.08), gold)
+		_draw_swords(c, r * 0.55, _glyph_col(down))
 		return
 	if id.begins_with("plus_"):
-		var pulse = 0.8 + 0.2 * sin(_t * 6.0)
+		var pulse = 0.85 + 0.15 * sin(_t * 6.0)
 		draw_circle(c, r, Color(1.0, 0.82, 0.3, 0.95 * pulse))
-		_ring(c, r, Color(0.45, 0.3, 0.1), 2.5)
-		_text("+", c, int(30 * s), Color(0.15, 0.08, 0.02), -1.0, false)
+		_ring(c, r, Color(0.45, 0.3, 0.1), 1.5)
+		var k = r * 0.5
+		var dk = Color(0.15, 0.08, 0.02)
+		draw_line(c + Vector2(-k, 0), c + Vector2(k, 0), dk, 2.5 * s, true)
+		draw_line(c + Vector2(0, -k), c + Vector2(0, k), dk, 2.5 * s, true)
 		return
 	if id.begins_with("skill_"):
 		_draw_skill(int(id.substr(6)), c, r, gold, down)
@@ -711,18 +815,67 @@ func _draw_button(id: String, gold: Color) -> void:
 	if id.begins_with("spell_"):
 		_draw_spell(int(id.substr(6)), c, r, down)
 		return
-	# utility buttons
-	var fill = Color(0.1, 0.07, 0.15, 0.9)
+	if id == "cam_lock":
+		_draw_lock(c, r, gold)
+		return
+	var fill = Color(0.06, 0.045, 0.09)
 	if (id == "ping" and _ping_armed) or (id == "score" and hud._events != null and hud._events.is_scoreboard_open()):
-		fill = Color(0.4, 0.26, 0.08, 0.95)
+		fill = Color(0.4, 0.26, 0.08)
 	if id == "recall" and player.recall_left > 0.0:
-		fill = Color(0.12, 0.28, 0.5, 0.95)
-	draw_circle(c, r, _a(fill))
-	_ring(c, r, _a(gold, 0.9), 2.5)
-	var txt = str(b["label"])
-	if id == "recall" and player.recall_left > 0.0:
-		txt = "%.1f" % player.recall_left
-	_text(txt, c, int((17 if txt.length() > 2 else 20) * s), Color(1, 0.93, 0.75))
+		fill = Color(0.12, 0.28, 0.5)
+	if id == "cancel_cast":
+		fill = Color(0.45, 0.1, 0.12)
+	_disc(c, r, down, fill, gold)
+	var col = _glyph_col(down)
+	var u = r * 0.5
+	match id:
+		"recall":
+			if player.recall_left > 0.0:
+				_text("%.1f" % player.recall_left, c, int(17 * s), Color(1, 0.95, 0.85))
+			else:
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -u * 1.2), c + Vector2(u * 1.3, -u * 0.1), c + Vector2(-u * 1.3, -u * 0.1)]), col)
+				draw_rect(Rect2(c + Vector2(-u * 0.9, -u * 0.1), Vector2(u * 1.8, u * 1.1)), col)
+		"pause":
+			draw_rect(Rect2(c + Vector2(-u * 0.8, -u), Vector2(u * 0.55, u * 2.0)), col)
+			draw_rect(Rect2(c + Vector2(u * 0.25, -u), Vector2(u * 0.55, u * 2.0)), col)
+		"chat":
+			draw_rect(Rect2(c + Vector2(-u * 1.1, -u * 0.9), Vector2(u * 2.2, u * 1.4)), col)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.6, u * 0.5), c + Vector2(-u * 0.6, u * 1.2), c + Vector2(u * 0.1, u * 0.5)]), col)
+		"map":
+			draw_rect(Rect2(c + Vector2(-u * 1.1, -u * 0.9), Vector2(u * 2.2, u * 1.8)), col, false, 2.0)
+			draw_polyline(PackedVector2Array([c + Vector2(-u * 0.7, u * 0.5), c + Vector2(-u * 0.1, -u * 0.3), c + Vector2(u * 0.3, u * 0.2), c + Vector2(u * 0.8, -u * 0.6)]), col, 2.0, true)
+		"shop":
+			draw_circle(c, u * 1.05, col)
+			draw_circle(c, u * 0.62, Color(0.06, 0.045, 0.09, 0.9))
+			draw_rect(Rect2(c + Vector2(-u * 0.14, -u * 0.4), Vector2(u * 0.28, u * 0.8)), col)
+		"score":
+			for k in range(3):
+				draw_rect(Rect2(c + Vector2(-u * 1.0, -u * 0.95 + k * u * 0.8), Vector2(u * 2.0, u * 0.45)), col)
+		"ping":
+			draw_circle(c + Vector2(0, -u * 0.35), u * 0.75, col)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.6, -u * 0.1), c + Vector2(u * 0.6, -u * 0.1), c + Vector2(0, u * 1.2)]), col)
+			draw_circle(c + Vector2(0, -u * 0.35), u * 0.3, Color(0.06, 0.045, 0.09, 0.9))
+		"cam_home":
+			_ring(c, u * 0.9, col, 2.0)
+			draw_circle(c, u * 0.3, col)
+			for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				draw_line(c + d * u * 0.9, c + d * u * 1.4, col, 2.0, true)
+		"cancel_cast":
+			draw_line(c + Vector2(-u, -u), c + Vector2(u, u), col, 3.0 * s, true)
+			draw_line(c + Vector2(-u, u), c + Vector2(u, -u), col, 3.0 * s, true)
+		_:
+			_text(str(b["label"]), c, int(15 * s), col)
+
+
+## Crossed swords: the attack button glyph.
+func _draw_swords(c: Vector2, u: float, col: Color) -> void:
+	for sgn in [-1.0, 1.0]:
+		var a = c + Vector2(-u * sgn, -u)
+		var z = c + Vector2(u * sgn, u)
+		draw_line(a, z, col, 4.0 * s, true)
+		var mid = a.lerp(z, 0.68)
+		var nrm = Vector2(-(z - a).y, (z - a).x).normalized()
+		draw_line(mid - nrm * u * 0.45, mid + nrm * u * 0.45, col, 3.0 * s, true)
 
 
 func _draw_skill(i: int, c: Vector2, r: float, gold: Color, down: bool) -> void:
@@ -732,50 +885,49 @@ func _draw_skill(i: int, c: Vector2, r: float, gold: Color, down: bool) -> void:
 	var cd_left = float(sl["cd_left"])
 	var cd_total = maxf(Skills.cooldown_of(player, sl), 0.01)
 	var can = Skills.can_cast(player, i) and learned
-	draw_circle(c, r + 3.0, _a(Color(0.05, 0.03, 0.07, 0.95)))
+	var o = _o(down)
+	draw_circle(c, r + 1.5, Color(0.05, 0.03, 0.07, minf(o + 0.2, 0.95)))
 	if _icons.has(i):
-		draw_texture_rect(_icons[i], Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, 0.95 * minf(op + 0.15, 1.0)) if learned else Color(0.32, 0.32, 0.36, 0.9))
+		var ia = minf(o + 0.3, 0.95)
+		draw_texture_rect(_icons[i], Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, ia) if learned else Color(0.32, 0.32, 0.36, ia))
 	else:
-		draw_circle(c, r, _a(Color(0.25, 0.18, 0.3)))
+		draw_circle(c, r, Color(0.25, 0.18, 0.3, o + 0.2))
 	if not learned:
 		draw_circle(c, r, Color(0, 0, 0, 0.35))
 	if cd_left > 0.0 and learned:
 		_cd_sweep(c, r - 1.0, clampf(cd_left / cd_total, 0.0, 1.0))
 		var txt = "%.1f" % cd_left if cd_left < 10.0 else "%d" % int(ceil(cd_left))
-		_text(txt, c, int(24 * s), Color(1, 0.95, 0.85))
-	var ring = Color(0.45, 0.38, 0.3)
+		_text(txt, c, int(22 * s), Color(1, 0.95, 0.85))
+	var ring = Color(0.7, 0.58, 0.36)
 	if can:
 		ring = gold.lerp(Color(1, 0.95, 0.7), 0.5 + 0.5 * sin(_t * 4.0))
 	if down:
 		ring = Color(1, 1, 0.8)
-	_ring(c, r + 1.5, _a(ring, 1.0 / maxf(op, 0.3) * 0.85), 4.0 if can else 3.0)
-	# key + level pips
+	_ring(c, r + 1.0, Color(ring.r, ring.g, ring.b, minf(o + 0.3, 1.0)), 2.2 if can else 1.6)
+	# key letter badge + level pips
 	var key = str(sl["data"]["key"])
-	var kb = Rect2(c + Vector2(-12, r - 9), Vector2(24, 18))
-	draw_rect(kb, Color(0.06, 0.04, 0.08, 0.95))
-	draw_rect(kb, _a(ring), false, 1.5)
-	_text(key, kb.get_center(), 15, Color(1, 0.9, 0.7), -1.0, false)
+	var kb = Rect2(c + Vector2(-8, r - 7), Vector2(16, 14))
+	draw_rect(kb, Color(0.06, 0.04, 0.08, 0.9))
+	_text(key, kb.get_center(), 12, Color(1, 0.9, 0.7), -1.0, false)
 	var maxl = HudSkillPanel.max_level(player, i)
-	var pw = 8.0 * s
+	var pw = 5.0 * s
 	var x0 = c.x - (maxl * pw + (maxl - 1) * 2.0) * 0.5
 	for k in range(maxl):
-		var pr = Rect2(Vector2(x0 + k * (pw + 2.0), c.y + r + 6.0), Vector2(pw, 5))
-		draw_rect(pr, Color(1.0, 0.82, 0.3) if k < lvl else Color(0.12, 0.09, 0.14, 0.9))
+		var pr = Rect2(Vector2(x0 + k * (pw + 2.0), c.y + r + 5.0), Vector2(pw, 3))
+		draw_rect(pr, Color(1.0, 0.82, 0.3, 0.9) if k < lvl else Color(0.12, 0.09, 0.14, 0.7))
 
 
 func _draw_spell(i: int, c: Vector2, r: float, down: bool) -> void:
 	var sp = player.spells[i]
 	var def = SummonerSpells.get_spell(sp["id"])
 	var col = Color.from_string(str(def.get("color", "#cccccc")), Color(0.8, 0.8, 0.8))
-	draw_circle(c, r + 2.0, _a(Color(0.05, 0.03, 0.07, 0.95)))
-	draw_circle(c, r, _a(col.darkened(0.55)))
-	_text(str(def.get("icon", "?")), c, int(28 * s), col.lightened(0.35))
 	var cd = float(sp["cd_left"])
+	_disc(c, r, down, col.darkened(0.6), col.lightened(0.2) if cd <= 0.0 else Color(0.55, 0.46, 0.34))
+	_text(str(def.get("icon", "?")), c, int(22 * s), col.lightened(0.35))
 	if cd > 0.0:
 		_cd_sweep(c, r - 1.0, clampf(cd / maxf(float(def.get("cd", 1)), 0.01), 0.0, 1.0))
-		_text("%d" % int(ceil(cd)), c, int(20 * s), Color(1, 0.95, 0.85))
-	_ring(c, r + 1.0, _a(Color(1, 1, 0.8) if down else (col.lightened(0.2) if cd <= 0.0 else Color(0.45, 0.38, 0.3)), 1.0 / maxf(op, 0.3) * 0.85), 3.0)
-	_text(["D", "F"][i], c + Vector2(0, r + 9.0), 14, Color(1, 0.9, 0.7))
+		_text("%d" % int(ceil(cd)), c, int(18 * s), Color(1, 0.95, 0.85))
+	_text(["D", "F"][i], c + Vector2(0, r + 8.0), 11, Color(1, 0.9, 0.7), -1.0, false)
 
 
 ## Aim preview while a skill / spell button is dragged: line + end marker (or a radius ring for self skills) on the ground.
@@ -813,3 +965,40 @@ func _draw_aim() -> void:
 		# the drag handle follows the finger
 		draw_circle(st["pos"], 22.0 * s, Color(1, 0.9, 0.5, 0.35))
 		draw_arc(st["pos"], 22.0 * s, 0.0, TAU, 24, col, 3.0, true)
+
+
+## Padlock icon (closed = camera locked / following, open = free to drag).
+func _draw_lock(c: Vector2, r: float, gold: Color) -> void:
+	var locked = arena.cam_locked
+	var down = _pressed("cam_lock")
+	_disc(c, r, down, Color(0.4, 0.26, 0.08) if locked else Color(0.06, 0.045, 0.09), gold)
+	var w = r * 0.8
+	var col = _glyph_col(down)
+	draw_rect(Rect2(c + Vector2(-w * 0.5, -r * 0.05), Vector2(w, r * 0.6)), col)
+	var sh = c + Vector2(0, -r * 0.05)
+	if locked:
+		draw_arc(sh, w * 0.32, PI, TAU, 16, col, 2.5, true)
+	else:
+		draw_arc(sh + Vector2(w * 0.42, -r * 0.12), w * 0.32, PI, TAU, 16, col, 2.5, true)
+	draw_rect(Rect2(c + Vector2(-1.5, r * 0.12), Vector2(3, r * 0.24)), Color(0.15, 0.08, 0.02))
+
+
+## The ✕ zone shown while a skill / spell button is dragged: lights up when the finger is over it.
+func _draw_cancel_zone() -> void:
+	var active = false
+	var hot = false
+	for st in _fingers.values():
+		if st["kind"] == "btn" and st["aim"] and (str(st["id"]).begins_with("skill_") or str(st["id"]).begins_with("spell_")):
+			active = true
+			hot = hot or st.get("in_cancel", false)
+	_cz_pulse = maxf(0.0, _cz_pulse - get_process_delta_time() * 4.0)
+	if not active:
+		return
+	var r = 44.0 * s * (1.0 + 0.18 * _cz_pulse + (0.08 if hot else 0.0))
+	var base = Color(0.85, 0.15, 0.15) if hot else Color(0.35, 0.08, 0.1)
+	draw_circle(_cz, r, Color(base.r, base.g, base.b, 0.92 if hot else 0.7))
+	_ring(_cz, r, Color(1.0, 0.85, 0.7) if hot else Color(0.95, 0.78, 0.4, 0.9), 4.0 if hot else 3.0)
+	var k = r * 0.38
+	draw_line(_cz + Vector2(-k, -k), _cz + Vector2(k, k), Color(1, 0.95, 0.9), 6.0 * s, true)
+	draw_line(_cz + Vector2(-k, k), _cz + Vector2(k, -k), Color(1, 0.95, 0.9), 6.0 * s, true)
+	_text("松手取消" if hot else "拖到此处取消", _cz + Vector2(0, r + 16.0 * s), int(17 * s), Color(1, 0.9, 0.7))

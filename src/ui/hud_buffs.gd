@@ -258,10 +258,14 @@ func is_popup_open():
 	return _popup.visible
 
 
+func close_codex():
+	_codex.visible = false
+
+
 func _unhandled_input(event):
 	if _popup.visible and event is InputEventMouseButton and event.pressed:
 		_popup.visible = false
-	if _codex.visible and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if _codex.visible and TouchMode.is_cancel_key(event):
 		_codex.visible = false
 		get_viewport().set_input_as_handled()
 

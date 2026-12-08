@@ -299,6 +299,9 @@ func _on_command(slot: int, cmd) -> void:
 		"recall":
 			if not h.dead:
 				h.start_recall()
+		"cancel":
+			if not h.dead and cmd.size() == 1:
+				h.cancel_cast()
 		"ping":
 			var pp = _point(cmd, "p")
 			var kind = str(cmd.get("k", ""))

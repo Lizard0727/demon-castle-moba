@@ -41,6 +41,7 @@ var _screen = null       # full-viewport root (post effect, vignette, touch cont
 var _frame = null        # 1280x720 design-size frame centred in the viewport (all desktop HUD widgets live here)
 var _touch = null        # TouchControls (phones / tablets, src/ui/touch_controls.gd) or null
 var _touch_mode := false
+var _deco = null         # HudDeco (bottom plate, portrait frame)
 
 
 func setup(p_arena):
@@ -113,7 +114,27 @@ func _enter_touch_mode() -> void:
 	for sl in _slots:
 		sl.visible = false
 	_extras.touch = true
-	_item_bar.position = Vector2(640.0 - 114.0, 720.0 - 52.0)
+	# Compact status strip: the skill bar, big plate and spell buttons are replaced by the touch controls, so the
+	# bottom keeps only HP / sanity orbs (small), the item row, a small portrait and a thin XP bar.
+	_item_bar.position = Vector2(640.0 - 114.0, 720.0 - 44.0)
+	for o in [_hp_orb, _san_orb]:
+		o.custom_minimum_size = Vector2(64, 64)
+		o.size = Vector2(64, 64)
+		o._label.add_theme_font_size_override("font_size", 13)
+	_hp_orb.position = Vector2(640.0 - 114.0 - 8.0 - 64.0, 720.0 - 72.0)
+	_san_orb.position = Vector2(640.0 + 114.0 + 8.0, 720.0 - 72.0)
+	_portrait.position = Vector2(640.0 - 26.0, 720.0 - 100.0)
+	_portrait.size = Vector2(52, 52)
+	_level_text.position = Vector2(640.0 + 14.0, 720.0 - 56.0)
+	_level_text.size = Vector2(26, 20)
+	_level_text.add_theme_font_size_override("font_size", 15)
+	_xp_bar.position = Vector2(640.0 - 114.0, 720.0 - 8.0)
+	_xp_bar.size = Vector2(228, 6)
+	_xp_label.visible = false
+	_info_label.position = Vector2(-190, -128)
+	_deco.touch = true
+	_deco.portrait_rect = Rect2(640.0 - 28.0, 720.0 - 102.0, 56, 56)
+	_deco.badge_pos = Vector2(640.0 + 27.0, 720.0 - 47.0)
 	_tip.touch = true
 	_buffs.position = Vector2(292, 720 - 190)   # clear of the joystick
 	_touch = TouchControls.new()
@@ -268,6 +289,7 @@ func _build_top(root):
 
 func _build_bottom(root):
 	var deco = HudDeco.new()
+	_deco = deco
 	deco.set_anchors_preset(Control.PRESET_FULL_RECT)
 	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(deco)
@@ -376,11 +398,21 @@ func _build_widgets(root):
 	_inspect = HudInspect.new()
 	root.add_child(_inspect)
 	_inspect.setup(arena, _tip)
+	_portrait.mouse_filter = Control.MOUSE_FILTER_STOP
+	_portrait.gui_input.connect(_on_portrait_input)
 	_tip.add_region(_portrait, func():
 		var ps = player.hero_data.get("passive", null)
 		if ps == null:
 			return ""
 		return "[b][color=#f0cc70]被动 · %s[/color][/b]\n%s" % [ps.get("name", ""), ps.get("desc", "")])
+
+
+## Double click / double tap on the hero portrait: the camera goes back to the hero (same as Space).
+func _on_portrait_input(event) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.double_click:
+		arena.cam_recenter()
+		arena.sfx("click")
+		_portrait.accept_event()
 
 
 ## New ShopPanel (src/ui/shop_panel.gd, docs/items.md). P toggles it, Esc closes it (handled by the panel itself).
@@ -509,15 +541,76 @@ func _has_meta_flow() -> bool:
 	return quit_requested.get_connections().size() > 0
 
 
+## True while any in-match overlay (pause menu, chat line, pinned inspect, command map, scoreboard, shop, skill panel,
+## buff codex / popup) is open.
+func has_overlay_open() -> bool:
+	if _pause != null and _pause.is_open():
+		return true
+	if _events != null and (_events.is_chat_open() or _events.is_map_open() or _events.force_scoreboard):
+		return true
+	if _inspect != null and _inspect.visible and _inspect.pinned:
+		return true
+	if _shop_panel != null and _shop_panel.is_open():
+		return true
+	if _skill_panel != null and _skill_panel.visible:
+		return true
+	if _buffs != null and (_buffs.is_popup_open() or _buffs.is_codex_open()):
+		return true
+	return false
+
+
+## Esc / Android back: closes ONE overlay, the top-most first. Order: settings (handled by itself) > pause menu > chat
+## line > pinned inspect > command map > scoreboard > shop > skill panel > buff codex / popup > mouse skill aim >
+## running channel. Returns true when something was closed or cancelled (nothing is left for the pause menu then).
+func close_top_overlay() -> bool:
+	if _pause != null and _pause.is_open():
+		if _pause.is_settings_open():
+			return false
+		_pause.close()
+		return true
+	if _events != null and _events.is_chat_open():
+		_events.close_chat()
+		return true
+	if _inspect != null and _inspect.visible and _inspect.pinned:
+		_inspect.hide_hero()
+		return true
+	if _events != null and _events.is_map_open():
+		_events.toggle_map(false)
+		return true
+	if _events != null and _events.force_scoreboard:
+		_events.force_scoreboard = false
+		return true
+	if _shop_panel != null and _shop_panel.is_open():
+		_shop_panel.close()
+		return true
+	if _skill_panel != null and _skill_panel.visible:
+		_skill_panel.open_panel(false)
+		return true
+	if _buffs != null and _buffs.is_codex_open():
+		_buffs.close_codex()
+		return true
+	if _buffs != null and _buffs.is_popup_open():
+		_buffs.close_popup()
+		return true
+	if arena != null and arena.aim_idx >= 0:
+		return arena.cancel_aim()
+	if player != null and is_instance_valid(player) and player.is_channeling():
+		return player.cancel_cast()
+	return false
+
+
+## Runs before every other handler so the close order above is authoritative when several overlays are open.
+func _input(event):
+	if TouchMode.is_cancel_key(event) and not arena.finished:
+		if _pause != null and _pause.is_settings_open():
+			return
+		if close_top_overlay():
+			get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event):
-	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ESCAPE or event.keycode == KEY_BACK):
-		if _shop_panel.is_open():
-			_shop_panel.close()
-		elif _skill_panel.visible:
-			_skill_panel.open_panel(false)
-		elif _buffs.is_popup_open():
-			_buffs.close_popup()
-		elif not _events.is_map_open() and not _events.is_chat_open() and not arena.finished:
+	if TouchMode.is_cancel_key(event):
+		if not arena.finished and not has_overlay_open():
 			_pause.toggle()
 		return
 	if _events.is_chat_open():
@@ -577,9 +670,20 @@ func _process(delta):
 
 ## Decorative bottom plate and portrait frame (pure drawing).
 class HudDeco extends Control:
+	var touch := false
+	var portrait_rect := Rect2()
+	var badge_pos := Vector2.ZERO
+
 	func _draw():
 		var w = size.x
 		var h = size.y
+		if touch:
+			var g = Color(0.8, 0.62, 0.3)
+			draw_rect(Rect2(0, h - 60, w, 60), Color(0, 0, 0, 0.18))
+			draw_rect(portrait_rect, g, false, 2.0)
+			draw_circle(badge_pos, 12, Color(0.06, 0.04, 0.09))
+			draw_arc(badge_pos, 12, 0, TAU, 24, g, 2.0, true)
+			return
 		var gold = Color(0.8, 0.62, 0.3)
 		# soft darkening strip along the bottom edge
 		draw_rect(Rect2(0, h - 90, w, 90), Color(0, 0, 0, 0.35))

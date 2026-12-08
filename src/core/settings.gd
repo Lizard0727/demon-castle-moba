@@ -28,6 +28,9 @@ const ACTIONS := {
 	"ping": ["信号标记", KEY_G],
 	"stop": ["停止行动", KEY_S],
 	"center_cam": ["视角回到英雄", KEY_SPACE],
+	"cam_drag": ["视角拖动（按住 + 左键拖动；中键直接拖动）", KEY_ALT],
+	"cam_lock": ["锁定 / 解锁视角", KEY_Y],
+	"cancel_cast": ["取消施法 / 取消瞄准", KEY_X],
 	"spectate_next": ["观战：下一位", KEY_TAB],
 	"scoreboard": ["战绩面板", KEY_TAB],
 }
@@ -43,14 +46,17 @@ const DEFAULTS := {
 	"show_fps": false,
 	"fullscreen": false,
 	"camera_edge_pan": false,
+	"smart_cast": true,      # true: skill keys cast instantly at the cursor; false: key = aim, left click confirms, right click / Esc / same key cancels
 	"announcer": true,
 	"tower_range": true,     # show tower attack-range rings and threat colours
 	"auto_learn": false,    # spend skill points automatically (off: the player picks with the + buttons / Ctrl+key)
 	"show_recommend": true, # top-right recommended items strip (press 1/2/3 to buy)
 	"minimap_corner": 3,    # 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
 	"touch_controls": 0,    # 0 auto (phones / tablets), 1 always on, 2 off  (see src/core/touch_mode.gd)
-	"touch_scale": 1.0,     # 0.7 .. 1.5 multiplier for the on-screen buttons
-	"touch_opacity": 0.8,   # 0.3 .. 1 button opacity
+	"touch_scale": 1.0,     # button size: 0.85 small / 1.0 medium (default) / 1.15 large
+	"touch_opacity": 0.45,  # 0.25 .. 1 idle button opacity (a pressed button is drawn at 0.9)
+	"touch_left_hand": false, # mirror the touch layout: buttons on the left, stick on the right
+	"skipped_build": 0,    # update prompt: highest build the player chose 跳过此版本 for (see src/core/updater.gd)
 	"max_fps": 0,           # 0 = automatic (60 on mobile, unlimited elsewhere)
 }
 

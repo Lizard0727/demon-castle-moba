@@ -22,6 +22,9 @@ var _chat_log = null
 var _chat_input = null
 var _chat_lines = []
 var _map_panel = null
+var _map_close = null
+var _map_back = null      ## full-screen dim behind the command map: a tap outside the panel closes it
+var _chat_close = null    ## ✕ button next to the chat line (touch has no Esc)
 var _map = null
 var _cmd = "attack"
 var _cmd_buttons = {}
@@ -225,16 +228,29 @@ func _build_chat():
 	_chat_input.text_submitted.connect(_on_chat_submit)
 	_chat_input.gui_input.connect(_on_chat_key)
 	add_child(_chat_input)
+	_chat_close = Button.new()
+	_chat_close.text = "✕"
+	_chat_close.visible = false
+	_chat_close.anchor_top = 1.0
+	_chat_close.anchor_bottom = 1.0
+	_chat_close.offset_left = _chat_input.offset_right + 6.0
+	_chat_close.offset_right = _chat_close.offset_left + (56.0 if TouchMode.enabled() else 40.0)
+	_chat_close.offset_top = _chat_input.offset_top
+	_chat_close.offset_bottom = _chat_input.offset_bottom
+	_chat_close.focus_mode = Control.FOCUS_NONE
+	_chat_close.pressed.connect(_close_chat)
+	add_child(_chat_close)
 
 
 func _on_chat_key(event):
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if TouchMode.is_cancel_key(event):
 		_close_chat()
 		get_viewport().set_input_as_handled()
 
 
 func _open_chat():
 	_chat_input.visible = true
+	_chat_close.visible = true
 	_chat_input.text = ""
 	_chat_input.grab_focus()
 	if TouchMode.enabled() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
@@ -256,9 +272,15 @@ func is_scoreboard_open():
 	return force_scoreboard or (_score_panel != null and _score_panel.visible)
 
 
+## Closes the chat line (touch ✕ button, Esc / back, after sending).
+func close_chat():
+	_close_chat()
+
+
 func _close_chat():
 	_chat_input.release_focus()
 	_chat_input.visible = false
+	_chat_close.visible = false
 	if TouchMode.enabled() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_hide()
 
@@ -304,6 +326,17 @@ func _name_of(slot):
 # -------------------------------------------------------------- command map
 
 func _build_map():
+	_map_back = ColorRect.new()
+	_map_back.color = Color(0, 0, 0.02, 0.45)
+	_map_back.position = Vector2(-3000, -3000)
+	_map_back.size = Vector2(7280, 6720)
+	_map_back.mouse_filter = Control.MOUSE_FILTER_STOP
+	_map_back.visible = false
+	_map_back.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed:
+			toggle_map(false)
+			_map_back.accept_event())
+	add_child(_map_back)
 	_map_panel = PanelContainer.new()
 	_map_panel.set_anchors_preset(Control.PRESET_CENTER, true)
 	_map_panel.anchor_left = 0.5
@@ -319,11 +352,20 @@ func _build_map():
 	var vb = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	_map_panel.add_child(vb)
+	var head = HBoxContainer.new()
+	vb.add_child(head)
 	var title = Label.new()
 	title.text = "战术地图 · 点击地图向 AI 队友发出指令"
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
-	vb.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	_map_close = Button.new()
+	_map_close.text = "✕ 关闭"
+	_map_close.custom_minimum_size = Vector2(110, 40)
+	_map_close.pressed.connect(func(): toggle_map(false))
+	TouchMode.ensure_target(_map_close, 110.0, 48.0)
+	head.add_child(_map_close)
 	_map = Minimap.new()
 	_map.setup(arena, true)
 	_map.custom_minimum_size = Vector2(936, 520)
@@ -337,13 +379,14 @@ func _build_map():
 		b.text = c[1]
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(100, 34)
+		TouchMode.ensure_target(b, 100.0, 48.0)
 		b.pressed.connect(_select_cmd.bind(c[0]))
 		row.add_child(b)
 		_cmd_buttons[c[0]] = b
 	_map_hint = Label.new()
 	_map_hint.add_theme_font_size_override("font_size", 15)
 	_map_hint.add_theme_color_override("font_color", Color(0.75, 0.75, 0.85))
-	_map_hint.text = "M / Esc 关闭 · 选择指令后点击地图位置 · 也可在聊天中输入指令词（如“打龙”“撤退”）"
+	_map_hint.text = "M / Esc / 返回键 / 点击空白处 / ✕ 关闭 · 选择指令后点击地图位置 · 也可在聊天中输入指令词（如“打龙”“撤退”）"
 	vb.add_child(_map_hint)
 	_select_cmd("attack")
 
@@ -356,6 +399,7 @@ func _select_cmd(c):
 
 func toggle_map(v = null):
 	_map_panel.visible = (not _map_panel.visible) if v == null else v
+	_map_back.visible = _map_panel.visible
 	arena.sfx("click")
 
 
@@ -577,7 +621,7 @@ func _unhandled_input(event):
 	if Settings.is_pressed(event, "map"):
 		toggle_map()
 		get_viewport().set_input_as_handled()
-	elif _map_panel.visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	elif _map_panel.visible and TouchMode.is_cancel_key(event):
 		toggle_map(false)
 		get_viewport().set_input_as_handled()
 	elif Settings.is_pressed(event, "chat") and not _chat_input.visible:

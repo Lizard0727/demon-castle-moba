@@ -404,6 +404,9 @@ func _run() -> void:
 	TouchMode.force = true
 	_check(Settings.DEFAULTS["vfx_quality"] == 2 and Settings.vfx_scale() > 0.0, "vfx scale available")
 
+	# --- camera drag / recentre, cancel zone, overlays
+	await _camera_cancel()
+
 	# --- menus in touch mode
 	hud.queue_free()
 	arena.queue_free()
@@ -411,6 +414,139 @@ func _run() -> void:
 	await _menus()
 	print("touch_test: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
+
+
+func _drag_world(idx: int, from: Vector2, to: Vector2) -> void:
+	_down(idx, from)
+	await _frames(2)
+	for k in range(1, 7):
+		_move(idx, from.lerp(to, float(k) / 6.0))
+		await _frames(1)
+	await _frames(2)
+	_up(idx)
+	await _frames(3)
+
+
+func _camera_cancel() -> void:
+	var p = arena.player
+	p.dead = false
+	p.global_position = Vector3(0, 0, 0)
+	p.sanity = 100.0
+	arena.order_stop()
+	arena.cam_set_locked(false)
+	arena.cam_recenter()
+	await _frames(40)
+	_check(not arena.cam_detached(), "camera follows the hero at the start")
+	# one-finger drag on empty ground pans and does not order
+	await _drag_world(0, Vector2(640, 300), Vector2(520, 300))
+	_check(arena.cam_detached(), "one-finger drag on empty ground detaches the camera")
+	_check(arena.cam_free_pos.x > 1.0, "dragging left moves the view right (+x): %.2f" % arena.cam_free_pos.x)
+	_check(p.move_target == null and p.attack_target == null, "a pan drag does not order the hero")
+	_check(tc.visible_buttons().has("cam_home"), "recentre button appears while detached")
+	await _frames(60)
+	_check(arena.cam_focus.distance_to(arena.cam_free_pos) < 0.2, "minimap camera focus follows the free camera")
+	# a tap still orders, at the world point under the detached camera
+	var tap_px = Vector2(820, 280)
+	var want = arena.clamp_point(arena.ground_point(tap_px))
+	await _tap(tap_px)
+	_check(p.move_target != null and p.move_target.distance_to(want) < 0.8, "tap while detached orders the right world point (%s vs %s)" % [str(p.move_target), str(want)])
+	_check(arena.cam_detached(), "tapping does not recentre")
+	arena.order_stop()
+	# joystick still moves the hero relative to the screen while detached
+	var home = tc.joystick_home()
+	var x0 = p.global_position
+	_down(0, home)
+	await _frames(2)
+	_move(0, home + Vector2(60, 0))
+	await _secs(0.5)
+	_up(0)
+	_check(p.global_position.x - x0.x > 0.8, "joystick works while the camera is detached")
+	arena.order_stop()
+	# recentre button
+	await _tap(tc.button_center("cam_home"))
+	_check(not arena.cam_detached(), "回英雄 button recentres")
+	# two fingers on empty ground recentre
+	arena.cam_pan_world(Vector3(6, 0, 3))
+	_check(arena.cam_detached(), "detached again")
+	_down(0, Vector2(560, 260))
+	_down(1, Vector2(760, 270))
+	await _frames(2)
+	_up(1)
+	_up(0)
+	await _frames(3)
+	_check(not arena.cam_detached(), "two fingers on empty ground recentre")
+	_check(p.move_target == null, "the two-finger gesture does not order")
+	# lock toggle
+	await _tap(tc.button_center("cam_lock"))
+	_check(arena.cam_locked, "lock button locks the camera")
+	await _drag_world(0, Vector2(640, 300), Vector2(520, 300))
+	_check(not arena.cam_detached(), "locked camera ignores drags")
+	await _tap(tc.button_center("cam_lock"))
+	_check(not arena.cam_locked, "lock button unlocks")
+	arena.order_stop()
+
+	# cancel zone: drag a skill into the zone and release -> no cast, no cooldown
+	p.skills[0]["level"] = 1
+	p.skills[0]["cd_left"] = 0.0
+	var sk0 = tc.button_center("skill_0")
+	_down(0, sk0)
+	await _frames(1)
+	_move(0, sk0 + Vector2(-60, -40))
+	await _frames(1)
+	var cz = tc.cancel_zone_center()
+	_check(not tc.in_cancel_zone(sk0), "cancel zone is away from the skill button")
+	_move(0, cz)
+	await _frames(3)
+	_check(tc._fingers.get(0, {}).get("in_cancel", false), "finger over the cancel zone is flagged")
+	if shots_dir != "":
+		await _shot("hud_cancel_zone")
+	_up(0)
+	await _frames(3)
+	_check(p.skills[0]["cd_left"] <= 0.0, "releasing in the cancel zone cancels the cast (no cooldown)")
+	# same drag released elsewhere does cast
+	_down(0, sk0)
+	await _frames(1)
+	_move(0, sk0 + Vector2(-60, -40))
+	_move(0, sk0 + Vector2(-100, -90))
+	await _frames(2)
+	_up(0)
+	await _frames(3)
+	_check(p.skills[0]["cd_left"] > 0.0, "the same drag released outside the zone casts")
+	# spell button also has the zone
+	p.skills[1]["cd_left"] = 0.0
+
+	# overlays on touch: map has a close button reachable by touch; every overlay closes by touch
+	await _tap(tc.button_center("map"))
+	await _frames(3)
+	_check(hud._events.is_map_open(), "map button opens the command map")
+	_check(not tc.visible_buttons().has("map"), "(touch buttons hide while the map is open)")
+	if shots_dir != "":
+		await _shot("hud_map_open")
+	var cb = hud._events._map_close
+	await _tap(cb.get_global_rect().get_center())
+	_check(not hud._events.is_map_open(), "tapping 关闭 closes the command map (touch)")
+	_check(tc.visible_buttons().has("attack"), "controls are back after the map closes")
+	if shots_dir != "":
+		await _shot("hud_map_closed")
+	await _tap(tc.button_center("map"))
+	await _tap(Vector2(6, 700))
+	_check(not hud._events.is_map_open(), "tapping outside closes the command map")
+	await _tap(tc.button_center("chat"))
+	_check(hud._events.is_chat_open() and hud._events._chat_close.visible, "chat opens with a ✕")
+	await _tap(hud._events._chat_close.get_global_rect().get_center())
+	_check(not hud._events.is_chat_open() and tc.visible_buttons().has("attack"), "✕ closes the chat and returns the controls")
+	await _tap(tc.button_center("shop"))
+	_check(hud._shop_panel.is_open(), "shop opens")
+	await _tap(hud._shop_panel.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("关闭"))[0].get_global_rect().get_center())
+	_check(not hud._shop_panel.is_open(), "shop closes with its 关闭 button by touch")
+	await _tap(tc.button_center("score"))
+	_check(hud._events.is_scoreboard_open() and tc.visible_buttons().has("score"), "scoreboard toggles by touch and its button stays")
+	await _tap(tc.button_center("score"))
+	_check(not hud._events.is_scoreboard_open(), "scoreboard closes by touch")
+	await _tap(tc.button_center("pause"))
+	_check(hud._pause.is_open(), "pause opens by touch")
+	hud._pause.close()
+	await _frames(2)
 
 
 func _tap_idx(idx: int, p: Vector2) -> void:
