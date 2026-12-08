@@ -1,0 +1,78 @@
+name: Android APK
+
+# Builds a debug-signed arm64 APK of 魔王城 with Godot 4.7.2 (no Gradle: uses the prebuilt android_debug.apk template)
+# and uploads it as a downloadable workflow artifact (Actions run -> Artifacts -> MoWangCheng-android).
+# Run it from the Actions tab (workflow_dispatch) or by pushing a tag like v1.0.0.
+# For a store build add a release keystore (see docs/mobile.md) and switch `--export-debug` to `--export-release`.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK (platform-tools + build-tools 35.0.1)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;35.0.1 platforms;android-35 cmdline-tools;latest"
+
+      - name: Godot + export templates
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          unzip -q -j templates.tpz 'templates/android_*' templates/version.txt -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Debug keystore + editor settings
+        run: |
+          mkdir -p ~/.android ~/.config/godot
+          keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          sed -i 's/^          //' ~/.config/godot/editor_settings-4.7.tres
+
+      - name: Import + export
+        run: |
+          # export_presets.cfg is git-ignored; CI uses the committed Android-only copy
+          cp tools/export_presets.android.cfg export_presets.cfg
+          godot --headless --path . --import || true
+          mkdir -p build/android
+          godot --headless --path . --export-debug Android build/android/MoWangCheng.apk
+          ls -la build/android
+
+      - name: Verify
+        run: |
+          "${ANDROID_HOME}/build-tools/35.0.1/apksigner" verify --verbose build/android/MoWangCheng.apk
+          "${ANDROID_HOME}/build-tools/35.0.1/aapt" dump badging build/android/MoWangCheng.apk | head -5
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoWangCheng-android
+          path: build/android/MoWangCheng.apk
+          if-no-files-found: error

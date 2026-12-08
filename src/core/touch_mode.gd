@@ -6,7 +6,8 @@ extends RefCounted
 ##   - the command line has `--touch` (desktop testing; mouse presses then act as finger 99), or
 ##   - Settings "touch_controls" = 1 (always on), or
 ##   - Settings "touch_controls" = 0 (auto) and the device is a phone / tablet: OS feature "mobile" (Android / iOS)
-##     or a touch-screen browser (web export on a phone) with DisplayServer.is_touchscreen_available().
+##     or a phone browser (web_android / web_ios) with DisplayServer.is_touchscreen_available(). Touch-screen laptops
+##     stay on mouse + keyboard unless the setting is "on".
 ## Everything touch related (src/ui/touch_controls.gd, bigger menu buttons, long-press tooltips, safe areas) asks this class.
 
 const BASE_SIZE := Vector2(1280, 720)   ## design size of the HUD / menus (project.godot display/window/size)
@@ -30,7 +31,7 @@ static func enabled() -> bool:
 		return true
 	if mode == 2:
 		return false
-	return (is_mobile_os() or OS.has_feature("web")) and DisplayServer.is_touchscreen_available()
+	return is_mobile_os() and DisplayServer.is_touchscreen_available()
 
 
 ## Desktop run with `--touch`: no real touch screen, the mouse stands in for a finger.

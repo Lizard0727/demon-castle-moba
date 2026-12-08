@@ -69,6 +69,10 @@ A dropped human's hero is handed to AI (`disconnect_ai_level`) and announced; a 
 No client-side prediction (own hero lags RTT + 0.12 s); projectiles and ground zones are not mirrored (only their vfx/hit effects);
 no reconnect; no mid-match join; hero pick is a simple grid in the lobby rather than the single-player draft screen; summoner spells default to flash+ignite.
 
+## 手机端
+
+触控模式下的操作（摇杆 / 技能拖动 / 小地图点按）最终仍设置 `player.move_target / attack_target`、调用 `cast_skill` 等，`ClientArena` 把它们转成同样的 move / attack / cast 指令，所以联机玩法与桌面一致（房间码 / IP 直连）。摇杆最多每 0.12 秒或方向变化 5 度重发一次移动指令。聊天框在软键盘弹出时会被抬高。详见 `docs/mobile.md`。
+
 ## Testing
 
 `godot --headless --path . --script res://tests/integration/net_code_test.gd` tests room-code mode (above).
