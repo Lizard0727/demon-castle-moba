@@ -82,6 +82,19 @@ static func ai_level_name(id: String) -> String:
 	return str(l.get("name", "玩家")) if not l.is_empty() else "玩家"
 
 
+## Plain tag shown for a bot on slots / scoreboards / result rows (never its AI level or personality).
+static func bot_tag() -> String:
+	return str(config().get("bot_tag", "机器人"))
+
+
+## Neutral bot chat line (same pool for every bot, so the lines do not give the AI level away).
+static func bot_chat_line(rng: RandomNumberGenerator) -> String:
+	var lines: Array = config().get("bot_chat", [])
+	if lines.is_empty():
+		return ""
+	return str(lines[rng.randi() % lines.size()])
+
+
 static func ai_level_color(id: String) -> Color:
 	var cols = config().get("ai_level_colors", {})
 	return Color.from_string(str(cols.get(id, "#e8e0d0")), Color(0.9, 0.88, 0.8))

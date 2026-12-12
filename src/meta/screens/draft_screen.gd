@@ -501,10 +501,10 @@ func _maybe_chat() -> void:
 	if mates.is_empty():
 		return
 	var p = mates[_rng.randi() % mates.size()]
-	var lines: Array = MetaData.ai_level(str(p["ai_level"])).get("chat", [])
-	if lines.is_empty():
+	var line = MetaData.bot_chat_line(_rng)
+	if line == "":
 		return
-	_chat_add(str(p["name"]), str(lines[_rng.randi() % lines.size()]), MetaData.ai_level_color(str(p["ai_level"])))
+	_chat_add(str(p["name"]), line, MetaUI.CREAM)
 
 
 # ----------------------------------------------------------------------------- loop

@@ -35,6 +35,8 @@
     { "id": "exhaust", "name": "疲弱", "icon": "疲", "color": "#a07ad8", "desc": "削弱目标敌人的移速与伤害。" },
     { "id": "smite", "name": "惩戒", "icon": "惩", "color": "#d89a4a", "desc": "对野怪或小兵造成真实伤害。" }
   ],
+  "bot_tag": "机器人",
+  "bot_chat": ["gg", "稳一点打", "注意对面打野", "来龙了吗", "守一下塔", "集合打龙", "这波可以打"],
   "ai_level_colors": {
     "afk": "#6b6b6b", "noob": "#a8a89a", "pig": "#d88aa8", "normal": "#e8e0d0", "good": "#7fd08c",
     "strong": "#6fb0f0", "expert": "#b07af0", "terrifying": "#f08040", "pro": "#f0c040"

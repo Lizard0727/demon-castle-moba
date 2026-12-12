@@ -40,7 +40,6 @@ func _build_card(st: Dictionary) -> Control:
 	var bans = Ranked.ban_count(t)
 	v.add_child(MetaUI.label("禁用阶段：每队禁用 %d 个英雄" % bans if bans > 0 else "禁用阶段：本段位暂无（古印持有者起开启）", 14, MetaUI.CREAM if bans > 0 else MetaUI.DIM))
 	v.add_child(MetaUI.label("选人顺序：蛇形 1-2-2-2-2-1，限时选择", 14, MetaUI.CREAM))
-	v.add_child(MetaUI.label("对手强度：%s" % _ai_text(t, int(st.get("loss_streak", 0))), 14, MetaUI.CREAM))
 	var mult = Ranked.reward_mult(t)
 	v.add_child(MetaUI.label("奖励加成：旧印 / 经验 ×%.2f" % mult, 14, MetaUI.GOLD_HI if mult > 1.0 else MetaUI.DIM))
 	v.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
@@ -63,20 +62,6 @@ func _build_card(st: Dictionary) -> Control:
 			profile.ranked_set_shield(on))
 	v.add_child(_shield_btn)
 	return p
-
-
-## "高手玩家 / 可怕的玩家 为主" from the tier's weight table.
-func _ai_text(t: int, loss_streak: int) -> String:
-	var w = Ranked.ai_weights(t, loss_streak)
-	var keys = w.keys()
-	keys.sort_custom(func(a, b): return float(w[a]) > float(w[b]))
-	var names = []
-	for k in keys.slice(0, 2):
-		names.append(MetaData.ai_level_name(str(k)))
-	var txt = " / ".join(names) + " 为主"
-	if loss_streak >= int(Ranked.cfg().get("ai", {}).get("loss_streak_relief", {}).get("after", 99)):
-		txt += "（连败补偿）"
-	return txt
 
 
 func _build_gate(gate: Dictionary) -> void:

@@ -558,7 +558,7 @@ func _score_update():
 			col = col.darkened(0.5)
 		var vals = [h.hero_data["cls"], h.display_name, str(h.level), "%d / %d / %d" % [h.stats["kills"], h.stats["deaths"], h.stats["assists"]],
 			str(h.stats["minions"] + h.stats["monsters"]), str(int(h.gold)) if ally else "—",
-			AiLevels.display_name(h.ai_level) if h.ai_level != "" else "玩家"]
+			MetaData.bot_tag() if h.ai_level != "" else "玩家"]
 		for i in range(7):
 			r["labels"][i].text = vals[i]
 			r["labels"][i].add_theme_color_override("font_color", col)

@@ -29,8 +29,8 @@ func _init(p_player: Dictionary = {}) -> void:
 	_name.size = Vector2(148, 22)
 	_name.clip_text = true
 	add_child(_name)
-	var lvl_text = "玩家（你）" if is_you else MetaData.ai_level_name(str(player.get("ai_level", "")))
-	var lvl_col = MetaUI.GOLD_HI if is_you else MetaData.ai_level_color(str(player.get("ai_level", "")))
+	var lvl_text = "玩家（你）" if is_you else (MetaData.bot_tag() if str(player.get("ai_level", "")) != "" else "玩家")
+	var lvl_col = MetaUI.GOLD_HI if is_you else MetaUI.DIM
 	_level = MetaUI.label(lvl_text, 13, lvl_col)
 	_level.position = Vector2(96, 28)
 	_level.size = Vector2(148, 18)
