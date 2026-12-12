@@ -24,6 +24,7 @@ Enemy effects hit every enemy in the shape; ally effects hit allied heroes (cast
 ## match_balance.json
 - `match`: start gold, wave interval/size, respawn time.
 - `minion`, `ranged_minion`, `tower`, `throne`, `camp`, `boss`: hp/atk/range/atk_cd/speed, `gold` and `xp` rewards, `respawn` (s) for neutrals, boss team buff.
+- `tower` / `nexus_tower` extras: `hero_dmg` (flat + time + %max-hp shot damage vs heroes), `minion_dmg_mult`, `no_minion_hero_dmg_mult`, `minion_kinds` - see `docs/towers.md`.
 - `hero`: level cap, xp per level, stat growth per level, kill rewards, passive gold/s, `xp_range`.
 - `sanity`: max, low threshold, madness/frenzy durations, regen and drain rates per second, aim error at low sanity.
 - `map`: half size, lane width, tower/throne/spawn x, camp and boss positions, shop/light/boss radii, camera.

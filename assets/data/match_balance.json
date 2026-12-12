@@ -38,7 +38,17 @@
   "atk_cd": 1.2,
   "gold": 150,
   "xp": 100,
-  "armor": 25
+  "armor": 25,
+  "minion_dmg_mult": 1.0,
+  "hero_dmg": {
+   "pct_max_hp": 0.02,
+   "flat_base": 125.0,
+   "flat_per_min": 14.0,
+   "flat_cap_min": 20.0,
+   "tier_mult": [1.0, 1.1]
+  },
+  "no_minion_hero_dmg_mult": 0.3,
+  "minion_kinds": ["minion", "ranged_minion", "cannon", "super_minion"]
  },
  "throne": {
   "hp": 3800,
@@ -399,7 +409,9 @@
   "atk_cd": 1.1,
   "armor": 30,
   "gold": 0,
-  "xp": 0
+  "xp": 0,
+  "minion_dmg_mult": 1.0,
+  "hero_dmg_mult": 1.2
  },
  "camp_buff": {
   "hp": 1500,

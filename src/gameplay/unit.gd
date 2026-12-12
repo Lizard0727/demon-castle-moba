@@ -56,6 +56,7 @@ var item_bonus = {"hp": 0.0, "atk": 0.0, "speed": 0.0, "sanity_regen": 0.0, "ski
 var armor = 0.0
 var mr = 0.0               # magic resist (see design/roadmap-v3.md)
 var tower_target = null    # towers: current target (read by TowerRings / HUD)
+var ward = false           # towers: viewer-side flag, true while no minion of the viewer's team is in range (shield strip on the bar)
 var spells = []            # summoner spells [{id, cd_left}], keys D / F
 var channel_zone = null    # SkillZone of the channel being cast (Unit.cancel_cast ends it)
 var channel_slot = null    # skill slot Dictionary of that channel (cooldown refund on cancel)
@@ -535,7 +536,7 @@ func _update_bar(delta):
 	_bar_trail = max(ratio, _bar_trail - delta * 0.45)
 	_bar_mat.set_shader_parameter("hp", ratio)
 	_bar_mat.set_shader_parameter("trail", _bar_trail)
-	_bar_mat.set_shader_parameter("shield", shield / max_hp)
+	_bar_mat.set_shader_parameter("shield", maxf(shield / max_hp, 1.0 if ward else 0.0))
 	_bar_mat.set_shader_parameter("t", _anim_time)
 	if kind == "hero":
 		var san_max = sanity_cap()
@@ -711,6 +712,8 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		return 0.0
 	if recall_left > 0.0 and amount > 0.0 and not silent and arena.balance["hero"].get("recall_cancel_on_damage", true):
 		cancel_recall()
+	if kind == "tower" and amount > 0.0 and source != null:
+		amount *= arena.tower_hero_dmg_mult(self, source)   # backdoor rule: heroes alone hit towers for 30 %
 	if not true_dmg:
 		var resist = (mr if dmg_type == "magic" else armor + status_val("shred", "flat", 0.0))
 		resist = maxf(resist * (1.0 - clampf(pen, 0.0, 0.8)), -50.0)
@@ -876,7 +879,7 @@ func try_attack(target):
 	face_point(target.global_position)
 	if status.has("stealth"):
 		status.erase("stealth")
-	var dmg = atk
+	var dmg = arena.tower_shot_damage(self, target) if kind == "tower" else atk
 	var extra = null
 	if not next_attack.is_empty():
 		extra = next_attack.get("fx", null)

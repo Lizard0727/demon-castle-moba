@@ -1435,6 +1435,63 @@ func tower_threat(tower, target):
 	return "idle"
 
 
+## Raw (pre-armor) damage of one shot from `tower` at `target`. Heroes take flat damage scaling with game time plus a
+## small percent of max hp (config `tower.hero_dmg`, tier multiplier or `nexus_tower.hero_dmg_mult`); everything else
+## (minions, summons, super minions, ...) takes the tower's `atk` x `minion_dmg_mult`, so waves still push at the old pace.
+func tower_shot_damage(tower, target):
+	var st = tower.net_setup.get("st", balance["tower"])
+	if target.kind != "hero":
+		return tower.atk * float(st.get("minion_dmg_mult", 1.0))
+	var c = balance["tower"]["hero_dmg"]
+	var mins = minf(elapsed / 60.0, float(c["flat_cap_min"]))
+	var raw = float(c["flat_base"]) + float(c["flat_per_min"]) * mins + float(c["pct_max_hp"]) * target.max_hp
+	if st.has("hero_dmg_mult"):
+		raw *= float(st["hero_dmg_mult"])
+	else:
+		var tm = c["tier_mult"]
+		raw *= float(tm[clampi(tower.tier - 1, 0, tm.size() - 1)])
+	return raw
+
+
+## Hero-side attacker of a damage `source` (a hero, or a summon owned by one); null for minions, bosses, towers, ...
+static func hero_side(source):
+	if source == null or not is_instance_valid(source):
+		return null
+	if source.kind == "hero":
+		return source
+	if source.kind == "summon" and Unit.valid(source.summon_owner) and source.summon_owner.kind == "hero":
+		return source.summon_owner
+	return null
+
+
+## True when a living minion / super minion of `team` is inside `tower`'s attack range (the ring TowerRings draws).
+## AI helper: heroes deal only `tower.no_minion_hero_dmg_mult` of their damage to a tower while this is false.
+func tower_has_friendly_minion(tower, team):
+	var kinds = balance["tower"]["minion_kinds"]
+	var reach = tower.atk_range + tower.radius
+	var r2 = reach * reach
+	var tp = tower.global_position
+	for u in units:
+		if u.team != team or u.dead or not (u.kind in kinds):
+			continue
+		var dx = u.global_position.x - tp.x
+		var dz = u.global_position.z - tp.z
+		if dx * dx + dz * dz <= r2:
+			return true
+	return false
+
+
+## Multiplier on `source`'s damage to `tower`: `no_minion_hero_dmg_mult` for hero-owned damage while no friendly minion
+## is in the tower's range, else 1. Minions, super minions, the shadow lord, towers and neutrals are never reduced.
+func tower_hero_dmg_mult(tower, source):
+	var h = Arena.hero_side(source)
+	if h == null or h.team == tower.team:
+		return 1.0
+	if tower_has_friendly_minion(tower, h.team):
+		return 1.0
+	return float(balance["tower"].get("no_minion_hero_dmg_mult", 0.3))
+
+
 func spawn_beam(a, b, color):
 	if net_tap.is_valid():
 		net_tap.call("beam", a, b, color)
