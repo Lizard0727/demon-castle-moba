@@ -179,6 +179,9 @@ func join_room(code: String, player_name: String, p_pass: String = "") -> String
 		room = null
 		_via_room = false
 		last_error = e
+	else:
+		room_code = RoomLink.normalize_code(code)     # clients show / share it too (邀请好友)
+		room_password = p_pass
 	return e
 
 
@@ -310,7 +313,7 @@ func leave() -> void:
 	if _peer != null:
 		_peer.close()
 	_peer = null
-	if multiplayer.multiplayer_peer != null:
+	if is_inside_tree() and multiplayer.multiplayer_peer != null:   # may run before the deferred add to /root
 		multiplayer.multiplayer_peer = null
 	role = Role.NONE
 	state = "idle"

@@ -97,7 +97,7 @@ func to_bbcode() -> String:
 	var lines = []
 	for fl in _FACT_LABELS:
 		if facts.has(fl[0]) and str(facts[fl[0]]) != "":
-			var col = "#ff8080" if fl[0] == "failure" else ("#9be89b" if fl[0] == "method" else "#f0d890")
+			var col = "#ff8080" if fl[0] == "failure" or str(facts[fl[0]]) == "失败" else ("#9be89b" if fl[0] == "method" else "#f0d890")
 			lines.append("[color=#a09880]%s:[/color] [color=%s]%s[/color]" % [fl[1], col, _esc(str(facts[fl[0]]))])
 	lines.append("[color=#706858]──── 过程 ────[/color]")
 	for e in entries:

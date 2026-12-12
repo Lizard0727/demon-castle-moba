@@ -5,6 +5,8 @@ extends MetaScreen
 ## may move to an open slot. Everything goes through NetSession (host-authoritative roster).
 
 signal leave_requested
+signal invite_requested   ## 邀请好友 (FriendsPanel with this room's code)
+signal diag_requested     ## 连接诊断 (NetDiagPanel)
 
 var session: NetSession = null
 var _slot_boxes: Array = []
@@ -119,6 +121,17 @@ func _build_bottom() -> Control:
 	var right = MetaUI.vbox(6)
 	right.custom_minimum_size = Vector2(300, 0)
 	row.add_child(right)
+	var frow = MetaUI.hbox(6)
+	right.add_child(frow)
+	var inv = MetaButton.new("邀请好友", MetaButton.Kind.NORMAL, Vector2(0, 44))
+	inv.name = "InviteFriends"
+	inv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inv.pressed.connect(func(): invite_requested.emit())
+	frow.add_child(inv)
+	var dg = MetaButton.new("连接诊断", MetaButton.Kind.NORMAL, Vector2(0, 44))
+	dg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dg.pressed.connect(func(): diag_requested.emit())
+	frow.add_child(dg)
 	var mrow = MetaUI.hbox(8)
 	right.add_child(mrow)
 	mrow.add_child(MetaUI.label("地图：", 15, MetaUI.DIM))

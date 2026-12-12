@@ -31,8 +31,29 @@ var _stopped: bool = true
 var _connect_t: float = 0.0
 
 
+const NODE_NAME := "Presence"
+
+
 func _init(p_store: FriendStore = null) -> void:
 	store = p_store if p_store != null else FriendStore.new()
+
+
+## The game-wide instance (/root/Presence, user://friends.json), created on first use. Call start() to go online.
+static func shared(tree: SceneTree) -> PresenceClient:
+	var n = tree.root.get_node_or_null(NODE_NAME)
+	if n == null:
+		n = PresenceClient.new()
+		n.name = NODE_NAME
+		if tree.root.is_node_ready():
+			tree.root.add_child.call_deferred(n)
+		else:
+			tree.root.add_child(n)
+	return n
+
+
+## True while start() has been called and stop() has not.
+func started() -> bool:
+	return not _stopped
 
 
 ## Text for a status dict (大厅 / 组队 / 对战 / 离线).

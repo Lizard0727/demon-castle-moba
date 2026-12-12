@@ -1,12 +1,17 @@
 class_name MetaNetMenuScreen
 extends MetaScreen
-## 联机对战: create a room (host) or join one by IP:port. Peer-to-peer, no relay: see docs/netplay.md.
+## 联机对战: create / join a room by ROOM CODE (connection ladder: LAN / IPv6 / UPnP / UDP hole punching, then the
+## relay server as fallback) or by IP:port. 连接诊断 shows NetDiag; 好友 opens FriendsPanel; the 中继服务器 row stores a
+## player-set relay URL (NetConfig.set_user_relay_url). See docs/netplay.md.
 ## Emits host_requested(name, port, map) / join_requested(name, ip, port). The flow reports progress with set_status().
 
 signal host_requested(player_name: String, port: int, map_id: String)
 signal join_requested(player_name: String, ip: String, port: int)
 signal host_room_requested(player_name: String, port: int, map_id: String)   ## room-code mode (NAT traversal)
 signal join_room_requested(player_name: String, code: String)
+signal diag_requested       ## 连接诊断 button
+signal friends_requested    ## 好友 button
+signal relay_changed        ## the player saved a different relay URL
 
 var _name_edit: LineEdit
 var _port_edit: LineEdit
@@ -20,6 +25,9 @@ var _create_btn: MetaButton
 var _join_btn: MetaButton
 var default_name: String = "玩家"
 var default_ip: String = "127.0.0.1"
+var relay_edit: LineEdit
+var relay_hint: Label
+var diag_btn: MetaButton
 
 
 func _build() -> void:
@@ -27,7 +35,7 @@ func _build() -> void:
 	add_content(true, "联机对战")
 	var v = MetaUI.vbox(10)
 	_content.add_child(v)
-	var intro = MetaUI.label("点对点联机：推荐“房间码”——房主创建房间得到房间码，朋友输入即可跨网络加入（自动打洞，无需端口转发；对称型 NAT / 运营商大内网可能失败）。也可用 IP:端口直连（局域网 / 端口转发 / Tailscale）。", 15, MetaUI.DIM)
+	var intro = MetaUI.label("推荐“房间码”：房主创建房间得到房间码，朋友输入即可加入。依次尝试 局域网 → IPv6 → 端口映射 → UDP 打洞，约 8 秒内直连不成功就自动改走中继服务器（需要配置）。也可用 IP:端口直连（局域网 / 端口转发 / Tailscale）。", 15, MetaUI.DIM)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(intro)
 	var name_row = MetaUI.hbox(10)
@@ -43,6 +51,55 @@ func _build() -> void:
 	_status = MetaUI.label("", 17, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_status)
+	v.add_child(_build_relay_row())
+
+
+## 中继服务器 row + 连接诊断 / 好友 buttons.
+func _build_relay_row() -> Control:
+	var col = MetaUI.vbox(4)
+	var row = MetaUI.hbox(10)
+	col.add_child(row)
+	row.add_child(_lbl("中继服务器", 90))
+	relay_edit = _edit(PresenceClient.relay_url(), 300)
+	relay_edit.placeholder_text = "wss://你的中继服务器/（留空 = 不使用）"
+	relay_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
+	relay_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(relay_edit)
+	var save = MetaButton.new("保存", MetaButton.Kind.NORMAL, Vector2(80, 44))
+	save.pressed.connect(_on_save_relay)
+	row.add_child(save)
+	diag_btn = MetaButton.new("连接诊断", MetaButton.Kind.NORMAL, Vector2(120, 44))
+	diag_btn.name = "DiagButton"
+	diag_btn.pressed.connect(func(): diag_requested.emit())
+	row.add_child(diag_btn)
+	var fb = MetaButton.new("好友", MetaButton.Kind.NORMAL, Vector2(90, 44))
+	fb.pressed.connect(func(): friends_requested.emit())
+	row.add_child(fb)
+	relay_hint = MetaUI.label("", 13, MetaUI.DIM)
+	relay_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(relay_hint)
+	_update_relay_hint()
+	return col
+
+
+func _update_relay_hint() -> void:
+	if relay_hint == null:
+		return
+	if PresenceClient.relay_url() == "":
+		relay_hint.text = "未配置中继：双方都在对称型 NAT / 运营商大内网 / UDP 被屏蔽的网络时无法连接，也没有实时好友邀请。中继是一个很小的 Node.js 程序（tools/relay），可免费部署到 Fly.io / Render 或任意 VPS，步骤见 tools/relay/README.md，部署后把 wss:// 地址填到这里。"
+	else:
+		relay_hint.text = "已配置中继：直连失败时自动改走中继（延迟取决于中继服务器位置），并支持好友在线状态与实时邀请。"
+
+
+func _on_save_relay() -> void:
+	var err = NetConfig.set_user_relay_url(relay_edit.text)
+	if err != "":
+		set_status(err, MetaUI.RED)
+		return
+	relay_edit.text = PresenceClient.relay_url()
+	_update_relay_hint()
+	relay_changed.emit()
+	set_status("中继服务器已保存" if relay_edit.text != "" else "已清除自定义中继（使用 net_config.json 中的设置）", MetaUI.GREEN)
 
 
 func _lbl(t: String, w: float) -> Label:

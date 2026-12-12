@@ -35,6 +35,7 @@ var _net_host: NetHost = null
 var _online: bool = false
 var _updater: Updater = null          # update check (src/core/updater.gd, docs/updates.md)
 var _update_dialog: UpdateDialog = null
+var _presence: PresenceClient = null  # friends / presence / invites over the relay (src/net/presence_client.gd)
 
 
 func _ready() -> void:
@@ -139,6 +140,7 @@ func goto_menu() -> void:
 	m.play_5v5.connect(func(): start_queue("5v5"))
 	m.play_practice.connect(open_practice)
 	m.play_online.connect(open_net_menu)
+	m.open_friends.connect(func(): open_friends())
 	m.play_ranked.connect(start_ranked)
 	m.open_heroes.connect(open_heroes)
 	m.open_history.connect(open_history)
@@ -147,6 +149,7 @@ func goto_menu() -> void:
 	m.quit_game.connect(func(): get_tree().quit())
 	_show(m)
 	_set_state(State.MAIN_MENU)
+	presence_client().set_status("menu")
 	if _updater != null and _updater.auto_enabled():
 		_updater.check()   # at start and on returning to the menu, at most every update_config.check_interval_sec
 
@@ -248,6 +251,12 @@ func open_net_menu() -> void:
 		s.set_status("正在创建房间 …", MetaUI.GOLD_HI)
 		if profile != null:
 			profile.set_last_map(mp))
+	s.diag_requested.connect(func(): NetDiagPanel.open(_root, net.diag))
+	s.friends_requested.connect(func(): open_friends())
+	s.relay_changed.connect(func():
+		var p = presence_client()
+		p.stop()
+		p.start())
 	s.join_room_requested.connect(func(nm: String, code: String):
 		var err = net.join_room(code, nm)
 		if err != "":
@@ -257,6 +266,8 @@ func open_net_menu() -> void:
 			s.set_status("连接信令服务器 …", MetaUI.GOLD_HI))
 	_show(s)
 	_set_state(State.NET_MENU)
+	if _presence != null:
+		_presence.set_status("menu")
 
 
 func open_net_lobby() -> void:
@@ -267,8 +278,74 @@ func open_net_lobby() -> void:
 		net.leave()
 		open_net_menu())
 	s.back_requested.connect(func(): s.leave_requested.emit())
+	s.invite_requested.connect(func(): open_friends(net.room_code, net.room_password))
+	s.diag_requested.connect(func(): NetDiagPanel.open(_root, net.diag))
 	_show(s)
 	_set_state(State.NET_LOBBY)
+	presence_client().set_status("party", net.room_code)
+
+
+# ----------------------------------------------------------------------------- friends / invites
+
+## The shared PresenceClient, started on first use (no-op without a relay: the friend list is then local only).
+func presence_client() -> PresenceClient:
+	if _presence == null:
+		_presence = PresenceClient.shared(get_tree())
+		_presence.display_name = profile.account_name() if profile != null else "玩家"
+		_presence.invite_received.connect(_on_invite)
+		_presence.request_received.connect(func(_fc: String, nm: String):
+			MetaUI.toast(_root, "%s 请求加你为好友（好友 → 同意）" % (nm if nm != "" else "玩家"), MetaUI.GOLD_HI))
+		_presence.notice.connect(func(t: String):
+			if _root.get_node_or_null("FriendsPanel") == null:
+				MetaUI.toast(_root, t, MetaUI.CREAM))
+	if not _presence.started():
+		_presence.start()
+	return _presence
+
+
+## 好友 panel; with a room code it is the 邀请好友 view (邀请 buttons, 复制邀请).
+func open_friends(p_room: String = "", p_pass: String = "") -> FriendsPanel:
+	var old = _root.get_node_or_null("FriendsPanel")
+	if old != null:
+		old.queue_free()
+		old.name = "FriendsPanelOld"
+	var fp = FriendsPanel.open(_root, presence_client(), p_room, p_pass)
+	fp.join_requested.connect(func(code: String, pw: String): join_invited_room(code, pw))
+	return fp
+
+
+func _on_invite(inv: Dictionary) -> void:
+	if state in [State.IN_MATCH, State.LOADING, State.DRAFT, State.MATCH_FOUND]:
+		presence_client().reply_invite(str(inv.get("from", "")), false)
+		MetaUI.toast(_root, "%s 邀请你加入房间（对局中，已自动拒绝）" % str(inv.get("name", "好友")), MetaUI.DIM)
+		return
+	var old = _root.get_node_or_null("InvitePopup")
+	if old != null:
+		(old as InvitePopup).answer(false)
+		old.name = "InvitePopupOld"
+	var pop = InvitePopup.show_for(_root, inv)
+	pop.answered.connect(func(ok: bool):
+		presence_client().reply_invite(str(inv.get("from", "")), ok)
+		if ok:
+			join_invited_room(str(inv.get("code", "")), str(inv.get("pass", ""))))
+
+
+## Leaves whatever online session is open and joins `code` by room code (invite / friend's 加入).
+func join_invited_room(code: String, p_pass: String = "") -> void:
+	var fp = _root.get_node_or_null("FriendsPanel")
+	if fp != null:
+		fp.queue_free()
+	open_net_menu()
+	var s = _screen as MetaNetMenuScreen
+	var nm = profile.account_name() if profile != null else "玩家"
+	var err = _net_session().join_room(code, nm, p_pass)
+	if s == null:
+		return
+	if err != "":
+		s.set_status(err, MetaUI.RED)
+	else:
+		s.set_busy(true)
+		s.set_status("正在加入好友的房间 %s …" % code, MetaUI.GOLD_HI)
 
 
 func _on_net_connect_failed(reason: String) -> void:
@@ -388,6 +465,8 @@ func start_draft(mode: String, overrides: Dictionary = {}) -> void:
 ## Shows the loading screen for a finished MatchConfig, then starts the match.
 func start_loading(config: Dictionary) -> void:
 	_config = config
+	if _presence != null:
+		_presence.set_status("game")
 	var l = MetaLoadingScreen.new()
 	l.config = config
 	l.finished.connect(func(): start_match(config))

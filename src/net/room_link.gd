@@ -543,7 +543,8 @@ func _poll_client(delta: float) -> void:
 				_send_offer()
 			var no_room_peerjs = _sig_expired or _sig_dead
 			var no_room_relay = relay == null or _relay_noroom or _relay_dead
-			if no_room_peerjs and no_room_relay and st > 0.3:
+			# grace period: a host whose signaling socket is reconnecting (or registered a moment later) answers EXPIRE too
+			if no_room_peerjs and no_room_relay and st > float(_cfg("no_room_grace", 3.0)):
 				_fail("房间 %s 不存在或房主已关闭（请检查房间码）" % code)
 				return
 			if st > float(_cfg("signal_timeout", 6.0)):

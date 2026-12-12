@@ -6,6 +6,7 @@ extends MetaScreen
 signal play_5v5
 signal play_practice
 signal play_online
+signal open_friends     ## 好友 (friend list / presence / invites, FriendsPanel)
 signal play_ranked
 signal open_heroes
 signal open_history
@@ -229,7 +230,8 @@ func _build_left() -> void:
 	var defs = [
 		["开始对战   5v5 匹配", MetaButton.Kind.PRIMARY, play_5v5, 62],
 		["练习模式", MetaButton.Kind.MENU, play_practice, 46],
-		["联机对战", MetaButton.Kind.MENU, play_online, 46],
+		["联机对战", MetaButton.Kind.MENU, play_online, 46, true],
+		["好友", MetaButton.Kind.MENU, open_friends, 46],
 		["英雄", MetaButton.Kind.MENU, open_heroes, 46, true],
 		["战绩", MetaButton.Kind.MENU, open_history, 46],
 		["个人资料", MetaButton.Kind.MENU, open_profile, 46, true],
