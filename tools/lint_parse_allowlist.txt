@@ -1,0 +1,7 @@
+# GDScript files that are valid Godot 4.7 but that gdtoolkit (gdlint/gdparse 4.5) cannot parse.
+# tools/lint.sh skips these for the lint pass and does not fail on them. One path per line, then why.
+# Remove a line as soon as gdtoolkit learns the syntax (lint.sh prints a notice when an entry parses fine).
+#
+# src/meta/meta_flow.gd:204 - single-line lambda with an `if` statement body:
+#     _net.connected_ok.connect(func(): if state == State.NET_MENU: open_net_lobby())
+src/meta/meta_flow.gd

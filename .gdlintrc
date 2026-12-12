@@ -1,0 +1,24 @@
+# gdtoolkit (gdlint) configuration. Run through tools/lint.sh; style findings are advisory, parse errors fail.
+# Tuned by running gdlint 4.5 over src/ tests/ tools/ (counts in docs/dev-workflow.md): the stock rules report
+# 1745 problems, mostly rules this codebase deliberately does not follow.
+
+# Wide screens and long data-driven one-liners are normal here; 140 keeps only the really unreadable lines.
+max-line-length: 140
+
+disable:
+  # Declaration order is by topic, not by gdscript-style-guide group; 149 hits and no value in moving code.
+  - class-definitions-order
+  # Big gameplay classes (arena.gd, unit.gd, hud.gd, ...) are long by design.
+  - max-public-methods
+  - max-file-lines
+  # Dispatch functions (net command handler, touch controls) use early returns on purpose.
+  - max-returns
+  - no-elif-return
+  - no-else-return
+  - function-arguments-number
+
+excluded_directories:
+  - .git
+  - .godot
+  - build
+  - addons

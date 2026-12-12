@@ -1,0 +1,141 @@
+name: CI
+
+# Headless Godot integration tests + gdtoolkit lint on every push / PR to main. No secrets needed.
+# Locally the same thing is:  tools/run_tests.sh --fast  &&  tools/lint.sh      (see docs/dev-workflow.md)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  tests:
+    name: Godot tests + lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements-dev.txt
+
+      - name: Godot ${{ env.GODOT_VERSION }} (cached)
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot-bin
+          chmod +x ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+
+      - name: Tools
+        run: |
+          echo "GODOT=$HOME/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          pip install -r tools/requirements-dev.txt
+
+      # Parse errors fail; style findings are advisory (baseline in docs/dev-workflow.md).
+      - name: "Lint (gdlint, parse errors fail and style does not)"
+        run: tools/lint.sh
+
+      - name: Format report (gdformat --check, report only)
+        run: tools/format_check.sh
+
+      - name: Import project
+        run: |
+          "$GODOT" --version
+          "$GODOT" --headless --path . --import || true
+
+      - name: Integration tests (fast set)
+        run: tools/run_tests.sh --fast --timeout-scale 2
+
+      - name: Smoke + hero kit tests (short)
+        run: tools/run_tests.sh --quick --only smoke_test --only kit_test --timeout-scale 2
+
+      - name: Job summary
+        if: always()
+        run: |
+          for f in build/test-results/summary.md; do [ -f "$f" ] && cat "$f" >> "$GITHUB_STEP_SUMMARY"; done
+          [ -f build/lint/summary.txt ] && { echo '```'; cat build/lint/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            build/test-results/
+            build/lint/
+          if-no-files-found: ignore
+
+  # Screenshot regression: software rendering (llvmpipe) differs a little between machines, so this job is advisory
+  # (continue-on-error) and runs on PRs / manual runs only. See docs/dev-workflow.md.
+  screenshots:
+    name: Screenshot regression (advisory)
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Godot ${{ env.GODOT_VERSION }} (cached)
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot-bin
+          chmod +x ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+
+      - name: Tools
+        run: |
+          echo "GODOT=$HOME/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libxcursor1 libxinerama1 libxi6 libxrandr2 libasound2t64
+          pip install numpy pillow
+
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import || true'
+
+      - name: Capture + diff
+        run: tools/shot_regression.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-diff
+          path: |
+            build/shots/
+            build/shot-diff/
+          if-no-files-found: ignore
