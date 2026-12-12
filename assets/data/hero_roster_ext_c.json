@@ -20,14 +20,14 @@
   "dmg_type": "phys",
   "skill_order": [
    "Q",
-   "E",
-   "W"
+   "W",
+   "E"
   ],
   "lore": "瑟维恩曾是城堡里的测绘师，直到他在墙缝里量到了不该存在的第十三个房间。如今空间对他只是一道可以撕开的缝，他从缝里出刀，又从缝里消失，只留下被切成两半的影子。",
   "tags": [
    "刺客",
-   "闪现",
-   "斩杀",
+   "换位",
+   "放逐",
    "爆发"
   ],
   "difficulty": 3,
@@ -39,72 +39,60 @@
    "armor_pen": 0.5
   },
   "passive": {
-   "name": "缝隙之刃",
-   "type": "nth_attack",
-   "n": 3,
-   "fx": {
-    "damage": 28,
-    "vs_low_hp": 0.6
-   },
-   "pfx": "hit_spark",
-   "desc": "每第3次普攻额外造成28点伤害，目标越残血伤害越高（最多+60%）。"
+   "name": "裂隙回响",
+   "type": "on_kill",
+   "assist": true,
+   "cd_refund": 4,
+   "speed": 0.25,
+   "speed_secs": 2.0,
+   "desc": "参与击杀敌方英雄（击杀或助攻）后，所有技能冷却缩短4秒并加速25%持续2秒。"
   },
   "skills": [
    {
     "key": "Q",
-    "name": "裂隙飞刃",
-    "desc": "掷出一柄穿过空间的飞刃，造成55点伤害并标记目标4秒（被标记者受其伤害提高15%）。",
+    "name": "裂隙切割",
+    "desc": "向前方7米、50度的扇形撕开空间裂缝：造成60点伤害，并使命中的敌人4秒内受到的伤害提高15%（对所有来源生效，真实伤害除外）。",
     "cd": 6,
-    "sfx": "cast_dark",
-    "vfx": "trail",
-    "vfx_color": "#b070ff",
-    "action": "projectile",
-    "at": "dir",
-    "range": 9,
-    "width": 1.0,
-    "proj": {
-     "speed": 26
-    },
+    "action": "burst",
+    "at": "self",
+    "radius": 7.0,
+    "cone": 50,
     "fx": {
-     "damage": 55,
-     "mark": {
-      "secs": 4.0,
-      "bonus": 0.15
+     "damage": 60,
+     "vulnerable": {
+      "pct": 0.15,
+      "secs": 4.0
      }
     },
-    "pfx_hit": "hit_spark",
-    "ai": "damage"
+    "vfx": "slash",
+    "ai": "damage",
+    "sfx": "cast_dark",
+    "vfx_color": "#b070ff",
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
-    "name": "缝隙闪现",
-    "desc": "撕开空间瞬移5.5米（本英雄唯一位移），落点冲击波对周围敌人造成35点伤害并减速30%持续1.5秒。",
-    "cd": 11,
-    "sfx": "cast_abyss",
-    "vfx": "trail",
-    "vfx_color": "#b070ff",
+    "name": "裂隙换位",
+    "desc": "与7米内的一名英雄（敌我皆可）通过裂隙互换位置（本英雄唯一位移）：可以把敌人拽进己方阵中，也可以把陷入包围的队友换出来；之后自身加速20%持续1.5秒。",
+    "cd": 12,
     "action": "blink",
-    "at": "dir",
-    "range": 5.5,
-    "radius": 2.2,
-    "fx": {
-     "damage": 35,
-     "slow": {
-      "pct": 0.3,
-      "secs": 1.5
-     }
-    },
+    "at": "any",
+    "to": "swap",
+    "range": 7,
     "self_fx": {
      "haste": {
       "pct": 0.2,
       "secs": 1.5
      }
     },
+    "ai": "engage",
+    "vfx": "trail",
     "pfx_out": "blink_orrin",
-    "pfx": "blinkin_lila",
     "pfx_mode": "center",
     "pfx_scale": 0.8,
-    "ai": "engage"
+    "sfx": "cast_abyss",
+    "pfx": "blinkin_lila",
+    "vfx_color": "#b070ff"
    },
    {
     "key": "E",
@@ -135,39 +123,42 @@
    },
    {
     "key": "R",
-    "name": "终幕裂隙",
-    "desc": "消耗15点理智，在目标脚下撕开裂隙，0.6秒后吞没周围敌人：造成90点+140%攻击力的伤害，被标记时×1.3，生命低于40%时×2。",
-    "cd": 45,
-    "sfx": "cast_abyss",
-    "vfx": "pillar",
-    "vfx_color": "#d080ff",
+    "name": "裂隙放逐",
+    "desc": "消耗15点理智，把6米内的一名敌方英雄放逐进裂隙1.5秒（期间其无法行动，也无法被选取），归来时受到90点+130%攻击力的伤害，生命低于40%时伤害×1.6。",
+    "cd": 50,
     "action": "burst",
     "at": "target",
-    "range": 5.0,
-    "radius": 2.2,
-    "delay": 0.6,
+    "range": 6,
+    "radius": 0.8,
     "sanity_cost": 15,
     "fx": {
-     "damage": 90,
-     "atk_ratio": 1.4,
-     "vs_marked": 1.3,
-     "execute": {
-      "below": 0.4,
-      "mult": 2.0
+     "banish": {
+      "secs": 1.5,
+      "fx": {
+       "damage": 90,
+       "atk_ratio": 1.3,
+       "execute": {
+        "below": 0.4,
+        "mult": 1.6
+       }
+      }
      }
     },
-    "pfx": "dark_explosion",
+    "ai": "damage",
+    "vfx": "pillar",
     "pfx_mode": "center",
     "pfx_scale": 0.9,
-    "pfx_hit": "crit",
-    "ai": "damage"
+    "sfx": "cast_abyss",
+    "pfx": "dark_explosion",
+    "vfx_color": "#d080ff",
+    "pfx_hit": "crit"
    }
   ]
  },
  {
   "id": "morwen",
-  "name": "莫薇恩·无声",
-  "cls": "无声织针人",
+  "name": "莫薇恩·千针",
+  "cls": "影线织针人",
   "role": "刺客/潜行",
   "lane": "bot",
   "color": [
@@ -191,9 +182,9 @@
   "lore": "莫薇恩的针线缝过尸衣，也缝过活人的嘴。她把名字绣进猎物的影子里，再沿着线一路摸过去；被她找到的人，直到最后都没听见脚步声。",
   "tags": [
    "刺客",
-   "潜行",
+   "缝合",
    "标记",
-   "连锁"
+   "定身"
   ],
   "difficulty": 3,
   "ai_build": {
@@ -224,61 +215,57 @@
   "skills": [
    {
     "key": "Q",
-    "name": "缚魂针",
-    "desc": "射出一枚引线针，造成40点伤害，标记目标5秒（受其伤害提高15%）并减速20%持续1秒。",
-    "cd": 5,
-    "sfx": "cast_dark",
-    "vfx": "beam",
-    "vfx_color": "#40c0b0",
+    "name": "缝魂针",
+    "desc": "向前方24度扇形射出3枚贯穿的缝魂针，每枚对路线上的敌人造成30点伤害并标记5秒（受其伤害提高15%）；被缝住的敌方英雄4秒内彼此相连：其中一人受到伤害时，其余被缝者各承受其中30%（真实伤害）。",
+    "cd": 6,
     "action": "projectile",
     "at": "dir",
     "range": 10,
     "width": 0.9,
     "proj": {
-     "speed": 30
+     "speed": 30,
+     "pierce": true,
+     "count": 3,
+     "spread": 24
     },
     "fx": {
-     "damage": 40,
+     "damage": 30,
      "mark": {
       "secs": 5.0,
       "bonus": 0.15
      },
-     "slow": {
-      "pct": 0.2,
-      "secs": 1.0
+     "soul_link": {
+      "secs": 4.0,
+      "pct": 0.3
      }
     },
-    "pfx_hit": "hit_spark",
-    "ai": "damage"
+    "ai": "damage",
+    "vfx": "beam",
+    "sfx": "cast_dark",
+    "vfx_color": "#40c0b0",
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
-    "name": "影幕",
-    "desc": "隐入影中3秒并加速30%持续2.5秒；其间发动的下一次普攻额外造成50点伤害（目标被标记时×1.5）并沉默1秒。攻击或受伤会打破隐身。",
-    "cd": 14,
-    "sfx": "cast_dark",
-    "vfx": "aura",
-    "vfx_color": "#40c0b0",
-    "action": "buff",
-    "self_fx": {
-     "stealth": 3.0,
-     "haste": {
-      "pct": 0.3,
-      "secs": 2.5
-     },
-     "next_attack": {
-      "n": 1,
-      "fx": {
-       "damage": 50,
-       "vs_marked": 1.5,
-       "silence": 1.0
-      }
-     }
+    "name": "千丝罗网",
+    "desc": "向前方8米甩出一张2.4米宽的影线罗网，直线上的敌人受到45点伤害（被标记的目标×1.5）并定身1秒。",
+    "cd": 12,
+    "action": "line",
+    "at": "dir",
+    "range": 8,
+    "width": 2.4,
+    "fx": {
+     "damage": 45,
+     "vs_marked": 1.5,
+     "root": 1.0
     },
-    "pfx": "poof",
+    "ai": "damage",
+    "vfx": "aura",
     "pfx_mode": "origin",
     "pfx_scale": 0.8,
-    "ai": "buff"
+    "sfx": "cast_dark",
+    "pfx": "poof",
+    "vfx_color": "#40c0b0"
    },
    {
     "key": "E",
@@ -361,8 +348,8 @@
   "dmg_type": "magic",
   "skill_order": [
    "Q",
-   "E",
-   "W"
+   "W",
+   "E"
   ],
   "lore": "塔姆辛是魔王城地牢最后一任典狱官，囚犯早已死绝，镣铐却还在他手里发烫。他用锁链把活物拖进牢房，再把整座城堡当作牢门，一道一道关上。",
   "tags": [
@@ -399,12 +386,9 @@
   "skills": [
    {
     "key": "Q",
-    "name": "勾魂锁",
-    "desc": "甩出锁链勾住前方第一个敌人：造成45点魔法伤害，将其拖近3米并定身0.5秒。",
-    "cd": 8,
-    "sfx": "swing",
-    "vfx": "beam",
-    "vfx_color": "#8a8ab0",
+    "name": "勾魂锁链",
+    "desc": "甩出锁链锁住前方第一个敌人，造成45点魔法伤害；若是英雄则与其相连3秒：目标跑出6.5米时锁链猛然收紧，将其拽回4米、造成30点伤害并眩晕1秒；3秒内未能挣脱则被定身0.8秒。",
+    "cd": 9,
     "action": "projectile",
     "at": "dir",
     "range": 9,
@@ -414,42 +398,55 @@
     },
     "fx": {
      "damage": 45,
-     "pull": 3.0,
-     "root": 0.5
+     "tether": {
+      "secs": 3.0,
+      "range": 6.5,
+      "color": "#9aa0b4",
+      "snap": {
+       "pull": 4.0,
+       "stun": 1.0,
+       "damage": 30
+      },
+      "end": {
+       "root": 0.8
+      }
+     }
     },
-    "pfx_hit": "hit_blunt",
-    "ai": "engage"
+    "ai": "engage",
+    "vfx": "beam",
+    "sfx": "swing",
+    "vfx_color": "#8a8ab0",
+    "pfx_hit": "hit_blunt"
    },
    {
     "key": "W",
-    "name": "镣铐领域",
-    "desc": "在指定位置铺开铁链牢笼，持续5秒：范围内敌人每0.5秒受到12点魔法伤害并减速45%。",
-    "cd": 12,
-    "sfx": "cast_dark",
-    "vfx": "aura",
-    "vfx_color": "#8a8ab0",
+    "name": "铁笼禁闭",
+    "desc": "在指定位置落下3米的铁笼，持续2.5秒：落笼时笼内的敌人无法走出铁笼，并每0.5秒受到12点魔法伤害、减速25%。",
+    "cd": 13,
     "action": "zone",
     "at": "point",
     "range": 6,
     "zone": {
      "radius": 3.0,
-     "duration": 5.0,
+     "duration": 2.5,
      "tick": 0.5,
+     "barrier": "in",
      "fx": {
       "damage": 12,
       "slow": {
-       "pct": 0.45,
+       "pct": 0.25,
        "secs": 0.7
       }
      },
-     "pfx": "slowed",
-     "pfx_every": 2.0,
-     "pfx_scale": 0.6
+     "pfx_every": 1.0
     },
-    "pfx": "poof",
+    "ai": "zone",
+    "vfx": "aura",
     "pfx_mode": "center",
     "pfx_scale": 0.9,
-    "ai": "zone"
+    "sfx": "cast_dark",
+    "pfx": "poof",
+    "vfx_color": "#8a8ab0"
    },
    {
     "key": "E",

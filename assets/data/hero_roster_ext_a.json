@@ -422,12 +422,9 @@
   "skills": [
    {
     "key": "Q",
-    "name": "流沙飞弹",
-    "desc": "射出一团流沙弹，命中或到达终点后爆开：造成65点伤害并减速30%1.2秒，爆炸范围2米。",
-    "cd": 5.5,
-    "sfx": "shot",
-    "vfx": "beam",
-    "vfx_color": "#e0b050",
+    "name": "回响沙弹",
+    "desc": "射出一团流沙弹，命中或到达终点后在2米范围爆开：造成60点伤害并减速30%持续1.2秒。1.2秒后时间回响，沙弹从原处沿同一路线再射一次（伤害为60%）。",
+    "cd": 6,
     "action": "projectile",
     "at": "dir",
     "range": 9,
@@ -438,14 +435,21 @@
      "explode_end": 2.0
     },
     "fx": {
-     "damage": 65,
+     "damage": 60,
      "slow": {
       "pct": 0.3,
       "secs": 1.2
      }
     },
-    "pfx_hit": "hit_spark",
-    "ai": "damage"
+    "echo": {
+     "delay": 1.2,
+     "mult": 0.6
+    },
+    "ai": "damage",
+    "vfx": "beam",
+    "sfx": "shot",
+    "vfx_color": "#e0b050",
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
@@ -584,8 +588,8 @@
   "dmg_type": "magic",
   "skill_order": [
    "W",
-   "Q",
-   "E"
+   "E",
+   "Q"
   ],
   "lore": "米蕾尔从不记得自己是怎么走进那场雾的，只记得手里的灯一直亮着。雾里有许多看不见的东西，她用灯光把它们挡在友人身外，也把藏在暗处的敌人一一照出来。",
   "tags": [
@@ -707,30 +711,38 @@
    },
    {
     "key": "E",
-    "name": "灯油献祭",
-    "desc": "把自己的灯油分给同伴：损失8%当前生命，6米内的友方英雄（含自身）获得75点护盾、恢复12点理智，并减伤15%持续3秒。",
+    "name": "灯油引燃",
+    "desc": "把灯油浇在8米内一名友方英雄身上：米蕾尔损失6%当前生命，使其获得90点护盾并恢复8点理智；3秒后护盾剩余的部分被点燃，按剩余量的80%对其周围3米的敌人造成伤害并减速30%持续1.5秒。",
     "cd": 12,
-    "sfx": "shield",
-    "vfx": "dome",
-    "vfx_color": "#66e0d0",
     "action": "burst",
-    "at": "self",
-    "radius": 6,
+    "at": "ally",
+    "range": 8,
+    "radius": 0.6,
     "ally_fx": {
-     "shield": 75,
-     "sanity": 12,
-     "reduce": {
-      "pct": 0.15,
-      "secs": 3.0
+     "shield": 90,
+     "sanity": 8,
+     "shield_burst": {
+      "secs": 3.0,
+      "radius": 3.0,
+      "ratio": 0.8,
+      "fx": {
+       "slow": {
+        "pct": 0.3,
+        "secs": 1.5
+       }
+      }
      }
     },
     "self_fx": {
-     "hp_cost": 0.08
+     "hp_cost": 0.06
     },
-    "pfx": "shield_block",
+    "ai": "shield",
+    "vfx": "dome",
     "pfx_mode": "center",
     "pfx_scale": 1.1,
-    "ai": "shield"
+    "sfx": "shield",
+    "pfx": "shield_block",
+    "vfx_color": "#66e0d0"
    },
    {
     "key": "R",

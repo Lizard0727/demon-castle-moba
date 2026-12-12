@@ -52,12 +52,9 @@
   "skills": [
    {
     "key": "Q",
-    "name": "炸裂魔弹",
-    "desc": "射出一发魔弹，命中造成55点伤害并标记4秒（受到伤害+10%），弹头在目标处炸裂，对周围2.2米的其他敌人造成35点伤害并同样标记。",
+    "name": "破甲魔弹",
+    "desc": "射出一发魔弹，命中造成50点+目标4%最大生命的伤害并标记4秒（受到伤害+10%）；弹头随即炸裂，对周围2.2米的其他敌人造成30点伤害并削减6点护甲持续4秒。",
     "cd": 6,
-    "sfx": "shot",
-    "vfx": "beam",
-    "vfx_color": "#d8b04a",
     "action": "projectile",
     "at": "dir",
     "range": 9,
@@ -66,20 +63,24 @@
      "speed": 28,
      "explode": 2.2,
      "explode_fx": {
-      "damage": 35,
-      "mark": {
-       "secs": 4.0,
-       "bonus": 0.1
+      "damage": 30,
+      "shred": {
+       "flat": 6,
+       "secs": 4.0
       }
      }
     },
     "fx": {
-     "damage": 55,
+     "damage": 50,
+     "hp_ratio": 0.04,
      "mark": {
       "secs": 4.0,
       "bonus": 0.1
      }
     },
+    "vfx": "beam",
+    "sfx": "shot",
+    "vfx_color": "#d8b04a",
     "pfx_hit": "explosion_small"
    },
    {
@@ -193,8 +194,8 @@
  },
  {
   "id": "maelis",
-  "name": "玛莉丝·雾纱",
-  "cls": "迷雾织女",
+  "name": "玛莉丝·镜纱",
+  "cls": "镜纱织女",
   "role": "法师/控制",
   "lane": "mid",
   "color": [
@@ -212,15 +213,15 @@
   "dmg_type": "magic",
   "skill_order": [
    "Q",
-   "E",
-   "W"
+   "W",
+   "E"
   ],
-  "lore": "马车灯火熄灭的那一夜，玛莉丝站进雾里，再也没有走出来。她用雾织出眼睛和路，迷路的人看不见她，她却看得见每一个想逃走的人。",
+  "lore": "马车灯火熄灭的那一夜，玛莉丝在车窗的倒影里看见了另一个自己。从此她用镜纱织出替身与门扉，追她的人总是扑向一面镜子，而真正的她早已站在镜子的另一边。",
   "tags": [
    "法师",
-   "迷雾",
-   "隐匿",
-   "控制"
+   "镜像",
+   "嘲讽",
+   "反射"
   ],
   "difficulty": 3,
   "ai_build": {
@@ -230,176 +231,174 @@
    "sanity_regen": 0.2
   },
   "passive": {
-   "name": "化雾遁走",
+   "name": "碎镜",
    "type": "low_hp",
    "below": 0.3,
    "cd": 45.0,
-   "text": "化雾!",
+   "text": "碎镜!",
    "self_fx": {
-    "stealth": 2.0,
+    "invuln": 1.0,
     "haste": {
      "pct": 0.35,
      "secs": 2.5
-    },
-    "shield": 70
+    }
    },
-   "desc": "生命低于30%时自动化作迷雾：隐身2秒，获得70点护盾并加速35%持续2.5秒（冷却45秒）。"
+   "desc": "生命低于30%时身体化作碎镜：无敌1秒并加速35%持续2.5秒（冷却45秒）。"
   },
   "skills": [
    {
     "key": "Q",
-    "name": "迷雾弹",
-    "desc": "掷出一团冷雾，命中造成55点伤害；雾团在命中处散开，形成2.4米的迷雾持续3.5秒：敌人每0.5秒受到10点伤害、减速30%并现形。",
+    "name": "镜丝追魂",
+    "desc": "向9米内的目标射出一缕会自动追踪的镜丝，命中造成60点伤害并沉默0.8秒。",
     "cd": 6,
-    "sfx": "cast_abyss",
-    "vfx": "beam",
-    "vfx_color": "#9fc4d8",
     "action": "projectile",
-    "at": "dir",
+    "at": "target",
     "range": 9,
     "width": 1.0,
     "proj": {
-     "speed": 20,
-     "end_zone": {
-      "radius": 2.4,
-      "duration": 3.5,
-      "tick": 0.5,
-      "fx": {
-       "damage": 10,
-       "slow": {
-        "pct": 0.3,
-        "secs": 0.7
-       },
-       "reveal": true
-      },
-      "pfx": "slowed",
-      "pfx_every": 1.5,
-      "pfx_scale": 0.6
-     }
+     "speed": 22,
+     "homing": true
     },
     "fx": {
-     "damage": 55
+     "damage": 60,
+     "silence": 0.8
     },
+    "ai": "damage",
+    "vfx": "beam",
+    "sfx": "cast_abyss",
+    "vfx_color": "#9fc4d8",
     "pfx_hit": "hit_spark"
    },
    {
     "key": "W",
-    "name": "雾幕",
-    "desc": "在指定位置升起一道浓雾，持续5秒：友方英雄在雾中隐匿并加速15%，雾中敌人每0.5秒受到8点伤害、减速20%并失去2点理智。",
-    "cd": 12,
-    "sfx": "cast_abyss",
-    "vfx": "dome",
-    "vfx_color": "#8ab8d0",
-    "action": "zone",
+    "name": "镜中替身",
+    "desc": "在6米内放出一面镜像替身，持续5秒（生命220）：替身现身时嘲讽周围3.5米的敌人1.2秒；玛莉丝自身隐身1.5秒。",
+    "cd": 13,
+    "action": "summon",
     "at": "point",
-    "range": 7,
-    "zone": {
-     "radius": 3.6,
-     "duration": 5.0,
-     "tick": 0.5,
-     "fx": {
-      "damage": 8,
-      "slow": {
-       "pct": 0.2,
-       "secs": 0.7
-      },
-      "sanity_enemy": 2
-     },
-     "ally_fx": {
-      "stealth": 0.8,
-      "haste": {
-       "pct": 0.15,
-       "secs": 0.8
-      }
-     },
-     "pfx": "slowed",
-     "pfx_every": 1.8,
-     "pfx_scale": 0.7
+    "range": 6,
+    "self_fx": {
+     "stealth": 1.5
     },
-    "pfx": "poof",
+    "summon": {
+     "count": 1,
+     "hp": 220,
+     "atk": 10,
+     "range": 1.8,
+     "atk_cd": 1.0,
+     "speed": 5.0,
+     "secs": 5.0,
+     "style": "wisp",
+     "ai": "melee",
+     "armor": 0,
+     "size": 1.0,
+     "name": "镜像替身",
+     "taunt": {
+      "radius": 3.5,
+      "secs": 1.2
+     }
+    },
+    "ai": "summon",
+    "vfx": "dome",
     "pfx_mode": "center",
     "pfx_scale": 1.0,
-    "ai": "zone"
+    "sfx": "cast_abyss",
+    "pfx": "poof",
+    "vfx_color": "#8ab8d0"
    },
    {
     "key": "E",
-    "name": "雾遁",
-    "desc": "化雾瞬移5.5米（唯一位移），到达处2.2米内的敌人受到45点伤害、减速35%并现形，抵达后隐身1秒。",
+    "name": "镜中门",
+    "desc": "在7米内立起一面镜子：周围2.2米的敌人受到45点伤害、减速35%持续1.5秒并现形。4秒内再次施放，玛莉丝穿过镜面瞬移到镜子处并加速25%持续1.5秒，落点2米内的敌人减速30%持续1秒（本英雄唯一位移）。",
     "cd": 11,
-    "sfx": "dash",
-    "vfx": "nova",
-    "vfx_color": "#aadcf0",
-    "action": "blink",
-    "at": "dir",
-    "range": 5.5,
+    "action": "burst",
+    "at": "point",
+    "range": 7,
     "radius": 2.2,
     "fx": {
      "damage": 45,
      "slow": {
       "pct": 0.35,
-      "secs": 1.2
+      "secs": 1.5
      },
      "reveal": true
     },
-    "self_fx": {
-     "stealth": 1.0
+    "recast": {
+     "window": 4.0,
+     "skill": {
+      "cd": 11,
+      "action": "blink",
+      "at": "point",
+      "to": "mark",
+      "range": 7,
+      "radius": 2.0,
+      "fx": {
+       "slow": {
+        "pct": 0.3,
+        "secs": 1.0
+       }
+      },
+      "self_fx": {
+       "haste": {
+        "pct": 0.25,
+        "secs": 1.5
+       }
+      },
+      "ai_escape": true
+     }
     },
-    "pfx": "poof",
+    "ai": "escape",
+    "vfx": "nova",
     "pfx_mode": "center",
     "pfx_scale": 0.8,
-    "pfx_hit": "hit_spark",
-    "ai": "escape"
+    "sfx": "dash",
+    "pfx": "poof",
+    "vfx_color": "#aadcf0",
+    "pfx_hit": "hit_spark"
    },
    {
     "key": "R",
-    "name": "迷雾降临",
-    "desc": "消耗15点理智，召来笼罩5.5米的大雾，持续6秒：敌人每0.6秒受到26点伤害、减速40%并失去4点理智；友方英雄隐匿、加速20%并受到伤害降低15%。",
+    "name": "万镜回廊",
+    "desc": "消耗15点理智，在目标区域展开5.5米的万镜回廊，持续5秒：区域内的友方英雄把受到伤害的35%反射给攻击者（真实伤害）；敌人每0.5秒受到18点伤害、减速30%并现形。",
     "cd": 55,
-    "sfx": "cast_abyss",
-    "vfx": "vortex",
-    "vfx_color": "#8ad0e8",
     "action": "zone",
     "at": "point",
     "range": 8,
     "sanity_cost": 15,
     "zone": {
      "radius": 5.5,
-     "duration": 6.0,
-     "tick": 0.6,
+     "duration": 5.0,
+     "tick": 0.5,
      "fx": {
-      "damage": 26,
+      "damage": 18,
       "slow": {
-       "pct": 0.4,
-       "secs": 0.8
+       "pct": 0.3,
+       "secs": 0.7
       },
-      "sanity_enemy": 4
+      "reveal": true
      },
      "ally_fx": {
-      "stealth": 0.9,
-      "haste": {
-       "pct": 0.2,
-       "secs": 0.9
-      },
-      "reduce": {
-       "pct": 0.15,
-       "secs": 0.9
+      "reflect": {
+       "pct": 0.35,
+       "secs": 0.7
       }
      },
-     "pfx": "eclipse_lila",
-     "pfx_every": 2.0,
-     "pfx_scale": 0.9
+     "pfx_every": 2.0
     },
-    "pfx": "dark_explosion",
+    "ai": "zone",
+    "vfx": "vortex",
     "pfx_mode": "center",
     "pfx_scale": 1.0,
-    "ai": "zone"
+    "sfx": "cast_abyss",
+    "pfx": "dark_explosion",
+    "vfx_color": "#8ad0e8"
    }
   ]
  },
  {
   "id": "brannoch",
-  "name": "布兰诺克·沉锚",
-  "cls": "溺亡锚手",
+  "name": "布兰诺克·潮契",
+  "cls": "溺誓者",
   "role": "坦克/战士",
   "lane": "top",
   "color": [
@@ -425,7 +424,7 @@
    "坦克",
    "战士",
    "形态",
-   "血契"
+   "推进"
   ],
   "difficulty": 2,
   "ai_build": {
@@ -436,50 +435,49 @@
    "cdr": 0.3
   },
   "passive": {
-   "name": "锚链缠身",
+   "name": "破舱",
    "type": "nth_attack",
-   "n": 3,
+   "n": 4,
    "fx": {
-    "damage": 28,
-    "slow": {
-     "pct": 0.3,
-     "secs": 1.5
+    "damage": 40,
+    "vs_structure": 2.0,
+    "shred": {
+     "flat": 6,
+     "secs": 3.0
     }
    },
-   "self_fx": {
-    "shield": 30
-   },
    "pfx": "hit_blunt",
-   "desc": "每第3次普攻额外造成28点伤害并减速30%持续1.5秒，自己获得30点护盾。"
+   "desc": "每第4次普攻额外造成40点伤害（对防御塔等建筑×2）并削减目标6点护甲持续3秒。"
   },
   "skills": [
    {
     "key": "Q",
-    "name": "抡锚横扫",
-    "desc": "抡起巨锚横扫身前120度扇形，造成55点+35%攻击力的伤害并减速30%持续1.5秒（射程3.6米）。",
+    "name": "破城锚击",
+    "desc": "抡起巨锚横扫身前120度、3.8米的扇形，造成55点+35%攻击力的伤害并减速30%持续1.5秒；对防御塔等建筑的伤害×1.8。",
     "cd": 6,
-    "sfx": "swing",
-    "vfx": "slash",
-    "vfx_color": "#3a9a8a",
     "action": "burst",
     "at": "self",
-    "radius": 3.6,
+    "radius": 3.8,
     "cone": 120,
     "fx": {
      "damage": 55,
      "atk_ratio": 0.35,
+     "vs_structure": 1.8,
      "slow": {
       "pct": 0.3,
       "secs": 1.5
      }
     },
-    "pfx_hit": "hit_blunt",
-    "ai": "damage"
+    "ai": "damage",
+    "vfx": "slash",
+    "sfx": "swing",
+    "vfx_color": "#3a9a8a",
+    "pfx_hit": "hit_blunt"
    },
    {
     "key": "W",
-    "name": "沉锚·浮潮",
-    "desc": "形态切换。第一次施放进入沉锚形态：5秒内受到的伤害降低35%，但移速降低25%；5秒内再次施放转为浮潮形态：以自身为中心掀起水浪，造成75点+40%攻击力的伤害并击退2.2米，随后4秒伤害+25%、加速25%。",
+    "name": "溺契·沉浮",
+    "desc": "形态切换。第一次施放进入沉契形态：5秒内受到的伤害降低35%，但移速降低25%；5秒内再次施放转为浮契形态：以自身为中心掀起水浪，造成75点+40%攻击力的伤害并击退2.2米，随后4秒伤害+25%、加速25%。",
     "cd": 10,
     "sfx": "cast_abyss",
     "vfx": "dome",
@@ -536,47 +534,43 @@
    },
    {
     "key": "E",
-    "name": "抛锚镇地",
-    "desc": "把巨锚抛向指定位置钉入地面，持续5秒：范围内敌人每0.5秒受到18点伤害、减速45%并削减4点护甲。",
+    "name": "潮涌号令",
+    "desc": "吹响沉船号角：7米内的友方英雄与友方小兵获得60点护盾、加速30%并造成的伤害提高20%，持续5秒；周围7米的敌人减速30%持续1.5秒。适合带兵推进。",
     "cd": 12,
-    "sfx": "hit_heavy",
-    "vfx": "dome",
-    "vfx_color": "#2a7a7a",
-    "action": "zone",
-    "at": "point",
-    "range": 5,
-    "zone": {
-     "radius": 2.8,
-     "duration": 5.0,
-     "tick": 0.5,
-     "fx": {
-      "damage": 18,
-      "slow": {
-       "pct": 0.45,
-       "secs": 0.7
-      },
-      "shred": {
-       "flat": 4,
-       "secs": 1.0
-      }
-     },
-     "pfx": "ground_slam",
-     "pfx_every": 2.5,
-     "pfx_scale": 0.6
+    "action": "burst",
+    "at": "self",
+    "radius": 7,
+    "ally_minions": true,
+    "fx": {
+     "slow": {
+      "pct": 0.3,
+      "secs": 1.5
+     }
     },
-    "pfx": "ground_slam",
+    "ally_fx": {
+     "shield": 60,
+     "haste": {
+      "pct": 0.3,
+      "secs": 5.0
+     },
+     "dmg": {
+      "mult": 1.2,
+      "secs": 5.0
+     }
+    },
+    "ai": "buff",
+    "vfx": "dome",
     "pfx_mode": "center",
     "pfx_scale": 0.8,
-    "ai": "zone"
+    "sfx": "hit_heavy",
+    "pfx": "ground_slam",
+    "vfx_color": "#2a7a7a"
    },
    {
     "key": "R",
     "name": "溺亡契约",
-    "desc": "消耗12点理智并献祭15%当前生命，掀起滔天巨浪：4.5米内的敌人受到90点+60%攻击力的伤害、被击退3米并眩晕0.7秒；自己获得220点护盾与25%吸血，持续6秒。",
+    "desc": "消耗12点理智并献祭15%当前生命，掀起滔天巨浪：4.5米内的敌人受到90点+60%攻击力的伤害、被击退3米并眩晕0.7秒；自己获得220点护盾与25%吸血，持续6秒。4秒后护盾剩余的部分化作回涌的潮水炸开，按剩余量的60%对周围4.5米的敌人造成伤害。",
     "cd": 50,
-    "sfx": "cast_abyss",
-    "vfx": "nova",
-    "vfx_color": "#3ab0a0",
     "action": "burst",
     "at": "self",
     "radius": 4.5,
@@ -593,20 +587,28 @@
      "lifesteal": {
       "pct": 0.25,
       "secs": 6.0
+     },
+     "shield_burst": {
+      "secs": 4.0,
+      "radius": 4.5,
+      "ratio": 0.6
      }
     },
-    "pfx": "ground_slam",
+    "ai": "damage",
+    "vfx": "nova",
     "pfx_mode": "center",
     "pfx_scale": 1.1,
-    "pfx_hit": "hit_blunt",
-    "ai": "damage"
+    "sfx": "cast_abyss",
+    "pfx": "ground_slam",
+    "vfx_color": "#3ab0a0",
+    "pfx_hit": "hit_blunt"
    }
   ]
  },
  {
   "id": "hollis",
-  "name": "霍利斯·掘墓",
-  "cls": "腐骨掘墓人",
+  "name": "霍利斯·窃骨",
+  "cls": "盗尸贼",
   "role": "战士/刺客",
   "lane": "jungle",
   "color": [
@@ -624,8 +626,8 @@
   "dmg_type": "phys",
   "skill_order": [
    "Q",
-   "E",
-   "W"
+   "W",
+   "E"
   ],
   "lore": "霍利斯的铁铲挖过七座坟，也挖开过第八座不该开的。如今他在荒野里拾捡一切死去的东西，连魔物吞下的东西，也要他亲手掏出来。",
   "tags": [
@@ -633,7 +635,7 @@
    "刺客",
    "野区",
    "偷猎",
-   "领域"
+   "反治疗"
   ],
   "difficulty": 2,
   "ai_build": {
@@ -662,62 +664,66 @@
   "skills": [
    {
     "key": "Q",
-    "name": "铁铲掘击",
-    "desc": "挥铲劈出100度扇形，造成50点伤害（对野怪×1.6）并使目标流血3秒（每秒9点）。",
-    "cd": 6,
-    "sfx": "swing",
-    "vfx": "slash",
-    "vfx_color": "#8a9a40",
-    "action": "burst",
-    "at": "self",
-    "radius": 3.6,
-    "cone": 100,
-    "fx": {
-     "damage": 50,
-     "vs_monster": 1.6,
-     "bleed": {
-      "dps": 9,
+    "name": "嗅尸寻宝",
+    "desc": "嗅出腐尸与财宝的气味：6秒内对野怪、首领与防御塔等建筑造成的伤害提高35%，加速20%持续3秒，并强化接下来2次普攻：额外造成30点伤害（对野怪×1.5），并使目标受到的治疗降低40%持续3秒。",
+    "cd": 9,
+    "action": "buff",
+    "self_fx": {
+     "objective": {
+      "pct": 0.35,
+      "secs": 6.0
+     },
+     "haste": {
+      "pct": 0.2,
       "secs": 3.0
+     },
+     "next_attack": {
+      "n": 2,
+      "fx": {
+       "damage": 30,
+       "vs_monster": 1.5,
+       "wound": {
+        "pct": 0.4,
+        "secs": 3.0
+       }
+      }
      }
     },
-    "pfx_hit": "hit_blunt",
-    "ai": "damage"
+    "ai": "buff",
+    "vfx": "slash",
+    "sfx": "swing",
+    "vfx_color": "#8a9a40",
+    "pfx_hit": "hit_blunt"
    },
    {
     "key": "W",
-    "name": "腐骨洼地",
-    "desc": "在指定位置掘出一片腐骨洼地，持续6秒：范围内敌人每0.5秒受到14点伤害（对野怪×2）、减速35%并削减4点护甲。",
+    "name": "腐臭随身",
+    "desc": "身上的尸臭化作3.2米的光环跟随自己5秒：每0.5秒对范围内的敌人造成10点伤害（对野怪×2），并使其受到的治疗降低50%。",
     "cd": 12,
-    "sfx": "cast_dark",
-    "vfx": "aura",
-    "vfx_color": "#7a8a3a",
     "action": "zone",
-    "at": "point",
-    "range": 6,
+    "at": "self",
     "zone": {
-     "radius": 2.8,
-     "duration": 6.0,
+     "radius": 3.2,
+     "duration": 5.0,
      "tick": 0.5,
+     "follow": true,
      "fx": {
-      "damage": 14,
+      "damage": 10,
       "vs_monster": 2.0,
-      "slow": {
-       "pct": 0.35,
-       "secs": 0.7
-      },
-      "shred": {
-       "flat": 4,
-       "secs": 1.5
+      "wound": {
+       "pct": 0.5,
+       "secs": 0.8
       }
      },
-     "pfx": "burning",
-     "pfx_every": 2.0,
-     "pfx_scale": 0.6
+     "pfx_every": 2.0
     },
-    "pfx": "poof",
+    "ai": "zone",
+    "vfx": "aura",
     "pfx_mode": "center",
     "pfx_scale": 0.9,
-    "ai": "zone"
+    "sfx": "cast_dark",
+    "pfx": "poof",
+    "vfx_color": "#7a8a3a"
    },
    {
     "key": "E",
@@ -752,37 +758,36 @@
    },
    {
     "key": "R",
-    "name": "公墓扩张",
-    "desc": "消耗15点理智，在指定位置铺开墓地，持续7秒：范围内敌人每0.5秒受到24点伤害（对野怪×1.5）、减速40%，每命中一次回复自己8点生命。",
+    "name": "盗命",
+    "desc": "消耗15点理智，盗走6米内一名目标的生机：造成120点+80%攻击力的伤害，夺走其护盾（最多250点）与增益状态（加速、减伤、攻速、吸血、反射等）归自己所有，并使其受到的治疗降低60%持续5秒；随后自身加速30%持续2秒。",
     "cd": 50,
-    "sfx": "cast_abyss",
-    "vfx": "dome",
-    "vfx_color": "#6a9a30",
-    "action": "zone",
-    "at": "point",
-    "range": 7,
+    "action": "burst",
+    "at": "target",
+    "range": 6,
+    "radius": 1.2,
     "sanity_cost": 15,
-    "zone": {
-     "radius": 4.2,
-     "duration": 7.0,
-     "tick": 0.5,
-     "fx": {
-      "damage": 24,
-      "vs_monster": 1.5,
-      "slow": {
-       "pct": 0.4,
-       "secs": 0.7
-      },
-      "heal_self": 8
-     },
-     "pfx": "soul_rise",
-     "pfx_every": 1.5,
-     "pfx_scale": 0.8
+    "fx": {
+     "damage": 120,
+     "atk_ratio": 0.8,
+     "steal": true,
+     "wound": {
+      "pct": 0.6,
+      "secs": 5.0
+     }
     },
-    "pfx": "dark_explosion",
+    "self_fx": {
+     "haste": {
+      "pct": 0.3,
+      "secs": 2.0
+     }
+    },
+    "ai": "damage",
+    "vfx": "dome",
     "pfx_mode": "center",
     "pfx_scale": 0.9,
-    "ai": "zone"
+    "sfx": "cast_abyss",
+    "pfx": "dark_explosion",
+    "vfx_color": "#6a9a30"
    }
   ]
  }

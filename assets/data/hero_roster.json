@@ -41,29 +41,26 @@
   "skills": [
    {
     "key": "Q",
-    "name": "挥灯重击",
-    "desc": "挥动提灯向前方扇形重击，造成75点伤害并减速40%持续2秒，自身获得30点护盾。",
-    "cd": 6,
-    "sfx": "swing",
-    "vfx": "slash",
-    "vfx_color": "#ffcc66",
+    "name": "引灯挑衅",
+    "desc": "挥动提灯向前方110度扇形横扫，造成60点伤害，并以灯光挑衅命中的敌人1秒（被嘲讽者只能走向并攻击阿尔德里克），自身获得45点护盾。",
+    "cd": 7,
     "action": "burst",
     "at": "self",
     "radius": 4.0,
     "cone": 110,
     "fx": {
-     "damage": 75,
-     "slow": {
-      "pct": 0.4,
-      "secs": 2.0
-     }
+     "damage": 60,
+     "taunt": 1.0
     },
     "self_fx": {
-     "shield": 30
+     "shield": 45
     },
-    "pfx": "hammer_aldric",
+    "vfx": "slash",
     "pfx_mode": "dir",
     "pfx_scale": 1.0,
+    "sfx": "swing",
+    "pfx": "hammer_aldric",
+    "vfx_color": "#ffcc66",
     "pfx_hit": "hit_blunt"
    },
    {
@@ -198,26 +195,30 @@
   "skills": [
    {
     "key": "Q",
-    "name": "锯刃斩",
-    "desc": "向前方锯齿横斩，造成70点伤害并使目标流血，每秒18点，持续4秒。",
+    "name": "裁罪锯斩",
+    "desc": "向前方120度扇形锯齿横斩，造成65点伤害并使目标流血（每秒15点，持续4秒），同时烙下罪痕：4秒内其受到的治疗降低40%。",
     "cd": 6,
-    "sfx": "swing",
-    "vfx": "slash",
-    "vfx_color": "#ff3344",
     "action": "burst",
     "at": "self",
     "radius": 3.6,
     "cone": 120,
     "fx": {
-     "damage": 70,
+     "damage": 65,
      "bleed": {
-      "dps": 18,
+      "dps": 15,
+      "secs": 4.0
+     },
+     "wound": {
+      "pct": 0.4,
       "secs": 4.0
      }
     },
-    "pfx": "cleave_selena",
+    "vfx": "slash",
     "pfx_mode": "dir",
     "pfx_scale": 1.0,
+    "sfx": "swing",
+    "pfx": "cleave_selena",
+    "vfx_color": "#ff3344",
     "pfx_hit": "hit_blunt"
    },
    {
@@ -366,26 +367,31 @@
   "skills": [
    {
     "key": "Q",
-    "name": "钩刃标记",
-    "desc": "甩出钩刃贯穿直线上的敌人，造成70点伤害并标记5秒，被标记者受到奥瑞恩的伤害提高15%。",
-    "cd": 6,
-    "sfx": "swing",
-    "vfx": "beam",
-    "vfx_color": "#33d6c8",
-    "action": "line",
+    "name": "深潜声呐",
+    "desc": "向前方放出一道深潜声波，贯穿12米直线上的所有敌人：造成50点伤害并标记5秒（受到奥瑞恩的伤害提高15%），同时使其现形（驱散隐身，草丛中的英雄也会被照出）。",
+    "cd": 7,
+    "action": "projectile",
     "at": "dir",
-    "range": 7,
+    "range": 12,
     "width": 1.4,
+    "proj": {
+     "speed": 30,
+     "pierce": true
+    },
     "fx": {
-     "damage": 70,
+     "damage": 50,
      "mark": {
       "secs": 5.0,
       "bonus": 0.15
-     }
+     },
+     "reveal": true
     },
-    "pfx": "whip_orrin",
+    "vfx": "beam",
     "pfx_mode": "line",
     "pfx_scale": 0.9,
+    "sfx": "swing",
+    "pfx": "whip_orrin",
+    "vfx_color": "#33d6c8",
     "pfx_hit": "hit_spark"
    },
    {
@@ -567,33 +573,28 @@
    },
    {
     "key": "W",
-    "name": "噬语之印",
-    "desc": "在指定位置埋下隐形的噬语之印，持续20秒，敌人踩中后受到60点伤害、失去25点理智并减速40%持续2秒。",
-    "cd": 9,
-    "sfx": "cast_dark",
-    "vfx": "aura",
-    "vfx_color": "#b070ff",
-    "action": "zone",
-    "at": "point",
+    "name": "噬语烙印",
+    "desc": "对9米内的目标烙下噬语之印：造成40点伤害并夺走10点理智；6秒内友方英雄（含莉拉自己）每次普攻它都会引爆一次印记（共4次），每次额外造成18点伤害并夺走6点理智。",
+    "cd": 10,
+    "action": "burst",
+    "at": "target",
     "range": 9,
-    "zone": {
-     "radius": 2.5,
-     "duration": 20.0,
-     "tick": 0.5,
-     "trap": true,
-     "fx": {
-      "damage": 60,
-      "sanity_enemy": 25,
-      "slow": {
-       "pct": 0.4,
-       "secs": 2.0
+    "radius": 1.2,
+    "fx": {
+     "damage": 40,
+     "sanity_enemy": 10,
+     "brand": {
+      "secs": 6.0,
+      "charges": 4,
+      "fx": {
+       "damage": 18,
+       "sanity_enemy": 6
       }
-     },
-     "trigger_vfx": "vortex",
-     "trigger_pfx": "dark_explosion",
-     "pfx_scale": 0.9
+     }
     },
-    "ai": "zone"
+    "vfx": "aura",
+    "sfx": "cast_dark",
+    "vfx_color": "#b070ff"
    },
    {
     "key": "E",
@@ -652,6 +653,11 @@
     "pfx_scale": 1.2,
     "pfx_hit": "hit_spark"
    }
+  ],
+  "skill_order": [
+   "Q",
+   "W",
+   "E"
   ]
  },
  {
@@ -762,11 +768,8 @@
    {
     "key": "E",
     "name": "灯塔哨戒",
-    "desc": "在前方4米处架设灯塔哨兵，持续12秒，自动射击射程内的敌人（生命230，攻击力30，攻击间隔0.8秒）。",
+    "desc": "在前方4米处架设灯塔哨兵，持续12秒，自动射击射程内的敌人（生命230，攻击力30，攻击间隔0.8秒）；哨兵的灯光照亮周围6米并提供视野：其中的敌人无法隐身，躲在草丛里也会被照出。",
     "cd": 14,
-    "sfx": "cast_light",
-    "vfx": "pillar",
-    "vfx_color": "#7df2ff",
     "action": "summon",
     "at": "point",
     "range": 4,
@@ -780,14 +783,25 @@
      "secs": 12.0,
      "style": "turret",
      "ai": "turret",
-     "name": "灯塔哨兵",
      "armor": 6,
-     "size": 1.0
+     "size": 1.0,
+     "name": "灯塔哨兵",
+     "zone": {
+      "radius": 6.0,
+      "duration": 12.0,
+      "tick": 0.5,
+      "fx": {
+       "reveal": true
+      }
+     }
     },
-    "pfx": "land_harold",
+    "ai": "summon",
+    "vfx": "pillar",
     "pfx_mode": "center",
     "pfx_scale": 0.7,
-    "ai": "summon"
+    "sfx": "cast_light",
+    "pfx": "land_harold",
+    "vfx_color": "#7df2ff"
    },
    {
     "key": "R",
@@ -817,6 +831,11 @@
     "pfx_hit": "burst_harold",
     "pfx_hit_scale": 0.6
    }
+  ],
+  "skill_order": [
+   "Q",
+   "E",
+   "W"
   ]
  },
  {
@@ -1107,11 +1126,8 @@
    {
     "key": "R",
     "name": "终末鸦鸣",
-    "desc": "召来渡鸦群处决目标：造成90点+100%攻击力的伤害，被标记的目标×1.3，生命低于40%时再×1.8。",
+    "desc": "召来渡鸦群处决目标：造成90点+100%攻击力的伤害，被标记的目标×1.3；命中后目标生命若低于15%则被直接处决。",
     "cd": 45,
-    "sfx": "cast_dark",
-    "vfx": "pillar",
-    "vfx_color": "#9a8ac0",
     "action": "burst",
     "at": "target",
     "range": 9,
@@ -1120,14 +1136,14 @@
      "damage": 90,
      "atk_ratio": 1.0,
      "vs_marked": 1.3,
-     "execute": {
-      "below": 0.4,
-      "mult": 1.8
-     }
+     "cull": 0.15
     },
-    "pfx": "dark_explosion",
+    "vfx": "pillar",
     "pfx_mode": "center",
     "pfx_scale": 0.9,
+    "sfx": "cast_dark",
+    "pfx": "dark_explosion",
+    "vfx_color": "#9a8ac0",
     "pfx_hit": "crit"
    }
   ]
@@ -1262,35 +1278,41 @@
    },
    {
     "key": "R",
-    "name": "终章·墨潮",
-    "desc": "消耗15点理智，书写终章：目标区域涌出墨潮，持续5秒，每0.5秒造成28点伤害、减速50%并夺走3点理智。",
+    "name": "终章·墨军",
+    "desc": "消耗15点理智写下终章：目标区域6.5米内的敌人受到120点伤害、沉默1.5秒并减速40%持续2秒；区域内的友方英雄和友方小兵获得120点护盾、造成的伤害提高20%并加速25%，持续6秒。",
     "cd": 55,
-    "sfx": "cast_abyss",
-    "vfx": "vortex",
-    "vfx_color": "#6a6ae0",
-    "action": "zone",
+    "action": "burst",
     "at": "point",
     "range": 9,
+    "radius": 6.5,
     "sanity_cost": 15,
-    "zone": {
-     "radius": 5.5,
-     "duration": 5.0,
-     "tick": 0.5,
-     "fx": {
-      "damage": 28,
-      "slow": {
-       "pct": 0.5,
-       "secs": 0.7
-      },
-      "sanity_enemy": 3
-     },
-     "pfx": "dark_explosion",
-     "pfx_every": 1.5,
-     "pfx_scale": 0.9
+    "ally_minions": true,
+    "fx": {
+     "damage": 120,
+     "silence": 1.5,
+     "slow": {
+      "pct": 0.4,
+      "secs": 2.0
+     }
     },
-    "pfx": "dark_explosion",
+    "ally_fx": {
+     "shield": 120,
+     "dmg": {
+      "mult": 1.2,
+      "secs": 6.0
+     },
+     "haste": {
+      "pct": 0.25,
+      "secs": 6.0
+     }
+    },
+    "ai": "zone",
+    "vfx": "vortex",
     "pfx_mode": "center",
     "pfx_scale": 1.2,
+    "sfx": "cast_abyss",
+    "pfx": "dark_explosion",
+    "vfx_color": "#6a6ae0",
     "pfx_hit": "hit_spark"
    }
   ]
@@ -1357,11 +1379,8 @@
    {
     "key": "W",
     "name": "缄默圣域",
-    "desc": "在目标区域降下缄默圣域，持续4秒：敌人被持续沉默并每0.5秒受到12点伤害，友方英雄受到伤害降低15%。",
+    "desc": "在目标区域降下3.5米的缄默圣域，持续4秒：敌人无法踏入圣域（已在其中的会被推到边缘），贴在圣域边缘的敌人被持续沉默并每0.5秒受到12点伤害；友方英雄在圣域中受到的伤害降低15%。",
     "cd": 12,
-    "sfx": "cast_dark",
-    "vfx": "dome",
-    "vfx_color": "#c8b88a",
     "action": "zone",
     "at": "point",
     "range": 6,
@@ -1369,6 +1388,7 @@
      "radius": 3.5,
      "duration": 4.0,
      "tick": 0.5,
+     "barrier": "out",
      "fx": {
       "damage": 12,
       "silence": 0.6
@@ -1379,35 +1399,43 @@
        "secs": 0.7
       }
      },
-     "pfx": "shield_block",
-     "pfx_every": 2.0,
-     "pfx_scale": 1.0
+     "pfx_every": 2.0
     },
-    "ai": "zone"
+    "ai": "zone",
+    "vfx": "dome",
+    "sfx": "cast_dark",
+    "vfx_color": "#c8b88a"
    },
    {
     "key": "E",
-    "name": "苦修戒律",
-    "desc": "消耗10点理智进行苦修：5米内友方英雄（含自身）获得60点护盾，受到的伤害降低35%持续3.5秒。",
+    "name": "苦修代罚",
+    "desc": "消耗10点理智，与8米内的一名友方英雄立下代罚之誓：4秒内该友军受到的伤害有40%转由索恩承受（受索恩自身减伤影响），并获得40点护盾；索恩自身受到的伤害降低30%持续4秒。",
     "cd": 14,
-    "sfx": "shield",
-    "vfx": "dome",
-    "vfx_color": "#c8b88a",
     "action": "burst",
-    "at": "self",
-    "radius": 5,
+    "at": "ally",
+    "range": 8,
+    "radius": 0.6,
     "sanity_cost": 10,
     "ally_fx": {
-     "shield": 60,
+     "guard": {
+      "pct": 0.4,
+      "secs": 4.0
+     },
+     "shield": 40
+    },
+    "self_fx": {
      "reduce": {
-      "pct": 0.35,
-      "secs": 3.5
+      "pct": 0.3,
+      "secs": 4.0
      }
     },
-    "pfx": "shield_block",
+    "ai": "shield",
+    "vfx": "dome",
     "pfx_mode": "center",
     "pfx_scale": 1.0,
-    "ai": "buff"
+    "sfx": "shield",
+    "pfx": "shield_block",
+    "vfx_color": "#c8b88a"
    },
    {
     "key": "R",
@@ -1442,6 +1470,11 @@
     "pfx_scale": 1.4,
     "pfx_hit": "hit_blunt"
    }
+  ],
+  "skill_order": [
+   "W",
+   "E",
+   "Q"
   ]
  },
  {
@@ -1510,37 +1543,25 @@
    },
    {
     "key": "W",
-    "name": "涨潮领域",
-    "desc": "在目标区域掀起涨潮，持续3.5秒：敌人每0.5秒受到14点伤害并减速45%，友方英雄加速25%。",
-    "cd": 11,
-    "sfx": "cast_abyss",
-    "vfx": "dome",
-    "vfx_color": "#33c8b8",
-    "action": "zone",
-    "at": "point",
-    "range": 8,
-    "zone": {
-     "radius": 3.5,
-     "duration": 3.5,
-     "tick": 0.5,
-     "fx": {
-      "damage": 14,
-      "slow": {
-       "pct": 0.45,
-       "secs": 0.7
-      }
-     },
-     "ally_fx": {
-      "haste": {
-       "pct": 0.25,
-       "secs": 0.7
-      }
-     },
-     "pfx": "slowed",
-     "pfx_every": 1.5,
-     "pfx_scale": 1.1
+    "name": "涨潮接引",
+    "desc": "以潮水卷住9米内的一名友方英雄，将其向妮可丝拉近最多6米，并给予70点护盾与25%加速持续2秒。",
+    "cd": 12,
+    "action": "burst",
+    "at": "ally",
+    "range": 9,
+    "radius": 0.6,
+    "ally_fx": {
+     "pull_to": 6.0,
+     "shield": 70,
+     "haste": {
+      "pct": 0.25,
+      "secs": 2.0
+     }
     },
-    "ai": "zone"
+    "ai": "shield",
+    "vfx": "dome",
+    "sfx": "cast_abyss",
+    "vfx_color": "#33c8b8"
    },
    {
     "key": "E",
@@ -1593,6 +1614,11 @@
     "pfx_scale": 1.2,
     "pfx_hit": "hit_spark"
    }
+  ],
+  "skill_order": [
+   "Q",
+   "W",
+   "E"
   ]
  },
  {
@@ -1727,11 +1753,8 @@
    {
     "key": "R",
     "name": "失控巨像",
-    "desc": "启动失控的机械巨像，持续14秒（生命650，护甲15，攻击力38），冲向敌人近身肉搏，自身获得60点护盾。",
+    "desc": "启动失控的机械巨像，持续14秒（生命650，护甲15，攻击力38）：巨像落地时嘲讽周围4米的敌人1.2秒，随后冲向敌人近身肉搏；自身获得60点护盾。",
     "cd": 55,
-    "sfx": "cast_dark",
-    "vfx": "pillar",
-    "vfx_color": "#9acd4a",
     "action": "summon",
     "at": "point",
     "range": 4,
@@ -1748,14 +1771,21 @@
      "secs": 14.0,
      "style": "thrall",
      "ai": "melee",
-     "name": "机械巨像",
      "armor": 15,
-     "size": 1.6
+     "size": 1.6,
+     "name": "失控巨像",
+     "taunt": {
+      "radius": 4.0,
+      "secs": 1.2
+     }
     },
-    "pfx": "explosion_big",
+    "ai": "summon",
+    "vfx": "pillar",
     "pfx_mode": "center",
     "pfx_scale": 0.7,
-    "ai": "summon"
+    "sfx": "cast_dark",
+    "pfx": "explosion_big",
+    "vfx_color": "#9acd4a"
    }
   ]
  },
@@ -1809,24 +1839,35 @@
   "skills": [
    {
     "key": "Q",
-    "name": "十字重击",
-    "desc": "挥动十字架重击前方扇形，造成65点伤害并使目标流血（每秒15点，持续4秒），每命中一个敌人回复20点生命。",
-    "cd": 6,
-    "sfx": "swing",
-    "vfx": "slash",
-    "vfx_color": "#d0343c",
+    "name": "血链圣痕",
+    "desc": "以十字架上的血链刺入5米内的目标，造成40点伤害；若目标是英雄则与其相连3秒，每0.5秒吸取12点生命并为自己回复10点；目标跑出6米时血链断裂，使其减速40%持续1.5秒。",
+    "cd": 8,
     "action": "burst",
-    "at": "self",
-    "radius": 3.2,
-    "cone": 120,
+    "at": "target",
+    "range": 5,
+    "radius": 1.0,
     "fx": {
-     "damage": 65,
-     "bleed": {
-      "dps": 15,
-      "secs": 4.0
-     },
-     "heal_self": 20
+     "damage": 40,
+     "tether": {
+      "secs": 3.0,
+      "range": 6.0,
+      "tick": 0.5,
+      "color": "#c0303a",
+      "tick_fx": {
+       "damage": 12,
+       "heal_self": 10
+      },
+      "snap": {
+       "slow": {
+        "pct": 0.4,
+        "secs": 1.5
+       }
+      }
+     }
     },
+    "vfx": "slash",
+    "sfx": "swing",
+    "vfx_color": "#d0343c",
     "pfx_hit": "hit_blunt"
    },
    {
