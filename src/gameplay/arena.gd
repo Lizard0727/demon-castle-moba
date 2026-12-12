@@ -894,6 +894,7 @@ func _on_hero_died(unit, killer, kh):
 				give_gold(h, hc["assist_gold"])
 				_grant_xp(h, hc["xp_kill"] * float(hc["xp_support_assist_ratio"] if is_support_hero(h) else hc["xp_assist_ratio"]))
 				data["assists"].append(h.slot)
+				h.on_scored_kill(unit, true)
 		spawn_popup(unit.global_position + Vector3(0, 3.4, 0), "击杀！", Color(1.0, 0.35, 0.3))
 	var all_dead = true
 	for h in heroes:

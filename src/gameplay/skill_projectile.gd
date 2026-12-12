@@ -114,7 +114,7 @@ func _process(delta):
 		if d > width * 0.5 + u.radius:
 			continue
 		if u.team != caster.team:
-			if not u.visible_to(caster):
+			if not u.visible_to(caster) and not sk.get("fx", {}).get("reveal", false):   # sonar-style shots find hidden units
 				continue
 			hit_ids[u.get_instance_id()] = true
 			_hit_enemy(u)

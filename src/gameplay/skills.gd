@@ -3,6 +3,13 @@ extends RefCounted
 ## Skill engine v2. Skill dictionaries live in hero_roster.json; the schema is documented in
 ## docs/skill-schema.md. Actions: burst, line, projectile, dash, blink, zone, summon, channel, buff.
 ## Everything here is data-driven: a skill is {action, at, range, radius, fx, ally_fx, self_fx, ...}.
+## Engine primitives v3 (docs/skill-schema.md "v3 primitives"): at ally|any, echo, blink to swap, summon taunt/zone,
+## enemy fx taunt/tether/soul_link/brand/wound/cull/steal/banish/vs_structure, ally fx pull_to/guard/shield_burst/
+## reflect/objective, skill flag ally_minions. Unit hooks call on_hurt / consume_brand / taunt_update below.
+
+const MINION_KINDS = ["minion", "ranged_minion", "super_minion", "cannon"]
+const STRUCTURE_KINDS = ["tower", "seal", "throne"]
+const BUFF_STATUSES = ["haste", "reduce", "atk_speed", "lifesteal", "reflect", "objective", "clarity", "fury"]
 
 
 # ------------------------------------------------------------------ helpers
@@ -175,6 +182,11 @@ static func cast(caster, idx, point):
 		target = find_target(caster, point, sk.get("range", 8.0))
 		if target == null:
 			return false
+	elif at == "ally" or at == "any":
+		target = find_hero(caster, point, sk.get("range", 8.0), at == "any")
+		if target == null:
+			return false
+	if target != null:
 		var td = target.global_position - origin
 		td.y = 0.0
 		if td.length() > 0.01:
@@ -192,25 +204,15 @@ static func cast(caster, idx, point):
 	caster.status.erase("stealth") if sk.get("breaks_stealth", true) and sk.get("action", "") != "buff" else null
 	if sk.get("sanity_cost", 0.0) > 0.0:
 		caster.change_sanity(-sk["sanity_cost"])
-	match sk.get("action", "burst"):
-		"burst":
-			_burst(ctx)
-		"line":
-			_line(ctx)
-		"projectile":
-			_projectile(ctx)
-		"dash":
-			_dash(ctx)
-		"blink":
-			_blink(ctx)
-		"zone":
-			_zone(ctx)
-		"channel":
-			_channel(ctx)
-		"summon":
-			_summon(ctx)
-		"buff":
-			pass
+	_run_action(ctx)
+	if sk.has("echo"):
+		# the skill replays from the same origin / aim `delay` seconds later at `mult` power (no cost, no cooldown)
+		var ec = ctx.duplicate()
+		ec["power"] = ctx["power"] * float(sk["echo"].get("mult", 0.5))
+		ec["echo"] = true
+		after(caster, float(sk["echo"].get("delay", 1.0)), func():
+			if Unit.valid(caster) and arena.running:
+				_run_action(ec))
 	# self effects always apply (for buff-only skills this is the whole skill)
 	if sk.has("self_fx"):
 		apply_self_fx(caster, sk["self_fx"])
@@ -224,11 +226,53 @@ static func cast(caster, idx, point):
 	elif slot["data"].has("recast"):
 		slot["recast_left"] = slot["data"]["recast"]["window"]
 		slot["recast_pending"] = true
-		slot["anchor"] = {"origin": origin, "point": ctx["point"]}
+		slot["anchor"] = {"origin": origin, "point": arena.clamp_point(origin + dir * minf(aim_dist, float(sk.get("range", aim_dist))))}
 		slot["cd_left"] = 0.3
 	else:
 		slot["cd_left"] = cd
 	return true
+
+
+static func _run_action(ctx):
+	match ctx["sk"].get("action", "burst"):
+		"burst":
+			_burst(ctx)
+		"line":
+			_line(ctx)
+		"projectile":
+			_projectile(ctx)
+		"dash":
+			if not ctx.get("echo", false):
+				_dash(ctx)
+		"blink":
+			if not ctx.get("echo", false):
+				_blink(ctx)
+		"zone":
+			_zone(ctx)
+		"channel":
+			_channel(ctx)
+		"summon":
+			_summon(ctx)
+		"buff":
+			pass
+
+
+## Hero nearest to `point` within `rng` of the caster: an ally (not the caster) or, with `any`, any hero.
+static func find_hero(caster, point, rng, any = false):
+	var best = null
+	var best_d = 1.0e9
+	for h in caster.arena.heroes:
+		if h == caster or h.dead or not h.is_targetable():
+			continue
+		if h.team != caster.team and (not any or not h.visible_to(caster)):
+			continue
+		if caster.distance_to(h) > rng + h.radius:
+			continue
+		var d = Vector3(h.global_position.x - point.x, 0, h.global_position.z - point.z).length()
+		if d < best_d:
+			best = h
+			best_d = d
+	return best
 
 
 static func find_target(caster, point, rng):
@@ -292,7 +336,7 @@ static func _hit_set(ctx, targets, hit_origin):
 			if sk.has("pfx_hit"):
 				PixelFx.play(ctx["arena"], sk["pfx_hit"], t.global_position, {"height": 1.0, "scale": sk.get("pfx_hit_scale", 0.7)})
 			apply_enemy_fx(caster, fx, t, ctx["power"], {"origin": hit_origin})
-		elif not afx.is_empty() and t.kind == "hero":
+		elif not afx.is_empty() and (t.kind == "hero" or (sk.get("ally_minions", false) and t.kind in MINION_KINDS)):
 			apply_self_fx(t, afx, ctx["power"], caster)
 
 
@@ -306,7 +350,7 @@ static func _burst(ctx):
 	var center = ctx["origin"]
 	if at == "point":
 		center = ctx["origin"] + ctx["dir"] * minf(ctx["dist"], sk.get("range", 6.0))
-	elif at == "target":
+	elif at in ["target", "ally", "any"]:
 		center = ctx["target"].global_position
 		center.y = 0.0
 	var radius = sk.get("radius", 3.0)
@@ -405,6 +449,15 @@ static func _blink(ctx):
 			to = ctx["anchor"]["origin"]
 		"mark":
 			to = ctx["anchor"]["point"]
+		"swap":
+			# trade places with the targeted hero (at: target | ally | any); bosses never move
+			var other = ctx["target"]
+			if other != null and Unit.valid(other) and not (other.kind in ["boss", "beast"]):
+				to = Vector3(other.global_position.x, 0, other.global_position.z)
+				other.global_position = arena.clamp_point(from)
+				other.move_target = null
+				PixelFx.play(arena, sk.get("pfx_out", "poof"), other.global_position, {"scale": 0.8})
+				arena.spawn_beam(from, to, Color.html(sk.get("vfx_color", "#ffffff")))
 	to = arena.clamp_point(to)
 	PixelFx.play(arena, sk.get("pfx_out", "poof"), from, {"scale": 0.8})
 	caster.global_position = to
@@ -420,7 +473,7 @@ static func _zone(ctx):
 	var center = ctx["origin"]
 	if sk.get("at", "point") == "point":
 		center = ctx["origin"] + ctx["dir"] * minf(ctx["dist"], sk.get("range", 6.0))
-	elif sk.get("at", "") == "target" and ctx["target"] != null:
+	elif sk.get("at", "") in ["target", "ally", "any"] and ctx["target"] != null:
 		center = ctx["target"].global_position
 	center.y = 0.0
 	SkillZone.spawn(ctx["arena"], ctx["caster"], center, z, sk, ctx["power"])
@@ -450,7 +503,17 @@ static func _summon(ctx):
 	for i in n:
 		var off = Vector3(cos(TAU * i / maxf(n, 1.0)), 0, sin(TAU * i / maxf(n, 1.0))) * (1.2 if n > 1 else 0.0)
 		var pos = ctx["origin"] + ctx["dir"] * minf(ctx["dist"], sk.get("range", 3.0)) + off
-		arena.spawn_summon(caster, sm, pos, ctx["power"])
+		var u = arena.spawn_summon(caster, sm, pos, ctx["power"])
+		if sm.has("taunt"):
+			# the summon draws aggro: enemies near it are forced to attack it
+			var tr = float(sm["taunt"].get("radius", 3.0))
+			for e in units_in_circle(arena, u.global_position, tr):
+				if e.team != caster.team and e.team >= 0 and e.kind in ["hero", "summon"] + MINION_KINDS and not e.has_status("cc_immune"):
+					e.add_status("taunt", float(sm["taunt"].get("secs", 1.0)) * (1.0 - clampf(e.item_bonus.get("tenacity", 0.0), 0.0, 0.6)), {"by": u})
+			SkillVfx.play(arena, "nova", Color.html(sk.get("vfx_color", "#ffffff")), {"center": u.global_position, "radius": tr, "origin": u.global_position, "dir": ctx["dir"]})
+		if sm.has("zone"):
+			var zn = SkillZone.spawn(arena, caster, u.global_position, sm["zone"], sk, ctx["power"])
+			zn.anchor = u
 	_vfx(ctx, {"origin": ctx["origin"], "dir": ctx["dir"], "center": ctx["origin"] + ctx["dir"] * minf(ctx["dist"], sk.get("range", 3.0)), "radius": 1.5})
 
 
@@ -468,6 +531,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 	if t.kind in ["boss", "beast"]:
 		cc_ok = true
 		cc_scale = 0.3
+	if fx.has("steal"):
+		_steal(caster, t)   # before the hit: the stolen shield does not soak this skill
 	var dmg = fx.get("damage", 0.0) + fx.get("atk_ratio", 0.0) * caster.atk + fx.get("hp_ratio", 0.0) * minf(t.max_hp, 2000.0)
 	if dmg > 0.0:
 		dmg *= power
@@ -483,10 +548,23 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			dmg *= fx["vs_monster"]
 		if fx.has("vs_minion") and t.kind in ["minion", "ranged_minion", "super_minion", "cannon"]:
 			dmg *= fx["vs_minion"]
+		if fx.has("vs_structure") and t.kind in STRUCTURE_KINDS:
+			dmg *= fx["vs_structure"]
 		caster.deal_damage(t, dmg, fx.get("true", false), str(fx.get("dmg_type", caster.default_dmg_type())), true)
 	if t.dead:
 		return
+	if fx.has("cull") and t.kind == "hero" and t.hp / t.max_hp < float(fx["cull"]):
+		# execute threshold: a hero left under `cull` of max hp after the hit dies outright
+		t.arena.spawn_popup(t.global_position + Vector3(0, 3.0, 0), "处决", Color(0.9, 0.15, 0.2))
+		caster.deal_damage(t, t.hp + t.shield + 10.0, true, "true", true)
+		return
 	if cc_ok:
+		if fx.has("taunt"):
+			t.add_status("taunt", fx["taunt"] * cc_scale, {"by": caster})
+		if fx.has("tether") and t.kind == "hero":
+			SkillLink.spawn(caster.arena, caster, t, fx["tether"], power, Color.html(str(fx["tether"].get("color", "#c0c0d0"))))
+		if fx.has("banish") and t.kind == "hero":
+			_banish(caster, t, fx["banish"], power)
 		if fx.has("stun"):
 			t.stun_left = maxf(t.stun_left, fx["stun"] * cc_scale)
 		if fx.has("slow"):
@@ -518,10 +596,21 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		t.add_status("shred", fx["shred"]["secs"], {"flat": fx["shred"]["flat"]})
 	if fx.has("vulnerable"):
 		t.add_status("vulnerable", fx["vulnerable"]["secs"], {"pct": fx["vulnerable"]["pct"]})
+	if fx.has("wound"):
+		t.add_status("wound", fx["wound"]["secs"], {"pct": fx["wound"]["pct"]})
+	if fx.has("soul_link") and t.kind == "hero":
+		t.add_status("soul_link", fx["soul_link"]["secs"], {"pct": fx["soul_link"]["pct"], "by": caster, "key": caster.get_instance_id()})
+	if fx.has("brand"):
+		var bd = fx["brand"]
+		t.add_status("brand", bd["secs"], {"by": caster, "team": caster.team, "fx": bd.get("fx", {}), "ally_fx": bd.get("ally_fx", {}), "power": power})
+		if t.status.has("brand"):
+			t.status["brand"]["charges"] = int(bd.get("charges", 3))
 	if fx.has("sanity_enemy"):
 		t.change_sanity(-fx["sanity_enemy"])
 	if fx.get("reveal", false):
 		t.status.erase("stealth")
+		if t.arena.terrain != null and t.kind == "hero":
+			t.arena.terrain.reveal(t)   # also flushes a hero out of a bush
 	if fx.has("heal_self"):
 		caster.heal(fx["heal_self"] * power)
 
@@ -571,6 +660,154 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 		t.next_attack = {"n": int(fx["next_attack"]["n"]), "fx": fx["next_attack"]["fx"]}
 	if fx.has("hp_cost"):
 		t.hp = maxf(1.0, t.hp - t.hp * fx["hp_cost"])
+	if fx.has("reflect"):
+		t.add_status("reflect", fx["reflect"]["secs"], {"pct": fx["reflect"]["pct"]})
+	if fx.has("objective"):
+		t.add_status("objective", fx["objective"]["secs"], {"pct": fx["objective"]["pct"]})
+	if fx.has("guard") and giver != t:
+		t.add_status("guard", fx["guard"]["secs"], {"pct": fx["guard"]["pct"], "by": giver})
+		SkillLink.spawn(t.arena, giver, t, {"secs": fx["guard"]["secs"], "range": 99.0, "visual_only": true}, power, Color(0.85, 0.85, 0.6))
+	if fx.has("pull_to") and giver != t and t.kind == "hero":
+		var to_g = giver.global_position - t.global_position
+		to_g.y = 0.0
+		var dist = maxf(0.0, to_g.length() - 1.4)
+		if dist > 0.05:
+			t.displace(to_g.normalized() * minf(float(fx["pull_to"]), dist), 0.3)
+			t.move_target = null
+	if fx.has("shield_burst"):
+		_arm_shield_burst(t, fx, power * hp_mult, giver)
+
+
+# ------------------------------------------------------------ v3 primitives
+
+## Runs `fn` after `secs` on a one-shot Timer owned by `owner` (freed with it, so a delayed effect never fires
+## into a freed unit or arena).
+static func after(owner, secs, fn):
+	var tm = Timer.new()
+	tm.one_shot = true
+	tm.wait_time = maxf(secs, 0.01)
+	owner.add_child(tm)
+	tm.timeout.connect(fn)
+	tm.timeout.connect(tm.queue_free)
+	tm.start()
+
+## shield_burst {secs, radius, ratio, fx?}: after `secs` whatever is left of the shield this block granted is consumed
+## and dealt (x ratio) to enemies around the holder, credited to the giver.
+static func _arm_shield_burst(t, fx, mult, giver):
+	var sb = fx["shield_burst"]
+	var granted = float(fx.get("shield", 0.0)) * mult
+	var arena = t.arena
+	after(t, float(sb.get("secs", 3.0)), func():
+		if not Unit.valid(t) or not arena.running:
+			return
+		var left = minf(t.shield, granted)
+		if left <= 1.0:
+			return
+		t.shield -= left
+		var c = Vector3(t.global_position.x, 0, t.global_position.z)
+		var r = float(sb.get("radius", 3.0))
+		SkillVfx.play(arena, "nova", Color(1.0, 0.75, 0.35), {"center": c, "radius": r, "origin": c, "dir": Vector3.FORWARD})
+		var src = giver if Unit.valid(giver) else t
+		var efx = sb.get("fx", {}).duplicate()
+		efx["damage"] = left * float(sb.get("ratio", 1.0))
+		for e in units_in_circle(arena, c, r):
+			if e.team != t.team:
+				apply_enemy_fx(src, efx, e, 1.0, {"origin": c}))
+
+
+## Takes the target's shield (capped at 250) and positive statuses (haste, reduce, ...) for the caster.
+static func _steal(caster, t):
+	var took = minf(t.shield, 250.0)
+	if took > 0.0:
+		t.shield -= took
+		caster.shield += took
+	for n in BUFF_STATUSES:
+		if t.status.has(n):
+			var st = t.status[n].duplicate()
+			t.status.erase(n)
+			caster.add_status(n, float(st.get("left", 1.0)), st)
+	if t.dmg_buff_left > 0.0:
+		caster.dmg_buff_mult = t.dmg_buff_mult
+		caster.dmg_buff_left = t.dmg_buff_left
+		t.dmg_buff_left = 0.0
+	caster.arena.spawn_beam(t.global_position, caster.global_position, Color(0.7, 0.9, 0.4))
+
+
+## Removes a hero from the fight: stunned and untargetable for `secs`, then `fx` lands on it.
+static func _banish(caster, t, bd, power):
+	var secs = float(bd.get("secs", 1.5))
+	var arena = t.arena
+	t.stun_left = maxf(t.stun_left, secs)
+	t.add_status("invuln", secs)
+	t.add_status("banished", secs)
+	t.move_target = null
+	t.attack_target = null
+	PixelFx.play(arena, "poof", t.global_position, {"scale": 1.0})
+	var after_fx = bd.get("fx", {})
+	Skills.after(t, secs + 0.05, func():
+		if Unit.valid(t) and Unit.valid(caster) and arena.running and not after_fx.is_empty():
+			t.status.erase("invuln")
+			SkillVfx.play(arena, "vortex", Color(0.6, 0.3, 1.0), {"center": t.global_position, "radius": 1.6, "origin": t.global_position, "dir": Vector3.FORWARD})
+			apply_enemy_fx(caster, after_fx, t, power, {"origin": t.global_position}))
+
+
+## Unit.take_damage hook (after armor/reductions, before shields): bodyguard redirect, soul links, reflection.
+## Returns the damage this unit still takes. Silent (secondary) damage is never re-shared, so links cannot loop.
+static func on_hurt(u, amount, source, silent):
+	if amount <= 0.0 or u.status.is_empty():
+		return amount
+	if u.status.has("guard"):
+		var g = u.status["guard"].get("by", null)
+		if Unit.valid(g) and g != u:
+			var part = amount * clampf(float(u.status["guard"].get("pct", 0.3)), 0.0, 0.9)
+			amount -= part
+			# the guardian's own damage reduction applies to the share it takes
+			g.take_damage(part * (1.0 - clampf(g.status_val("reduce", "pct", 0.0), 0.0, 0.9)), source, true, true)
+	if silent:
+		return amount
+	if u.status.has("soul_link"):
+		var key = u.status["soul_link"].get("key", 0)
+		var pct = float(u.status["soul_link"].get("pct", 0.3))
+		for o in u.arena.heroes:
+			if o != u and not o.dead and o.team == u.team and o.status.has("soul_link") and o.status["soul_link"].get("key", -1) == key:
+				o.take_damage(amount * pct, source, true, true)
+				u.arena.spawn_beam(u.global_position, o.global_position, Color(0.75, 0.2, 0.35))
+	if u.status.has("reflect") and source != null and is_instance_valid(source) and source.team != u.team and not (source.kind in STRUCTURE_KINDS):
+		source.take_damage(amount * float(u.status["reflect"].get("pct", 0.2)), u, true, true)
+	return amount
+
+
+## Unit.try_attack hook: an allied hero's basic attack consumes one charge of a brand left by its team.
+static func consume_brand(attacker, target):
+	var st = target.status.get("brand", null)
+	if st == null or attacker.kind != "hero" or attacker.team != int(st.get("team", -9)):
+		return
+	var by = st.get("by", null)
+	var src = by if Unit.valid(by) else attacker
+	st["charges"] = int(st.get("charges", 1)) - 1
+	if st["charges"] <= 0:
+		target.status.erase("brand")
+	if not st.get("fx", {}).is_empty():
+		apply_enemy_fx(src, st["fx"], target, float(st.get("power", 1.0)), {"origin": attacker.global_position})
+	if not st.get("ally_fx", {}).is_empty() and Unit.valid(attacker):
+		apply_self_fx(attacker, st["ally_fx"], float(st.get("power", 1.0)), src)
+	PixelFx.play(attacker.arena, "hit_spark", target.global_position, {"height": 1.4, "scale": 0.6, "minor": true})
+
+
+## Unit._process hook: a taunted unit walks to / attacks its taunter instead of acting. True while taunted.
+static func taunt_update(u, delta):
+	var by = u.status["taunt"].get("by", null)
+	if not Unit.valid(by) or by.team == u.team:
+		u.status.erase("taunt")
+		return false
+	u.attack_target = by
+	u.move_target = null
+	if u.in_reach(by):
+		u.face_point(by.global_position)
+		u.try_attack(by)
+	else:
+		u.move_toward_point(by.global_position, delta)
+	return true
 
 
 # ---------------------------------------------------------------- queries

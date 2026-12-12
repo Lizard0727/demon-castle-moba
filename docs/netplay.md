@@ -1,35 +1,83 @@
-# Online play (peer-to-peer)
+# Online play (peer-to-peer + optional relay)
 
-One player hosts, others join either by **room code** (NAT traversal, no port forwarding) or by direct `IP:port` (advanced fallback).
-Transport is always ENetMultiplayerPeer (UDP, up to 10 humans, empty slots are AI); room-code mode only changes how the two UDP endpoints find each other.
-There is **no relay (no TURN) and no matchmaking server of our own**. Everything has only been tested on 127.0.0.1 (see "Room-code mode: what is tested").
+One player hosts, others join either by **room code** (connection ladder, below) or by direct `IP:port` (advanced fallback).
+The host is authoritative; transport is ENet (UDP) for direct paths and a WebSocket relay (`tools/relay`) as the last resort.
+Root-cause analysis of the old room-code failures and NAT-lab results: `docs/netplay-diagnosis.md`.
 
-## Room-code mode (STUN + PeerJS signaling + UDP hole punching)
+**Reliability, honestly:** without a relay, players who are both behind symmetric NAT / carrier-grade NAT or behind a
+UDP-blocking firewall cannot connect (no P2P technique can do it). With `relay_url` set, everything that can open a
+`wss://` connection connects; direct UDP is still preferred whenever it works.
 
-Why not WebRTC: the plan was godot-webrtc-native (GDExtension) + PeerJS like graffibots. That extension could not be obtained in the build sandbox
-(GitHub release binaries are blocked there; only a source build for Linux would have been possible, no Windows/macOS binaries), so it is **not** bundled.
-Instead (`src/net/room_link.gd`, `stun_client.gd`, `signaling_peerjs.gd`):
+## Room-code mode: the connection ladder (`src/net/room_link.gd`)
 
-1. Both sides bind a UDP socket and ask public STUN servers (`assets/data/net_config.json` -> `room.stun_servers`, no secrets) for their public `ip:port` (RFC 5389).
-   Two servers answering with different ports = symmetric NAT (warned about).
-2. They exchange endpoints over the free public PeerJS signaling server (`wss://0.peerjs.com/peerjs`, WebSocket JSON `OFFER` / `ANSWER` relayed by peer id `dcm-<CODE>`).
-   No game data goes through it. Room code = 5 chars from an unambiguous alphabet.
-3. The host closes the STUN socket and starts its ENet server on the same port, then fires small datagrams at the client's public endpoint from the ENet socket
-   (`ENetConnection.socket_send`) while the client starts ENet from the local port STUN measured. Same public IP (same LAN) uses the host's LAN address instead.
-4. Everything after that (lobby, snapshots, commands) is the unchanged ENet path.
+Host (`NetSession.host_room`): binds UDP, asks STUN (`room.stun_servers`, 4 public servers; the relay can answer STUN
+too) for its public mapping, tries UPnP-IGD + NAT-PMP (`port_mapper.gd`, detects double NAT / CGNAT), registers the room
+on the relay (`relay_url`) **and** on the public PeerJS server (`dcm-<CODE>`), then runs a `HybridPeer`: the ENet server
+plus relay members presented to Godot as one MultiplayerPeer. While waiting it sends a STUN keepalive every
+`keepalive_secs` so its NAT mapping does not expire.
 
-UI phases: 连接信令服务器 / 交换地址 / 打洞中 / 已连接. Timeouts show a Chinese error recommending Tailscale or IP direct.
+Client (`NetSession.join_room`), in parallel where possible:
 
-### Limits (honest)
-* Works for cone NATs (full / restricted / port-restricted) on both sides. **Symmetric NAT and carrier-grade NAT (many mobile / campus / ISP networks) usually fail**; there is no TURN relay.
-* Depends on the public PeerJS server and Google/Cloudflare STUN being up; availability is not guaranteed (the URL and STUN list are in `net_config.json`).
-* The room code only identifies the host on the signaling server; anyone who knows it can attempt to join (no password).
-* Hairpin NAT (two players behind one router) is handled by using the LAN address, not by punching.
+1. Gather candidates: LAN addresses, global IPv6, STUN public mapping (+ port delta for symmetric NATs).
+2. Send an offer over the relay socket and PeerJS (either suffices); the host answers with its candidates (LAN, IPv6,
+   UPnP/NAT-PMP mapping, STUN public) and starts punching every client candidate (and predicted ports).
+3. ICE-style check on the raw UDP socket: the client sprays probes at every host candidate; the first host punch that
+   arrives picks the path (also discovers peer-reflexive ports). After `probe_timeout` without a punch: one blind ENet
+   attempt at the best candidate.
+4. ENet handshake (`enet_handshake_secs`). Success = direct (局域网 / IPv6 / UPnP / UDP 打洞).
+5. Fallback: on any hard failure, or at `relay_fallback_secs` (8 s), the client joins the room as a relay member over the
+   already-open WebSocket. Lab measurement: 7.0-7.9 s from pressing join to the lobby when direct is impossible.
 
-### Room-code mode: what is tested
-`tests/integration/net_code_test.gd` runs host + client processes on localhost against a local stand-in (`tools/dev_signaling.gd`: PeerJS-protocol WebSocket stub + STUN responder).
-It verifies room creation, code, wrong-code error, join by code, lobby roster sync and ping over the punched ENet link.
-**Not tested:** the real public PeerJS server, real STUN servers, any real NAT (the sandbox has no access to them). Treat real-internet success as unverified.
+"房间不存在" is only reported after `no_room_grace` (3 s) of repeated offers. Rooms may have a password (hash checked by
+host and relay). Settings: `assets/data/net_config.json` -> `room` (timeouts, STUN list, `relay_url`, `upnp`, `natpmp`).
+Players can also enter a relay URL in game (联机对战 -> 中继服务器), stored in `user://net_user.json`
+(`NetConfig.set_user_relay_url`), which wins over the json.
+
+`relay_url` empty: the ladder stops after step 4 and the failure message names the missing relay; the 联机对战 screen
+explains how to deploy `tools/relay` (Fly.io / Render / VPS / next to an existing server: `tools/relay/README.md`).
+
+## 连接诊断 (diagnostics)
+
+`NetSession.diag` (`src/net/net_diag.gd`) records every phase with a timestamp (`+1.02s check 收到房主的打洞包 …`) and
+facts: room code, final method, failure reason, NAT type, public / local address, IPv6, port mapping, signaling
+channels, relay, peer NAT, RTT. The 连接诊断 button on the 联机对战 and 联机房间 screens opens `NetDiagPanel`
+(live view, advice, 复制诊断信息 copies the plain-text report). The report contains IP addresses, nothing else personal.
+Set `DCM_NET_LOG=1` to also print the log to stdout.
+
+## Friends, presence and invites (`src/net/presence_client.gd`, `friend_store.gd`, `src/meta/screens/friends_panel.gd`)
+
+* Each install has a 6-char **friend code** and a random 48-hex token (`user://friends.json`); the relay stores only the
+  token's SHA-256 to bind the code to the install. Only the display name, status, room code and friend-code list are sent.
+* 好友 (main menu, 联机对战) / 邀请好友 (联机房间): add by code -> the other side sees a request (同意 / 拒绝); friendship
+  is mutual. Status is shown only between mutual friends: 大厅 (menu), 组队 (in an online room, with 加入), 对战, 离线.
+* Invite: in the lobby, 邀请 sends the room code (+ password) to an online friend, who gets the `InvitePopup`
+  ("XX 邀请你加入房间", 加入 / 拒绝, auto-decline after 30 s; auto-declined during a match). 加入 leaves any session and
+  joins the room by code; the inviter is told about a decline.
+* Without a relay: the list is local only (no status, no real-time invites); 复制邀请 copies a text with the room code
+  and friend code for any chat app. Panels close with Esc / Android back / 关闭; buttons are >= 44 px tall.
+
+## Relay protocol (`tools/relay/server.js`, client `src/net/relay_peer.gd`)
+
+One WebSocket. JSON text messages: `host {code, hk, pass, max}` -> `hosted`, `join {code, pass}` -> `joined {id}` /
+`err {e: no_room|bad_pass|full|host_away}`, `peer {id, on}`, `leave`, `kick`, `sig {code|to, d}` (address exchange),
+`ping`/`pong`, presence `p_hello`, `p_set`, `p_friends`, `p_req`, `p_acc`, `p_dec`, `p_rm`, `p_inv`, `p_inv_r`, `p_st`.
+Binary frames: `[0]=0x01, [1..4]=peer id (BE; host->server: destination, 0 = all), [5]=channel, [6]=transfer mode,
+[7..]=payload`; the server rewrites the id to the sender. A host whose socket drops can reclaim its room within
+`HOST_GRACE_MS`. Per-IP connection limits, message / byte rate limits, unreliable frames dropped for congested receivers.
+
+## Room-code mode: what is tested
+
+* `tests/integration/net_code_test.gd`: room creation, code, wrong code, join, lobby sync, ping (localhost, PeerJS/STUN stub
+  `tools/dev_signaling.gd`).
+* `tests/integration/net_relay_test.gd`: against the real relay process: relay fallback when direct is blocked (< 8 s),
+  the same through +100 ms latency (`latency_proxy.js`), signaling over the relay when PeerJS is down, STUN down,
+  no relay (clear failure), wrong password, unknown room, friend requests / presence / invites.
+* `tests/integration/friends_test.gd`: friends panel, request -> 同意, status, invite popup -> joins a real room, decline,
+  lobby 邀请好友, 连接诊断 panels, no-relay texts. Screenshots: `production/qa/evidence/net/`.
+* `tools/netlab/nat_lab.sh`: real Linux NAT routers (cone / symmetric / UDP-blocked / lossy) in network namespaces; results
+  in `docs/netplay-diagnosis.md`.
+* **Not tested:** the real public PeerJS server and STUN servers, real CGNAT / mobile networks, UPnP against a real
+  router, IPv6, and a relay deployed on the internet (Fly / Render / VPS, TLS).
 
 ## Design choice: host-authoritative, thin replica
 
@@ -75,7 +123,7 @@ no reconnect; no mid-match join; hero pick is a simple grid in the lobby rather 
 
 ## Testing
 
-`godot --headless --path . --script res://tests/integration/net_code_test.gd` tests room-code mode (above).
+`godot --headless --path . --script res://tests/integration/net_code_test.gd` tests room-code mode (above); `net_relay_test.gd` and `friends_test.gd` need `node`.
 `godot --headless --path . --script res://tests/integration/net_test.gd` spawns a host and a client process on 127.0.0.1 and checks connection, lobby,
 match start, movement, buy/move/learn/cast/attack/recall/chat, rejected malformed commands, kill events, disconnect -> AI.
 Manual 2-player test: run the game twice, 联机对战 -> 创建房间 in one, 加入房间 `127.0.0.1` in the other, pick heroes, 准备, 开始游戏.

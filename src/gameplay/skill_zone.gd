@@ -4,6 +4,8 @@ extends Node3D
 ## Spec (skill["zone"]): radius, duration, tick (secs between applications), fx (enemy), ally_fx, follow (stick to caster),
 ## trap (invisible, triggers once when an enemy enters), channel (ends if caster is stunned), pull (continuous suction),
 ## pfx (PixelFx key replayed each second), color override via skill vfx_color.
+## v3: barrier "in" (enemies inside at spawn cannot walk out: a cell) | "out" (enemies cannot enter: a sanctuary);
+## `anchor` (set by Skills for summon zones) makes the zone follow that unit and end with it.
 
 var arena = null
 var caster = null
@@ -22,6 +24,8 @@ var _fx = {}
 var _afx = {}
 var _trap = false
 var _sk = {}
+var anchor = null      # unit the zone follows (summon aura); the zone ends when it dies
+var _jailed = {}       # barrier "in": instance ids of the enemies caught at spawn
 
 
 static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
@@ -43,6 +47,10 @@ static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
 		zone.add_to_group("channel_zone")
 	zone.global_position = Vector3(center.x, 0.0, center.z)
 	zone._build()
+	if p_z.get("barrier", "") == "in":
+		for u in Skills.units_in_circle(p_arena, zone.global_position, zone.radius):
+			if u.team != p_caster.team and u.team >= 0:
+				zone._jailed[u.get_instance_id()] = true
 	return zone
 
 
@@ -118,6 +126,13 @@ func _process(delta):
 	age += delta
 	if z.get("follow", false) and Unit.valid(caster):
 		global_position = Vector3(caster.global_position.x, 0, caster.global_position.z)
+	if anchor != null:
+		if not Unit.valid(anchor):
+			queue_free()
+			return
+		global_position = Vector3(anchor.global_position.x, 0, anchor.global_position.z)
+	if z.get("barrier", "") != "" and Unit.valid(caster):
+		_barrier(str(z["barrier"]))
 	if age >= duration or (z.get("channel", false) and (not Unit.valid(caster) or caster.stun_left > 0.0 or caster.has_status("silence"))):
 		if z.get("channel", false) and is_instance_valid(caster):
 			caster.status.erase("channel_root")
@@ -150,13 +165,28 @@ func _process(delta):
 		_apply()
 
 
+## Keeps enemies on their side of the zone edge (heroes, minions, summons; neutral monsters and structures ignore it).
+func _barrier(mode):
+	var c = Vector3(global_position.x, 0, global_position.z)
+	for u in arena.units:
+		if u.dead or u.team == caster.team or u.team < 0 or not (u.kind in ["hero", "summon"] + Skills.MINION_KINDS):
+			continue
+		var rel = Vector3(u.global_position.x - c.x, 0, u.global_position.z - c.z)
+		var d = rel.length()
+		if mode == "out" and d < radius:
+			var dir = rel / d if d > 0.05 else Vector3.RIGHT
+			u.global_position = arena.clamp_point(c + dir * (radius + 0.05))
+		elif mode == "in" and _jailed.has(u.get_instance_id()) and d > radius - 0.3:
+			u.global_position = arena.clamp_point(c + rel / maxf(d, 0.01) * (radius - 0.3))
+
+
 func _apply():
 	if not Unit.valid(caster) and not z.get("persist_dead_caster", false):
 		pass
 	var col = _color
 	for u in Skills.units_in_circle(arena, global_position, radius):
 		if u.team != caster.team:
-			if _fx.is_empty() or not u.visible_to(caster):
+			if _fx.is_empty() or (not u.visible_to(caster) and not _fx.get("reveal", false)):   # reveal fields find hidden units
 				continue
 			if _sk.has("pfx_hit") and u.kind == "hero":
 				PixelFx.play(arena, _sk["pfx_hit"], u.global_position, {"height": 1.0, "scale": 0.5, "minor": true})

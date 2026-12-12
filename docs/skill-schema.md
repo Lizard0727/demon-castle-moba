@@ -56,3 +56,55 @@ Actions: `burst` instant area (at self/point/target, optional cone); `line` inst
 
 ## Statuses (Unit.add_status): slow, root, silence, fear, stealth, invuln, mark, bleed, shred, vulnerable, haste, reduce, atk_speed, lifesteal, clarity, fury.
 ## Items: stats `hp, atk, speed, sanity_regen, skill_dmg, lifesteal, armor, cdr, atk_speed, hp_regen` (+ optional "max": n for stackable).
+
+## v3 primitives (hero audit, docs/hero-audit.md)
+Small generic additions; all numbers are data, damage/heal/shield inside them scale with `power` like any fx.
+Tests: `tests/integration/hero_audit_test.gd` (1v1 dummy proof per skill), `kit_test.gd` (schema + signatures).
+
+**Targeting** `at: "ally"` = the allied hero (not the caster) nearest the aim point within `range`; `at: "any"` = any hero
+(ally or visible enemy). The cast fails when nobody is in range. Works with burst / zone / blink (centre = that hero).
+**Skill flags** `echo: {delay, mult}` — the action replays from the original origin/aim after `delay` s at `mult` power
+(dash/blink are not replayed; no cost or cooldown). `ally_minions: true` — the skill's `ally_fx` also lands on allied
+lane minions in the area (wave pushing; heroes still receive it).
+**Blink** `to: "swap"` (needs at target|ally|any): caster and target trade places (bosses/beasts never move).
+**Summon** `taunt: {radius, secs}` — on spawn enemies near the summon are taunted by it; `zone: {...zone dict}` — an
+aura zone that follows the summon and ends with it (e.g. a lantern that reveals: `fx: {reveal: true}`).
+**Zone** `barrier: "in"` — enemies inside at spawn cannot walk out (a cell); `"out"` — enemies cannot enter (pushed to
+the edge; units on the edge still count as inside for ticks). Neutral monsters and structures ignore barriers.
+Zones and projectiles whose fx has `reveal` also hit units that are stealthed or hidden in a bush.
+
+**Enemy fx**
+- `taunt` secs — the unit walks to / basic-attacks the taunter and cannot act otherwise (Unit._process → Skills.taunt_update).
+- `tether: {secs, range, tick?, tick_fx?, snap?, end?, color?}` (heroes) — a chain (SkillLink node, drawn with
+  Arena.spawn_beam). `tick_fx` every `tick` s while linked; if the target gets farther than `range` from the caster the
+  chain snaps and `snap` fx land (a `pull` in it drags toward the caster); if it lasts `secs`, `end` fx land.
+- `soul_link: {secs, pct}` (heroes) — all heroes linked by the same caster share pain: when one takes (non-secondary)
+  damage, each other linked hero takes `pct` of it as true damage.
+- `brand: {secs, charges, fx, ally_fx?}` — each basic attack by an allied hero of the caster's team on the branded unit
+  consumes a charge and applies `fx` (from the caster, at cast power) and `ally_fx` to the attacker.
+- `wound: {pct, secs}` — healing received reduced by pct (max 80%).
+- `cull` ratio — a hero left below this hp ratio after the hit is executed.
+- `steal` true — takes the target's shield (max 250) and its positive statuses (haste, reduce, atk_speed, lifesteal,
+  reflect, objective, clarity, fury, damage buff) for the caster.
+- `banish: {secs, fx}` (heroes) — stunned and untargetable for secs, then `fx` lands.
+- `vs_structure` mult — damage multiplier vs towers/seals/throne (tower damage rules in Unit.take_damage still apply).
+
+**Ally / self fx**
+- `guard: {pct, secs}` (on an ally, from the giver) — pct of the ally's damage taken is redirected to the giver
+  (true damage, reduced by the giver's own `reduce`).
+- `pull_to` dist — the ally is pulled up to dist toward the giver.
+- `shield_burst: {secs, radius, ratio, fx?}` (needs `shield` in the same block) — after secs the rest of that shield is
+  consumed and dealt (x ratio, plus `fx`) to enemies around the holder.
+- `reflect: {pct, secs}` — pct of damage taken is returned to the attacker as true damage (not to structures).
+- `objective: {pct, secs}` — damage vs neutral monsters/boss and structures +pct.
+**Passive** `on_kill` with `"assist": true` also triggers on hero takedown assists (Arena calls on_scored_kill(victim, true)).
+New statuses: taunt, tether, soul_link, brand, wound, banished, guard, reflect, objective (cleanse removes the harmful ones).
+
+**Visuals of the v3 primitives (for VFX polish)** — gameplay is host-only; every visual below already goes through a
+mirrored path (SkillVfx.play / PixelFx.play / Arena.spawn_beam → net_tap), so no src/net change was needed:
+tether & guard = SkillLink redraws `Arena.spawn_beam(a, b, color)` every 0.15 s (tether colour = fx.tether.color);
+soul_link share = a one-frame beam between the two linked heroes; steal = beam target→caster; swap = beam + `poof` at
+both ends; banish = `poof` on vanish + `vortex` SkillVfx on return; shield_burst = `nova` SkillVfx at the holder;
+summon taunt = `nova` around the summon; brand pop = `hit_spark` PixelFx. Barrier zones / reveal auras use the normal
+SkillZone disc (zone discs are not mirrored to clients; use `pfx_every` for a client-visible pulse). Statuses with no
+dedicated visual yet (candidates for icons/overlays): taunt, tether, soul_link, brand, wound, banished, guard, reflect, objective.

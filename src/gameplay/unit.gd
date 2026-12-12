@@ -579,7 +579,7 @@ func visible_to(viewer):
 func add_status(sname, secs, data = {}):
 	if dead:
 		return
-	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable"]:
+	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "brand"]:
 		return
 	if has_status("cc_immune") and sname in ["slow", "root", "silence", "fear", "stun", "weaken"]:
 		return
@@ -608,7 +608,7 @@ func status_val(sname, key, default = 0.0):
 
 func clear_status(names = null):
 	if names == null:
-		names = ["slow", "root", "silence", "fear", "bleed", "mark", "shred", "vulnerable"]
+		names = ["slow", "root", "silence", "fear", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "tether", "brand", "soul_link"]
 		stun_left = 0.0
 	for n in names:
 		status.erase(n)
@@ -691,6 +691,8 @@ func deal_damage(target, amount, true_dmg = false, dmg_type = "phys", from_skill
 	var total = amount * get_damage_mult()
 	if has_meta("shadow_lord") and target.kind in ["tower", "seal", "throne"]:
 		total *= float(arena.balance["boss"]["shadow"]["tower_dmg_mult"])
+	if status.has("objective") and (target.team == -1 or target.kind in Skills.STRUCTURE_KINDS):
+		total *= 1.0 + status_val("objective", "pct", 0.0)   # skill fx `objective` (docs/skill-schema.md)
 	if target.team == -1 and item_bonus["jungle_dmg"] > 0.0:
 		total *= 1.0 + item_bonus["jungle_dmg"]
 	if true_dmg:
@@ -724,6 +726,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 			amount *= 1.0 + status["mark"].get("bonus", 0.2)
 	if hero_data.get("passive", {}).get("type", "") == "low_sanity_armor" and sanity < arena.balance["sanity"]["low_threshold"]:
 		amount *= 1.0 - hero_data["passive"]["pct"]
+	amount = Skills.on_hurt(self, amount, source, silent)   # guard / soul_link / reflect (skill primitives v3)
 	var shield_absorbed = 0.0
 	if shield > 0.0:
 		shield_absorbed = min(shield, amount)
@@ -772,6 +775,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 func heal(amount):
 	if dead:
 		return
+	amount *= 1.0 - clampf(status_val("wound", "pct", 0.0), 0.0, 0.8)   # anti-heal (skill fx `wound`)
 	var before = hp
 	hp = min(max_hp, hp + amount)
 	stats["healing"] += hp - before
@@ -887,6 +891,8 @@ func try_attack(target):
 		if next_attack["n"] <= 0:
 			next_attack = {}
 	deal_damage(target, dmg)
+	if target.status.has("brand"):
+		Skills.consume_brand(self, target)
 	if atk_range > 3.0:
 		var beam_col = _color
 		if kind == "tower":
@@ -924,9 +930,10 @@ func _passive_on_attack(target):
 
 
 ## Called by the arena when this unit scores a kill (passives like cooldown refund / heal).
-func on_scored_kill(victim):
+## `assist` true when called for a takedown assist: only passives with "assist": true react to those.
+func on_scored_kill(victim, assist = false):
 	var ps = hero_data.get("passive", null)
-	if ps == null or ps["type"] != "on_kill":
+	if ps == null or ps["type"] != "on_kill" or (assist and not ps.get("assist", false)):
 		return
 	if ps.has("heal"):
 		heal(ps["heal"])
@@ -1046,6 +1053,8 @@ func _process(delta):
 		hp = min(max_hp, hp + regen * delta)
 	_update_visual(delta)
 	if stun_left > 0.0:
+		return
+	if status.has("taunt") and Skills.taunt_update(self, delta):
 		return
 	if status.has("fear"):
 		var away = global_position - status["fear"].get("from", global_position)

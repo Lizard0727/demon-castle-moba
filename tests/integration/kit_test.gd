@@ -10,11 +10,14 @@ const AI_ROLES = ["damage", "engage", "escape", "heal", "shield", "buff", "summo
 const PASSIVES = ["nth_attack", "stacks", "sanity_power", "on_kill", "aura", "low_hp", "low_sanity_armor"]
 const VFX_STYLES = ["nova", "dome", "trail", "pillar", "vortex", "slash", "beam", "aura", "heal"]
 const ENEMY_FX = ["damage", "atk_ratio", "hp_ratio", "true", "low_sanity_bonus", "execute", "vs_marked", "vs_low_hp", "vs_monster", "vs_minion",
-	"stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "sanity_enemy", "reveal", "heal_self"]
+	"stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "sanity_enemy", "reveal", "heal_self",
+	"vs_structure", "cull", "taunt", "tether", "soul_link", "brand", "wound", "steal", "banish", "dmg_type"]
 const ALLY_FX = ["heal", "heal_pct", "shield", "sanity", "dmg", "speed", "haste", "reduce", "atk_speed", "lifesteal", "stealth", "invuln", "cleanse",
-	"cd_refund", "hp_cost", "next_attack"]
+	"cd_refund", "hp_cost", "next_attack", "guard", "pull_to", "shield_burst", "reflect", "objective"]
 const ITEM_STATS = ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "hp_regen", "sanity_regen", "sanity_max", "speed", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
-const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable"]
+const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "taunt", "tether", "soul_link",
+	"brand", "wound", "banish"]
+const AT_VALUES = ["self", "point", "dir", "target", "ally", "any"]
 
 var arena = null
 var started = false
@@ -75,9 +78,26 @@ func _check_fx(label, fx, allowed):
 			_fail("%s: unknown fx key '%s'" % [label, k])
 	if fx.has("slow") and (not fx["slow"].has("pct") or not fx["slow"].has("secs")):
 		_fail(label + ": slow needs pct+secs")
-	for k in ["mark", "bleed", "shred", "vulnerable"]:
+	for k in ["mark", "bleed", "shred", "vulnerable", "tether", "soul_link", "brand", "wound", "banish", "guard", "shield_burst", "reflect", "objective"]:
 		if fx.has(k) and not (fx[k] is Dictionary):
 			_fail("%s: %s must be a dict" % [label, k])
+	if fx.has("tether"):
+		_need(label + ".tether", fx["tether"], ["secs", "range"])
+		for sub in ["snap", "end", "tick_fx"]:
+			_check_fx(label + ".tether." + sub, fx["tether"].get(sub, {}), ENEMY_FX)
+	if fx.has("brand"):
+		_need(label + ".brand", fx["brand"], ["secs", "charges"])
+		_check_fx(label + ".brand.fx", fx["brand"].get("fx", {}), ENEMY_FX)
+	if fx.has("banish"):
+		_need(label + ".banish", fx["banish"], ["secs"])
+		_check_fx(label + ".banish.fx", fx["banish"].get("fx", {}), ENEMY_FX)
+	if fx.has("shield_burst"):
+		_need(label + ".shield_burst", fx["shield_burst"], ["secs", "radius", "ratio"])
+		if not fx.has("shield"):
+			_fail(label + ": shield_burst needs a shield in the same block")
+	for k in ["guard", "soul_link", "wound", "reflect", "objective"]:
+		if fx.has(k):
+			_need(label + "." + k, fx[k], ["pct", "secs"])
 	if fx.has("execute") and (not fx["execute"].has("below") or not fx["execute"].has("mult")):
 		_fail(label + ": execute needs below+mult")
 	if fx.has("next_attack"):
@@ -140,6 +160,14 @@ func _validate_skill(hid, s, idx):
 	if s.has("self_fx"):
 		_check_fx(lab + ".self_fx", s["self_fx"], ALLY_FX)
 	var at = s.get("at", "self")
+	if not (at in AT_VALUES):
+		_fail(lab + ": bad at " + str(at))
+	if s.get("to", "") == "swap" and not (at in ["target", "ally", "any"]):
+		_fail(lab + ": blink swap needs at target|ally|any")
+	if s.has("echo"):
+		_need(lab + ".echo", s["echo"], ["delay", "mult"])
+	if s.has("recast"):
+		_validate_recast(lab, s["recast"])
 	match s["action"]:
 		"burst":
 			_need(lab, s, ["at", "radius"])
@@ -190,6 +218,50 @@ func _validate_skill(hid, s, idx):
 		"buff":
 			if not s.has("self_fx") and not s.has("ally_fx"):
 				_fail(lab + ": buff without self_fx")
+
+
+func _validate_recast(lab, rc):
+	_need(lab + ".recast", rc, ["window", "skill"])
+	var r = rc.get("skill", {})
+	if not (r.get("action", "") in ACTIONS):
+		_fail(lab + ".recast: bad action")
+	for k in ["fx"]:
+		if r.has(k):
+			_check_fx(lab + ".recast.fx", r[k], ENEMY_FX)
+	for k in ["ally_fx", "self_fx"]:
+		if r.has(k):
+			_check_fx(lab + ".recast." + k, r[k], ALLY_FX)
+
+
+## Mechanic signature of a skill: delivery + modifiers + the sets of effect keys (numbers ignored). Two heroes sharing
+## one means a skill is a pure re-skin (docs/hero-audit.md; tools/balance/hero_audit.py computes the finer score).
+func _sig(s):
+	var parts = [str(s.get("action", "")) + "@" + str(s.get("at", "self"))]
+	for m in ["cone", "delay", "echo", "ally_minions", "recast", "to"]:
+		if s.has(m):
+			parts.append("M:" + m + (str(s[m]) if m == "to" else ""))
+	for blk in [["E", s.get("fx", {})], ["A", s.get("ally_fx", {})], ["S", s.get("self_fx", {})], ["P", s.get("proj", {})],
+			["Z", s.get("zone", {}).get("fx", {})], ["ZA", s.get("zone", {}).get("ally_fx", {})], ["D", s.get("dash", {})],
+			["U", s.get("summon", {})]]:
+		var ks = []
+		for k in blk[1].keys():
+			if k in ["speed", "dist", "count", "hp", "atk", "range", "atk_cd", "secs", "armor", "size", "name", "spread"]:
+				continue
+			ks.append("dmg" if k in ["damage", "atk_ratio"] else str(k))
+		if blk[0] == "U":
+			ks.append(str(blk[1].get("style", "")) + "/" + str(blk[1].get("ai", "")))
+		if blk[0] == "Z" and s.has("zone"):
+			for zk in ["trap", "follow", "barrier", "pull"]:
+				if s["zone"].has(zk):
+					ks.append("zone_" + zk)
+		ks.sort()
+		var uniq = []
+		for k in ks:
+			if not (k in uniq):
+				uniq.append(k)
+		if not uniq.is_empty():
+			parts.append(blk[0] + ":" + ",".join(uniq))
+	return " ".join(parts)
 
 
 func _validate_data(roster, items, models):
@@ -244,6 +316,28 @@ func _validate_data(roster, items, models):
 			_fail(hid + ": no unit_models.json entry")
 		elif not FileAccess.file_exists(models[hid].get("sprite", "")):
 			_fail(hid + ": unit_models sprite file missing")
+	var sig_owner = {}
+	for h in roster:
+		for i in h.get("skills", []).size():
+			var sg = _sig(h["skills"][i])
+			var tag = "%s.%s" % [h["id"], "QWER"[i]]
+			if sig_owner.has(sg) and sig_owner[sg].split(".")[0] != h["id"]:
+				_fail("duplicate skill signature %s = %s (%s)" % [tag, sig_owner[sg], sg])
+			else:
+				sig_owner[sg] = tag
+	var hero_names = {}
+	for h in roster:
+		var nm = str(h.get("name", ""))
+		var sur = nm.split("·")[1] if nm.contains("·") else nm
+		if hero_names.has(sur):
+			_fail("hero surname/epithet '%s' shared by %s and %s" % [sur, hero_names[sur], h["id"]])
+		hero_names[sur] = h["id"]
+	var skill_names = {}
+	for h in roster:
+		for s in h.get("skills", []):
+			if skill_names.has(s["name"]) and skill_names[s["name"]] != h["id"]:
+				_fail("skill name '%s' used by %s and %s" % [s["name"], skill_names[s["name"]], h["id"]])
+			skill_names[s["name"]] = h["id"]
 	var distinct_sig = {}
 	for h in roster:
 		for s in h["skills"]:
@@ -527,6 +621,17 @@ func _test_skill(h, idx):
 	var self_only = (not exp_dmg and not exp_cc and not exp_summon and (not fxs["ally"].is_empty()))
 	if self_only:
 		aim = Vector3(0.05, 0, 0)
+	var tmate = null
+	var btmate = {}
+	if s.get("at", "") == "ally":
+		tmate = _heroes_of(0)[0]
+		tmate.position = Vector3(3.0, 0, -1.5)
+		tmate.hp = tmate.max_hp * 0.5
+		tmate.shield = 0.0
+		tmate.status.clear()
+		aim = tmate.position
+		await process_frame
+		btmate = _snap_self(tmate)
 	var before = _snap(foes)
 	var bself = _snap_self(p)
 	var nsum = _units_of_owner(p)
@@ -579,11 +684,18 @@ func _test_skill(h, idx):
 		else:
 			status = "WARN"
 			notes.append("dash did not move")
+	if tmate != null:
+		var mc = _self_changed(tmate, btmate, 0.0)
+		if mc.is_empty():
+			status = "WARN"
+			notes.append("targeted ally unchanged")
+		else:
+			notes.append("ally:" + ",".join(mc))
 	if not exp_dmg and not exp_cc and not exp_summon and not exp_self:
 		if _zones() > 0:
 			notes.append("zone only")
 	# ----- case B: ally effects of mixed skills (heal projectile / support zones) aimed at self or a teammate
-	if not fxs["ally"].is_empty() and not self_only and s["action"] != "buff":
+	if not fxs["ally"].is_empty() and not self_only and s["action"] != "buff" and s.get("at", "") != "ally":
 		var proj_ally = s.has("proj") and s["proj"].get("hit_allies", false)
 		await _setup_case(false)
 		var mate = _heroes_of(0)[0]
