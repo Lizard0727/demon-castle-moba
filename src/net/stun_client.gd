@@ -113,5 +113,41 @@ func _has(server: String) -> bool:
 	return false
 
 
+## Port allocation step between two mappings (symmetric NATs that allocate sequentially): 0 = unknown / random.
+func port_delta() -> int:
+	if mapped.size() < 2:
+		return 0
+	var d = absi(int(mapped[1]["port"]) - int(mapped[0]["port"]))
+	return d if d > 0 and d <= 64 else 0
+
+
+## Highest mapped port (base for port prediction).
+func max_port() -> int:
+	var m = 0
+	for e in mapped:
+		m = maxi(m, int(e["port"]))
+	return m
+
+
+## Human-readable NAT classification. kind: open | cone | cone_pp (port preserving) | symmetric | unknown | blocked.
+func classify(local_ips: Array, local_port: int) -> Dictionary:
+	if mapped.is_empty():
+		return {"kind": "blocked", "text": "UDP 被屏蔽或 STUN 服务器全部无响应（无法打洞，只能走中继 / IP 直连）"}
+	var ip0 = str(mapped[0]["ip"])
+	if local_ips.has(ip0):
+		return {"kind": "open", "text": "公网 IP，无 NAT（最容易连接）"}
+	if mapped.size() < 2:
+		return {"kind": "unknown", "text": "无法判断（只有 1 个 STUN 服务器响应；映射 %s）" % public_endpoint()}
+	if symmetric:
+		var d = port_delta()
+		var how = ("端口按 %d 递增，可尝试端口预测" % d) if d > 0 else "端口随机分配"
+		if str(mapped[0]["ip"]) != str(mapped[1]["ip"]):
+			how = "多个出口 IP（负载均衡 / 运营商大内网）"
+		return {"kind": "symmetric", "text": "对称型 NAT（每个目标映射不同端口：%s；打洞多半失败，需要中继）" % how}
+	if int(mapped[0]["port"]) == local_port:
+		return {"kind": "cone_pp", "text": "锥形 NAT，端口保持（映射一致，适合打洞）"}
+	return {"kind": "cone", "text": "锥形 NAT（映射一致，适合打洞）"}
+
+
 func public_endpoint() -> String:
 	return "%s:%d" % [mapped[0]["ip"], mapped[0]["port"]] if not mapped.is_empty() else ""

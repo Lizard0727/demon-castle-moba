@@ -44,7 +44,7 @@ var host_config: Dictionary = {}
 var room: RoomLink = null           ## room-code rendezvous (STUN + signaling + hole punching), see room_link.gd
 var room_code: String = ""
 var _via_room: bool = false
-var _peer: ENetMultiplayerPeer = null
+var _peer: MultiplayerPeer = null      ## host: HybridPeer (ENet server + relay); client: ENetMultiplayerPeer or RelayPeer
 var _peer_slot: Dictionary = {}     ## host: peer id -> slot
 var _connecting: bool = false
 var _connect_t: float = 0.0
@@ -128,7 +128,7 @@ func host_room(port: int, player_name: String, p_map: String = "classic") -> Str
 			_on_room_failed(err)
 			return
 		room_code = code
-		room.enet_host = _peer.host
+		room.enet_host = (_peer as HybridPeer).enet_connection()
 		room_ready.emit(code))
 	var e = room.start_host(port)
 	if e != "":
@@ -171,8 +171,9 @@ func _on_room_failed(msg: String) -> void:
 
 
 func _host_enet(port: int, player_name: String, p_map: String) -> String:
-	_peer = ENetMultiplayerPeer.new()
-	var err = _peer.create_server(port, int(NetConfig.value("max_players", 10)) - 1)
+	var hp = HybridPeer.new()
+	_peer = hp
+	var err = hp.create_server(port, int(NetConfig.value("max_players", 10)) - 1)
 	if err != OK:
 		_peer = null
 		last_error = "无法监听端口 %d（可能已被占用）" % port
@@ -280,9 +281,8 @@ func _update_host_pings() -> void:
 	var changed = false
 	for e in roster:
 		if e["kind"] == "human" and int(e["peer"]) > 1 and _peer != null:
-			var pp = _peer.get_peer(int(e["peer"]))
-			if pp != null:
-				var rtt = int(pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+			var rtt = (_peer as HybridPeer).peer_rtt(int(e["peer"])) if _peer is HybridPeer else -1
+			if rtt >= 0:
 				if abs(rtt - int(e["ping"])) >= 5:
 					changed = true
 				e["ping"] = rtt
@@ -295,10 +295,8 @@ func _update_host_pings() -> void:
 # ------------------------------------------------------------------------------------------------ connection callbacks
 
 func _on_peer_connected(id: int) -> void:
-	if role == Role.HOST and _peer != null:
-		var pp = _peer.get_peer(id)
-		if pp != null:
-			pp.set_timeout(32, 4000, int(NetConfig.value("peer_timeout_ms", 8000)))
+	if role == Role.HOST and _peer is HybridPeer:
+		(_peer as HybridPeer).set_peer_timeout(id, int(NetConfig.value("peer_timeout_ms", 8000)))
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -331,8 +329,8 @@ func _on_connected_to_server() -> void:
 	_connecting = false
 	if _via_room:
 		room_phase.emit("已连接")
-	if _peer != null:
-		var pp = _peer.get_peer(1)
+	if _peer is ENetMultiplayerPeer:
+		var pp = (_peer as ENetMultiplayerPeer).get_peer(1)
 		if pp != null:
 			pp.set_timeout(32, 4000, int(NetConfig.value("peer_timeout_ms", 8000)))
 	rpc_id(1, "c_hello", my_name, int(NetConfig.value("protocol_version", 1)), auto_learn)
@@ -412,10 +410,8 @@ func host_kick(slot: int) -> void:
 		return
 	var pid = int(roster[slot]["peer"])
 	rpc_id(pid, "h_closed", "你被房主移出了房间")
-	if _peer != null:
-		var pp = _peer.get_peer(pid)
-		if pp != null:
-			pp.peer_disconnect_later(0)
+	if _peer is HybridPeer:
+		(_peer as HybridPeer).kick_later(pid)
 
 
 func host_set_map(id: String) -> void:
@@ -652,10 +648,8 @@ func c_hello(p_name: String, version: int, p_auto_learn: bool) -> void:
 
 func _reject(id: int, reason: String) -> void:
 	rpc_id(id, "h_closed", reason)
-	if _peer != null:
-		var pp = _peer.get_peer(id)
-		if pp != null:
-			pp.peer_disconnect_later(0)
+	if _peer is HybridPeer:
+		(_peer as HybridPeer).kick_later(id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
