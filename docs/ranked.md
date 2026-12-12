@@ -17,7 +17,7 @@ rank change -> result screen (`MetaRankResultCard` animation) -> history entry g
 ## Entry requirement
 Own at least `entry.min_owned` (4) heroes. Ownership is `ProfileStore.owns()`: the free rotation (`meta_config.json`
 `free_rotation.count`, default 6) plus bought heroes, so a default save already qualifies; the gate bites when the free
-rotation is shrunk or the roster rules change. Below the limit the main menu button says "需 4 位英雄" and opens a
+rotation is shrunk or the roster rules change. Heroes granted by the mailbox 英雄任选箱 (`docs/mailbox.md`) are stored in the same hero list and count. Below the limit the main menu button says "需 4 位英雄" and opens a
 dialog (需要拥有至少 4 位英雄才能进入排位赛 + how to get more, 前往英雄页); the queue screen shows the same panel.
 
 ## Tiers

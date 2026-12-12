@@ -1,0 +1,29 @@
+{
+  "mails": [
+    {
+      "id": "event-2026-winter",
+      "title": "冬季活动奖励",
+      "sender": "魔王城运营",
+      "body": "冬季活动开始了，随信附上一份小礼物。\n感谢你的支持。",
+      "expires": "2027-01-31",
+      "min_build": 1,
+      "rewards": [ { "type": "gold", "amount": 800 }, { "type": "essence", "amount": 40 } ]
+    },
+    {
+      "id": "sorry-2026-12-12",
+      "title": "服务器维护补偿：英雄任选箱",
+      "sender": "开发者",
+      "body": "昨天的联机服务中断给大家添麻烦了。这是一个三个英雄任选箱，请在信箱里领取。",
+      "expire_days": 30,
+      "rewards": [ { "type": "hero_pick_box", "count": 3 } ]
+    },
+    {
+      "id": "notice-0001",
+      "title": "公告：周末双倍经验",
+      "sender": "开发者",
+      "body": "本周末对局经验翻倍。",
+      "max_build": 5,
+      "rewards": []
+    }
+  ]
+}

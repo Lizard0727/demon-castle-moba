@@ -45,3 +45,6 @@ The tree must not be paused by anything else while it is closed (it restores the
 ## Audio buses
 `Settings.apply_audio()` creates Music / SFX / Voice buses under Master. Menu audio is routed to them by MetaFlow;
 `AudioFx` instances created elsewhere (Arena) still play on Master until their players get `bus = "SFX"` / `"Music"`.
+
+## 信箱 (Mailbox)
+Main-menu top-bar button with unread badge -> `MetaMailboxScreen` (state `MetaFlow.State.MAILBOX`, Esc/back returns to the menu; the 英雄任选箱 picker and its dialogs close first). Details, data and tests: `docs/mailbox.md`.
