@@ -20,6 +20,7 @@ var hit_ids = {}
 var homing_target = null
 var _done = false
 var _color = Color.WHITE
+var _accent = Color.WHITE
 var _hits_done = 0
 
 
@@ -36,6 +37,7 @@ static func spawn(p_arena, p_caster, p_origin, p_dir, p_sk, ctx):
 	p.width = p_sk.get("width", 1.0)
 	p.power = ctx["power"]
 	p._color = Color.html(p_sk.get("vfx_color", "#ffffff"))
+	p._accent = VfxStyle.accent_of(p_caster, p._color)
 	if p.pr.get("homing", false):
 		p.homing_target = ctx.get("target", null)
 	p_arena.add_child(p)
@@ -61,32 +63,22 @@ func _build():
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	body.material_override = mat
 	add_child(body)
-	var glow = OmniLight3D.new()
-	glow.light_color = _color
-	glow.light_energy = 1.2
-	glow.omni_range = 4.0
-	add_child(glow)
-	var ps = CPUParticles3D.new()
-	ps.amount = maxi(4, int(24 * Settings.vfx_scale()))
-	ps.lifetime = 0.35
-	ps.local_coords = false
-	ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	ps.emission_sphere_radius = r
-	ps.gravity = Vector3.ZERO
-	ps.initial_velocity_min = 0.2
-	ps.initial_velocity_max = 0.8
-	ps.scale_amount_min = 0.5
-	ps.scale_amount_max = 1.0
-	var pm = QuadMesh.new()
-	pm.size = Vector2(0.2, 0.2)
-	var pmat = StandardMaterial3D.new()
-	pmat.albedo_color = Color(_color.r, _color.g, _color.b, 0.7)
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	pm.material = pmat
-	ps.mesh = pm
+	var head = MeshInstance3D.new()   # soft glow halo around the core
+	var hq = QuadMesh.new()
+	hq.size = Vector2(r * 5.0, r * 5.0)
+	head.mesh = hq
+	head.material_override = SkillVfx.glow_material(_color, 0.55)
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(head)
+	if Settings.vfx_quality() >= 2 and SkillVfx.live_lights < SkillVfx.MAX_LIGHTS:
+		var glow = OmniLight3D.new()
+		glow.light_color = _color
+		glow.light_energy = 1.0
+		glow.omni_range = 4.0
+		add_child(glow)
+		SkillVfx.live_lights += 1
+		glow.tree_exited.connect(SkillVfx._dec_light)
+	var ps = SkillVfx.trail_emitter(_color.lerp(_accent, 0.35), r * 1.1, 22, 0.4)
 	add_child(ps)
 	look_at(global_position + dir, Vector3.UP)
 

@@ -1,0 +1,144 @@
+{
+ "_doc": "Data for src/gameplay/vfx_style.gd. heroes: id -> accent (secondary / rim colour of that hero's skill and attack effects), runes (tick count of ground rune rings, 3..12), magic (tint of magic-damage impacts: violet|teal). dmg: impact tints per damage type. caps: hard limits that keep fights cheap. Unknown hero ids fall back to their roster colour.",
+ "dmg": {
+  "phys": {
+   "core": "#ffffff",
+   "edge": "#cfd8e6"
+  },
+  "magic_violet": {
+   "core": "#f2e0ff",
+   "edge": "#b070ff"
+  },
+  "magic_teal": {
+   "core": "#e0fffa",
+   "edge": "#38e0d0"
+  },
+  "true": {
+   "core": "#fff2c0",
+   "edge": "#ffb040"
+  }
+ },
+ "caps": {
+  "max_live_ground": 28,
+  "max_live_particles": 420,
+  "burst_amount_max": 48,
+  "melee_arc_min_interval": 0.12
+ },
+ "heroes": {
+  "aldric": {
+   "accent": "#ffd27a",
+   "runes": 6,
+   "magic": "violet"
+  },
+  "selena": {
+   "accent": "#ff6a78",
+   "runes": 5,
+   "magic": "violet"
+  },
+  "orrin": {
+   "accent": "#5cf0e0",
+   "runes": 4,
+   "magic": "teal"
+  },
+  "lila": {
+   "accent": "#d9a6ff",
+   "runes": 7,
+   "magic": "violet"
+  },
+  "harold": {
+   "accent": "#c8fbff",
+   "runes": 8,
+   "magic": "teal"
+  },
+  "viola": {
+   "accent": "#a6ffb8",
+   "runes": 6,
+   "magic": "teal"
+  },
+  "gideon": {
+   "accent": "#c9b8ff",
+   "runes": 5,
+   "magic": "violet"
+  },
+  "mara": {
+   "accent": "#8f8fff",
+   "runes": 9,
+   "magic": "violet"
+  },
+  "thorne": {
+   "accent": "#e6d9b0",
+   "runes": 4,
+   "magic": "violet"
+  },
+  "nyx": {
+   "accent": "#7ff5e8",
+   "runes": 7,
+   "magic": "teal"
+  },
+  "jasper": {
+   "accent": "#d4f06a",
+   "runes": 8,
+   "magic": "teal"
+  },
+  "ezra": {
+   "accent": "#ff5a5a",
+   "runes": 3,
+   "magic": "violet"
+  },
+  "gregor": {
+   "accent": "#d8b868",
+   "runes": 4,
+   "magic": "violet"
+  },
+  "bram": {
+   "accent": "#8cc4dc",
+   "runes": 6,
+   "magic": "teal"
+  },
+  "isabeau": {
+   "accent": "#ffd070",
+   "runes": 12,
+   "magic": "violet"
+  },
+  "mirel": {
+   "accent": "#a0fff0",
+   "runes": 5,
+   "magic": "teal"
+  },
+  "lucan": {
+   "accent": "#ffd868",
+   "runes": 6,
+   "magic": "violet"
+  },
+  "maelis": {
+   "accent": "#cfeaff",
+   "runes": 8,
+   "magic": "teal"
+  },
+  "brannoch": {
+   "accent": "#58d8c4",
+   "runes": 5,
+   "magic": "teal"
+  },
+  "hollis": {
+   "accent": "#c4e070",
+   "runes": 4,
+   "magic": "violet"
+  },
+  "sevrin": {
+   "accent": "#e0a0ff",
+   "runes": 3,
+   "magic": "violet"
+  },
+  "morwen": {
+   "accent": "#6af0dc",
+   "runes": 10,
+   "magic": "teal"
+  },
+  "tamsin": {
+   "accent": "#b8b8e8",
+   "runes": 6,
+   "magic": "violet"
+  }
+ }
+}

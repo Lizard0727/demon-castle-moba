@@ -20,6 +20,7 @@ var _pfx_left = 0.0
 var _color = Color.WHITE
 var _mat = null
 var _ring_mat = null
+var _gmat = null       # ShaderMaterial of the ground layer (SkillVfx.zone_layer); `age` drives pulse / rune spin / fade-out
 var _fx = {}
 var _afx = {}
 var _trap = false
@@ -84,12 +85,8 @@ func _disc(r, alpha, y):
 
 
 func _build():
-	var ta = 0.06 if _trap else 0.16
-	_mat = _disc(radius, ta, 0.05)
-	_ring_mat = _disc(radius * 1.0, ta * 2.2, 0.06)
-	# inner hole turns the second disc into a ring
-	var inner = _disc(radius * 0.93, 0.0, 0.07)
-	inner.albedo_color = Color(0, 0, 0, 0)
+	var hid = str(caster.hero_data.get("id", "")) if caster != null and is_instance_valid(caster) and caster.kind == "hero" else ""
+	_gmat = SkillVfx.zone_layer(self, radius, _color, VfxStyle.accent_of(caster, _color), duration, _trap, VfxStyle.runes(hid))
 	if not _trap:
 		var ps = CPUParticles3D.new()
 		ps.amount = maxi(4, int(clampf(radius * 6.0, 10, 60) * Settings.vfx_scale()))
@@ -138,9 +135,8 @@ func _process(delta):
 			caster.status.erase("channel_root")
 		queue_free()
 		return
-	var fade = clampf((duration - age) / 0.5, 0.0, 1.0)
-	if _mat != null:
-		_mat.albedo_color.a = (0.06 if _trap else 0.16) * fade
+	if _gmat != null:
+		_gmat.set_shader_parameter("age", age)
 	if z.has("pfx"):
 		_pfx_left -= delta
 		if _pfx_left <= 0.0:

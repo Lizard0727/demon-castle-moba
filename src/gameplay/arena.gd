@@ -858,6 +858,7 @@ func _on_hero_died(unit, killer, kh):
 		unit.respawn_left *= balance["boss"]["buff_respawn_mult"]
 	PixelFx.play(self, "shatter", unit.global_position, {"scale": 1.0, "height": 0.6})
 	PixelFx.play(self, "soul_rise", unit.global_position, {"scale": 0.9})
+	SkillVfx.play(self, "death", unit._color if "_color" in unit else Color.WHITE, VfxStyle.decorate({"center": unit.global_position, "amount": 1.0}, unit, Color.WHITE))
 	announcer.hero_voice(unit, "death")
 	var killer_team = -2
 	if killer != null and is_instance_valid(killer):
@@ -1084,6 +1085,7 @@ func _grant_xp(hero, amount, passive = false):
 		hero.recalc_stats()
 		spawn_popup(hero.global_position + Vector3(0, 3.2, 0), "升级 " + str(hero.level), Color(1, 1, 0.4))
 		PixelFx.play(self, "level_up", hero.global_position, {"scale": 0.8, "minor": true})
+		SkillVfx.play(self, "level", hero._color if "_color" in hero else Color.WHITE, VfxStyle.decorate({"center": hero.global_position, "amount": 1.0, "minor": true}, hero, Color.WHITE))
 		if hero.is_player:
 			sfx("level_up")
 	if hero.level >= cfg["level_cap"]:
@@ -1496,24 +1498,7 @@ func tower_hero_dmg_mult(tower, source):
 func spawn_beam(a, b, color):
 	if net_tap.is_valid():
 		net_tap.call("beam", a, b, color)
-	var from = Vector3(a.x, 1.2, a.z)
-	var to = Vector3(b.x, 1.2, b.z)
-	var length = from.distance_to(to)
-	if length < 0.05:
-		return
-	var m = MeshInstance3D.new()
-	var box = BoxMesh.new()
-	box.size = Vector3(0.14, 0.14, length)
-	m.mesh = box
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.material_override = mat
-	add_child(m)
-	m.look_at_from_position((from + to) * 0.5, to, Vector3.UP)
-	var tw = create_tween()
-	tw.tween_interval(0.1)
-	tw.tween_callback(m.queue_free)
+	CombatFx.tracer(self, a, b, color)
 
 
 func spawn_ring(center, radius, color):

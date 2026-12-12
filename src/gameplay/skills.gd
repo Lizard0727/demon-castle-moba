@@ -305,7 +305,7 @@ static func _vfx(ctx, args):
 	var sk = ctx["sk"]
 	var col = Color.html(sk.get("vfx_color", "#ffffff"))
 	if sk.get("vfx", "") != "":
-		SkillVfx.play(ctx["arena"], sk["vfx"], col, args)
+		SkillVfx.play(ctx["arena"], sk["vfx"], col, VfxStyle.decorate(args, ctx["caster"], col))
 	if sk.has("pfx"):
 		var opt = {"scale": sk.get("pfx_scale", 1.0)}
 		match sk.get("pfx_mode", "center"):
@@ -335,6 +335,8 @@ static func _hit_set(ctx, targets, hit_origin):
 			SkillVfx.hit_spark(ctx["arena"], col, t.global_position)
 			if sk.has("pfx_hit"):
 				PixelFx.play(ctx["arena"], sk["pfx_hit"], t.global_position, {"height": 1.0, "scale": sk.get("pfx_hit_scale", 0.7)})
+			if caster.is_player and sk.get("key", "") == "R" and t.kind == "hero":
+				CombatFx.hit_stop(ctx["arena"], 0.05)
 			apply_enemy_fx(caster, fx, t, ctx["power"], {"origin": hit_origin})
 		elif not afx.is_empty() and (t.kind == "hero" or (sk.get("ally_minions", false) and t.kind in MINION_KINDS)):
 			apply_self_fx(t, afx, ctx["power"], caster)
@@ -360,7 +362,20 @@ static func _burst(ctx):
 	else:
 		targets = units_in_circle(arena, center, radius)
 	var args = {"origin": ctx["origin"], "dir": ctx["dir"], "center": center, "radius": maxf(0.5, radius)}
-	_vfx(ctx, args)
+	if sk.get("delay", 0.0) > 0.0:
+		# telegraph fills up over the delay (shape follows the skill), the blast visuals play when it resolves
+		var tele = {"center": center, "radius": maxf(0.5, radius), "origin": ctx["origin"], "dir": ctx["dir"], "dur": float(sk["delay"]), "shape": "circle"}
+		if sk.has("cone"):
+			tele["shape"] = "cone"
+			tele["half"] = float(sk["cone"]) * 0.5
+		SkillVfx.play(arena, "tele", Color.html(sk.get("vfx_color", "#ffffff")), VfxStyle.decorate(tele, caster, Color.html(sk.get("vfx_color", "#ffffff"))))
+		var cvx = ctx
+		var avx = args
+		arena.get_tree().create_timer(sk["delay"]).timeout.connect(func():
+			if is_instance_valid(caster) and not caster.dead:
+				_vfx(cvx, avx))
+	else:
+		_vfx(ctx, args)
 	if sk.get("delay", 0.0) > 0.0:
 		# telegraphed: resolve after the delay against whoever is still inside
 		var c = center

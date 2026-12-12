@@ -587,6 +587,8 @@ func add_status(sname, secs, data = {}):
 	if st == null:
 		st = {"left": secs}
 		status[sname] = st
+		if sname in ["root", "slow", "silence", "fear", "mark"] and kind in ["hero", "minion", "ranged_minion", "super_minion", "summon"]:
+			SkillVfx.play(arena, "cc", Color.WHITE, {"center": global_position, "kind": sname, "minor": true})
 	else:
 		st["left"] = maxf(st["left"], secs)
 	for k in data.keys():
@@ -760,8 +762,9 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 				arena.audio.play("hit_heavy" if amount >= 100.0 else "hit", global_position)
 		arena.spawn_blood(self, 6 if kind == "hero" else 3, false)
 		if amount >= 1.0:
-			PixelFx.play(arena, "hit_blunt" if amount >= 100.0 else "hit_spark", global_position, {"height": 1.0, "scale": 0.45 if kind in ["minion", "ranged_minion"] else 0.7, "minor": true})
-		if is_player:
+			PixelFx.play(arena, "hit_blunt" if amount >= 100.0 else "hit_spark", global_position, {"height": 1.0, "scale": 0.45 if kind in ["minion", "ranged_minion"] else 0.7, "minor": true, "tint": CombatFx.impact_tint(dmg_type, source)})
+			CombatFx.impact(arena, self, dmg_type, source, amount)
+		if is_player and amount / max_hp >= 0.07:   # only big hits shake the camera
 			arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
 		if amount >= 1.0 and (kind == "hero" or amount >= 60.0):
 			arena.spawn_popup(global_position + Vector3(0, 2.6, 0), str(int(amount)), Color(1.0, 0.85, 0.5))
@@ -876,6 +879,8 @@ func try_attack(target):
 		arena.terrain.reveal(self)
 	atk_timer = attack_interval()
 	_swing = 0.3
+	if atk_range <= 3.0:
+		CombatFx.melee_swing(arena, self, target.global_position)
 	if arena.net_tap.is_valid():
 		arena.net_tap.call("anim", self, "swing", target.global_position)
 	arena.audio.play("shot" if atk_range > 3.0 else "swing", global_position)

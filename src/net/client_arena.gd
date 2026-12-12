@@ -489,6 +489,8 @@ func _apply_event(ev: Array) -> void:
 					u._cast = 0.45
 				else:
 					u._swing = 0.3
+					if u.atk_range <= 3.0:
+						CombatFx.melee_swing(self, u, ev[3])
 				u._atk_dir = 1.0 if ev[3].x >= u.global_position.x else -1.0
 				u.face_point(ev[3])
 
