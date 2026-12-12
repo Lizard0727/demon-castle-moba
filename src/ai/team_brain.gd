@@ -5,6 +5,7 @@ extends RefCounted
 ## Data: assets/data/ai_roles.json. Docs: docs/ai-roles.md.
 
 const AiRoles = preload("res://src/ai/ai_roles.gd")
+const PushAI = preload("res://src/ai/push_ai.gd")
 
 const TICK := 0.4
 const LANER_ROLES := ["top", "mid", "bot"]
@@ -25,7 +26,13 @@ var _was_alive: Dictionary = {}
 var lane_time: Dictionary = {}     # laner slot -> {off, total} seconds away from its lane / total outside the base
 var dismissed: Dictionary = {}     # "<kind>:<cycle>" -> true once a call for it expired (no re-calling the same spawn)
 var stats: Dictionary = {"calls": 0, "ping": 0, "gathers": 0, "gank_starts": 0, "gank_kills": 0, "counter": 0, "steals": 0,
-	"aborts": 0, "roams": 0, "contests": 0}
+	"aborts": 0, "roams": 0, "contests": 0, "pushes": 0, "defends": 0, "dives": 0, "siege_ticks": 0, "tower_kills": 0}
+var push_state: Dictionary = {}    # push layer bookkeeping (src/ai/push_ai.gd)
+var push_lanes: Dictionary = {}    # lane -> evaluation of the enemy's first attackable structure there
+var push_plan: Dictionary = {}     # active group push {lane, members, lead, state, since}
+var push_pt: Dictionary = {}       # push tier of the team (most aggressive AI hero)
+var defend: Dictionary = {}        # active defence call {tower, lane, members, tier}
+var push_last := -10.0
 var history: Array = []            # [{t, kind, ...}] state transitions (debug / tests)
 var gank_marks: Array = []         # [{target_slot, time}] for gank success accounting
 
@@ -63,6 +70,9 @@ func tick() -> void:
 	_update_leave()
 	_update_call()
 	_update_gank_marks()
+	if arena.elapsed - push_last >= PushAI.tick_secs():
+		push_last = arena.elapsed
+		PushAI.update(self)
 
 
 # --------------------------------------------------------------------- queries

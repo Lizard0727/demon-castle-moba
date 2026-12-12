@@ -100,5 +100,46 @@
   "expert": {"discipline": 0.97, "call_lead": 0.9, "gank_skill": 0.9, "counter_jungle": true, "steal": true, "cd_aware": true, "opener": 1.0, "roam_mid": true},
   "terrifying": {"discipline": 0.99, "call_lead": 1.0, "gank_skill": 1.0, "counter_jungle": true, "steal": true, "cd_aware": true, "opener": 1.0, "roam_mid": true},
   "pro": {"discipline": 1.0, "call_lead": 1.0, "gank_skill": 1.0, "counter_jungle": true, "steal": true, "cd_aware": true, "opener": 1.0, "roam_mid": true}
+ },
+
+ "push": {
+   "_doc": "Push / siege layer (src/ai/push_ai.gd). Per team every `tick` s: the first attackable enemy structure of each lane is scored (tier value + low hp + own wave at the tower + dead enemy heroes + won fight + boss blessing + shadow lord + level lead - enemy heroes near + stall relief); the best lane becomes the group push when score >= level.start - 0.3*aggression. Heroes hit a tower only while a friendly minion is in its range (else they wait behind the wave at `stage_gap` outside the range, retreat from tower fire, or dive when enough enemy heroes are dead for long enough). Defence: enemy heroes at an own structure pull the nearest allies, tier priority.",
+   "tick": 1.0,
+   "min_time": 720.0,
+  "solo_time": 660.0,
+   "stage_gap": 3.0,
+   "wave_back": 2.5,
+   "no_wave_back": 6.0,
+   "enemy_radius": 18.0,
+   "ally_radius": 22.0,
+   "gather_radius": 16.0,
+   "gather_timeout": 35.0,
+   "win_window": 22.0,
+   "member_hp": 0.5,
+   "max_travel": 120.0,
+   "switch_margin": 0.6,
+   "hysteresis": 0.6,
+   "solo_hp": 0.55,
+   "tier_value": {"1": 0.35, "2": 0.6, "seal": 0.9, "nexus": 1.1, "throne": 1.6},
+   "defend_tier_value": {"1": 0.2, "2": 0.5, "seal": 0.9, "nexus": 1.1, "throne": 1.5},
+   "score": {"hp_low": 0.8, "wave": 0.3, "enemy_wave": 0.1, "enemy_dead": 1.8, "enemy_near": 0.8, "ally_near": 0.3, "fight_win": 0.9, "buff": 0.7, "beast": 0.1, "lord": 2.5, "lead": 0.12},
+   "stall": {"grace": 150.0, "per_minute": 0.35, "cap": 1.2},
+   "role_weight": {"top": 0.5, "mid": 0.9, "bot": 0.7, "jungle": 0.8, "support": 0.6, "own_lane": 2.0},
+   "retreat": {"margin": 1.0, "siege_hp": 0.4, "dive_hp": 0.35},
+   "dive": {"hp": 0.6, "min_dead": 3, "slack": 5.0, "team_radius": 24.0},
+   "defend": {"threshold": 1.2, "hero_pad": 9.0, "minion": 0.3, "hit": 0.8, "hp_low": 0.5, "lord": 2.0, "eta": 24.0, "max": 3, "extra": 1, "hold": 6.0, "release": 4.0, "member_hp": 0.4},
+   "levels": {
+   "_doc": "Per AI level. aggression 0..1 (0 = no push layer), start = score needed to start a group push, group_min / group_max = heroes in a group push, solo = laners siege alone when their wave is at the tower (needs >= solo_min minions, <= solo_enemies enemy heroes near), split = a laner keeps sieging its own lane while the group pushes elsewhere, defend = chance to answer a defence call, dive = may dive a tower when enemy heroes are dead, lord = values the shadow lord lane, siege_min = minions in range needed to start hitting.",
+   "default": {"aggression": 0.6, "start": 2.0, "group_min": 2, "group_max": 3, "solo": true, "solo_min": 2, "solo_enemies": 0, "split": false, "defend": 0.7, "dive": false, "lord": true, "siege_min": 2},
+   "afk": {"aggression": 0.0},
+   "noob": {"aggression": 0.3, "start": 2.6, "group_max": 2, "solo_min": 3, "defend": 0.35, "lord": false},
+   "pig": {"aggression": 0.25, "start": 2.8, "group_max": 2, "solo_min": 3, "defend": 0.25, "lord": false},
+   "normal": {"aggression": 0.6, "start": 2.0},
+   "good": {"aggression": 0.7, "start": 1.9, "defend": 0.8},
+   "strong": {"aggression": 0.8, "start": 1.7, "split": true, "defend": 0.9, "dive": true},
+   "expert": {"aggression": 0.9, "start": 1.5, "group_max": 4, "split": true, "defend": 0.95, "dive": true, "siege_min": 1},
+   "terrifying": {"aggression": 1.0, "start": 1.4, "group_max": 4, "split": true, "defend": 1.0, "dive": true, "siege_min": 1},
+   "pro": {"aggression": 1.0, "start": 1.3, "group_max": 4, "split": true, "defend": 1.0, "dive": true, "siege_min": 1}
+  }
  }
 }

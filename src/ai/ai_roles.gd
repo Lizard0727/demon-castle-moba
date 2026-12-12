@@ -40,6 +40,17 @@ static func tier(level_id: String) -> Dictionary:
 	return out
 
 
+## Push / siege tier (`push.levels`): the `default` entry overlaid by the entry of the AI level.
+static func push_tier(level_id: String) -> Dictionary:
+	var lv = section("push").get("levels", {})
+	var out = (lv.get("default", {}) as Dictionary).duplicate()
+	var own = lv.get(level_id if level_id != "" else "normal", {})
+	if own is Dictionary:
+		for k in own.keys():
+			out[k] = own[k]
+	return out
+
+
 # ------------------------------------------------------------------ class -> lane
 
 ## Fit (0..~2) of a hero (roster dictionary with `role` and `lane`) for a lane.

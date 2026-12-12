@@ -4,6 +4,7 @@ extends RefCounted
 ## Everything tunable lives in assets/data/ai_roles.json (see docs/ai-roles.md); AI level scaling comes from `tiers`.
 
 const AiRoles = preload("res://src/ai/ai_roles.gd")
+const PushAI = preload("res://src/ai/push_ai.gd")
 
 const LANERS := ["top", "mid", "bot"]
 const MINION_KINDS := ["minion", "ranged_minion", "cannon", "super_minion"]
@@ -15,6 +16,9 @@ static func plan(u, tb) -> Dictionary:
 	var tier = AiRoles.tier(u.ai_level)
 	var b = u.brain
 	b["neutral_ok"] = false
+	var pp = PushAI.plan_priority(u, tb)   # leave tower fire, answer a defence call
+	if not pp.is_empty():
+		return pp
 	var oc = tb.call_for(u)
 	var disc = float(tier.get("discipline", 0.85))
 	if not oc.is_empty() and randf() < 0.4 + 0.6 * disc:
@@ -23,6 +27,9 @@ static func plan(u, tb) -> Dictionary:
 			return p
 	if randf() > disc:
 		return _drift(u, role)
+	var sp = PushAI.plan(u, tb)   # push with the wave: group push / solo siege
+	if not sp.is_empty():
+		return sp
 	match role:
 		"jungle":
 			return _plan_jungle(u, tb, tier)
@@ -34,6 +41,11 @@ static func plan(u, tb) -> Dictionary:
 
 ## May `u` start / keep a fight against `enemy`? Laners do not chase out of their lane (unless grouped / roaming).
 static func allow_fight(u, enemy, tb) -> bool:
+	# never chase / trade under an enemy tower that has no friendly minion in range (unless diving)
+	if float(u.brain.get("dive_until", -1.0)) <= u.arena.elapsed and PushAI.tower_over(u, enemy.global_position) != null:
+		return false
+	if float(u.brain.get("defend_until", -1.0)) > u.arena.elapsed or float(u.brain.get("siege_until", -1.0)) > u.arena.elapsed:
+		return true
 	var role = AiRoles.role_of(u)
 	var leash = float(AiRoles.role_cfg(role).get("lane_leash", 99.0))
 	if leash >= 90.0:

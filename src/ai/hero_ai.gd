@@ -474,7 +474,8 @@ static func _safe_progress(u, lane):
 			continue
 		var s = arena.geo.project(lane, t.global_position)
 		var prog = s if u.team == 0 else 1.0 - s
-		limit = minf(limit, prog - 0.075)
+		# stay just outside the tower's range (the push layer, push_ai.gd, decides when to go in with the wave)
+		limit = minf(limit, prog - (t.atk_range + t.radius + 2.0) / maxf(float(arena.geo.lane_len[lane]), 10.0))
 	return limit
 
 

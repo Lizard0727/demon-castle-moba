@@ -42,6 +42,14 @@ var map_id := "classic"
 var trace_slot := -1
 var trace_next := 0.0
 var trace_until := 130.0
+var tower_log: Array = []        # [{t, victim_team, lane, tier}] every destroyed tower
+var nexus_down := false
+var push_mode := false
+var sc_idx := -1
+var sc_arena = null
+var sc_t0 := 0.0
+var sc: Dictionary = {}
+const SCENARIOS := ["won_fight", "no_suicide", "defend"]
 
 
 class ErrLogger extends Logger:
@@ -76,6 +84,8 @@ func _initialize() -> void:
 			trace_until = float(a.split("=")[1])
 		elif a == "--report":
 			report = true
+		elif a == "--push":
+			push_mode = true
 		elif a == "--full":
 			full = true
 			limit = 3000.0
@@ -137,12 +147,19 @@ func _config() -> Dictionary:
 func _process(delta: float) -> bool:
 	if finished:
 		return false
+	if push_mode:
+		_scenario_step()
+		return false
 	if not started:
 		started = true
 		arena = Arena.new()
 		root.add_child(arena)
 		arena.game_event.connect(func(type, data):
 			events[type] = events.get(type, 0) + 1
+			if type == "tower_destroyed":
+				tower_log.append({"t": arena.elapsed, "team": int(data["team"]), "lane": int(data["lane"]), "tier": int(data["tier"])})
+			elif type == "nexus_destroyed":
+				nexus_down = true
 			if type == "dragon_spawned":
 				spawn_t["beast"] = arena.elapsed
 			elif type == "boss_spawned":
@@ -243,6 +260,9 @@ func _aborted_near(team: int, kind: String) -> bool:
 
 
 func _in_zone(h, role: String, tb) -> bool:
+	# sieging / defending / escorting a push is part of the job, wherever it happens
+	if str(h.brain.get("why", "")).begins_with("siege") or str(h.brain.get("why", "")) in ["defend", "dive", "tower_retreat", "tower_retreat_hp"]:
+		return true
 	match role:
 		"jungle":
 			return arena.geo.dist_to_lanes(h.global_position) > 5.0 or _near_camp(h)
@@ -373,6 +393,24 @@ func _full_report() -> void:
 	print("FULL MATCH: duration %ds winner team %d" % [int(arena.elapsed), winner])
 	print("  average level: team0 %.1f team1 %.1f" % [lv[0] / cnt[0], lv[1] / cnt[1]])
 	print("  kills %s towers destroyed(by team) %s beasts %s bosses %s" % [str(arena.team_kills), str(arena.team_towers), str(arena.team_dragons), str(arena.team_bosses)])
+	var mins = int(arena.elapsed / 60.0) + 1
+	var row0 = []
+	var row1 = []
+	for m in range(mins):
+		var c0 = 0
+		var c1 = 0
+		for e in tower_log:
+			if int(float(e["t"]) / 60.0) == m:
+				if int(e["team"]) == 1:
+					c0 += 1   # team 0 destroyed a team-1 tower
+				else:
+					c1 += 1
+		row0.append(c0)
+		row1.append(c1)
+	print("  tower kills per minute (min 1..%d): team0 %s  team1 %s" % [mins, str(row0), str(row1)])
+	print("  game length %.1f min, decided by nexus: %s" % [arena.elapsed / 60.0, str(nexus_down)])
+	for k in [0, 1]:
+		print("  team %d push stats: %s" % [k, str(_tb(k).stats)])
 	var by_role = {}
 	for h in arena.heroes:
 		var s = samples[h.slot]
@@ -386,3 +424,176 @@ func _full_report() -> void:
 	for r in by_role.keys():
 		var e2 = by_role[r]
 		print("  role %-8s zone %3d%%  on-lane %3d%%" % [r, int(100.0 * e2["zone"] / maxf(float(e2["n"]), 1.0)), int(100.0 * e2["lane"] / maxf(float(e2["n"]), 1.0))])
+
+
+# ------------------------------------------------------------------ push scenarios (--push)
+## Short staged situations on a fresh arena (bots only, level "pro", wave timer frozen so only the staged minions exist):
+##  won_fight  - 4 of 5 enemy heroes dead, the own wave stands at the enemy mid outer tower: the AI must take the tower
+##  no_suicide - 3 own heroes inside an enemy tower's range, no friendly minion anywhere: they must leave and take (almost) no damage
+##  defend     - enemy heroes + minions attack the own mid outer tower while the team is away: >= 2 allies must come
+
+func _scenario_step() -> void:
+	if sc_arena == null:
+		sc_idx += 1
+		if sc_idx >= SCENARIOS.size():
+			_finish_push()
+			return
+		_scenario_begin(SCENARIOS[sc_idx])
+		return
+	arena = sc_arena
+	_scenario_sample()
+	if arena.elapsed - sc_t0 >= float(sc["secs"]):
+		_scenario_end()
+
+
+func _tower_of(team: int, lane: int, tier: int):
+	for t in arena.towers[team]:
+		if is_instance_valid(t) and not t.dead and int(t.get_meta("lane", -1)) == lane and int(t.tier) == tier:
+			return t
+	return null
+
+
+func _put(h, p: Vector3) -> void:
+	h.position = arena.clamp_point(p)
+	h.brain["goal"] = h.position
+	h.brain["mode"] = "return"
+
+
+func _scenario_begin(name: String) -> void:
+	var a = Arena.new()
+	root.add_child(a)
+	a.heroes_data = GameData.heroes()
+	sc_arena = a
+	arena = a
+	level = "pro"
+	var cfg = _config()
+	a.start(cfg)
+	a.wave_timer = 1e9
+	_tb(0)
+	_tb(1)
+	a.elapsed = 1000.0
+	sc = {"name": name, "secs": 70.0, "min_dist": 1e9, "near_defend": 0, "samples": 0, "dmg0": 0.0, "dead0": 0}
+	sc_t0 = a.elapsed
+	var t1 = _tower_of(1, 1, 1)
+	var t0 = _tower_of(0, 1, 1)
+	sc["t1"] = t1
+	sc["t0"] = t0
+	for h in a.heroes:
+		h.gold = 0.0
+		h.level = 9
+	print("scenario %s" % name)
+	match name:
+		"won_fight":
+			var stage = t1.global_position + Vector3(-12.5, 0, 0)
+			var i = 0
+			for h in a.heroes:
+				if h.team == 0:
+					_put(h, stage + Vector3(-float(i), 0, float(i % 2) * 1.5))
+					i += 1
+				elif h.slot != 9:
+					h.take_damage(1e7, a.hero_by_slot[0], true)   # four of five enemies dead
+				else:
+					_put(h, a.fountain_point(1))
+					h.stun_left = 999.0
+			for k in range(5):
+				var m = _staged_minion(0, 1, t1.global_position + Vector3(-5.0 - float(k) * 0.8, 0, float(k % 3) - 1.0))
+			sc["secs"] = 70.0
+		"no_suicide":
+			for h in a.heroes:
+				if h.team == 1:
+					_put(h, a.fountain_point(1))
+					h.stun_left = 999.0
+			var i2 = 0
+			for h in a.heroes:
+				if h.team == 0:
+					_put(h, t1.global_position + Vector3(-6.0 - float(i2) * 0.5, 0, float(i2) * 1.2 - 2.0))
+					i2 += 1
+			sc["secs"] = 40.0
+		"defend":
+			var i3 = 0
+			for h in a.heroes:
+				if h.team == 1:
+					_put(h, t0.global_position + Vector3(6.0 + float(i3), 0, float(i3 % 3) * 1.5 - 1.5))
+					h.stun_left = 999.0
+					i3 += 1
+					if i3 > 2:
+						_put(h, a.fountain_point(1))
+				else:
+					_put(h, a.fountain_point(0))
+			for k in range(3):
+				_staged_minion(1, 1, t0.global_position + Vector3(5.0 + float(k) * 0.8, 0, float(k) - 1.0))
+			sc["secs"] = 60.0
+
+
+func _staged_minion(team: int, lane: int, pos: Vector3):
+	arena._spawn_minion(team, lane, "minion")
+	var m = arena.units[arena.units.size() - 1]
+	m.position = arena.clamp_point(pos)
+	m.hp = 9000.0
+	m.max_hp = 9000.0
+	var path = arena.geo.path_for(team, lane)
+	var idx = 0
+	var bd = 1e9
+	for i in range(path.size()):
+		var d = Vector2(path[i].x - pos.x, path[i].z - pos.z).length()
+		if d < bd:
+			bd = d
+			idx = i
+	m.wp_index = mini(idx + 1, path.size() - 1)
+	return m
+
+
+func _scenario_sample() -> void:
+	var n = str(sc["name"])
+	sc["samples"] += 1
+	var t1 = sc["t1"]
+	var t0 = sc["t0"]
+	if n == "no_suicide" and is_instance_valid(t1):
+		var inside = 0
+		for h in arena.heroes:
+			if h.team == 0 and not h.dead and h.distance_to(t1) < t1.atk_range + t1.radius:
+				inside += 1
+		if arena.elapsed - sc_t0 > 12.0:
+			sc["late_inside"] = int(sc.get("late_inside", 0)) + inside
+	if n == "defend" and is_instance_valid(t0):
+		var near = 0
+		for h in arena.heroes:
+			if h.team == 0 and not h.dead and h.distance_to(t0) <= 16.0:
+				near += 1
+		sc["near_defend"] = maxi(int(sc["near_defend"]), near)
+
+
+func _scenario_end() -> void:
+	var n = str(sc["name"])
+	var t1 = sc["t1"]
+	var dmg0 = 0.0
+	var dead0 = 0
+	for h in arena.heroes:
+		if h.team == 0:
+			dmg0 += float(h.stats["damage_taken"])
+			dead0 += int(h.stats["deaths"])
+	var tb0 = _tb(0)
+	match n:
+		"won_fight":
+			var ratio = 0.0 if not is_instance_valid(t1) or t1.dead else t1.hp / t1.max_hp
+			print("  tower hp left %.0f%%, team0 plan history %s" % [ratio * 100.0, str(tb0.history.slice(-6))])
+			check(ratio <= 0.4, "won fight is converted: enemy mid outer tower hp left %.0f%% <= 40%%" % (ratio * 100.0))
+			check(int(tb0.stats["pushes"]) >= 1 or int(tb0.stats["siege_ticks"]) >= 3, "a push was started (%d pushes, %d siege ticks)" % [tb0.stats["pushes"], tb0.stats["siege_ticks"]])
+		"no_suicide":
+			print("  damage taken by team 0: %.0f, deaths %d, heroes still inside the range late: %d samples" % [dmg0, dead0, int(sc.get("late_inside", 0))])
+			check(dead0 == 0, "no hero dies to a tower without friendly minions (%d deaths)" % dead0)
+			check(int(sc.get("late_inside", 0)) <= 2 * int(sc["samples"]) / 20, "heroes stay out of an unescorted tower's range (%d inside samples)" % int(sc.get("late_inside", 0)))
+			check(dmg0 < 1500.0, "little tower damage taken (%.0f)" % dmg0)
+		"defend":
+			print("  best number of allies near the tower: %d, defends %d" % [int(sc["near_defend"]), int(tb0.stats["defends"])])
+			check(int(sc["near_defend"]) >= 2, "at least two allies rotate to defend the pushed tower (%d)" % int(sc["near_defend"]))
+			check(int(tb0.stats["defends"]) >= 1, "a defence call was made")
+	check(logger.count == 0, "no SCRIPT ERROR (%d)" % logger.count)
+	sc_arena.queue_free()
+	sc_arena = null
+
+
+func _finish_push() -> void:
+	finished = true
+	print("RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
+	quit(1 if failures > 0 else 0)

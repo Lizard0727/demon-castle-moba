@@ -8,9 +8,10 @@ AI heroes play a lane (深渊路 top, 祭坛路 mid, 海潮路 bot), the jungle 
 | `ai_roles.gd` | JSON access, class -> lane scoring, conflict-free team assignment, tier lookup, bot draft weight |
 | `team_brain.gd` | One "director" per team (arena meta `ai_tb_<team>`): what was seen of the enemy, who may leave a lane, the beast / boss call and its members, support openers, history log and counters |
 | `role_ai.gd` | The plan of one hero for its role: `plan(u, tb)` returns `{mode, goal, target?, why}` or `{}` |
-| `hero_ai.gd` | Unchanged brain (fight, recall, shop, skills, orders); asks `RoleAI.plan` after its fight / recall / player-order checks |
+| `push_ai.gd` | Push / siege layer: per-lane tower evaluation, group push plan, defence calls, siege / wait / dive / retreat orders (section 4) |
+| `hero_ai.gd` | Brain (fight, recall, shop, skills, orders); asks `RoleAI.plan` after its fight / recall / player-order checks |
 
-`ai_roles.gd`, `team_brain.gd`, `role_ai.gd` have no `class_name` (no class cache entry); other files `preload` them.
+`ai_roles.gd`, `team_brain.gd`, `role_ai.gd`, `push_ai.gd` have no `class_name` (no class cache entry); other files `preload` them.
 
 ## 1. Lane assignment
 
@@ -69,16 +70,54 @@ and joins calls. The game has no ward system, so "vision play" is the pre-spawn 
 | `counter_jungle`, `steal`, `cd_aware`, `roam_mid` | feature switches |
 | `opener` | loyalty to the support opener (re-rolled every 12 s) |
 
-## 4. Debugging
+## 4. Push and siege (`push_ai.gd`, json `push`)
+
+Rule it plays around: heroes deal only `no_minion_hero_dmg_mult` (30 %) of their damage to a tower while no friendly minion is in the
+tower's range, towers hit heroes hard and shoot minions first. The AI therefore pushes **with** the wave
+(`Arena.tower_has_friendly_minion`, local fallback `PushAI.minions_at`).
+
+**Team level** (`TeamBrain.tick` -> `PushAI.update`, every `tick` s, stored in `tb.push_lanes / push_plan / defend / push_state`):
+* Per lane the first attackable enemy structure is found (outer tower, inner tower, seal, then - lane open - the nexus towers and the
+  throne) and scored: `tier_value` + low hp + own minions at it - enemy minions + share of enemy heroes dead (respawn timers) - enemy heroes
+  seen near it + allies near + fight won (recent enemy hero deaths minus own, `win_window`) + boss blessing / beast stacks + shadow lord on
+  that lane + level lead + stall relief (nothing destroyed for `stall.grace` s -> braver, so matches end).
+* The best lane becomes the **group push** (`push_plan`) when score >= `levels.<tier>.start - 0.3 * aggression` (and after `min_time`);
+  it drops below `start - hysteresis`, another lane replaces it only by `switch_margin`. Members (`group_max` 2-4, +1 for the shadow
+  lord's lane): the lane owner first, then mid / jungle / support by `role_weight` and closeness; hp >= `member_hp`, not in an objective
+  "go". State `gather` (walk to the staging point) -> `siege` (enough present, or `gather_timeout`).
+* **Defence** (`tb.defend`): enemy heroes (or the enemy shadow lord) at an own structure with enough threat (heroes, minions, recent hits,
+  low hp) call defenders by tier priority (`defend_tier_value`: throne > nexus > seal > inner > outer); nearest allies by ETA, each tier
+  answers with chance `levels.<tier>.defend`; group members finish a tower that is nearly down (unless seal / nexus / throne).
+
+**Hero level** (`RoleAI.plan` -> `PushAI.plan_priority`, then `PushAI.plan` after the discipline roll):
+1. `tower_retreat`: inside an enemy tower's range with no friendly minion (and no dive) -> walk back to the staging point; with minions but
+   targeted at hp < `retreat.siege_hp` -> back as well. `RoleAI.allow_fight` refuses trades under such a tower; `HeroAI._safe_progress` keeps
+   default lane play just outside tower range.
+2. defence member -> stand between the tower and the attackers (`defend`).
+3. group member -> `siege` (mode `objective`, target = the structure) while >= `siege_min` friendly minions (the shadow lord counts) are in
+   range (seals and the throne need none), else `siege_wait` at the staging point: `stage_gap` outside the tower range, `wave_back` behind the front
+   minion (escort the wave), and `siege_hold` when enemy heroes near the tower outnumber the allies. Supports escort the lead.
+4. `dive`: only for tiers with `dive`, no enemy hero near the tower, >= `dive.min_dead` enemies dead and the estimated time to kill the tower
+   at 30 % damage <= the shortest respawn timer + `slack`.
+5. Solo siege (`solo`): a laner whose own wave (>= `solo_min` minions) is at its lane's tower and no enemy hero near, after `solo_time`;
+   `split` tiers keep doing it while the group pushes elsewhere.
+
+Tiers: `push.levels` (aggression, start, group_min / group_max, solo, split, defend, dive, lord, siege_min); `afk` has `aggression 0`.
+Debug: `tb.stats` has `pushes, defends, dives, siege_ticks, tower_kills`; `tb.history` logs `push`, `push_state`, `push_end`, `defend`, `defend_end`, `dive`.
+
+## 5. Debugging
 
 `TeamBrain.history` (array of `{t, kind, ...}`) logs openers, calls, call state changes, ganks, roams, steals; `TeamBrain.stats`
 counts them. `brain["why"]` of a hero holds the reason of its current mode. Both are printed by the test with `--report`.
 
-## 5. Test
+## 6. Test
 
 `tests/integration/ai_roles_test.gd` (headless, accelerated): `godot --headless --path . --script res://tests/integration/ai_roles_test.gd -- [--seconds=480] [--level=normal|noob|pro|mixed] [--opener=jungle_help|protect_adc] [--map=canyon] [--report] [--trace=<slot>] [--full]`.
 
 Asserts: static assignment and draft fit, one hero per lane per team, >= 60 % lane (jungler: jungle, support: next to an ally or in
 its lane) share per hero, the support performs its opener (>= 50 % of the first 90 s next to the target), the jungler is at the
 beast / boss pit in the window around the spawn (or the team backed off because it was outnumbered), calls and ganks happen, nobody
-is stuck, no SCRIPT ERROR (via `OS.add_logger`). `--full` plays a whole match and prints averages.
+is stuck, no SCRIPT ERROR (via `OS.add_logger`). `--full` plays a whole match and prints averages, tower kills per team per minute,
+the game length and whether the nexus decided it. `--push` runs the staged push scenarios: `won_fight` (4 enemies dead, own wave at the enemy
+mid tower: it must be taken), `no_suicide` (heroes inside an unescorted tower's range leave and take almost no damage), `defend` (enemy at an
+own tower: >= 2 allies rotate). Push / defend time counts as "in zone" for the lane-share check.
