@@ -32,9 +32,25 @@
     "stun_servers": [
       "stun.l.google.com:19302",
       "stun1.l.google.com:19302",
-      "stun.cloudflare.com:3478"
+      "stun.cloudflare.com:3478",
+      "global.stun.twilio.com:3478"
     ],
     "code_length": 5,
-    "punch_secs": 10.0
+    "punch_secs": 20.0,
+    "relay_url": "",
+    "_relay_url_help": "ws(s)://你的中继服务器/ ，部署方法见 tools/relay/README.md；留空 = 不使用中继（直连失败就无法连接，也没有实时好友邀请）",
+    "use_peerjs": true,
+    "stun_timeout": 2.5,
+    "signal_timeout": 6.0,
+    "relay_fallback_secs": 8.0,
+    "relay_connect_timeout": 6.0,
+    "relay_join_secs": 10.0,
+    "enet_handshake_secs": 4.0,
+    "probe_timeout": 3.0,
+    "keepalive_secs": 15.0,
+    "predict_ports": 16,
+    "upnp": true,
+    "upnp_timeout_ms": 1500,
+    "natpmp": true
   }
 }

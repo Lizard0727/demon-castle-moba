@@ -149,5 +149,13 @@ func classify(local_ips: Array, local_port: int) -> Dictionary:
 	return {"kind": "cone", "text": "锥形 NAT（映射一致，适合打洞）"}
 
 
+## [ip, port] of the first resolved STUN server (for NAT keepalives), or [].
+func server_endpoint() -> Array:
+	for e in _servers:
+		if e["ip"] != "":
+			return [e["ip"], e["port"]]
+	return []
+
+
 func public_endpoint() -> String:
 	return "%s:%d" % [mapped[0]["ip"], mapped[0]["port"]] if not mapped.is_empty() else ""

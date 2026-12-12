@@ -43,6 +43,9 @@ var host_config: Dictionary = {}
 
 var room: RoomLink = null           ## room-code rendezvous (STUN + signaling + hole punching), see room_link.gd
 var room_code: String = ""
+var room_password: String = ""
+var diag: NetDiag = NetDiag.new()   ## connection diagnostics (连接诊断 panel), see net_diag.gd
+var _connect_limit: float = 6.0
 var _via_room: bool = false
 var _peer: MultiplayerPeer = null      ## host: HybridPeer (ENet server + relay); client: ENetMultiplayerPeer or RelayPeer
 var _peer_slot: Dictionary = {}     ## host: peer id -> slot
@@ -110,14 +113,25 @@ static func sanitize_name(raw: String) -> String:
 ## Opens a room. Returns "" on success or an error text.
 func host(port: int, player_name: String, p_map: String = "classic") -> String:
 	leave()
-	return _host_enet(port, player_name, p_map)
+	diag.begin("ip_host", "IP 直连房间，端口 %d" % port)
+	var err = _host_enet(port, player_name, p_map)
+	if err != "":
+		diag.error("enet", err)
+		diag.set_fact("failure", err)
+	else:
+		diag.set_fact("local", "%s  UDP 端口 %d" % ["、".join(local_ips()), port])
+		diag.set_fact("method", "IP 直连（等待玩家连接 UDP %d；外网需端口转发 / Tailscale）" % port)
+		diag.add("enet", "ENet 服务器已监听 UDP %d" % port)
+	return err
 
 
 ## Opens a room reachable by ROOM CODE across NATs (asynchronous: room_phase / room_ready / room_failed).
-func host_room(port: int, player_name: String, p_map: String = "classic") -> String:
+## p_pass: optional room password (checked by the host for direct joins and by the relay server for relay joins).
+func host_room(port: int, player_name: String, p_map: String = "classic", p_pass: String = "") -> String:
 	leave()
 	_via_room = true
 	room = RoomLink.new()
+	room.diag = diag
 	room.phase.connect(func(t: String): room_phase.emit(t))
 	room.failed.connect(_on_room_failed)
 	room.host_ready.connect(func(code: String):
@@ -128,9 +142,11 @@ func host_room(port: int, player_name: String, p_map: String = "classic") -> Str
 			_on_room_failed(err)
 			return
 		room_code = code
-		room.enet_host = (_peer as HybridPeer).enet_connection()
+		room_password = p_pass
+		room.set_hybrid(_peer as HybridPeer)
+		diag.set_fact("method", "等待玩家（直连 UDP %d%s）" % [room.port, " + 中继" if room.can_relay() else ""])
 		room_ready.emit(code))
-	var e = room.start_host(port)
+	var e = room.start_host(port, p_pass)
 	if e != "":
 		room = null
 		_via_room = false
@@ -139,19 +155,26 @@ func host_room(port: int, player_name: String, p_map: String = "classic") -> Str
 
 
 ## Joins by ROOM CODE across NATs (asynchronous: room_phase, then connected_ok / connect_failed).
-func join_room(code: String, player_name: String) -> String:
+## Runs the connection ladder (direct candidates / hole punching, relay fallback): see room_link.gd.
+func join_room(code: String, player_name: String, p_pass: String = "") -> String:
 	leave()
 	_via_room = true
 	room = RoomLink.new()
+	room.diag = diag
 	room.phase.connect(func(t: String): room_phase.emit(t))
 	room.failed.connect(_on_room_failed)
 	room.join_ready.connect(func(ip: String, port: int, local_port: int):
+		diag.add("enet", "ENet 连接 %s:%d（本地端口 %d）" % [ip, port, local_port])
 		var err = _join_enet(ip, port, player_name, local_port)
 		if err != "":
-			_on_room_failed(err)
+			if room != null and room.can_relay():
+				room.direct_failed(err)
+			else:
+				_on_room_failed(err)
 		else:
-			room_phase.emit("打洞中 / 握手中 …"))
-	var e = room.start_join(code)
+			_connect_limit = float(NetConfig.room("enet_handshake_secs", 4.0)))
+	room.use_relay.connect(func(rp: RelayPeer): _join_relay(rp, player_name, code, p_pass))
+	var e = room.start_join(code, p_pass)
 	if e != "":
 		room = null
 		_via_room = false
@@ -159,8 +182,48 @@ func join_room(code: String, player_name: String) -> String:
 	return e
 
 
+## Client: switch the session to the relay transport (RoomLink found no direct path).
+func _join_relay(rp: RelayPeer, player_name: String, code: String, p_pass: String) -> void:
+	if _peer != null:
+		_peer.close()
+		_peer = null
+		multiplayer.multiplayer_peer = null
+	rp.failed.connect(func(reason: String, _c: String):
+		if _peer == rp:
+			diag.error("relay", reason)
+			if _connecting:
+				_connecting = false
+				_on_room_failed("中继连接失败：" + reason))
+	rp.joined_room.connect(func(id: int):
+		diag.add("relay", "已作为中继成员加入（id %d），中继延迟 %d ms" % [id, rp.relay_rtt_ms])
+		if room != null:
+			room.relay_joined())
+	rp.join_room(RoomLink.normalize_code(code), RoomLink.pass_hash(RoomLink.normalize_code(code), p_pass))
+	_peer = rp
+	multiplayer.multiplayer_peer = rp
+	role = Role.CLIENT
+	state = "lobby"
+	my_name = sanitize_name(player_name)
+	my_slot = -1
+	_connecting = true
+	_connect_t = 0.0
+	_connect_limit = float(NetConfig.room("relay_join_secs", 10.0))
+	roster = []
+
+
+## How this client is connected: "relay", "direct" or "" (host / not connected).
+func transport() -> String:
+	if _peer is RelayPeer:
+		return "relay"
+	if _peer is ENetMultiplayerPeer:
+		return "direct"
+	return ""
+
+
 func _on_room_failed(msg: String) -> void:
 	last_error = msg
+	if str(diag.fact("failure")) == "":
+		diag.set_fact("failure", msg)
 	var was_host = (room != null and room.is_host) or role == Role.HOST
 	leave()
 	if was_host:
@@ -202,7 +265,16 @@ func _host_enet(port: int, player_name: String, p_map: String) -> String:
 ## Joins a room (asynchronous: watch connected_ok / connect_failed).
 func join(ip: String, port: int, player_name: String) -> String:
 	leave()
-	return _join_enet(ip, port, player_name, 0)
+	diag.begin("ip_join", "IP 直连 %s:%d" % [ip.strip_edges(), port])
+	diag.set_fact("local", "、".join(local_ips()))
+	var err = _join_enet(ip, port, player_name, 0)
+	if err != "":
+		diag.error("enet", err)
+		diag.set_fact("failure", err)
+	else:
+		diag.add("enet", "ENet 连接 %s:%d …" % [ip.strip_edges(), port])
+		_connect_limit = float(NetConfig.value("connect_timeout", 6.0))
+	return err
 
 
 func _join_enet(ip: String, port: int, player_name: String, local_port: int) -> String:
@@ -233,6 +305,7 @@ func leave() -> void:
 		room.stop()
 	room = null
 	room_code = ""
+	room_password = ""
 	_via_room = false
 	if _peer != null:
 		_peer.close()
@@ -256,11 +329,17 @@ func _process(delta: float) -> void:
 	if role == Role.CLIENT:
 		if _connecting:
 			_connect_t += delta
-			if _connect_t > float(NetConfig.value("room_connect_timeout", 14.0) if _via_room else NetConfig.value("connect_timeout", 6.0)):
+			if _connect_t > _connect_limit:
+				if _via_room and _peer is ENetMultiplayerPeer and room != null and room.can_relay():
+					_connecting = false
+					room.direct_failed("ENet 握手超时（%.0f 秒）" % _connect_limit)
+					return
 				_connecting = false
 				var msg = "连接超时：请检查 IP、端口、防火墙或端口转发"
 				if _via_room:
-					msg = "打洞超时：对方网络可能是对称型 NAT / 运营商大内网，建议使用 Tailscale 或 IP 直连"
+					msg = ("中继加入超时" if _peer is RelayPeer else "打洞后握手超时：对方网络可能是对称型 NAT / 运营商大内网") + "，详见“连接诊断”"
+				diag.error("timeout", msg)
+				diag.set_fact("failure", msg)
 				leave()
 				connect_failed.emit(msg)
 				return
@@ -328,7 +407,12 @@ func _on_peer_disconnected(id: int) -> void:
 func _on_connected_to_server() -> void:
 	_connecting = false
 	if _via_room:
+		if room != null and _peer is ENetMultiplayerPeer:
+			room.direct_connected()
 		room_phase.emit("已连接")
+	elif diag.kind == "ip_join":
+		diag.set_fact("method", "IP 直连")
+		diag.add("done", "已连接")
 	if _peer is ENetMultiplayerPeer:
 		var pp = (_peer as ENetMultiplayerPeer).get_peer(1)
 		if pp != null:
@@ -338,8 +422,14 @@ func _on_connected_to_server() -> void:
 
 func _on_connection_failed() -> void:
 	_connecting = false
+	if _via_room and _peer is ENetMultiplayerPeer and room != null and room.can_relay():
+		room.direct_failed("ENet 握手失败")
+		return
+	var why = "打洞失败：对方网络可能是对称型 NAT / 运营商大内网（详见“连接诊断”）" if _via_room else "连接失败：找不到房主（检查 IP / 端口 / 防火墙）"
+	diag.error("enet", why)
+	diag.set_fact("failure", why)
 	leave()
-	connect_failed.emit("打洞失败：对方网络可能是对称型 NAT / 运营商大内网，建议使用 Tailscale 或 IP 直连" if _via_room else "连接失败：找不到房主（检查 IP / 端口 / 防火墙）")
+	connect_failed.emit(why)
 
 
 func _on_server_disconnected() -> void:
