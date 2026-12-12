@@ -27,6 +27,13 @@ HERO = {
                            "desc": "参与击杀敌方英雄（击杀或助攻）后，所有技能冷却缩短4秒并加速25%持续2秒。"}},
 }
 
+# AI learn order (Unit.auto_learn): make sure each hero's new signature skill is among its first three picks
+ORDERS = {"tamsin": ["Q", "W", "E"], "sevrin": ["Q", "W", "E"], "hollis": ["Q", "W", "E"], "maelis": ["Q", "W", "E"],
+          "thorne": ["W", "E", "Q"], "mirel": ["W", "E", "Q"], "harold": ["Q", "E", "W"], "brannoch": ["Q", "E", "W"],
+          "nyx": ["Q", "W", "E"], "lila": ["Q", "W", "E"]}
+for _hid, _o in ORDERS.items():
+    HERO.setdefault(_hid, {})["skill_order"] = _o
+
 SK = {}
 
 
@@ -43,7 +50,7 @@ put("selena", "Q", "裁罪锯斩", "向前方120度扇形锯齿横斩，造成65
 put("orrin", "Q", "深潜声呐", "向前方放出一道深潜声波，贯穿12米直线上的所有敌人：造成50点伤害并标记5秒（受到奥瑞恩的伤害提高15%），同时使其现形（驱散隐身，草丛中的英雄也会被照出）。",
     {"cd": 7, "action": "projectile", "at": "dir", "range": 12, "width": 1.4, "proj": {"speed": 30, "pierce": True},
      "fx": {"damage": 50, "mark": {"secs": 5.0, "bonus": 0.15}, "reveal": True}})
-put("lila", "W", "噬语烙印", "对9米内的目标烙下噬语之印：造成40点伤害并夺走10点理智；6秒内友方英雄每次普攻它都会引爆一次印记（共4次），每次额外造成18点伤害并夺走6点理智。",
+put("lila", "W", "噬语烙印", "对9米内的目标烙下噬语之印：造成40点伤害并夺走10点理智；6秒内友方英雄（含莉拉自己）每次普攻它都会引爆一次印记（共4次），每次额外造成18点伤害并夺走6点理智。",
     {"cd": 10, "action": "burst", "at": "target", "range": 9, "radius": 1.2,
      "fx": {"damage": 40, "sanity_enemy": 10, "brand": {"secs": 6.0, "charges": 4, "fx": {"damage": 18, "sanity_enemy": 6}}}})
 put("gideon", "R", "终末鸦鸣", "召来渡鸦群处决目标：造成90点+100%攻击力的伤害，被标记的目标×1.3；命中后目标生命若低于15%则被直接处决。",
@@ -147,7 +154,6 @@ put("tamsin", "W", "铁笼禁闭", "在指定位置落下3米的铁笼，持续2
      "ai": "zone"})
 
 RENAME_ONLY = {("brannoch", "W"): ("溺契·沉浮", None)}
-ORDER = {"maelis": ["Q", "E", "W"], "sevrin": ["Q", "E", "W"], "hollis": ["Q", "E", "W"], "tamsin": ["Q", "W", "E"], "thorne": None}
 
 
 def main():
