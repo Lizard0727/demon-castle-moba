@@ -10,11 +10,14 @@ signal changed
 const DEFAULT_PATH := "user://profile.json"
 const HISTORY_MAX := 30
 const VERSION := 1
+const TMP_SUFFIX := ".tmp"
 
 var path: String = DEFAULT_PATH
 var data: Dictionary = {}
 ## Optional config override (tests); defaults to meta_config.json.
 var config_override: Dictionary = {}
+## True when no save file existed at load time (first-ever install, or after reset()); read once by Mailbox.on_launch.
+var fresh_install: bool = false
 
 static var _shared = null
 
@@ -54,26 +57,26 @@ func default_data() -> Dictionary:
 			"minions": 0, "damage": 0, "healing": 0, "towers": 0, "mvps": 0},
 		"last_map": "classic",
 		"ranked": Ranked.default_state(int(Ranked.season_at()["id"])),
+		"last_seen_build": -1,                      # newest build this profile has launched (-1 = never; Mailbox.on_launch)
+		"mailbox": {"mails": [], "delivered": []},  # 信箱 (docs/mailbox.md): mails + every id ever delivered (dedup)
 		"created": int(Time.get_unix_time_from_system()),
 	}
 
 
 ## Loads from disk; returns false (and keeps defaults) when the file is missing or invalid.
 func load_profile() -> bool:
-	if not FileAccess.file_exists(path):
-		return false
-	var f = FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return false
-	var parsed = JSON.parse_string(f.get_as_text())
-	if not (parsed is Dictionary):
+	fresh_install = not FileAccess.file_exists(path) and not FileAccess.file_exists(path + TMP_SUFFIX)
+	var parsed = _read_json(path)
+	if parsed.is_empty():
+		parsed = _read_json(path + TMP_SUFFIX)   # killed between "tmp written" and "tmp renamed" (non-atomic rename platforms)
+	if parsed.is_empty():
 		return false
 	var base = default_data()
 	for k in base.keys():
 		if parsed.has(k) and _same_kind(parsed[k], base[k]):
 			base[k] = parsed[k]
 	# JSON gives floats; normalise integer fields.
-	for k in ["xp", "gold", "essence"]:
+	for k in ["xp", "gold", "essence", "last_seen_build"]:
 		base[k] = int(base[k])
 	var st = base["stats"]
 	for k in st.keys():
@@ -85,7 +88,18 @@ func load_profile() -> bool:
 		if not st.has(k):
 			st[k] = 0
 	data = base
+	fresh_install = false
 	return true
+
+
+static func _read_json(p: String) -> Dictionary:
+	if not FileAccess.file_exists(p):
+		return {}
+	var f = FileAccess.open(p, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
 
 
 static func _same_kind(a, b) -> bool:
@@ -93,18 +107,31 @@ static func _same_kind(a, b) -> bool:
 	return typeof(a) == typeof(b) or (typeof(a) in num and typeof(b) in num)
 
 
-## Writes to disk; returns success.
+## Writes to disk atomically (temp file, then rename over the save); returns success. A kill mid-write leaves the old
+## save intact, so mailbox claims (hero grants) are all-or-nothing.
 func save() -> bool:
-	var f = FileAccess.open(path, FileAccess.WRITE)
+	var tmp = path + TMP_SUFFIX
+	var f = FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(data, "\t"))
+	f.flush()
+	f.close()
+	var ok = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) == OK
+	if not ok:   # platform refused to replace the target: fall back to a direct write
+		var g = FileAccess.open(path, FileAccess.WRITE)
+		if g == null:
+			return false
+		g.store_string(JSON.stringify(data, "\t"))
+		g.close()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 	return true
 
 
 ## Resets to a fresh profile (does not touch settings).
 func reset() -> void:
 	data = default_data()
+	fresh_install = true
 	save()
 	changed.emit()
 

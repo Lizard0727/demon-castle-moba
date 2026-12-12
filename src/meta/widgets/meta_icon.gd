@@ -1,6 +1,6 @@
 class_name MetaIcon
 extends Control
-## Tiny vector icons drawn in code: "gold" (旧印 coin), "essence" (精粹 crystal), "lock", "shield".
+## Tiny vector icons drawn in code: "gold" (旧印 coin), "essence" (精粹 crystal), "lock", "shield", "mail" (envelope), "gift" (attachment box), "check".
 
 var kind: String = "gold"
 
@@ -30,5 +30,17 @@ func _draw() -> void:
 		"lock":
 			draw_rect(Rect2(c.x - r * 0.6, c.y - r * 0.1, r * 1.2, r * 0.9), Color(0.82, 0.68, 0.4))
 			draw_arc(Vector2(c.x, c.y - r * 0.1), r * 0.45, PI, TAU, 12, Color(0.82, 0.68, 0.4), 2.0)
+		"mail":
+			var er = Rect2(c.x - r * 0.95, c.y - r * 0.62, r * 1.9, r * 1.24)
+			draw_rect(er, Color(0.9, 0.8, 0.6))
+			draw_rect(er, Color(0.45, 0.3, 0.1), false, 1.5)
+			draw_polyline(PackedVector2Array([er.position, c + Vector2(0, r * 0.12), er.position + Vector2(er.size.x, 0)]), Color(0.45, 0.3, 0.1), 1.5)
+		"gift":
+			var gr = Rect2(c.x - r * 0.75, c.y - r * 0.35, r * 1.5, r * 1.1)
+			draw_rect(gr, Color(0.7, 0.25, 0.3))
+			draw_rect(Rect2(c.x - r * 0.85, c.y - r * 0.7, r * 1.7, r * 0.4), Color(0.85, 0.35, 0.4))
+			draw_rect(Rect2(c.x - r * 0.12, c.y - r * 0.7, r * 0.24, r * 1.45), Color(0.95, 0.8, 0.4))
+		"check":
+			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.6, 0), c + Vector2(-r * 0.15, r * 0.5), c + Vector2(r * 0.65, -r * 0.5)]), MetaUI.GREEN, 2.5, true)
 		"shield":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.8), c + Vector2(r * 0.7, -r * 0.8), c + Vector2(r * 0.7, 0), c + Vector2(0, r), c + Vector2(-r * 0.7, 0)]), MetaUI.GOLD)

@@ -1,0 +1,48 @@
+{
+  "_doc": "Mailbox (信箱) tuning, read by src/meta/mailbox.gd. See docs/mailbox.md. Reward types: gold (旧印), essence (精粹), xp, hero_pick_box (英雄任选箱: pick `count` heroes the player does not own yet). Placeholders in title/body: {version} {build}. expire_days 0 = never expires.",
+  "max_mails": 60,
+  "title_max": 40,
+  "body_max": 1000,
+  "max_attachments": 6,
+  "delivered_cap": 1000,
+  "pick_box": {
+    "default_count": 3,
+    "max_count": 5,
+    "fallback": { "_doc": "Per hero the player could not pick (they already own the whole roster): this currency instead. amount_per_hero 0 = meta_config.json default_price.", "currency": "gold", "amount_per_hero": 0 }
+  },
+  "templates": {
+    "welcome": {
+      "title": "欢迎来到魔王城",
+      "sender": "守夜人",
+      "body": "旅人，欢迎。\n\n魔王城的灯火为你点亮。每周轮换的英雄可以免费使用，其余英雄可以用对局赚取的旧印解锁。\n\n以后的更新补偿、活动奖励和公告都会送到这个信箱，记得常来看看。"
+    },
+    "update": {
+      "title": "{version} 更新补偿：英雄任选箱",
+      "sender": "魔王城运营",
+      "body": "感谢你一直守在魔王城。\n\n游戏已更新到 {version}（build {build}），为了答谢你的陪伴，随信附上「三个英雄任选箱」：打开后可以从尚未拥有的英雄里任选 3 位，永久加入你的英雄库。\n\n如果你已经拥有大部分英雄，不足的名额会换算成旧印补给。"
+    }
+  },
+  "update_compensation": {
+    "_doc": "On launch, when version.json build is higher than the profile's last_seen_build, one system mail per release is delivered (id update-<version>-<build>). First-ever installs only get the welcome mail. `releases` lists the builds that need a custom reward / text; any other new build uses `default`. enabled:false on a release skips its mail.",
+    "enabled": true,
+    "default": { "template": "update", "expire_days": 180, "rewards": [ { "type": "hero_pick_box", "count": 3 } ] },
+    "releases": [
+      { "build": 1, "version": "0.6.0", "template": "update", "expire_days": 180, "rewards": [ { "type": "hero_pick_box", "count": 3 }, { "type": "gold", "amount": 500 } ] }
+    ]
+  },
+  "welcome": { "enabled": true, "template": "welcome", "expire_days": 0, "rewards": [] },
+  "remote": {
+    "_doc": "Mails carried by the update manifest (`mails` array, see docs/mailbox.md and tools/make_version_json.py). Only the reward types listed here are accepted; a mail with any other reward type is rejected whole. Amounts above max_amount / max_count are clamped, attachments above max_attachments are dropped.",
+    "enabled": true,
+    "max_per_fetch": 20,
+    "max_attachments": 3,
+    "default_expire_days": 60,
+    "max_expire_days": 180,
+    "allowed_rewards": {
+      "gold": { "enabled": true, "max_amount": 3000 },
+      "essence": { "enabled": true, "max_amount": 300 },
+      "xp": { "enabled": true, "max_amount": 1000 },
+      "hero_pick_box": { "enabled": true, "max_count": 3 }
+    }
+  }
+}

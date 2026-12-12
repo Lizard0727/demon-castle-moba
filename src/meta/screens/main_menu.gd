@@ -11,6 +11,7 @@ signal play_ranked
 signal open_heroes
 signal open_history
 signal open_profile
+signal open_mailbox     ## 信箱 (Mailbox, docs/mailbox.md)
 signal open_settings
 signal quit_game
 
@@ -33,6 +34,9 @@ var _tip_idx: int = 0
 var _title: Label
 var _rank_chip: MetaRankChip
 var _ranked_btn: MetaButton
+var _mail_btn: MetaButton
+var _mail_badge: PanelContainer
+var _mail_badge_label: Label
 
 
 func _build() -> void:
@@ -45,6 +49,8 @@ func _build() -> void:
 	_build_ranked()
 	_build_version()
 	refresh()
+	if profile != null:
+		profile.changed.connect(refresh)   # new mail (remote fetch) updates the 信箱 badge
 	# rotating things
 	var tw = create_tween().set_loops()
 	tw.tween_interval(7.0)
@@ -88,6 +94,7 @@ func refresh() -> void:
 	_gold_label.text = str(profile.gold())
 	_essence_label.text = str(profile.essence())
 	_refresh_ranked()
+	_refresh_mail()
 
 
 func _build_art() -> void:
@@ -184,6 +191,7 @@ func _build_top_bar() -> void:
 	_xp_text = MetaUI.label("", 12, MetaUI.DIM)
 	sub.add_child(_xp_text)
 	row.add_child(MetaUI.spacer())
+	_build_mail_button(row)
 	var g = make_currency("gold", 0)
 	_gold_label = g["label"]
 	var gwrap = MetaUI.hbox(6)
@@ -196,6 +204,37 @@ func _build_top_bar() -> void:
 	ewrap.add_child(MetaUI.label("精粹", 14, MetaUI.DIM))
 	ewrap.add_child(e["box"])
 	row.add_child(ewrap)
+
+
+## 信箱 button in the top bar with a red unread badge (Mailbox.badge_count).
+func _build_mail_button(row: HBoxContainer) -> void:
+	_mail_btn = MetaButton.new("信箱", MetaButton.Kind.NORMAL, Vector2(104, 40))
+	_mail_btn.name = "MailButton"
+	_mail_btn.pressed.connect(func(): open_mailbox.emit())
+	row.add_child(_mail_btn)
+	_mail_badge = MetaUI.panel(Color(0.85, 0.2, 0.25), Color(1, 0.85, 0.8), 1, 10, 0)
+	_mail_badge.name = "MailBadge"
+	_mail_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mail_badge.custom_minimum_size = Vector2(22, 22)
+	_mail_badge.anchor_left = 1.0
+	_mail_badge.anchor_right = 1.0
+	_mail_badge.offset_left = -18
+	_mail_badge.offset_top = -8
+	_mail_badge.offset_right = 6
+	_mail_badge.offset_bottom = 16
+	_mail_btn.add_child(_mail_badge)
+	_mail_badge_label = MetaUI.label("0", 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
+	_mail_badge_label.name = "MailBadgeCount"
+	_mail_badge.add_child(_mail_badge_label)
+
+
+func _refresh_mail() -> void:
+	if _mail_btn == null or profile == null:
+		return
+	var n = Mailbox.badge_count(profile)
+	_mail_badge.visible = n > 0
+	_mail_badge_label.text = "9+" if n > 9 else str(n)
+	_mail_btn.tooltip_text = "信箱：%d 封未读或未领取" % n if n > 0 else "信箱"
 
 
 ## Version text (assets/data/version.json) in the bottom-left corner.
@@ -406,3 +445,8 @@ func _cycle_rotation() -> void:
 
 func on_escape() -> void:
 	pass
+
+
+func _exit_tree() -> void:
+	if profile != null and profile.changed.is_connected(refresh):
+		profile.changed.disconnect(refresh)

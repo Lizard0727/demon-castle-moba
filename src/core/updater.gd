@@ -3,13 +3,15 @@ extends Node
 ## In-game update check + download. Config: assets/data/update_config.json, local version: assets/data/version.json.
 ## Remote manifest (downloads branch, written by tools/make_version_json.py):
 ##   {"version": "0.7.0", "build": 2, "notes": "中文更新说明", "force": false,
-##    "files": {"windows": "MoWangCheng-windows.zip", "macos": "...", "linux": "...", "android": "...apk"}}
+##    "files": {"windows": "MoWangCheng-windows.zip", "macos": "...", "linux": "...", "android": "...apk"},
+##    "mails": [ {id, title, body, sender, expires, min_build, max_build, rewards: [...]} ]}   (optional, docs/mailbox.md)
 ## A file value is either a full URL or a name relative to config.download_base.
 ## Every failure of the *check* is silent (offline = nothing happens). Downloads report `download_failed`.
 ## Docs: docs/updates.md.
 
 signal update_found(info: Dictionary)
 signal check_finished(found: bool)
+signal mails_received(mails: Array)   ## manifest carried a "mails" array (docs/mailbox.md); MetaFlow merges it via Mailbox.merge_remote
 signal progress(done: int, total: int)
 signal download_done(path: String)
 signal download_failed(reason: String)
@@ -73,6 +75,16 @@ static func parse_manifest(text: String) -> Dictionary:
 		"force": bool(d.get("force", false)),
 		"files": files if files is Dictionary else {},
 	}
+
+
+## The raw "mails" array of manifest JSON text ([] when absent / not an array). Works even when the manifest has no build.
+static func parse_mails(text: String) -> Array:
+	if not text.strip_edges().begins_with("{"):
+		return []
+	var d = JSON.parse_string(text)
+	if d is Dictionary and d.get("mails") is Array:
+		return d["mails"]
+	return []
 
 
 static func is_newer(manifest: Dictionary, local_build: int) -> bool:
@@ -152,7 +164,11 @@ func _on_manifest(result: int, code: int, _headers: PackedStringArray, body: Pac
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_finish_check(false)
 		return
-	var m = parse_manifest(body.get_string_from_utf8())
+	var text = body.get_string_from_utf8()
+	var mails = parse_mails(text)
+	if not mails.is_empty():
+		mails_received.emit(mails)
+	var m = parse_manifest(text)
 	var local = local_version()
 	if not should_prompt(m, int(local["build"]), int(Settings.get_value("skipped_build"))):
 		_finish_check(false)

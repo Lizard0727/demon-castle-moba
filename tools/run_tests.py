@@ -63,6 +63,7 @@ TESTS = {
     "overlay_test":      dict(timeout=180, needs_result=True),
     "net_code_test":     dict(timeout=180, needs_result=True),
     "update_test":       dict(timeout=180, needs_result=True),
+    "mail_test":         dict(timeout=180, needs_result=True),
     "tower_test":        dict(timeout=180, needs_result=True),
     "anim_test":         dict(timeout=180, needs_result=True),
     "music_test":        dict(timeout=120),

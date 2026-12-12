@@ -4,9 +4,9 @@ extends Node
 ## MAIN_MENU -> (PRACTICE_SETUP | QUEUE -> MATCH_FOUND) -> DRAFT -> LOADING -> IN_MATCH -> RESULT -> MAIN_MENU.
 ## Also hosts HEROES / HISTORY / PROFILE sub-screens and the shared SettingsPanel.
 ## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
-## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings|ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote>`.
+## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings|mailbox|ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote>`.
 
-enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY }
+enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX }
 
 signal state_changed(state: int)
 
@@ -80,6 +80,8 @@ func _ready() -> void:
 	_updater.name = "Updater"
 	add_child(_updater)
 	_updater.update_found.connect(_on_update_found)
+	_updater.mails_received.connect(_on_remote_mails)
+	Mailbox.on_launch(profile)   # update compensation / welcome mail (docs/mailbox.md)
 	if not _handle_debug_args():
 		goto_menu()
 
@@ -145,6 +147,7 @@ func goto_menu() -> void:
 	m.open_heroes.connect(open_heroes)
 	m.open_history.connect(open_history)
 	m.open_profile.connect(open_profile)
+	m.open_mailbox.connect(open_mailbox)
 	m.open_settings.connect(func(): _settings.open())
 	m.quit_game.connect(func(): get_tree().quit())
 	_show(m)
@@ -181,6 +184,23 @@ func open_history() -> void:
 		_set_state(State.RESULT))
 	_show(s)
 	_set_state(State.HISTORY)
+
+
+## 信箱: mail list / detail / claim (src/meta/screens/mailbox_screen.gd, docs/mailbox.md).
+func open_mailbox() -> void:
+	var s = MetaMailboxScreen.new()
+	s.back_requested.connect(goto_menu)
+	_show(s)
+	_set_state(State.MAILBOX)
+
+
+## Mails from the update manifest (Updater.mails_received): merged through the whitelist, then the badge / list refresh.
+func _on_remote_mails(raw: Array) -> void:
+	var r = Mailbox.merge_remote(profile, raw)
+	if (r["added"] as Array).is_empty():
+		return
+	if _screen is MetaMainMenu:
+		MetaUI.toast(_root, "收到 %d 封新邮件（信箱）" % (r["added"] as Array).size(), MetaUI.GOLD_HI)
 
 
 func open_profile() -> void:
@@ -603,6 +623,7 @@ func debug_open(screen_name: String) -> bool:
 		"heroes": open_heroes()
 		"history": open_history()
 		"profile": open_profile()
+		"mailbox": open_mailbox()
 		"practice": open_practice()
 		"netmenu": open_net_menu()
 		"queue": start_queue("5v5")
@@ -690,6 +711,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if TouchMode.is_cancel_key(event):
 		if _settings.visible or _screen == null or not _layer.visible:
 			return
-		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY]:
+		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY, State.MAILBOX]:
 			get_viewport().set_input_as_handled()
 			_screen.on_escape()
