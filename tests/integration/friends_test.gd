@@ -81,6 +81,10 @@ func _esc() -> void:
 	await _frames(3)
 
 
+func saved_relay() -> String:
+	return str(NetConfig.overrides.get("relay_url", ""))
+
+
 func _button(under: Node, text: String) -> MetaButton:
 	for b in under.find_children("*", "MetaButton", true, false):
 		if (b as MetaButton).text == text and b.is_visible_in_tree():
@@ -199,6 +203,8 @@ func _run() -> void:
 	flow.open_net_menu()
 	await _frames(2)
 	var nm = flow._screen as MetaNetMenuScreen
+	ok("net menu has 连接诊断 + 中继服务器 row", nm != null and nm.diag_btn != null and nm.relay_edit != null and nm.relay_edit.text == saved_relay())
+	await _shot("net_menu")
 	NetConfig.overrides["sim_fail"] = ["direct", "relay"]
 	nm.join_room_requested.emit("Bob", "ZZZZZ")
 	ok("join of an unknown room fails clearly", await _wait(func(): return str(net.diag.fact("failure")) != "", 15.0), str(net.diag.fact("failure")))

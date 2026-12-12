@@ -413,6 +413,6 @@ func _evaluate() -> void:
 			fails += 1
 			print("FAIL %s: %d script/engine errors in log" % [r, errs])
 		else:
-			print("[%s] PASS no SCRIPT ERROR in log" % r)
+			print("[%s] PASS log has no script errors" % r)
 	print("net_test: %d checks, %d failures" % [total, fails])
 	quit(1 if fails > 0 else 0)
