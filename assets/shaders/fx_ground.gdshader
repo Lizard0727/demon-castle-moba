@@ -21,6 +21,8 @@ uniform float spin = 0.35;       // rune rotation speed (turns / s)
 uniform float pulse = 3.0;       // rim pulse speed
 uniform float half_angle = 0.8;  // cone half angle (radians)
 uniform float lowq = 0.0;        // 1: skip rune layers
+uniform float body = 1.0;        // disc fill multiplier (large zones use ~0.3: faint fill, bright rim only)
+uniform float runek = 1.0;       // rune tick strength multiplier (sparser on large zones)
 
 float tick_ring(float r, float ang, float n, float ra, float rb, float duty) {
 	float band = smoothstep(ra - 0.01, ra, r) * (1.0 - smoothstep(rb, rb + 0.01, r));
@@ -42,10 +44,10 @@ void fragment() {
 		float edge = 1.0 - smoothstep(1.0 - soft, 1.0, r);
 		float fr = fill >= 0.999 ? 2.0 : fill;
 		float inside = fill >= 0.999 ? 1.0 : 1.0 - smoothstep(fr - 0.05, fr, r);
-		float body = mix(0.22, 0.85, smoothstep(0.1, 1.0, r)) * edge;
-		a = body * (fill >= 0.999 ? 1.0 : (0.35 + 0.65 * inside));
+		float body_a = mix(0.22, 0.85, smoothstep(0.1, 1.0, r)) * edge;
+		a = body_a * (fill >= 0.999 ? 1.0 : (0.35 + 0.65 * inside)) * body;
 		float rimv = smoothstep(1.0 - rim - soft * 0.5, 1.0 - rim, r) * (1.0 - smoothstep(1.0 - 0.01, 1.0, r));
-		h = rimv * pul;
+		h = rimv * pul * (1.0 + (1.0 - body) * 0.7);   // big faint discs get a brighter rim
 		if (lowq < 0.5 && runes > 0.5) {
 			float rot = age * spin * 6.2831853;
 			float t1 = tick_ring(r, ang + rot, runes * 2.0, 0.8, 0.88, 0.4);
@@ -65,7 +67,7 @@ void fragment() {
 		float w = mix(0.2, 0.04, e);
 		float tail = smoothstep(rr - w * 3.5, rr, r) * (1.0 - smoothstep(rr, rr + 0.025, r));
 		float lead = smoothstep(rr - w, rr, r) * (1.0 - smoothstep(rr, rr + 0.02, r));
-		a = tail * 0.45 * (1.0 - k);
+		a = tail * 0.45 * (1.0 - k) * body;   // big shockwaves keep only the leading ring
 		h = lead * (1.0 - k * 0.7);
 		env = 1.0;
 	} else if (mode == 2) {

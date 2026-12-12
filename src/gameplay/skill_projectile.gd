@@ -48,38 +48,42 @@ static func spawn(p_arena, p_caster, p_origin, p_dir, p_sk, ctx):
 
 
 func _build():
-	var body = MeshInstance3D.new()
-	var cap = CapsuleMesh.new()
 	var r = clampf(width * 0.22, 0.12, 0.5)
-	cap.radius = r
-	cap.height = r * 4.5
-	body.mesh = cap
-	body.rotation.x = PI * 0.5
+	var q = Settings.vfx_quality()
+	var core = MeshInstance3D.new()   # small hot core (not a flat pill: short, thin, tinted) inside a soft glow halo
+	var cap = CapsuleMesh.new()
+	cap.radius = r * 0.5
+	cap.height = r * 2.2
+	cap.radial_segments = 8
+	cap.rings = 2
+	core.mesh = cap
+	core.rotation.x = PI * 0.5
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = _color.lightened(0.35)
-	mat.emission_enabled = true
-	mat.emission = _color
-	mat.emission_energy_multiplier = 2.5
+	mat.albedo_color = _color.lerp(Color.WHITE, 0.55)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	body.material_override = mat
-	add_child(body)
+	core.material_override = mat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(core)
 	var head = MeshInstance3D.new()   # soft glow halo around the core
 	var hq = QuadMesh.new()
-	hq.size = Vector2(r * 5.0, r * 5.0)
+	hq.size = Vector2(r * 6.0, r * 6.0)
 	head.mesh = hq
-	head.material_override = SkillVfx.glow_material(_color, 0.55)
+	head.material_override = SkillVfx.glow_material(_color, 0.7)
 	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(head)
-	if Settings.vfx_quality() >= 2 and SkillVfx.live_lights < SkillVfx.MAX_LIGHTS:
+	scale = Vector3.ONE * 0.3   # scale-in over the first moments of flight
+	create_tween().tween_property(self, "scale", Vector3.ONE, 0.09).set_ease(Tween.EASE_OUT)
+	if q >= 2 and SkillVfx.live_lights < SkillVfx.MAX_LIGHTS:
 		var glow = OmniLight3D.new()
 		glow.light_color = _color
-		glow.light_energy = 1.0
+		glow.light_energy = 0.6
 		glow.omni_range = 4.0
 		add_child(glow)
 		SkillVfx.live_lights += 1
 		glow.tree_exited.connect(SkillVfx._dec_light)
-	var ps = SkillVfx.trail_emitter(_color.lerp(_accent, 0.35), r * 1.1, 22, 0.4)
-	add_child(ps)
+	if q >= 1:   # low effects: no particle trail
+		var ps = SkillVfx.trail_emitter(_color.lerp(_accent, 0.35), r * 1.1, 22, 0.4)
+		add_child(ps)
 	look_at(global_position + dir, Vector3.UP)
 
 

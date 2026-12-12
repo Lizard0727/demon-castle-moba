@@ -24,6 +24,7 @@ static var _pq_mix: QuadMesh = null
 static var _arc_wide: ArrayMesh = null
 static var _arc_core: ArrayMesh = null
 static var live_lights := 0
+static var _ghost_mesh: CapsuleMesh = null
 
 
 ## p keys: origin (caster pos), dir (unit Vector3), center, radius, from, to, width, accent (Color), runes (int), dur / shape / half / length (tele),
@@ -74,6 +75,10 @@ static func hit_spark(arena, color, pos, core = null):
 
 
 # ------------------------------------------------------------------------------ shared resources
+
+static func acc_of(c: Color) -> Color:
+	return c.lightened(0.3)
+
 
 static func _glow() -> float:
 	return 1.0 if Settings.vfx_quality() >= 1 else 0.0
@@ -139,6 +144,16 @@ static func _res() -> void:
 			_pq_mix = q
 
 
+## 0 for radius <= 3, 1 for radius >= 6: large zones lose their fill and keep a bright rim, so they never hide the units standing in them.
+static func _big_k(radius: float) -> float:
+	return clampf((radius - 3.0) / 3.0, 0.0, 1.0)
+
+
+## Disc fill multiplier (shader `body`): telegraph fills keep full strength, big zones drop to ~30 %.
+static func big_body(radius: float, telegraph: bool) -> float:
+	return 1.0 if telegraph else 1.0 - 0.78 * _big_k(radius)
+
+
 static func _dec_ground(_n = null) -> void:
 	VfxStyle.live_ground = maxi(0, VfxStyle.live_ground - 1)
 
@@ -152,6 +167,8 @@ static func _dec_light(_n = null) -> void:
 static func _ground(arena, center: Vector3, radius: float, color: Color, accent: Color, o: Dictionary):
 	if VfxStyle.live_ground >= int(VfxStyle.cap("max_live_ground", 28)):
 		return null
+	if o.get("deco", false) and (Settings.vfx_quality() == 0 or radius > 5.0):
+		return null   # decorative fill layers: skipped on low effects and on big zones (the zone layer already draws the rim)   # low effects: decorative rune discs are skipped, only the shockwave ring / essential layers draw
 	_res()
 	var m = MeshInstance3D.new()
 	m.mesh = _plane
@@ -166,8 +183,10 @@ static func _ground(arena, center: Vector3, radius: float, color: Color, accent:
 	mat.set_shader_parameter("mode", int(o.get("mode", 0)))
 	mat.set_shader_parameter("life", life)
 	mat.set_shader_parameter("fade", float(o.get("fade", minf(0.35, life * 0.6))))
-	mat.set_shader_parameter("alpha", float(o.get("alpha", 0.6)) * (1.0 + 0.5 * low))
+	mat.set_shader_parameter("alpha", float(o.get("alpha", 0.6)) * (1.0 + 0.25 * low))
 	mat.set_shader_parameter("glow", _glow())
+	mat.set_shader_parameter("body", big_body(radius, float(o.get("fill_time", 0.0)) > 0.0))
+	mat.set_shader_parameter("runek", 1.0 - 0.45 * _big_k(radius))
 	mat.set_shader_parameter("soft", float(o.get("soft", 0.18)))
 	mat.set_shader_parameter("rim", float(o.get("rim", 0.07)))
 	mat.set_shader_parameter("runes", float(o.get("runes", 6)))
@@ -211,7 +230,7 @@ static func _shell(arena, mesh: Mesh, pos: Vector3, scale: Vector3, color: Color
 	mat.set_shader_parameter("mode", int(o.get("mode", 0)))
 	mat.set_shader_parameter("life", life)
 	mat.set_shader_parameter("fade", float(o.get("fade", minf(0.4, life * 0.6))))
-	mat.set_shader_parameter("alpha", float(o.get("alpha", 0.6)) * (1.0 + 0.5 * _lowq()))
+	mat.set_shader_parameter("alpha", float(o.get("alpha", 0.6)) * (1.0 + 0.2 * _lowq()))
 	mat.set_shader_parameter("glow", _glow())
 	mat.set_shader_parameter("lowq", _lowq())
 	mat.set_shader_parameter("head", float(o.get("head", 1.0)))
@@ -233,7 +252,7 @@ static func _shell(arena, mesh: Mesh, pos: Vector3, scale: Vector3, color: Color
 ## explosiveness, glow (0..1 how additive-heavy: 1 = additive quads), box (Vector3 extents).
 static func _particles(arena, pos: Vector3, color: Color, amount: int, life: float, o: Dictionary):
 	var scale_q = Settings.vfx_scale()
-	var n = maxi(3, int(amount * scale_q))
+	var n = maxi(3, int(amount * scale_q * (0.6 if Settings.vfx_quality() == 0 else 1.0)))
 	n = mini(n, int(VfxStyle.cap("burst_amount_max", 48)))
 	if VfxStyle.live_particles + n > int(VfxStyle.cap("max_live_particles", 420)):
 		return null
@@ -282,8 +301,8 @@ static func _flash_light(arena, color, pos, energy, dur):
 		return   # low effects: no dynamic flash lights (each OmniLight3D costs a lighting pass on mobile GPUs)
 	var l = OmniLight3D.new()
 	l.light_color = color
-	l.light_energy = energy
-	l.omni_range = 9.0
+	l.light_energy = energy * 0.4   # strong flashes wash the lit floor out into white blobs
+	l.omni_range = 6.5
 	l.position = pos + Vector3(0, 1.5, 0)
 	arena.add_child(l)
 	live_lights += 1
@@ -293,22 +312,22 @@ static func _flash_light(arena, color, pos, energy, dur):
 	tw.tween_callback(l.queue_free)
 
 
-## Expanding billboard glow (impact flare) at pos that fades; cheap one-quad effect.
+## Small tinted billboard glow (muzzle / impact flare): scales in from 40 %, fades out quickly. Cheap one-quad effect, own material for the tint.
 static func _flare(arena, pos: Vector3, color: Color, size: float, dur: float):
 	_res()
 	var mi = MeshInstance3D.new()
-	var q = _pq_add if Settings.vfx_quality() >= 1 else _pq_mix
-	mi.mesh = q
-	mi.material_override = glow_material(color, 0.9)
+	mi.mesh = _pq_add if Settings.vfx_quality() >= 1 else _pq_mix
+	var mat = glow_material(color.lerp(Color.WHITE, 0.25), 0.55)   # a hint of white in the core only, the rest keeps the damage / hero tint
+	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
-	mi.scale = Vector3(size * 0.4, size * 0.4, size * 0.4)
+	mi.scale = Vector3.ONE * size * 0.4
 	arena.add_child(mi)
 	var tw = arena.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(size, size, size), dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mi, "scale", Vector3.ONE * size, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mat, "albedo_color:a", 0.0, dur).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(mi.queue_free)
-	# colour: a per-instance tint is not available on a shared material, so the flare is white-hot (reads as a muzzle / impact flash)
 	return mi
 
 
@@ -327,8 +346,10 @@ static func zone_layer(parent: Node3D, radius: float, color: Color, accent: Colo
 	mat.set_shader_parameter("mode", 0)
 	mat.set_shader_parameter("life", life)
 	mat.set_shader_parameter("fade", 0.5)
-	mat.set_shader_parameter("alpha", (0.3 if trap else 0.55) * (1.0 + 0.5 * _lowq()))
+	mat.set_shader_parameter("alpha", (0.3 if trap else 0.5) * (1.0 + 0.25 * _lowq()))
 	mat.set_shader_parameter("glow", _glow())
+	mat.set_shader_parameter("body", big_body(radius, false))
+	mat.set_shader_parameter("runek", 1.0 - 0.5 * _big_k(radius))
 	mat.set_shader_parameter("soft", 0.22)
 	mat.set_shader_parameter("rim", 0.06)
 	mat.set_shader_parameter("runes", 0.0 if trap else float(runes))
@@ -401,26 +422,27 @@ static func tracer(arena, from: Vector3, to: Vector3, color: Color) -> void:
 	var yaw = atan2(to.x - from.x, to.z - from.z)
 	var len = from.distance_to(to)
 	_shell(arena, _plane, mid, Vector3(0.22, 1.0, len * 0.5), color, color.lightened(0.4), {"mode": 2, "life": 0.14, "alpha": 1.0, "yaw": yaw, "head": 1.0, "fade": 0.1, "prio": 2})
-	_flare(arena, from, color, 0.9, 0.12)
-	_flare(arena, to, color, 0.7, 0.12)
+	_flare(arena, from, color, 0.55, 0.09)
+	if Settings.vfx_quality() >= 1:
+		_flare(arena, to, color.lerp(acc_of(color), 0.4), 0.45, 0.09)
 
 
 # ------------------------------------------------------------------------------ styles
 
 static func _nova(arena, color, acc, center, radius, runes):
 	_ground(arena, center, radius, color, acc, {"mode": 1, "life": 0.5, "alpha": 0.6, "r0": 0.12, "y": 0.14})
-	_ground(arena, center, radius, color, acc, {"mode": 0, "life": 0.6, "alpha": 0.26, "runes": runes, "spin": 0.5, "soft": 0.3, "y": 0.1})
+	_ground(arena, center, radius, color, acc, {"mode": 0, "life": 0.6, "alpha": 0.26, "runes": runes, "spin": 0.5, "soft": 0.3, "y": 0.1, "deco": true})
 	_particles(arena, center + Vector3(0, 0.4, 0), color.lerp(acc, 0.35), 26, 0.5, {"speed": 0.2, "radial": radius * 4.0, "spread": 90.0, "size": 0.15})
 	_flash_light(arena, color, center, 2.0, 0.35)
 
 
 static func _dome(arena, color, acc, center, radius, runes):
 	_res()
-	var shell = _shell(arena, _hemi, Vector3(center.x, 0.0, center.z), Vector3.ONE * radius * 0.3, color, acc, {"mode": 0, "life": 1.0, "alpha": 0.8, "fade": 0.5})
+	var shell = _shell(arena, _hemi, Vector3(center.x, 0.0, center.z), Vector3.ONE * radius * 0.3, color, acc, {"mode": 0, "life": 1.0, "alpha": 0.4 - 0.16 * _big_k(radius), "fade": 0.5})
 	if shell != null:
 		var tw = arena.create_tween()
 		tw.tween_property(shell, "scale", Vector3.ONE * radius, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	_ground(arena, center, radius, color, acc, {"mode": 0, "life": 1.0, "alpha": 0.25, "runes": runes, "spin": 0.25, "soft": 0.22, "fade": 0.5, "y": 0.09})
+	_ground(arena, center, radius, color, acc, {"mode": 0, "life": 1.0, "alpha": 0.2, "runes": runes, "spin": 0.25, "soft": 0.22, "fade": 0.5, "y": 0.09, "deco": true})
 	_ground(arena, center, radius, color, acc, {"mode": 1, "life": 0.5, "alpha": 0.8, "r0": 0.3, "y": 0.13})
 	_flash_light(arena, color, center, 1.5, 0.5)
 
@@ -436,8 +458,45 @@ static func _trail(arena, color, acc, a, b):
 	_shell(arena, _plane, Vector3(mid.x, 0.35, mid.z), Vector3(0.95, 1.0, len * 0.5), color, acc, {"mode": 2, "life": 0.5, "alpha": 0.95, "yaw": yaw, "head": 1.0, "fade": 0.4})
 	_shell(arena, _plane, Vector3(mid.x, 0.75, mid.z), Vector3(0.5, 1.0, len * 0.5), color, acc, {"mode": 2, "life": 0.4, "alpha": 0.6, "yaw": yaw, "head": 1.0, "fade": 0.3})
 	_particles(arena, Vector3(mid.x, 0.9, mid.z), color.lerp(acc, 0.4), int(len * 3.0 + 8.0), 0.55, {"box": Vector3(0.25, 0.5, len * 0.5), "dir": Vector3(0, 1, 0), "spread": 30.0, "speed": 1.2, "size": 0.3, "explosiveness": 0.7})
+	_afterimages(arena, a, b, yaw, color, acc)
 	_ground(arena, b, 1.8, color, acc, {"mode": 1, "life": 0.4, "alpha": 0.8, "r0": 0.2, "y": 0.14})
 	_ground(arena, a, 1.2, color, acc, {"mode": 1, "life": 0.35, "alpha": 0.5, "r0": 0.3, "y": 0.13})
+
+
+## Dash / blink afterimages: translucent body silhouettes left along the path that fade one after another (distinct from the ribbon).
+static func _afterimages(arena, a: Vector3, b: Vector3, yaw: float, color: Color, acc: Color) -> void:
+	_res()
+	var n = 4 if Settings.vfx_quality() >= 2 else (2 if Settings.vfx_quality() == 1 else 0)
+	if n == 0:
+		return
+	if _ghost_mesh == null:
+		_ghost_mesh = CapsuleMesh.new()
+		_ghost_mesh.radius = 0.42
+		_ghost_mesh.height = 1.9
+		_ghost_mesh.radial_segments = 8
+		_ghost_mesh.rings = 3
+	var tint = color.lerp(acc, 0.5)
+	for i in n:
+		var k = (float(i) + 0.5) / n
+		var m = MeshInstance3D.new()
+		m.mesh = _ghost_mesh
+		var mat = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.0)
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var p = a.lerp(b, k)
+		m.position = Vector3(p.x, 1.0, p.z)
+		m.rotation.y = yaw
+		arena.add_child(m)
+		var tw = arena.create_tween()
+		tw.tween_interval(0.04 * i)
+		tw.tween_property(mat, "albedo_color:a", 0.38 - 0.05 * i, 0.04)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.32)
+		tw.parallel().tween_property(m, "scale", Vector3(0.6, 1.0, 1.15), 0.36)
+		tw.tween_callback(m.queue_free)
 
 
 static func _pillar(arena, color, acc, center, radius, runes):
@@ -452,7 +511,7 @@ static func _pillar(arena, color, acc, center, radius, runes):
 
 
 static func _vortex(arena, color, acc, center, radius, runes):
-	_ground(arena, center, radius, color.darkened(0.2), acc, {"mode": 0, "life": 0.9, "alpha": 0.55, "runes": runes, "spin": 1.3, "soft": 0.3, "pulse": 5.0, "y": 0.1})
+	_ground(arena, center, radius, color.darkened(0.2), acc, {"mode": 0, "life": 0.9, "alpha": 0.5, "runes": runes, "spin": 1.3, "soft": 0.3, "pulse": 5.0, "y": 0.1})
 	_ground(arena, center, radius, color, acc, {"mode": 1, "life": 0.7, "alpha": 0.7, "r0": 0.2, "y": 0.13})
 	_particles(arena, center + Vector3(0, 0.3, 0), color.lerp(acc, 0.3), 44, 0.8, {"emit_radius": radius * 0.9, "dir": Vector3(0, 1, 0), "spread": 20.0, "speed": 2.5, "orbit": 1.6, "radial": -radius * 2.5, "size": 0.2, "explosiveness": 0.2})
 	_flash_light(arena, color, center, 1.8, 0.7)
@@ -548,8 +607,8 @@ static func _beam(arena, color, acc, a, b, width):
 	if rb != null:
 		var tw = arena.create_tween()
 		tw.tween_property(rb, "scale", Vector3(th * 0.3, 1.0, length * 0.5), 0.32).set_ease(Tween.EASE_IN)
-	_particles(arena, from, color.lerp(acc, 0.4), 12, 0.3, {"speed": 3.5, "size": 0.22})
-	_particles(arena, to, color.lerp(acc, 0.4), 14, 0.35, {"speed": 4.5, "gravity": Vector3(0, -4, 0), "size": 0.22})
+	_particles(arena, from, color.lerp(acc, 0.4), 8, 0.25, {"speed": 3.0, "size": 0.13})
+	_particles(arena, to, color.lerp(acc, 0.4), 10, 0.3, {"speed": 4.0, "gravity": Vector3(0, -4, 0), "size": 0.14})
 	_ground(arena, to, 1.4, color, acc, {"mode": 1, "life": 0.3, "alpha": 0.7, "r0": 0.2, "y": 0.14})
 	_flash_light(arena, color, to, 1.5, 0.3)
 
@@ -557,7 +616,7 @@ static func _beam(arena, color, acc, a, b, width):
 static func _aura(arena, color, acc, origin):
 	_particles(arena, Vector3(origin.x, 0.2, origin.z), color.lerp(acc, 0.5), 26, 0.9, {"emit_radius": 0.9, "dir": Vector3(0, 1, 0), "spread": 12.0, "speed": 3.0, "size": 0.2, "explosiveness": 0.3})
 	_ground(arena, origin, 1.9, color, acc, {"mode": 1, "life": 0.55, "alpha": 0.85, "r0": 0.25, "y": 0.13})
-	_ground(arena, origin, 1.5, color, acc, {"mode": 0, "life": 0.7, "alpha": 0.35, "runes": 6, "spin": 0.8, "soft": 0.35, "y": 0.1})
+	_ground(arena, origin, 1.5, color, acc, {"mode": 0, "life": 0.7, "alpha": 0.35, "runes": 6, "spin": 0.8, "soft": 0.35, "y": 0.1, "deco": true})
 	_flash_light(arena, color, origin, 1.2, 0.5)
 
 
@@ -635,7 +694,7 @@ static func _cc(arena, color, center, kind):
 static func _level(arena, color, acc, center, amount):
 	var gold = Color(1.0, 0.85, 0.35)
 	_ground(arena, center, 2.4 * amount, gold, acc, {"mode": 1, "life": 0.7, "alpha": 0.9, "r0": 0.2, "y": 0.14})
-	_ground(arena, center, 1.6 * amount, gold, color, {"mode": 0, "life": 0.9, "alpha": 0.4, "runes": 6, "spin": 0.9, "soft": 0.3, "y": 0.1})
+	_ground(arena, center, 1.6 * amount, gold, color, {"mode": 0, "life": 0.9, "alpha": 0.4, "runes": 6, "spin": 0.9, "soft": 0.3, "y": 0.1, "deco": true})
 	_particles(arena, Vector3(center.x, 0.1, center.z), gold.lightened(0.3), 26, 1.0, {"emit_radius": 0.9, "dir": Vector3(0, 1, 0), "spread": 10.0, "speed": 4.0, "size": 0.16, "explosiveness": 0.3})
 
 
@@ -644,3 +703,17 @@ static func _death(arena, color, acc, center, amount):
 	_particles(arena, Vector3(center.x, 0.9, center.z), Color(0.95, 0.9, 0.9), 14, 0.5, {"speed": 3.5, "gravity": Vector3(0, -2, 0), "size": 0.18})
 	_ground(arena, center, 2.6 * amount, color, acc, {"mode": 1, "life": 0.55, "alpha": 0.9, "r0": 0.15, "y": 0.14})
 	_flash_light(arena, color, center, 2.0, 0.4)
+
+
+## Execute / cull cue: a tight blood-red reticle (4 ticks, fast spin) + a narrow red spike column + a few red sparks, short and sharp.
+static func _execute(arena, center, amount):
+	var red = Color(0.95, 0.12, 0.18)
+	var hot = Color(1.0, 0.8, 0.7)
+	_ground(arena, center, 1.2 * amount, red, hot, {"mode": 0, "life": 0.7, "alpha": 0.7, "runes": 4, "spin": 2.2, "soft": 0.1, "rim": 0.14, "pulse": 8.0, "y": 0.12, "deco": true})
+	_ground(arena, center, 1.8 * amount, red, hot, {"mode": 1, "life": 0.3, "alpha": 0.9, "r0": 0.1, "y": 0.14})
+	_res()
+	var col = _shell(arena, _column, Vector3(center.x, 3.0, center.z), Vector3(0.5, 6.0, 0.5), red, hot, {"mode": 1, "life": 0.45, "alpha": 0.9, "fade": 0.35, "prio": -1})
+	if col != null:
+		var tw = arena.create_tween()
+		tw.tween_property(col, "scale", Vector3(0.1, 6.0, 0.1), 0.45).set_ease(Tween.EASE_IN)
+	_particles(arena, Vector3(center.x, 0.9, center.z), red, 14, 0.4, {"speed": 4.0, "gravity": Vector3(0, -5, 0), "size": 0.16})

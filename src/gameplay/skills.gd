@@ -555,6 +555,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			dmg *= fx["low_sanity_bonus"]
 		if fx.has("execute") and t.hp / t.max_hp < fx["execute"]["below"]:
 			dmg *= fx["execute"]["mult"]
+			if t.kind == "hero":
+				SkillVfx.play(t.arena, "execute", Color(0.95, 0.12, 0.18), {"center": t.global_position, "amount": 0.8})
 		if fx.has("vs_marked") and t.has_status("mark"):
 			dmg *= fx["vs_marked"]
 		if fx.has("vs_low_hp"):
@@ -571,6 +573,7 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 	if fx.has("cull") and t.kind == "hero" and t.hp / t.max_hp < float(fx["cull"]):
 		# execute threshold: a hero left under `cull` of max hp after the hit dies outright
 		t.arena.spawn_popup(t.global_position + Vector3(0, 3.0, 0), "处决", Color(0.9, 0.15, 0.2))
+		SkillVfx.play(t.arena, "execute", Color(0.95, 0.12, 0.18), {"center": t.global_position, "amount": 1.0})
 		caster.deal_damage(t, t.hp + t.shield + 10.0, true, "true", true)
 		return
 	if cc_ok:
