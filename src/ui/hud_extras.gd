@@ -11,6 +11,7 @@ var tip = null
 var slots = []             ## SkillSlot controls built by Hud (same order as player.skills)
 var _spell_btns = []
 var _plus = []
+var _plus_keys = []        ## small key hint labels under each "+" button (learn_N binding)
 var _badge = null
 var _badge_label = null
 var _recall = null
@@ -55,8 +56,19 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 			bt.add_theme_stylebox_override(st, sb)
 		bt.visible = false
 		bt.pressed.connect(_learn.bind(i))
+		var kl = Label.new()
+		kl.add_theme_font_size_override("font_size", 11)
+		kl.add_theme_color_override("font_color", Color(1, 0.95, 0.7))
+		kl.add_theme_constant_override("outline_size", 5)
+		kl.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.0, 0.95))
+		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		kl.size = Vector2(40, 14)
+		kl.position = Vector2(-7, 25)   # under the + button (the badge sits above)
+		bt.add_child(kl)
 		add_child(bt)
 		_plus.append(bt)
+		_plus_keys.append(kl)
 		tip.add_region(slots[i], skill_tip.bind(i))
 	_badge = PanelContainer.new()
 	var bsb = StyleBoxFlat.new()
@@ -151,7 +163,9 @@ func _process(delta):
 			b.visible = false
 		for bt in _plus:
 			bt.visible = false
-	_badge_label.text = "技能点 %d" % pts
+	_badge_label.text = "技能点 %d  [%s] 一键加点" % [pts, Settings.key_name("learn_all")]
+	for i in range(_plus_keys.size()):
+		_plus_keys[i].text = Settings.key_name("learn_%d" % (i + 1))
 	var rl = player.recall_left
 	_recall.visible = rl > 0.0
 	if rl > 0.0:

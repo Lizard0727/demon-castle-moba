@@ -623,6 +623,21 @@ func _unhandled_input(event):
 	elif Settings.is_pressed(event, "skill_info"):
 		_skill_panel.open_panel()
 		arena.sfx("click")
+	elif player != null and not player.dead and _learn_key(event):
+		get_viewport().set_input_as_handled()
+
+
+## Keyboard level-up: learn_1..learn_4 spend a point on that skill, learn_all follows the hero's build order.
+## (Ctrl + skill key is handled by the arena.) Returns true when the key was a learn key.
+func _learn_key(event) -> bool:
+	if Settings.is_pressed(event, "learn_all"):
+		SkillLearn.learn_all(player)
+		return true
+	for i in 4:
+		if Settings.is_pressed(event, "learn_%d" % (i + 1)):
+			SkillLearn.learn_one(player, i)
+			return true
+	return false
 
 
 func _process(delta):
