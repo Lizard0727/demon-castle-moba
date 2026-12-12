@@ -93,7 +93,7 @@ func _loop_player(file, db):
 ## battle layer and heartbeat mixed by update_music; `set_boss_alert(true)` cuts in the emergency boss track),
 ## "result" (result screen), "off". Tracks crossfade; their files and levels live in audio_cues.json "music".
 func set_music_state(state):
-	if state == _state:
+	if state == _state or _music_cfg.is_empty():
 		return
 	_state = state
 	if state == "battle":
