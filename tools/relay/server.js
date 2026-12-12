@@ -453,7 +453,7 @@ class RelayServer {
 
   // Optional STUN (RFC 5389 binding) responder on UDP, for VPS deployments (PaaS free tiers have no UDP).
   startStun(port) {
-    const s = dgram.createSocket({ type: 'udp6', ipv6Only: false });
+    const s = dgram.createSocket('udp4');   // IPv4 only (replies carry IPv4 XOR-MAPPED-ADDRESS); udp6 dual-stack fails where IPv6 is disabled
     s.on('error', (e) => this.log('stun error', e.message));
     s.on('message', (msg, rinfo) => {
       if (msg.length < 20 || msg[0] !== 0x00 || msg[1] !== 0x01) return;

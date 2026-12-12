@@ -22,6 +22,8 @@ var ws_port := 0
 var stun_port := 0
 var relay_port := 0
 var proxy_port := 0
+var srv_ip := "127.0.0.1"            ## lab mode (tools/netlab/nat_lab.sh): services on another network namespace
+var stun2_port := 0
 var results: Array = []
 var net: NetSession = null
 var _t := 0.0
@@ -53,9 +55,13 @@ func _initialize() -> void:
 			"--stun": stun_port = int(v)
 			"--relay": relay_port = int(v)
 			"--proxy": proxy_port = int(v)
+			"--srv": srv_ip = v
+			"--stun2": stun2_port = int(v)
 	if role != "":
-		var ov = {"signaling_url": "ws://127.0.0.1:%d/peerjs" % ws_port, "stun_servers": ["127.0.0.1:%d" % stun_port],
-			"prefer_public": true, "relay_url": "ws://127.0.0.1:%d/" % relay_port, "upnp": false}
+		var ov = {"signaling_url": "ws://%s:%d/peerjs" % [srv_ip, ws_port], "stun_servers": ["%s:%d" % [srv_ip, stun_port]],
+			"prefer_public": srv_ip == "127.0.0.1", "relay_url": "ws://%s:%d/" % [srv_ip, relay_port], "upnp": false}
+		if stun2_port > 0:
+			ov["stun_servers"].append("%s:%d" % [srv_ip, stun2_port])
 		match scenario:
 			"relay": ov["sim_fail"] = ["direct"]
 			"relay_latency":
@@ -64,6 +70,7 @@ func _initialize() -> void:
 			"sig_relay": ov["sim_fail"] = ["peerjs"]
 			"stun_fail": ov["sim_fail"] = ["stun"]
 			"no_relay": ov["sim_fail"] = ["direct", "relay"]
+			"lab_norelay": ov["sim_fail"] = ["relay"]
 		NetConfig.overrides = ov
 		net = NetSession.shared(self)
 		net.room_failed.connect(func(m): _fail_msg = m)
@@ -82,6 +89,10 @@ func finish() -> void:
 	if _finished:
 		return
 	_finished = true
+	if scenario.begins_with("lab"):
+		var mf = FileAccess.open(DIR + "/%s_%s.method" % [role, scenario], FileAccess.WRITE)
+		mf.store_string("%s|%.1f|%s|%s" % [str(net.diag.fact("method")) if net != null else "", _t_connected, str(net.diag.fact("nat")) if net != null else "", _fail_msg])
+		mf.close()
 	var f = FileAccess.open(DIR + "/%s_%s.txt" % [role, scenario if scenario != "" else "x"], FileAccess.WRITE)
 	for r in results:
 		f.store_line(r)
@@ -127,7 +138,7 @@ func _host() -> void:
 		"serve":
 			if net._peer is HybridPeer:
 				_max_relay_peers = maxi(_max_relay_peers, (net._peer as HybridPeer).relay_peer_count())
-			if FileAccess.file_exists(DIR + "/stop") or _t > 150.0:
+			if FileAccess.file_exists(DIR + "/stop") or _t > (600.0 if scenario.begins_with("lab") else 150.0):
 				ok("host served a relay client", _max_relay_peers > 0, "max relay peers %d" % _max_relay_peers)
 				ok("host never failed", _fail_msg == "", _fail_msg)
 				finish()
@@ -146,6 +157,9 @@ func _client() -> void:
 			_t = 0.0
 		"wait":
 			var expect_fail = scenario in ["no_relay", "bad_pass", "no_room"]
+			if scenario.begins_with("lab") and _fail_msg != "":
+				finish()
+				return
 			if net.my_slot > 0 and net.human_count() >= 2 and _t_connected < 0.0:
 				_t_connected = _t
 				if expect_fail:

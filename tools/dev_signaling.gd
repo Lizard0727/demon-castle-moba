@@ -14,8 +14,8 @@ var _clients: Dictionary = {}        ## id -> {"s": StreamPeerTCP, "buf": Packed
 var relayed: int = 0
 
 
-func start(ws_port: int, stun_port: int) -> bool:
-	return _tcp.listen(ws_port, "127.0.0.1") == OK and _udp.bind(stun_port, "127.0.0.1") == OK
+func start(ws_port: int, stun_port: int, bind_ip: String = "127.0.0.1") -> bool:
+	return _tcp.listen(ws_port, bind_ip) == OK and _udp.bind(stun_port, bind_ip) == OK
 
 
 func stop() -> void:
