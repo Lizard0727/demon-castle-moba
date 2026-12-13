@@ -145,6 +145,31 @@ func _run() -> void:
 	hud._tip.unforce()
 	# --- shop wiring
 	_check(hud._shop_panel != null, "ShopPanel built")
+	# --- shop anywhere (match_balance.json shop.anywhere): buying / selling mid-lane, alive or dead
+	_check(arena.shop_anywhere(), "shop.anywhere is on in match_balance.json")
+	p.global_position = Vector3(0, 0, 0)
+	_check(not arena.near_base(p), "test hero stands mid-lane, away from the base")
+	_check(arena.can_shop(p), "can shop mid-lane")
+	var cheap = null
+	for it in arena.items_data:
+		if float(it["cost"]) <= 400.0 and it.get("build_from", []).is_empty() and it.get("cat", "") != "consumable":
+			cheap = it
+			break
+	p.items.clear()
+	p.rebuild_item_bonus()
+	p.gold = 1000.0
+	_check(arena.request_buy(p, cheap) == "ok" and p.items.size() == 1, "request_buy works mid-lane")
+	_check(arena.request_sell(p, 0) == "ok" and p.items.is_empty(), "request_sell works mid-lane")
+	p.gold = 1000.0
+	hud._on_buy_requested(cheap["id"])
+	_check(p.items.size() == 1, "HUD buy signal works mid-lane")
+	hud._on_recommend_buy(arena.items_data[1] if arena.items_data[1] != cheap else arena.items_data[2])
+	p.dead = true
+	_check(arena.can_shop(p) and arena.request_sell(p, 0) == "ok", "can sell while dead, away from the base")
+	p.dead = false
+	arena.balance["shop"]["anywhere"] = false
+	_check(not arena.can_shop(p) and arena.request_buy(p, cheap) == "far", "with shop.anywhere off the old base-only rule returns 'far'")
+	arena.balance["shop"]["anywhere"] = true
 	Settings.set_value("auto_learn", auto_before)
 	print("hud_test: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)

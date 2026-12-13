@@ -435,7 +435,7 @@ func _find_item(item_id):
 
 func _shop_result(result):
 	if result == "far":
-		_shop_panel.set_notice("不在泉水/基地范围内，无法操作")
+		_shop_panel.set_notice("当前不能使用商店")
 	elif result == "poor":
 		_shop_panel.set_notice("金币或装备栏不足")
 	elif result == "none":
@@ -450,13 +450,13 @@ func _on_buy_requested(item_id):
 		var result = arena.request_buy(player, item)
 		_shop_result(result)
 		if result == "far":
-			_shop_panel.set_notice("不在泉水/基地范围内，无法购买")
+			_shop_panel.set_notice("当前不能购买（需在泉水/基地）")
 
 
 func _on_recommend_buy(item):
 	var result = arena.request_buy(player, item)
 	if result == "far":
-		_show_notice("不在泉水/基地范围内：回城（%s）或回基地后再按键购买" % Settings.key_name("recall"), 2.5)
+		_show_notice("当前只能在泉水/基地购买：回城（%s）后再按键购买" % Settings.key_name("recall"), 2.5)
 	elif result == "poor":
 		_show_notice("金币或装备栏不足", 1.5)
 	elif result == "" or result == "ok":
@@ -473,7 +473,7 @@ func _on_sell_requested(idx):
 	var result = arena.request_sell(player, idx)
 	_shop_result(result)
 	if result == "far":
-		_shop_panel.set_notice("不在泉水/基地范围内，无法出售")
+		_shop_panel.set_notice("当前不能出售（需在泉水/基地）")
 
 
 ## Custom build (我的出装) storage and the match-start recommendation toast. Only active when ShopPanel provides the API.
@@ -493,10 +493,10 @@ func _wire_shop_build():
 
 func _show_build_toast():
 	if _touch_mode and _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n点右上角的推荐装备购买（需在泉水 / 基地）；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
+		_show_notice("%s\n点右上角的推荐装备购买（任何位置都能买）；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
 		return
 	if _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n右上角按 %s/%s/%s 购买推荐装备；按 %s 打开商店可自定义，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("buy_rec_2"), Settings.key_name("buy_rec_3"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
+		_show_notice("%s\n右上角按 %s/%s/%s 随时随地购买推荐装备；按 %s 打开商店可自定义，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("buy_rec_2"), Settings.key_name("buy_rec_3"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
 
 
 func _build_end(root):

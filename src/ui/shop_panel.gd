@@ -193,7 +193,7 @@ func refresh(player, items_data: Array, gold = null, owned_items = null) -> void
 		_update_all(catalog_changed)
 
 
-## Shows a one-line message (for example "需要回到基地才能购买") under the buy button.
+## Shows a one-line message (for example "金币或装备栏不足") under the buy button.
 func set_notice(text: String) -> void:
 	_notice = text
 	if _notice_label != null:

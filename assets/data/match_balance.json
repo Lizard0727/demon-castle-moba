@@ -448,6 +448,9 @@
   "drain": 2.2,
   "warn_secs": 10.0
  },
+ "shop": {
+  "anywhere": true
+ },
  "fountain": {
   "heal_pct_per_sec": 0.16,
   "sanity_per_sec": 9.0,

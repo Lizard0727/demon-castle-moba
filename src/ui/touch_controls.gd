@@ -608,7 +608,7 @@ func _tip_text(st: Dictionary) -> String:
 	if id.begins_with("plus_"):
 		return hud._extras.skill_tip(int(id.substr(5)))
 	var names = {"attack": "攻击：自动攻击最近的敌人（英雄优先）；按住持续攻击。", "recall": "回城：原地读条回到泉水，受击或移动会被打断。",
-		"shop": "商店：在泉水 / 基地内购买与出售装备。", "ping": "信号：点此后再点地图或小地图，标记危险并通知队友。",
+		"shop": "商店：随时随地（含阵亡时）购买与出售装备。", "ping": "信号：点此后再点地图或小地图，标记危险并通知队友。",
 		"cancel_cast": "取消施法：中断正在引导的技能（返还部分冷却）。",
 		"cam_lock": "视角锁定：锁定时镜头始终跟随英雄；解锁后单指拖动空地可移动视角。",
 		"cam_home": "回到英雄：镜头回到英雄身上（两指同时点空地也可以）。",

@@ -103,7 +103,7 @@ func net_send(cmd):
 
 
 func request_buy(hero, item, replace_idx = -1):
-	if not hero.dead and not near_base(hero):
+	if not can_shop(hero):
 		return "far"
 	if replace_idx < 0 and hero.gold < hero.price_of(item):
 		return "poor"
@@ -112,7 +112,7 @@ func request_buy(hero, item, replace_idx = -1):
 
 
 func request_sell(hero, idx):
-	if not hero.dead and not near_base(hero):
+	if not can_shop(hero):
 		return "far"
 	if idx < 0 or idx >= hero.items.size():
 		return "none"

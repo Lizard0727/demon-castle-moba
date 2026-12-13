@@ -145,7 +145,7 @@ func _draw() -> void:
 		var txt = "推荐出装" if not _next.is_empty() else "出装已齐"
 		draw_string(_font, Vector2(12, 16), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.95, 0.8, 0.45))
 		if not _next.is_empty():
-			var near = arena.near_base(player) or player.dead
+			var near = arena.can_shop(player)
 			var hint = "按键购买" if near else "回泉水后购买"
 			draw_string(_font, Vector2(size.x - 12, 16), hint, HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.55, 11, Color(0.6, 0.85, 0.6) if near else Color(0.7, 0.62, 0.55))
 

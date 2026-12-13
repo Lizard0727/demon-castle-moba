@@ -46,7 +46,7 @@ static func update(u, delta):
 		_skills(u)
 		_spells(u)
 		_dodge(u)
-	if arena.near_base(u):
+	if arena.can_shop(u):
 		b["shop_t"] -= delta
 		if b["shop_t"] <= 0.0:
 			b["shop_t"] = 2.0
@@ -95,7 +95,9 @@ static func _think(u):
 		else:
 			b["goal"] = arena.fountain_point(u.team)
 			return
-	if hp_r < retreat or (u.gold > 1400 and u.items.size() < 6 and near_enemy == null and P["item_quality"] > 0.5 and randf() < 0.3):
+	# with `shop.anywhere` a rich bot shops on the spot and only recalls for health
+	var shop_trip = u.gold > 1400 and u.items.size() < 6 and near_enemy == null and P["item_quality"] > 0.5 and randf() < 0.3 and not arena.shop_anywhere()
+	if hp_r < retreat or shop_trip:
 		b["mode"] = "recall"
 		b["goal"] = arena.fountain_point(u.team)
 		return

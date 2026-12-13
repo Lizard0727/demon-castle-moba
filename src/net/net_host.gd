@@ -346,7 +346,7 @@ func _notice_result(slot: int, result) -> void:
 	var msg = ""
 	match str(result):
 		"far":
-			msg = "不在泉水/基地范围内，无法操作"
+			msg = "当前不能使用商店（需在泉水/基地）"
 		"poor":
 			msg = "金币或装备栏不足"
 		"none":

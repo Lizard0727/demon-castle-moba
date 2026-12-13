@@ -1202,10 +1202,21 @@ func nearest_enemy(u, radius, include_neutral, prefer_kind = ""):
 	return best
 
 
+## True when items can be bought / sold anywhere on the map (match_balance.json `shop.anywhere`). When false the
+## old rule applies: only at the fountain / base, or while dead.
+func shop_anywhere() -> bool:
+	return bool((balance.get("shop", {}) as Dictionary).get("anywhere", false))
+
+
+## Whether `hero` may use the shop right now: always when `shop.anywhere` (alive or dead), otherwise only dead or at the base.
+func can_shop(hero) -> bool:
+	return shop_anywhere() or hero.dead or near_base(hero)
+
+
 ## Command entry point for the UI: tries to buy an item for a hero.
-## Returns "ok", "dead", "far" (not at base) or "poor" (gold or slots).
+## Returns "ok", "far" (shop.anywhere is off and the hero is away from the base) or "poor" (gold or slots).
 func request_buy(hero, item, replace_idx = -1):
-	if not hero.dead and not near_base(hero):
+	if not can_shop(hero):
 		return "far"
 	var ok = hero.replace_item(replace_idx, item) if replace_idx >= 0 else hero.buy_item(item)
 	if not ok:
@@ -1214,9 +1225,9 @@ func request_buy(hero, item, replace_idx = -1):
 	return "ok"
 
 
-## Request to sell the item in slot `idx` (only at the base / fountain, or while dead).
+## Request to sell the item in slot `idx` (anywhere when `shop.anywhere`, otherwise only at the base / fountain or while dead).
 func request_sell(hero, idx):
-	if not hero.dead and not near_base(hero):
+	if not can_shop(hero):
 		return "far"
 	if hero.sell_item(idx) <= 0.0:
 		return "none"
