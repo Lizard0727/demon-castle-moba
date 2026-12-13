@@ -160,7 +160,7 @@
   "regen_after_madness": 40.0
  },
  "map": {
-  "structure_hp_mult": 1.6,
+  "structure_hp_mult": 2.0,
   "half_size": [
    66,
    40
