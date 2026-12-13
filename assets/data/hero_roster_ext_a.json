@@ -389,12 +389,12 @@
    0.42,
    0.15
   ],
-  "hp": 550,
+  "hp": 570,
   "speed": 5.5,
   "atk": 44,
   "range": 7.5,
   "atk_cd": 1.1,
-  "armor": 7,
+  "armor": 9,
   "mr": 12,
   "dmg_type": "magic",
   "skill_order": [

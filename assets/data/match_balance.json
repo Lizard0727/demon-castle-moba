@@ -6,7 +6,7 @@
   "respawn_base": 6.0,
   "respawn_per_level": 1.3,
   "first_wave": 14.0,
-  "respawn_max": 30.0,
+  "respawn_max": 22.0,
   "cannon_every": 3,
   "stagger": 0.7,
   "countdown": 0.0,
@@ -38,7 +38,7 @@
   "atk_cd": 1.2,
   "gold": 150,
   "xp": 100,
-  "armor": 25,
+  "armor": 45,
   "minion_dmg_mult": 1.0,
   "hero_dmg": {
    "pct_max_hp": 0.02,
@@ -52,14 +52,14 @@
  },
  "throne": {
   "hp": 6000,
-  "armor": 30
+  "armor": 50
  },
  "camp": {
   "hp": 700,
   "atk": 38,
   "range": 2.2,
   "atk_cd": 1.3,
-  "gold": 60,
+  "gold": 45,
   "xp": 80,
   "respawn": 75.0,
   "leash": 8.0
@@ -104,13 +104,13 @@
  "hero": {
   "level_cap": 15,
   "stat_per_level": 0.08,
-  "gold_kill": 220,
+  "gold_kill": 200,
   "xp_kill": 180,
   "gold_per_sec": 1.7,
   "xp_range": 16.0,
   "assist_gold": 80,
-  "streak_gold": 50,
-  "shutdown_gold": 100,
+  "streak_gold": 60,
+  "shutdown_gold": 200,
   "tower_team_gold": 90,
   "multikill_window": 10.0,
   "assist_window": 10.0,
@@ -155,6 +155,7 @@
   "regen_after_madness": 40.0
  },
  "map": {
+  "structure_hp_mult": 1.6,
   "half_size": [
    66,
    40
@@ -400,14 +401,14 @@
  },
  "seal": {
   "hp": 3600,
-  "armor": 30
+  "armor": 50
  },
  "nexus_tower": {
   "hp": 3600,
   "atk": 110,
   "range": 9.5,
   "atk_cd": 1.1,
-  "armor": 30,
+  "armor": 50,
   "gold": 0,
   "xp": 0,
   "minion_dmg_mult": 1.0,
@@ -418,7 +419,7 @@
   "atk": 55,
   "range": 2.4,
   "atk_cd": 1.2,
-  "gold": 110,
+  "gold": 85,
   "xp": 140,
   "respawn": 120.0,
   "buff_secs": 90.0,

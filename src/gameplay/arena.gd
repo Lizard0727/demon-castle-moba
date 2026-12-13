@@ -98,6 +98,11 @@ func start(config_or_hero):
 	_font = load(GameData.FONT_PATH)
 	map = MapData.new(str(match_config.get("map", "classic")), balance)
 	balance["map"] = map.cfg   # merged map numbers: every balance["map"] reader sees the selected map
+	# per-map structure toughness (docs/balance-v0.7.md): the compact classic map needs sturdier buildings than the canyon
+	var shp := float(map.cfg.get("structure_hp_mult", 1.0))
+	for sk in ["tower", "seal", "nexus_tower", "throne"]:
+		if balance.has(sk):
+			balance[sk]["hp"] = float(balance[sk]["hp"]) * shp
 	geo = map.geo
 	terrain = MapTerrain.new(map)
 	audio = AudioFx.new()

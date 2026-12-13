@@ -8,6 +8,7 @@
  ],
  "lane_width": 7.5,
  "pillar_count": 0,
+ "structure_hp_mult": 1.0,
  "camera_height": 14.0,
  "camera_back": 9.0,
  "throne_x": 70.0,

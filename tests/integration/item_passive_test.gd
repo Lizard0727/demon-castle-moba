@@ -171,7 +171,7 @@ func _run() -> void:
 
 	# ---- giant_slayer
 	var gk = _hero("lucan", 0, p0, ["giant_killer"], 6)
-	var small = _hero("lila", 1, p0, [], 6)
+	var small = _hero("harold", 1, p0, [], 6)   # 540 base hp < lucan 560
 	var big = _hero("bram", 1, p0, ["stone_heart", "unsinking_anchor"], 6)
 	_check(is_equal_approx(ItemPassives.damage_mult(gk, small), 1.0), "giant_slayer: no bonus vs smaller target")
 	var gm: float = ItemPassives.damage_mult(gk, big)
