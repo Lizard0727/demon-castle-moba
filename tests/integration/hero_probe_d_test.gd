@@ -5,8 +5,9 @@ extends SceneTree
 ##   (safe distance, Q reset, folly 100), barrage 4 missiles/s + reversed movement then 40 % slow, disguise -> tower
 ##   ignores -> buff theft shield -> Q refresh, puppet swap, double sweep stun only when both hit, curse detonation at
 ##   35 % of the recorded damage (natural and early), illusion event, R stealth + 3 decoys + first hit full execute + puppet.
-## Part 2 (5v5 AI match, both heroes on team 0 played by bots): counts casts per skill and disguise uses.
-## Run:  timeout 900 $G --headless --path . --script res://tests/integration/hero_probe_d_test.gd [-- --case=hastur.E] [--match=90]
+## Part 2 (5v5 AI match, both heroes on team 0 played by bots, default 240 s): counts casts per skill and disguise uses;
+##   each bot must use at least 3 different skills (tindalos E needs a dashing enemy, so it is often the unused one).
+## Run:  timeout 900 $G --headless --path . --script res://tests/integration/hero_probe_d_test.gd [-- --case=hastur.E] [--match=240]
 ## Then: grep -c "SCRIPT ERROR" on the output must be 0. Exit 1 on any FAIL.
 ## Shots: xvfb-run -a $G --path . --resolution 1600x900 --script ... -- --match=1 --shots=<dir>  (evidence pictures only:
 ##   rendered frames are slow, so a few timing-sensitive assertions may FAIL in this mode; the headless run is the gate.)
@@ -17,7 +18,7 @@ var fails = 0
 var passes = 0
 var only = ""
 var cur_hero = ""
-var match_secs = 90.0
+var match_secs = 240.0   # a jungler meets heroes (E) late and ults need a fight: 90 s only showed camp clearing
 var events = []
 var shots = ""   # --shots=<dir>: viewport PNGs at the key moment of each mechanic (run under xvfb-run, not --headless)
 
@@ -603,6 +604,6 @@ func _match():
 		for c in w["casts"]:
 			used += 1 if c > 0 else 0
 		print("  MATCH %s lvl=%d K/D/A=%d/%d/%d casts QWER=%s levels=%s" % [id, w["h"].level, w["h"].stats["kills"], w["h"].stats["deaths"], w["h"].stats["assists"], w["casts"], w["h"].skills.map(func(s): return int(s.get("level", 0)))])
-		_ok("match." + id, used >= 2, "bot used %d different skills in %d s" % [used, int(arena.elapsed)])
+		_ok("match." + id, used >= 3, "bot used %d different skills in %d s" % [used, int(arena.elapsed)])
 	print("  MATCH disguises=%d absorbs=%d bounces=%d missiles=%d detonations=%d" % [_logs("disguise").size(), _logs("absorb").size(), _logs("bounce").size(), _logs("missile").size(), _logs("detonate").size()])
 	SkillExt.debug = false

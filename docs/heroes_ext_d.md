@@ -36,7 +36,7 @@ R 剧本改写：隐身 1.5 秒 +60% 移速，散出 3 个 3 秒幻影（受击�
 
 ## AI
 `ai_roles.json` → `hero_hints`：`passive_active`（10 米内无敌人时 50% 概率开伪装）、`puppet_swap`（生命 <35% 或木偶更近敌人 3 米以上时换位）、
-`curse_detonate`（记录伤害 ×0.35 ≥ 目标剩余生命 ×0.9 时提前引爆）。廷达罗斯 E 只在有猎物时施放（`SkillExt.ai_skip`）。伪装中的哈斯塔对电脑英雄不可见。
+`curse_detonate`（记录伤害 ×0.35 ≥ 目标剩余生命 ×0.9 时提前引爆）。哈斯塔 Q 的 AI 角色为 `damage`（不是 `engage`）：打野时也用 Q 突进清野并留下木偶，接 W 双重横扫——只按 engage 时 90 秒内只会用 W。廷达罗斯 E 只在有猎物时施放（`SkillExt.ai_skip`）。伪装中的哈斯塔对电脑英雄不可见。
 
 ## 测试与证据
 * `tests/integration/hero_probe_d_test.gd`：逐条证明（穿 7 米墙、弹射 1.2/1.44/1.73、边缘突袭距离=射程、飞弹/迷失/减速、伪装/塔不攻击/骗招护盾、
