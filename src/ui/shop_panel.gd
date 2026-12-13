@@ -38,13 +38,16 @@ const STAT_INFO := {
 }
 const STAT_KEYS := ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "armor_pen",
 	"magic_pen", "hp_regen", "sanity_regen", "sanity_max", "speed", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
-## Rough ranking weights (gold-ish value per stat unit) used ONLY to order the "推荐" tab.
+## Rough ranking weights (gold-ish value per stat unit, = tools/balance/item_efficiency.py VALUE, v0.7 flat item stats)
+## used to rank items for the recommended build / "推荐" tab.
 const REC_WEIGHT := {
-	"hp": 2.0, "atk": 25.0, "armor": 20.0, "mr": 20.0, "skill_dmg": 3800.0, "atk_speed": 2200.0, "cdr": 4000.0,
-	"lifesteal": 5500.0, "spell_vamp": 4500.0, "hp_regen": 60.0, "sanity_regen": 200.0, "sanity_max": 8.0, "speed": 600.0,
-	"armor_pen": 3500.0, "magic_pen": 3500.0, "heal_power": 1400.0, "tenacity": 1200.0, "thorns": 1000.0,
+	"hp": 1.0, "atk": 15.0, "armor": 15.0, "mr": 15.0, "skill_dmg": 3000.0, "atk_speed": 1700.0, "cdr": 4000.0,
+	"lifesteal": 4500.0, "spell_vamp": 3600.0, "hp_regen": 45.0, "sanity_regen": 200.0, "sanity_max": 8.0, "speed": 600.0,
+	"armor_pen": 3000.0, "magic_pen": 3000.0, "heal_power": 1100.0, "tenacity": 1000.0, "thorns": 800.0,
 	"jungle_dmg": 600.0, "camp_gold": 800.0,
 }
+## Fit bonus for an item whose `classes` share a class word with the hero's `role` (signature items).
+const CLASS_FIT_BONUS := 1.3
 const CAT_COLORS := {
 	"attack": Color(0.78, 0.31, 0.26), "spell": Color(0.62, 0.40, 0.88), "armor": Color(0.76, 0.60, 0.34),
 	"resist": Color(0.30, 0.70, 0.74), "lamp": Color(0.90, 0.72, 0.30), "scavenger": Color(0.55, 0.68, 0.30),
@@ -470,12 +473,36 @@ static func _hero_weights(hero: Dictionary) -> Dictionary:
 	return w
 
 
-## Weighted stat value per gold of `item` under stat weights `w`.
-static func _fit(item: Dictionary, w: Dictionary) -> float:
+## Class words of a hero from its `role` text ("刺客/突袭" -> ["刺客", "突袭"]; 远程射手 counts as 射手).
+static func hero_classes(hero: Dictionary) -> Array:
+	var out: Array = []
+	for part in str(hero.get("role", "")).split("/"):
+		out.append("射手" if part == "远程射手" else part)
+	return out
+
+
+## Weighted stat value per gold of `item` under stat weights `w`. An item passive counts with its gold `value` scaled
+## by the mean weight of the item's stats (so a passive on an off-role item stays unattractive). `classes` (the hero's
+## class words) gives signature items a CLASS_FIT_BONUS.
+static func _fit(item: Dictionary, w: Dictionary, classes: Array = []) -> float:
 	var s := 0.0
-	for k in w.keys():
+	var wsum := 0.0
+	var vsum := 0.0
+	for k in REC_WEIGHT.keys():
 		if item.has(k):
-			s += float(w[k]) * float(item[k]) * float(REC_WEIGHT.get(k, 1.0))
+			var v := float(item[k]) * float(REC_WEIGHT[k])
+			vsum += v
+			if w.has(k):
+				s += float(w[k]) * v
+				wsum += float(w[k]) * v
+	var p = item.get("passive", null)
+	if p is Dictionary and vsum > 0.0:
+		s += float(p.get("value", 0.0)) * wsum / vsum
+	if not classes.is_empty():
+		for c in item.get("classes", []):
+			if c in classes:
+				s *= CLASS_FIT_BONUS
+				break
 	return s / maxf(1.0, float(item.get("cost", 1)))
 
 
@@ -502,13 +529,13 @@ static func _lineage(id: String, by_id: Dictionary) -> Array:
 	return out
 
 
-static func _pick(items_data: Array, w: Dictionary, accept: Callable, banned: Array) -> Dictionary:
+static func _pick(items_data: Array, w: Dictionary, accept: Callable, banned: Array, classes: Array = []) -> Dictionary:
 	var best: Dictionary = {}
 	var best_s := 0.0
 	for it in items_data:
 		if str(it["id"]) in banned or not accept.call(it):
 			continue
-		var sc := _fit(it, w)
+		var sc := _fit(it, w, classes)
 		if sc > best_s:
 			best_s = sc
 			best = it
@@ -530,11 +557,16 @@ static func recommended_build_plan(hero: Dictionary, items_data: Array) -> Array
 	var support: bool = roles["support"]
 	var magic: bool = roles["dmg"] == "magic"
 	var prefs: Dictionary = hero.get("ai_build", {})
+	var classes := hero_classes(hero)
 	var picked: Array = []
 	var banned: Array = []
 
 	# boots first (kept as slot 2 of the plan)
 	var boots: Dictionary = _pick(items_data, w, func(it): return it.get("cat", "") == "move" and int(it.get("tier", 1)) >= 2, [])
+	# curated loadout (hero field `core_items`, v0.7): 5 finished items in purchase order, boots second
+	var curated := _curated_plan(hero, by_id, boots, w)
+	if not curated.is_empty():
+		return curated
 	# early item
 	var start: Dictionary
 	if jungle:
@@ -552,6 +584,8 @@ static func recommended_build_plan(hero: Dictionary, items_data: Array) -> Array
 	# core items (tier 3)
 	var cores: Array = []
 	var forced: Array = []
+	# a signature item of the hero's class first (items with `classes`, docs/balance-v0.7.md)
+	forced.append(func(it): return _shares(it.get("classes", []), classes))
 	if jungle:
 		forced.append(func(it): return it.get("cat", "") == "scavenger")
 	if support:
@@ -565,7 +599,7 @@ static func recommended_build_plan(hero: Dictionary, items_data: Array) -> Array
 	for f in forced:
 		if cores.size() >= need_cores:
 			break
-		var c: Dictionary = _pick(items_data, w, func(it): return int(it.get("tier", 1)) == 3 and it.get("cat", "") != "move" and f.call(it), banned)
+		var c: Dictionary = _pick(items_data, w, func(it): return int(it.get("tier", 1)) == 3 and it.get("cat", "") != "move" and f.call(it), banned, classes)
 		if c.is_empty() or _already(cores, c):
 			continue
 		cores.append(c)
@@ -579,7 +613,7 @@ static func recommended_build_plan(hero: Dictionary, items_data: Array) -> Array
 				continue
 			if it.get("cat", "") == "scavenger" and not jungle:
 				continue
-			var sc := _fit(it, w)
+			var sc := _fit(it, w, classes)
 			if start_id != "" and start_id in _lineage(str(it["id"]), by_id):
 				sc *= 1.1
 			if sc > best:
@@ -610,6 +644,36 @@ static func recommended_build_plan(hero: Dictionary, items_data: Array) -> Array
 	if not def_item.is_empty():
 		plan.append({"id": str(def_item["id"]), "reason": "保命：补%s（%s）" % ["法抗" if want_cat == "resist" else "护甲", _top_stats(def_item, DEFENCE_WEIGHT, 2)]})
 	return plan
+
+
+## Plan from the hero's hand-picked `core_items` (tier-3, non-boots ids; unknown ids are skipped). Empty when the hero
+## has fewer than 4 valid entries (then the automatic planner runs).
+static func _curated_plan(hero: Dictionary, by_id: Dictionary, boots: Dictionary, w: Dictionary) -> Array:
+	var cores: Array = []
+	for id in hero.get("core_items", []):
+		var it: Dictionary = by_id.get(str(id), {})
+		if not it.is_empty() and int(it.get("tier", 1)) == 3 and it.get("cat", "") != "move" and not cores.has(it):
+			cores.append(it)
+	if cores.size() < 4:
+		return []
+	var plan: Array = []
+	for i in range(mini(cores.size(), 5)):
+		var c: Dictionary = cores[i]
+		var defensive: bool = c.get("cat", "") in ["armor", "resist"] and not c.has("atk") and not c.has("skill_dmg")
+		var label := "核心装" if i == 0 else ("保命" if defensive else "进阶")
+		if i == 0:
+			label = "首件核心"
+		plan.append({"id": str(c["id"]), "reason": "%s：%s" % [label, _top_stats(c, w if not defensive else DEFENCE_WEIGHT, 3)]})
+		if i == 0 and not boots.is_empty():
+			plan.append({"id": str(boots["id"]), "reason": "鞋子：%s" % _top_stats(boots, w, 3)})
+	return plan
+
+
+static func _shares(a: Array, b: Array) -> bool:
+	for x in a:
+		if x in b:
+			return true
+	return false
 
 
 static func _already(list: Array, item: Dictionary) -> bool:

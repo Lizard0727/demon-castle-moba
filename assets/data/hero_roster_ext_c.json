@@ -10,12 +10,12 @@
    0.25,
    0.85
   ],
-  "hp": 560,
+  "hp": 630,
   "speed": 6.8,
-  "atk": 64,
+  "atk": 67,
   "range": 2.0,
   "atk_cd": 0.8,
-  "armor": 7,
+  "armor": 10,
   "mr": 10,
   "dmg_type": "phys",
   "skill_order": [
@@ -153,6 +153,13 @@
     "vfx_color": "#d080ff",
     "pfx_hit": "crit"
    }
+  ],
+  "core_items": [
+   "shadow_fang",
+   "undertow_dirk",
+   "void_lens",
+   "reaper_scythe",
+   "quicksilver_relic"
   ]
  },
  {
@@ -166,12 +173,12 @@
    0.55,
    0.5
   ],
-  "hp": 540,
+  "hp": 600,
   "speed": 6.7,
-  "atk": 62,
+  "atk": 66,
   "range": 2.0,
   "atk_cd": 0.75,
-  "armor": 6,
+  "armor": 9,
   "mr": 9,
   "dmg_type": "phys",
   "skill_order": [
@@ -325,6 +332,13 @@
     "pfx_hit": "hit_spark",
     "ai": "damage"
    }
+  ],
+  "core_items": [
+   "shadow_fang",
+   "undertow_dirk",
+   "tomb_saw",
+   "ward_piercer",
+   "quicksilver_relic"
   ]
  },
  {
@@ -499,6 +513,13 @@
     "pfx_hit": "hit_blunt",
     "ai": "damage"
    }
+  ],
+  "core_items": [
+   "rimetide_scepter",
+   "soulbind_chain",
+   "elder_crown",
+   "chainbreak_charm",
+   "titan_bone"
   ]
  }
 ]

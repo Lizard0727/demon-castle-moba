@@ -76,6 +76,8 @@ var summon_ai = "melee"    # melee | turret | follow
 var life_left = -1.0       # summons: seconds left
 var next_attack = {}       # empowered basic attacks: {n, fx, secs}
 var passive_state = {}
+var item_passives = []     # passives of owned items (ItemPassives.collect, one per passive id)
+var item_state = {}        # item passive cooldowns / counters (ItemPassives)
 var _damage_log = {}       # attacker instance id -> elapsed time of last damage (assists)
 var _disp_vel = Vector3.ZERO
 var _disp_left = 0.0
@@ -171,8 +173,9 @@ func recalc_stats():
 	var per = arena.balance["hero"]["stat_per_level"]
 	var mult = 1.0 + per * (level - 1)
 	var old_max = max_hp
-	max_hp = (base_stats["hp"] + item_bonus["hp"]) * mult
-	atk = (base_stats["atk"] + item_bonus["atk"]) * mult
+	# level growth scales the hero's own stats; item stats are flat (what the shop shows is what you get, v0.7)
+	max_hp = base_stats["hp"] * mult + item_bonus["hp"]
+	atk = base_stats["atk"] * mult + item_bonus["atk"]
 	speed = base_stats["speed"] + item_bonus["speed"]
 	armor = base_stats.get("armor", 0.0) + item_bonus["armor"] + level * 1.5
 	mr = (hero_data.get("mr", 12.0) if kind == "hero" else base_stats.get("mr", armor * 0.6)) + item_bonus["mr"] + (level * 1.2 if kind == "hero" else 0.0)
@@ -254,6 +257,7 @@ func rebuild_item_bonus():
 			if it.has(k):
 				item_bonus[k] += float(it[k])
 	item_bonus["cdr"] = minf(item_bonus["cdr"], float(arena.balance["hero"].get("cdr_cap", 0.4)))
+	item_passives = ItemPassives.collect(items)
 	recalc_stats()
 
 
@@ -697,6 +701,8 @@ func deal_damage(target, amount, true_dmg = false, dmg_type = "phys", from_skill
 		total *= 1.0 + status_val("objective", "pct", 0.0)   # skill fx `objective` (docs/skill-schema.md)
 	if target.team == -1 and item_bonus["jungle_dmg"] > 0.0:
 		total *= 1.0 + item_bonus["jungle_dmg"]
+	if not item_passives.is_empty():
+		total *= ItemPassives.damage_mult(self, target)
 	if true_dmg:
 		dmg_type = "true"
 	var pen = item_bonus["magic_pen"] if dmg_type == "magic" else item_bonus["armor_pen"]
@@ -707,6 +713,8 @@ func deal_damage(target, amount, true_dmg = false, dmg_type = "phys", from_skill
 		heal(dealt * item_bonus["lifesteal"] * (0.5 if kind != "hero" else 1.0))
 	if status.has("lifesteal") and dealt > 0.0:
 		heal(dealt * status["lifesteal"].get("pct", 0.2))
+	if from_skill and not item_passives.is_empty() and Unit.valid(target):
+		ItemPassives.on_spell(self, target)
 	return dealt
 
 
@@ -731,9 +739,10 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 	amount = Skills.on_hurt(self, amount, source, silent)   # guard / soul_link / reflect (skill primitives v3)
 	var shield_absorbed = 0.0
 	if shield > 0.0:
-		shield_absorbed = min(shield, amount)
+		var sbf = ItemPassives.shield_factor(source)   # item passive shield_break: damage is worth more vs shields
+		shield_absorbed = min(shield, amount * sbf)
 		shield -= shield_absorbed
-		amount -= shield_absorbed
+		amount -= shield_absorbed / sbf
 	var before = hp
 	hp -= amount
 	last_attacker = source
@@ -906,6 +915,8 @@ func try_attack(target):
 	if extra != null and Unit.valid(target):
 		Skills.apply_enemy_fx(self, extra, target, 1.0 + arena.balance["hero"]["stat_per_level"] * (level - 1), {"origin": global_position})
 	_passive_on_attack(target)
+	if not item_passives.is_empty() and Unit.valid(target):
+		ItemPassives.on_attack(self, target)
 	if kind == "hero" and arena.announcer != null:
 		arena.announcer.hero_voice(self, "attack")
 	return true
@@ -937,6 +948,8 @@ func _passive_on_attack(target):
 ## Called by the arena when this unit scores a kill (passives like cooldown refund / heal).
 ## `assist` true when called for a takedown assist: only passives with "assist": true react to those.
 func on_scored_kill(victim, assist = false):
+	if not item_passives.is_empty():
+		ItemPassives.on_takedown(self, victim)
 	var ps = hero_data.get("passive", null)
 	if ps == null or ps["type"] != "on_kill" or (assist and not ps.get("assist", false)):
 		return
@@ -1048,6 +1061,7 @@ func _process(delta):
 		arena.tick_passive_xp(self, delta)
 		_tick_sanity(delta)
 		_tick_passive(delta)
+		ItemPassives.tick(self, delta)
 		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0)
 		if team_buff_left > 0.0:
 			regen += max_hp * arena.balance["boss"]["buff_regen_pct"]

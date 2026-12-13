@@ -576,6 +576,12 @@ static func _needy_ally(u, sk, reach):
 
 static func _shop(u):
 	var P = u.brain["P"]
+	# good shoppers follow the hero's recommended build (ShopPanel.recommended_build: start, boots, signature + cores,
+	# defensive item), buying the priciest affordable missing component on the way; they save gold instead of filling
+	# slots with off-plan components (docs/balance-v0.7.md). Everyone else keeps the old greedy pick below.
+	# (1 - item_quality) sets how often a purchase is an impulse buy instead (shop runs every 2 s, so keep it rare)
+	if randf() >= (1.0 - P["item_quality"]) * 0.08 and _shop_plan(u):
+		return
 	var owned = {}
 	for it in u.items:
 		owned[it["id"]] = owned.get(it["id"], 0) + 1
@@ -624,6 +630,68 @@ static func _shop(u):
 		pick = affordable[randi() % affordable.size()]
 	if pick != null:
 		u.buy_item(pick)
+
+
+## Buys toward the next unfinished item of the hero's build plan. Returns true when it bought something or is saving
+## for the plan, false when the plan is complete (caller may then shop freely).
+static func _shop_plan(u) -> bool:
+	if not u.has_meta("build_plan"):
+		u.set_meta("build_plan", ShopPanel.recommended_build(u.hero_data, u.arena.items_data))
+	var plan: Array = u.get_meta("build_plan")
+	if plan.is_empty():
+		return false
+	var by_id = {}
+	for it in u.arena.items_data:
+		by_id[it["id"]] = it
+	var have = []
+	for it in u.items:
+		have.append(it["id"])
+		have.append_array(ShopPanel._lineage(it["id"], by_id))   # a component already built into something counts
+	for id in plan:
+		if id in have or not by_id.has(id):
+			continue
+		var target = by_id[id]
+		var free_slots = 6 - u.items.size()
+		if u.price_of(target) <= u.gold and (free_slots > 0 or _consumes_owned(u, target)):
+			u.buy_item(target)
+			return true
+		# the priciest affordable missing piece of its recipe tree (needs a free slot)
+		if free_slots <= 0:
+			_sell_off_plan(u, plan, by_id)
+			return true
+		var best = null
+		for cid in ShopPanel._lineage(id, by_id):
+			if cid in have or not by_id.has(cid):
+				continue
+			var c = by_id[cid]
+			if u.price_of(c) <= u.gold and (best == null or float(c["cost"]) > float(best["cost"])):
+				best = c
+		if best != null:
+			u.buy_item(best)
+		return true
+	return false
+
+
+## Sells the cheapest owned item that is neither in the build plan nor a component of a plan item (frees a slot).
+static func _sell_off_plan(u, plan: Array, by_id: Dictionary) -> void:
+	var keep = []
+	for id in plan:
+		keep.append(id)
+		keep.append_array(ShopPanel._lineage(id, by_id))
+	var idx = -1
+	for i in range(u.items.size()):
+		if not (u.items[i]["id"] in keep) and (idx < 0 or float(u.items[i]["cost"]) < float(u.items[idx]["cost"])):
+			idx = i
+	if idx >= 0:
+		u.sell_item(idx)
+
+
+static func _consumes_owned(u, item):
+	for cid in item.get("build_from", []):
+		for it in u.items:
+			if it["id"] == cid:
+				return true
+	return false
 
 
 static func _has_cat(u, cat):

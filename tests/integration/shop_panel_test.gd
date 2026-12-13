@@ -8,7 +8,13 @@ extends SceneTree
 
 const ALLOWED_STATS = ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "hp_regen", "sanity_regen",
 	"sanity_max", "speed", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
-const META_KEYS = ["id", "name", "cat", "cost", "tier", "desc", "build_from", "unique"]
+const META_KEYS = ["id", "name", "cat", "cost", "tier", "desc", "build_from", "unique", "passive", "classes"]
+const PASSIVE_TYPES = ["on_hit", "on_spell", "low_hp", "on_cc", "on_takedown", "aura", "shield_break", "giant_slayer", "cc_ward"]
+## v0.7 items (docs/balance-v0.7.md): every one must exist with a passive and an icon.
+const NEW_V07 = ["thorn_hook", "grief_harpoon", "rot_page", "blight_codex", "tomb_saw", "giant_killer", "abyssal_orb", "ward_piercer",
+	"unweaving_staff", "chainbreak_charm", "quicksilver_relic", "shadow_fang", "undertow_dirk", "tide_repeater", "bloodtide_axe",
+	"anchor_flail", "unsinking_anchor", "lamp_chime", "keepers_oath", "rimetide_scepter", "soulbind_chain"]
+const CLASS_WORDS = ["坦克", "战士", "刺客", "法师", "射手", "控制", "守灯"]
 
 var fails := 0
 var checks := 0
@@ -63,16 +69,16 @@ func _run() -> void:
 
 	# ---- static helpers
 	var ln := ShopPanel.stat_lines(by_id["black_gloves"])
-	_check(ln.size() == 1 and ln[0] == "攻击速度 +20%", "stat_lines percent format: %s" % str(ln))
-	_check(ShopPanel.stat_lines(by_id["fog_boots"])[0] == "移动速度 +0.6", "stat_lines flat decimal")
-	_check("生命回复 +3/秒" in ShopPanel.stat_lines(by_id["plague_mask"]), "stat_lines per second")
-	_check(ShopPanel.item_summary(by_id["bone_ring"]).contains("生命 +100"), "item_summary")
+	_check(ln.size() == 1 and ln[0] == "攻击速度 +%d%%" % int(round(float(by_id["black_gloves"]["atk_speed"]) * 100.0)), "stat_lines percent format: %s" % str(ln))
+	_check(ShopPanel.format_stat("speed", 0.6) == "移动速度 +0.6", "stat_lines flat decimal")
+	_check(ShopPanel.format_stat("hp_regen", 3) == "生命回复 +3/秒", "stat_lines per second")
+	_check(ShopPanel.item_summary(by_id["bone_ring"]).contains("生命 +%d" % int(by_id["bone_ring"]["hp"])), "item_summary")
 	var tip := ShopPanel.item_tooltip(by_id["bone_dagger"], items)
 	_check(tip.contains("配方：锈蚀短刃 + 黑手套") and tip.contains("骨匕首"), "tooltip recipe line: %s" % tip)
 	var dp := ShopPanel.discounted_price(by_id["bone_dagger"], by_id, ["rusted_blade", "x"])
 	_check(dp["price"] == by_id["bone_dagger"]["cost"] - by_id["rusted_blade"]["cost"] and dp["missing"] == ["black_gloves"], "discounted_price partial")
 	dp = ShopPanel.discounted_price(by_id["bone_dagger"], by_id, ["rusted_blade", "black_gloves"])
-	_check(dp["price"] == by_id["bone_dagger"]["cost"] - 750, "discounted_price full")
+	_check(dp["price"] == by_id["bone_dagger"]["cost"] - by_id["rusted_blade"]["cost"] - by_id["black_gloves"]["cost"], "discounted_price full")
 
 	# ---- build planner for EVERY hero
 	_check_recommended_builds(roster, items, by_id)
@@ -355,6 +361,13 @@ func _check_recommended_builds(roster: Array, items: Array, by_id: Dictionary) -
 				off_magic += 1
 			_check(it["cat"] != "consumable", "%s no consumables" % hid)
 		_check(boots == 1, "%s has exactly one boots item (%d)" % [hid, boots])
+		var classes := ShopPanel.hero_classes(h)
+		var has_sig := false
+		for id in ids:
+			for c in by_id.get(id, {}).get("classes", []):
+				if c in classes:
+					has_sig = true
+		_check(has_sig, "%s build has a signature item of its class %s: %s" % [hid, str(classes), str(ids)])
 		var prefs: Dictionary = h.get("ai_build", {})
 		var dmg: String = ShopPanel.hero_dmg_type(h)
 		if dmg == "phys":
@@ -431,6 +444,40 @@ func _validate_catalog(items: Array) -> void:
 			_check(it.has("build_from"), "%s tier>1 has recipe" % id)
 		_check(not _has_cycle(it["id"], ids, []), "%s recipe cycle" % id)
 	_check(ids.size() == items.size(), "item ids unique")
+	# v0.7: unique Chinese names, passives well formed, new items present, class / counter coverage
+	var names := {}
+	for it in items:
+		names[str(it["name"])] = int(names.get(str(it["name"]), 0)) + 1
+		var nm: String = str(it["name"])
+		_check(nm.unicode_at(0) >= 0x4E00 and nm.unicode_at(0) <= 0x9FFF, "%s name is Chinese (%s)" % [it["id"], nm])
+	for nm in names.keys():
+		_check(int(names[nm]) == 1, "item name %s unique" % nm)
+	_check(items.size() >= 80, "catalog has >= 80 items (%d)" % items.size())
+	for nid in NEW_V07:
+		_check(ids.has(nid) and ids[nid].has("passive"), "new item %s exists with a passive" % nid)
+	var sig := {}
+	var counters := {"anti_tank": 0, "anti_heal": 0, "anti_shield": 0, "anti_cc": 0}
+	for it in items:
+		var p = it.get("passive", null)
+		if p != null:
+			_check(p is Dictionary and str(p.get("type", "")) in PASSIVE_TYPES and str(p.get("id", "")) != "" and float(p.get("value", 0.0)) > 0.0,
+				"%s passive has id / known type / value" % it["id"])
+			_check(str(it.get("unique", "")) != "", "%s passive has tooltip text (unique)" % it["id"])
+			if p.has("pct_hp") or str(p.get("type", "")) == "giant_slayer":
+				counters["anti_tank"] += 1
+			if str(JSON.stringify(p.get("fx", {}))).contains("wound"):
+				counters["anti_heal"] += 1
+			if str(p.get("type", "")) == "shield_break":
+				counters["anti_shield"] += 1
+			if str(p.get("type", "")) in ["cc_ward", "on_cc"]:
+				counters["anti_cc"] += 1
+		if int(it["tier"]) == 3:
+			for c in it.get("classes", []):
+				sig[c] = int(sig.get(c, 0)) + 1
+	for c in CLASS_WORDS:
+		_check(int(sig.get(c, 0)) >= 2, "class %s has >= 2 signature T3 items (%d)" % [c, int(sig.get(c, 0))])
+	for k in counters.keys():
+		_check(int(counters[k]) >= 2, "%s items >= 2 (%d)" % [k, int(counters[k])])
 	for cat in valid_cats:
 		if cat == "consumable":
 			continue

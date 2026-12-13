@@ -156,6 +156,13 @@
     "pfx_scale": 1.2,
     "ai": "summon"
    }
+  ],
+  "core_items": [
+   "reaver_maw",
+   "stone_heart",
+   "anchor_flail",
+   "unsinking_anchor",
+   "witchbane"
   ]
  },
  {
@@ -362,6 +369,13 @@
     "pfx_hit": "hit_blunt",
     "ai": "engage"
    }
+  ],
+  "core_items": [
+   "anchor_flail",
+   "titan_bone",
+   "stone_heart",
+   "chainbreak_charm",
+   "unsinking_anchor"
   ]
  },
  {
@@ -375,12 +389,12 @@
    0.42,
    0.15
   ],
-  "hp": 530,
+  "hp": 550,
   "speed": 5.5,
   "atk": 44,
   "range": 7.5,
   "atk_cd": 1.1,
-  "armor": 4,
+  "armor": 7,
   "mr": 12,
   "dmg_type": "magic",
   "skill_order": [
@@ -565,6 +579,13 @@
     "pfx_hit": "crit",
     "ai": "damage"
    }
+  ],
+  "core_items": [
+   "elder_sign",
+   "abyssal_orb",
+   "unweaving_staff",
+   "void_gaze",
+   "banshee_shroud"
   ]
  },
  {
@@ -578,7 +599,7 @@
    0.58,
    0.55
   ],
-  "hp": 560,
+  "hp": 590,
   "speed": 5.5,
   "atk": 40,
   "range": 7.0,
@@ -787,6 +808,13 @@
     "pfx_scale": 1.2,
     "ai": "zone"
    }
+  ],
+  "core_items": [
+   "lamp_chime",
+   "lantern_aegis",
+   "lamplighter_staff",
+   "soulbind_chain",
+   "keepers_oath"
   ]
  }
 ]

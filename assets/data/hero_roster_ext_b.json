@@ -12,7 +12,7 @@
   ],
   "hp": 560,
   "speed": 5.5,
-  "atk": 70,
+  "atk": 68,
   "range": 7.8,
   "atk_cd": 0.9,
   "armor": 6,
@@ -190,6 +190,13 @@
     "pfx_hit": "crit",
     "ai": "damage"
    }
+  ],
+  "core_items": [
+   "giant_killer",
+   "tide_repeater",
+   "grief_harpoon",
+   "deep_one_fang",
+   "quicksilver_relic"
   ]
  },
  {
@@ -203,12 +210,12 @@
    0.72,
    0.8
   ],
-  "hp": 530,
+  "hp": 550,
   "speed": 5.6,
   "atk": 44,
   "range": 7.8,
   "atk_cd": 1.0,
-  "armor": 4,
+  "armor": 7,
   "mr": 14,
   "dmg_type": "magic",
   "skill_order": [
@@ -393,6 +400,13 @@
     "pfx": "dark_explosion",
     "vfx_color": "#8ad0e8"
    }
+  ],
+  "core_items": [
+   "unweaving_staff",
+   "starfall_staff",
+   "abyssal_orb",
+   "unsinking_anchor",
+   "banshee_shroud"
   ]
  },
  {
@@ -603,6 +617,13 @@
     "vfx_color": "#3ab0a0",
     "pfx_hit": "hit_blunt"
    }
+  ],
+  "core_items": [
+   "anchor_flail",
+   "bulwark_of_deep",
+   "unsinking_anchor",
+   "stone_heart",
+   "witchbane"
   ]
  },
  {
@@ -789,6 +810,13 @@
     "pfx": "dark_explosion",
     "vfx_color": "#6a9a30"
    }
+  ],
+  "core_items": [
+   "boss_hunter_lance",
+   "grief_harpoon",
+   "bloodtide_axe",
+   "tomb_saw",
+   "chainbreak_charm"
   ]
  }
 ]

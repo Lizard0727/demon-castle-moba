@@ -15,7 +15,8 @@
   "atk": 48,
   "range": 2.5,
   "atk_cd": 1.0,
-  "armor": 18,
+  "armor": 15,
+  "dmg_type": "phys",
   "lore": "阿尔德里克守了三十年的夜，灯油烧尽那天，他发现自己才是被灯照亮的那个人。他提着最后一盏不灭的提灯，站在队伍最前面，替所有人挡住黑暗。",
   "tags": [
    "坦克",
@@ -154,6 +155,13 @@
     "pfx_scale": 1.1,
     "ai": "buff"
    }
+  ],
+  "core_items": [
+   "stone_heart",
+   "bulwark_of_deep",
+   "witchbane",
+   "unsinking_anchor",
+   "chainbreak_charm"
   ]
  },
  {
@@ -173,6 +181,7 @@
   "range": 2.2,
   "atk_cd": 0.9,
   "armor": 10,
+  "dmg_type": "phys",
   "lore": "曾经审判异端的瑟琳娜，在火刑架前听见了火焰里的低语，从此她以自己的理智为祭，与血誓立约。越是疯狂，她的刀越稳。",
   "tags": [
    "战士",
@@ -323,6 +332,13 @@
     "pfx_scale": 1.2,
     "pfx_hit": "hit_spark"
    }
+  ],
+  "core_items": [
+   "bloodtide_axe",
+   "tomb_saw",
+   "reaper_scythe",
+   "unsinking_anchor",
+   "chainbreak_charm"
   ]
  },
  {
@@ -336,12 +352,13 @@
    0.45,
    0.45
   ],
-  "hp": 580,
+  "hp": 640,
   "speed": 6.7,
-  "atk": 68,
+  "atk": 70,
   "range": 2.0,
   "atk_cd": 0.8,
-  "armor": 8,
+  "armor": 11,
+  "dmg_type": "phys",
   "lore": "奥瑞恩曾是潜入沉船的猎手，他在水底看见了不该看的东西，皮肤从此带着海水的颜色。他从不正面作战，只在猎物落单时从黑暗里伸出刀。",
   "tags": [
    "刺客",
@@ -502,6 +519,13 @@
     "pfx_scale": 0.9,
     "pfx_hit": "crit"
    }
+  ],
+  "core_items": [
+   "boss_hunter_lance",
+   "shadow_fang",
+   "undertow_dirk",
+   "tomb_saw",
+   "quicksilver_relic"
   ]
  },
  {
@@ -515,12 +539,13 @@
    0.25,
    0.65
   ],
-  "hp": 520,
+  "hp": 550,
   "speed": 5.5,
   "atk": 48,
   "range": 8.0,
   "atk_cd": 1.1,
-  "armor": 4,
+  "armor": 7,
+  "dmg_type": "magic",
   "lore": "莉拉能听见别人心里的声音，也因此听见了星辰背后的东西。她把那些低语还给敌人，让他们在自己的脑海里迷失。",
   "tags": [
    "法师",
@@ -658,6 +683,13 @@
    "Q",
    "W",
    "E"
+  ],
+  "core_items": [
+   "abyssal_orb",
+   "starfall_staff",
+   "void_gaze",
+   "unsinking_anchor",
+   "banshee_shroud"
   ]
  },
  {
@@ -673,10 +705,11 @@
   ],
   "hp": 540,
   "speed": 5.5,
-  "atk": 72,
-  "range": 9.0,
+  "atk": 68,
+  "range": 8.5,
   "atk_cd": 0.9,
   "armor": 6,
+  "dmg_type": "phys",
   "lore": "哈罗德是最后一任灯塔看守，他把灯塔的透镜装在了枪上。他相信只要光束足够长，就没有什么能靠近海岸。",
   "tags": [
    "射手",
@@ -836,6 +869,13 @@
    "Q",
    "E",
    "W"
+  ],
+  "core_items": [
+   "tide_repeater",
+   "giant_killer",
+   "deep_one_fang",
+   "ward_piercer",
+   "quicksilver_relic"
   ]
  },
  {
@@ -849,12 +889,13 @@
    0.6,
    0.35
   ],
-  "hp": 570,
+  "hp": 600,
   "speed": 5.5,
   "atk": 38,
   "range": 7.0,
   "atk_cd": 1.0,
   "armor": 5,
+  "dmg_type": "magic",
   "lore": "维奥拉在疯人院里行医多年，已经分不清病人和医生。她的药剂既能治愈，也能让人沉睡，只看她当时的心情。",
   "tags": [
    "治疗",
@@ -992,6 +1033,13 @@
     "pfx_scale": 1.1,
     "ai": "heal"
    }
+  ],
+  "core_items": [
+   "lamp_chime",
+   "lamplighter_staff",
+   "soulbind_chain",
+   "dawn_chalice",
+   "keepers_oath"
   ]
  },
  {
@@ -1005,12 +1053,13 @@
    0.25,
    0.38
   ],
-  "hp": 600,
+  "hp": 650,
   "speed": 6.4,
   "atk": 66,
   "range": 2.2,
   "atk_cd": 0.85,
-  "armor": 8,
+  "armor": 11,
+  "dmg_type": "phys",
   "lore": "吉迪恩披着渡鸦羽织成的斗篷，追猎那些被魔王污染的人。渡鸦替他标记猎物，他只负责完成最后一刀。",
   "tags": [
    "刺客",
@@ -1146,6 +1195,13 @@
     "vfx_color": "#9a8ac0",
     "pfx_hit": "crit"
    }
+  ],
+  "core_items": [
+   "boss_hunter_lance",
+   "shadow_fang",
+   "tomb_saw",
+   "reaper_scythe",
+   "quicksilver_relic"
   ]
  },
  {
@@ -1159,12 +1215,13 @@
    0.2,
    0.42
   ],
-  "hp": 530,
+  "hp": 550,
   "speed": 5.5,
   "atk": 45,
   "range": 7.5,
   "atk_cd": 1.1,
-  "armor": 4,
+  "armor": 7,
+  "dmg_type": "magic",
   "lore": "玛拉是禁书馆最后的书记官，她写下的东西会变成真的，擦掉的东西则不复存在。她的墨水里混着不知名的触手，从不干涸。",
   "tags": [
    "法师",
@@ -1315,6 +1372,13 @@
     "vfx_color": "#6a6ae0",
     "pfx_hit": "hit_spark"
    }
+  ],
+  "core_items": [
+   "starfall_staff",
+   "blight_codex",
+   "elder_sign",
+   "void_gaze",
+   "banshee_shroud"
   ]
  },
  {
@@ -1333,7 +1397,8 @@
   "atk": 44,
   "range": 2.4,
   "atk_cd": 1.1,
-  "armor": 20,
+  "armor": 18,
+  "dmg_type": "phys",
   "lore": "索恩缝上了自己的嘴，用铁链与香炉与神明交换沉默。他不再说话，只敲响那口无声的钟，让所有喧嚣为之噤声。",
   "tags": [
    "坦克",
@@ -1475,6 +1540,13 @@
    "W",
    "E",
    "Q"
+  ],
+  "core_items": [
+   "lantern_aegis",
+   "keepers_oath",
+   "stone_heart",
+   "bulwark_of_deep",
+   "witchbane"
   ]
  },
  {
@@ -1494,6 +1566,7 @@
   "range": 7.5,
   "atk_cd": 1.1,
   "armor": 5,
+  "dmg_type": "magic",
   "lore": "妮可丝是海岸村落里唯一没被潮水带走的巫女，她用珊瑚与珍珠喂养深海的低语。潮水在她脚下起落，仿佛是她的呼吸。",
   "tags": [
    "法师",
@@ -1619,6 +1692,13 @@
    "Q",
    "W",
    "E"
+  ],
+  "core_items": [
+   "rimetide_scepter",
+   "soulbind_chain",
+   "lamp_chime",
+   "elder_crown",
+   "chainbreak_charm"
   ]
  },
  {
@@ -1634,10 +1714,11 @@
   ],
   "hp": 540,
   "speed": 5.5,
-  "atk": 74,
+  "atk": 70,
   "range": 7.5,
   "atk_cd": 0.85,
   "armor": 6,
+  "dmg_type": "phys",
   "lore": "贾斯珀把自己的手臂换成了一门蒸汽炮，据说那是他最后一次清醒的决定。他的发明会自己行动，有时也会自己决定攻击谁。",
   "tags": [
    "射手",
@@ -1787,6 +1868,13 @@
     "pfx": "explosion_big",
     "vfx_color": "#9acd4a"
    }
+  ],
+  "core_items": [
+   "ward_piercer",
+   "deep_one_fang",
+   "giant_killer",
+   "reaper_scythe",
+   "quicksilver_relic"
   ]
  },
  {
@@ -1806,6 +1894,7 @@
   "range": 2.4,
   "atk_cd": 1.0,
   "armor": 12,
+  "dmg_type": "phys",
   "lore": "以斯拉曾是最虔诚的牧师，直到他发现神龛下面供奉的不是神。他把血当作圣餐，用自己的痛苦换取力量，把背叛的代价还给每个敌人。",
   "tags": [
    "战士",
@@ -1960,6 +2049,13 @@
     "pfx_scale": 0.9,
     "pfx_hit": "hit_blunt"
    }
+  ],
+  "core_items": [
+   "bloodtide_axe",
+   "sanguine_chalice",
+   "abyss_core",
+   "titan_bone",
+   "chainbreak_charm"
   ]
  }
 ]

@@ -576,6 +576,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		SkillVfx.play(t.arena, "execute", Color(0.95, 0.12, 0.18), {"center": t.global_position, "amount": 1.0})
 		caster.deal_damage(t, t.hp + t.shield + 10.0, true, "true", true)
 		return
+	if cc_ok and t.kind == "hero" and ItemPassives.ward_blocks(t, fx):
+		cc_ok = false   # item passive cc_ward (docs/items.md)
 	if cc_ok:
 		if fx.has("taunt"):
 			t.add_status("taunt", fx["taunt"] * cc_scale, {"by": caster})
