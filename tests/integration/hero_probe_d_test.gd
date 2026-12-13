@@ -602,7 +602,7 @@ func _match():
 		var used = 0
 		for c in w["casts"]:
 			used += 1 if c > 0 else 0
-		print("  MATCH %s lvl=%d K/D/A=%d/%d/%d casts QWER=%s" % [id, w["h"].level, w["h"].stats["kills"], w["h"].stats["deaths"], w["h"].stats["assists"], w["casts"]])
+		print("  MATCH %s lvl=%d K/D/A=%d/%d/%d casts QWER=%s levels=%s" % [id, w["h"].level, w["h"].stats["kills"], w["h"].stats["deaths"], w["h"].stats["assists"], w["casts"], w["h"].skills.map(func(s): return int(s.get("level", 0)))])
 		_ok("match." + id, used >= 2, "bot used %d different skills in %d s" % [used, int(arena.elapsed)])
 	print("  MATCH disguises=%d absorbs=%d bounces=%d missiles=%d detonations=%d" % [_logs("disguise").size(), _logs("absorb").size(), _logs("bounce").size(), _logs("missile").size(), _logs("detonate").size()])
 	SkillExt.debug = false
