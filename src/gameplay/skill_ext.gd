@@ -856,7 +856,8 @@ static func on_event(arena, type: String, d) -> void:
 	if int(d.get("victim", -1)) != int(arena.player.slot):
 		return
 	if float(d.get("secs", 0.0)) <= 0.0:
-		arena.remove_meta("x_illusion") if arena.has_meta("x_illusion") else null
+		if arena.has_meta("x_illusion"):
+			arena.remove_meta("x_illusion")
 		return
 	arena.set_meta("x_illusion", {"v": int(d["victim"]), "c": int(d.get("caster", -1)), "until": float(arena.elapsed) + float(d["secs"])})
 
