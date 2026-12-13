@@ -2,7 +2,8 @@ class_name SkillProjectile
 extends Node3D
 ## A travelling skill projectile (skillshot, boomerang, homing bolt, hook...). Spawned by Skills.
 ## Spec comes from skill["proj"]: speed, range, width, pierce, explode, boomerang, homing, hook (stops at first hit),
-## end_zone (a zone dict created where it ends). Purely data driven.
+## end_zone (a zone dict created where it ends). Purely data driven. v4 (SkillExt): prism (bounces in prism zones), on_hit
+## (basic-attack on-hit item effects).
 
 var arena = null
 var caster = null
@@ -102,6 +103,8 @@ func _process(delta):
 	global_position += dir * step
 	look_at(global_position + dir, Vector3.UP)
 	travelled += step
+	if pr.get("prism", false):
+		SkillExt.prism_check(self)   # v4: bolts refract in their caster's prism zone
 	var pos2 = Vector3(global_position.x, 0, global_position.z)
 	for u in arena.units:
 		if u.dead or hit_ids.has(u.get_instance_id()) or not u.is_targetable():
@@ -150,6 +153,9 @@ func _hit_enemy(u):
 	var o = origin if not returning else global_position
 	Skills.apply_enemy_fx(caster, fx, u, power, {"origin": o if pr.get("pull_to_caster", false) == false else caster.global_position})
 	_hits_done += 1
+	if pr.get("prism", false) or pr.get("on_hit", false):
+		SkillExt.prism_hit(self, u)
+		SkillExt.proj_on_hit(self, u)
 	if pr.get("explode", 0.0) > 0.0:
 		var r = pr["explode"]
 		for e in Skills.units_in_circle(arena, u.global_position, r):

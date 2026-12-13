@@ -139,6 +139,7 @@ static func cast(caster, idx: int, point: Vector3) -> bool:
 			caster.global_position = to
 			caster.face_point(to + dir)
 			PixelFx.play(arena, "blinkin_lila", to, {"scale": 0.6, "minor": true})
+			SkillExt.on_mobility(caster)   # flashing near a prey-sense hero marks you as prey
 			ok = true
 		"smite":
 			var best = null

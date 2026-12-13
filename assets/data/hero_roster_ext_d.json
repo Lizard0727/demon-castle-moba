@@ -1,0 +1,507 @@
+[
+ {
+  "id": "tindalos",
+  "name": "廷达罗斯·锐角",
+  "cls": "盲目猎犬",
+  "role": "射手/游走",
+  "lane": "bot",
+  "color": [
+   0.42,
+   0.32,
+   0.85
+  ],
+  "hp": 560,
+  "speed": 5.6,
+  "atk": 63,
+  "range": 7.5,
+  "atk_cd": 0.9,
+  "armor": 6,
+  "mr": 10,
+  "dmg_type": "phys",
+  "skill_order": [
+   "Q",
+   "W",
+   "E"
+  ],
+  "lore": "廷达罗斯的猎犬从不走直线——它们只在时间的锐角里穿行。被古堡的炼金术士从角度之间召唤出来后，这只猎犬把城堡的每一道墙都当成了门：它看不见你，却嗅得到你每一次挪动留下的弯折。越是盲目，它越是疯狂地扑咬。",
+  "quotes": [
+   "每一道墙，都只是一个还没打开的角。",
+   "我看不见你……可我闻得到你逃跑的味道。",
+   "痴愚，是猎犬最锋利的牙。",
+   "笛声响起时，连方向都会背叛你。"
+  ],
+  "tags": [
+   "射手",
+   "穿墙",
+   "弹射",
+   "追猎"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "atk": 1.0,
+   "atk_speed": 0.7,
+   "lifesteal": 0.3,
+   "armor_pen": 0.4,
+   "speed": 0.3,
+   "hp": 0.2
+  },
+  "core_items": [
+   "tide_repeater",
+   "giant_killer",
+   "deep_one_fang",
+   "ward_piercer",
+   "quicksilver_relic"
+  ],
+  "passive": {
+   "name": "盲目痴愚",
+   "type": "meter",
+   "meter": {
+    "id": "folly",
+    "label": "痴愚",
+    "max": 100,
+    "on_attack": 6,
+    "decay": 8,
+    "decay_delay": 3.0,
+    "color": "#8a6cff"
+   },
+   "forms": [
+    {
+     "at": 0,
+     "name": "清醒",
+     "attack_pen": 0.2
+    },
+    {
+     "at": 50,
+     "name": "盲目痴愚",
+     "range_mult": 1.25,
+     "atk_speed": 0.3,
+     "sight_mult": 0.45,
+     "split": {
+      "count": 2,
+      "range": 9.0,
+      "speed": 24.0,
+      "width": 0.6,
+      "color": "#8060ff",
+      "fx": {
+       "atk_ratio": 0.2,
+       "dmg_type": "phys"
+      }
+     }
+    }
+   ],
+   "desc": "双形态，痴愚值0~100：每次普攻+6，3秒内没有获得痴愚值后每秒-8。清醒（低于50）：普攻无视目标20%护甲。盲目痴愚（50及以上）：自身视野缩小55%（仍共享队友视野），攻击距离+25%、攻速+30%，且每次普攻额外分裂2发自动索敌的虚空流弹（每发20%攻击力的物理伤害）。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "折光步",
+    "cd": 8,
+    "action": "dash",
+    "at": "dir",
+    "dash": {
+     "dist": 4.5,
+     "speed": 30,
+     "phase": {
+      "extra": 10.0,
+      "look": 1.6,
+      "haste": {
+       "pct": 0.3,
+       "secs": 1.5
+      }
+     }
+    },
+    "self_fx": {
+     "meter": {
+      "add": 25
+     }
+    },
+    "desc": "向指定方向突进4.5米，立刻获得25点痴愚值。智能穿墙：突进路线上或终点前方1.6米内有墙体时，自动延长突进并穿过该墙（最多再延长10米，无论多厚），穿墙后加速30%持续约2秒。朝着墙按折光步就能直接穿过去。",
+    "ai": "escape",
+    "sfx": "cast_abyss",
+    "vfx": "trail",
+    "vfx_color": "#8a6cff",
+    "pfx": "blinkin_lila",
+    "pfx_mode": "center",
+    "pfx_scale": 0.7
+   },
+   {
+    "key": "W",
+    "name": "空间夹角",
+    "cd": 11,
+    "action": "zone",
+    "at": "point",
+    "range": 8,
+    "zone": {
+     "radius": 2.6,
+     "duration": 4.0,
+     "tick": 4.0,
+     "fx": {
+      "damage": 45,
+      "atk_ratio": 0.4,
+      "slow": {
+       "pct": 0.3,
+       "secs": 1.5
+      }
+     },
+     "prism": {
+      "reach": 7.0,
+      "mult": 1.2,
+      "max": 4
+     },
+     "pfx": "shatter",
+     "pfx_every": 1.0,
+     "pfx_scale": 0.6
+    },
+    "desc": "向8米内指定区域投掷空间棱镜：半径2.6米内的敌人受到45点+40%攻击力的物理伤害并减速30%（1.5秒），并留下存在4秒的力场。自动折射：盲目痴愚状态下普攻分裂的虚空流弹经过力场时，自动弹向力场周围7米内的敌方英雄，命中后继续弹向下一名（最多弹射4次），每弹射一次伤害+20%。",
+    "ai": "zone",
+    "sfx": "cast_light",
+    "vfx": "prism",
+    "vfx_color": "#9a7cff",
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "E",
+    "name": "猎犬嗅觉",
+    "cd": 12,
+    "action": "blink",
+    "at": "target",
+    "to": "edge",
+    "range": 14,
+    "target_status": "prey",
+    "lockon": true,
+    "prey_sense": {
+     "radius": 12.0,
+     "secs": 3.0
+    },
+    "self_fx": {
+     "meter": {
+      "set": 100
+     },
+     "reset_cd": [
+      "Q"
+     ]
+    },
+    "desc": "被动：12米内的敌方英雄使用位移技能或闪现时，被自动标记为猎物3秒。主动：化作暗影猎犬，瞬间突袭至14米内一名猎物的最大攻击距离边缘（保持安全距离，不会贴脸），落地瞬间痴愚值拉满至100，并重置折光步的冷却。没有猎物时无法施放。",
+    "ai": "engage",
+    "sfx": "cast_abyss",
+    "vfx": "trail",
+    "vfx_color": "#6a4cd8",
+    "pfx": "claw_orrin",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8
+   },
+   {
+    "key": "R",
+    "name": "阿撒托斯之笛",
+    "cd": 50,
+    "action": "burst",
+    "at": "self",
+    "radius": 7.0,
+    "fx": {
+     "damage": 40,
+     "atk_ratio": 0.3,
+     "confuse": {
+      "secs": 1.0,
+      "then": {
+       "slow": {
+        "pct": 0.4,
+        "secs": 2.0
+       }
+      }
+     }
+    },
+    "self_fx": {
+     "speed": {
+      "mult": 1.2,
+      "secs": 4.0
+     },
+     "barrage": {
+      "secs": 4.0,
+      "rate": 4,
+      "range": 8.0,
+      "speed": 26.0,
+      "on_hit": true,
+      "color": "#a080ff",
+      "fx": {
+       "damage": 6,
+       "atk_ratio": 0.18,
+       "dmg_type": "phys"
+      }
+     }
+    },
+    "desc": "进入4秒混沌狂热（可自由移动，移速+20%）。开启瞬间笛声震荡7米内的敌人：造成40点+30%攻击力的伤害并使其方向迷失1秒（移动方向反转），随后减速40%持续2秒。混沌狂热期间每秒自动向8米内的敌人（英雄优先、轮流锁定）倾泻4发虚空飞弹，每发6点+18%攻击力的物理伤害，可触发装备的普攻特效。",
+    "ai": "damage",
+    "sfx": "cast_abyss",
+    "vfx": "vortex",
+    "vfx_color": "#7a50ff",
+    "pfx": "eclipse_lila",
+    "pfx_mode": "center",
+    "pfx_scale": 0.9,
+    "pfx_hit": "hit_spark",
+    "shake": 0.2
+   }
+  ]
+ },
+ {
+  "id": "hastur",
+  "name": "哈斯塔·无面",
+  "cls": "黄衣无面者",
+  "role": "刺客/战士",
+  "lane": "jungle",
+  "color": [
+   0.9,
+   0.76,
+   0.22
+  ],
+  "hp": 680,
+  "speed": 6.3,
+  "atk": 62,
+  "range": 2.2,
+  "atk_cd": 0.85,
+  "armor": 12,
+  "mr": 12,
+  "dmg_type": "phys",
+  "skill_order": [
+   "Q",
+   "W",
+   "E"
+  ],
+  "lore": "没人见过哈斯塔的脸——见过的人，都在镜子里看到了自己。黄衣之王的剧团曾在古堡里上演过一出禁演的戏，演员们一个个消失，只剩他还在谢幕。他会穿上你朋友的模样走到你身边，替你挡下一刀，再在你耳边念出终幕的台词。",
+  "quotes": [
+   "你看见的，是你想看见的那个人。",
+   "这一幕，由我来改写。",
+   "鼓掌吧——终幕已经开始了。",
+   "面具之下？还是面具。"
+  ],
+  "tags": [
+   "刺客",
+   "伪装",
+   "木偶",
+   "斩杀"
+  ],
+  "difficulty": 3,
+  "ai_build": {
+   "atk": 1.0,
+   "hp": 0.4,
+   "armor_pen": 0.5,
+   "cdr": 0.4,
+   "speed": 0.3,
+   "lifesteal": 0.3
+  },
+  "core_items": [
+   "boss_hunter_lance",
+   "shadow_fang",
+   "undertow_dirk",
+   "reaper_scythe",
+   "bloodtide_axe"
+  ],
+  "passive": {
+   "name": "千面剧场",
+   "type": "meter",
+   "meter": {
+    "id": "frenzy",
+    "label": "狂热",
+    "max": 100,
+    "on_hit_hero": 15,
+    "on_hit": 4,
+    "color": "#e8c030"
+   },
+   "full_attack": {
+    "fx": {
+     "damage": 40,
+     "missing_hp": 0.2,
+     "dmg_type": "phys"
+    }
+   },
+   "active": {
+    "kind": "disguise",
+    "ooc": 3.0,
+    "secs": 15.0,
+    "cd": 8.0,
+    "absorb_mult": 1.5,
+    "absorb_min": 80,
+    "break_meter": 40,
+    "refresh": [
+     "Q"
+    ]
+   },
+   "desc": "脱战3秒后出现专属技能键（默认T）：随机伪装成一名处于我方视野盲区或已阵亡的敌方英雄（优先辅助、中单），持续15秒；敌方看到的是该英雄的模样、名字与当前血量，防御塔、小兵与电脑英雄不会攻击你，攻击或施放技能即现形。骗招护盾：伪装期间敌方对你释放的增益/治疗被吸收，转为（治疗量×1.5，至少80点）护盾并立刻现形，同时刷新黄衣残影的冷却。狂热斩杀：现形时+40狂热值，技能命中敌方英雄+15（其他敌人+4）；满100后下一次普攻额外造成40点+目标已损生命值20%的物理伤害。现形后8秒才能再次伪装。"
+  },
+  "skills": [
+   {
+    "key": "Q",
+    "name": "黄衣残影",
+    "cd": 9,
+    "action": "dash",
+    "at": "dir",
+    "radius": 1.3,
+    "dash": {
+     "dist": 5.0,
+     "speed": 28,
+     "leave": {
+      "count": 1,
+      "hp": 260,
+      "atk": 26,
+      "range": 2.4,
+      "atk_cd": 1.0,
+      "speed": 0,
+      "secs": 4,
+      "style": "puppet",
+      "ai": "turret",
+      "name": "黄衣木偶",
+      "armor": 10
+     }
+    },
+    "fx": {
+     "damage": 50,
+     "atk_ratio": 0.5
+    },
+    "recast": {
+     "window": 4.0,
+     "skill": {
+      "action": "blink",
+      "at": "self",
+      "to": "puppet",
+      "range": 30,
+      "self_fx": {
+       "haste": {
+        "pct": 0.35,
+        "secs": 1.5
+       }
+      },
+      "vfx": "trail",
+      "vfx_color": "#e0c040",
+      "sfx": "cast_dark"
+     }
+    },
+    "desc": "向指定方向突进5米，对路径上的敌人造成50点+50%攻击力的物理伤害，并在原地留下存在4秒的黄衣木偶（自动攻击身边的敌人，每次26点）。4秒内再次施放：与木偶瞬间交换位置，并加速35%持续1.5秒。",
+    "ai": "engage",
+    "sfx": "cast_dark",
+    "vfx": "trail",
+    "vfx_color": "#e0c040",
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "W",
+    "name": "不可名状之舞",
+    "cd": 8,
+    "action": "burst",
+    "at": "self",
+    "radius": 3.2,
+    "fx": {
+     "damage": 55,
+     "atk_ratio": 0.55,
+     "slow": {
+      "pct": 0.3,
+      "secs": 2.0
+     }
+    },
+    "twin": {
+     "both_fx": {
+      "stun": 1.0,
+      "shred": {
+       "flat": 25,
+       "secs": 3.0
+      }
+     }
+    },
+    "desc": "挥舞暗影长袍横扫周围3.2米，造成55点+55%攻击力的物理伤害并减速30%（2秒）。场上的每个黄衣木偶同步释放相同的横扫；同时被本体和木偶扫中的敌人眩晕1秒，护甲降低25点持续3秒（连招：黄衣残影-不可名状之舞-黄衣残影）。",
+    "ai": "damage",
+    "sfx": "hit_heavy",
+    "vfx": "slash",
+    "vfx_color": "#d8b030",
+    "pfx": "spin_selena",
+    "pfx_mode": "origin",
+    "pfx_scale": 0.8,
+    "pfx_hit": "hit_spark"
+   },
+   {
+    "key": "E",
+    "name": "终幕·剧场谢幕",
+    "cd": 12,
+    "action": "blink",
+    "at": "target",
+    "to": "behind",
+    "range": 6.5,
+    "target_kind": "hero",
+    "lockon": true,
+    "fx": {
+     "damage": 40,
+     "atk_ratio": 0.4,
+     "curse": {
+      "secs": 4.0,
+      "ratio": 0.35,
+      "illusion": true
+     }
+    },
+    "recast": {
+     "window": 4.0,
+     "skill": {
+      "action": "buff",
+      "at": "self",
+      "self_fx": {
+       "detonate": true
+      },
+      "vfx": "pillar",
+      "vfx_color": "#f0d040",
+      "sfx": "hit_heavy"
+     }
+    },
+    "desc": "锁定6.5米内一名敌方英雄并突袭至其身后，造成40点+40%攻击力的物理伤害，施加4秒黄衣诅咒。认知错乱：诅咒期间，在该英雄自己的屏幕上，他和哈斯塔的血量百分比视觉反转（残血显示为满血）。终幕引爆：诅咒期间哈斯塔（含木偶）对其造成的伤害被记录，4秒结束或再次施放时引爆，额外造成记录伤害35%的物理伤害。",
+    "ai": "damage",
+    "sfx": "cast_abyss",
+    "vfx": "veil",
+    "vfx_color": "#e8c030",
+    "pfx": "blink_orrin",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8,
+    "pfx_hit": "crit"
+   },
+   {
+    "key": "R",
+    "name": "剧本改写",
+    "cd": 45,
+    "action": "buff",
+    "at": "self",
+    "self_fx": {
+     "stealth": 1.5,
+     "haste": {
+      "pct": 0.6,
+      "secs": 1.5
+     },
+     "decoys": {
+      "count": 3,
+      "secs": 3.0,
+      "hp": 1,
+      "spread": 110,
+      "style": "hastur_decoy"
+     },
+     "ambush": {
+      "secs": 1.8,
+      "summon": {
+       "count": 1,
+       "hp": 260,
+       "atk": 26,
+       "range": 2.4,
+       "atk_cd": 1.0,
+       "speed": 0,
+       "secs": 4,
+       "style": "puppet",
+       "ai": "turret",
+       "name": "黄衣木偶",
+       "armor": 10
+      }
+     }
+    },
+    "desc": "展开黄衣剧场：自身隐身1.5秒并加速60%，同时向三个不同方向散出3个持续3秒的无面幻影（模仿你的走位奔跑，受到任何攻击即消散）。1.8秒内的第一次普攻或技能命中敌方英雄，直接触发满额狂热斩杀，并在目标身边生成一个黄衣木偶。",
+    "ai": "buff",
+    "sfx": "cast_dark",
+    "vfx": "veil",
+    "vfx_color": "#f0d040",
+    "pfx": "soul_rise",
+    "pfx_mode": "center",
+    "pfx_scale": 0.8
+   }
+  ]
+ }
+]

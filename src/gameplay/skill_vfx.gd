@@ -1,7 +1,7 @@
 class_name SkillVfx
 extends RefCounted
 ## Skill visual effects. Style names come from the "vfx" key of each skill in the hero rosters:
-## nova, dome, trail, pillar, vortex, slash, beam, aura, heal  (+ engine styles: tele, cc, level, death).
+## nova, dome, trail, pillar, vortex, slash, beam, aura, heal, prism, veil  (+ engine styles: tele, cc, level, death).
 ## Ground layers (discs, shockwaves, telegraphs) are shader quads (assets/shaders/fx_ground.gdshader), shields / columns / ribbons use
 ## fx_shell.gdshader, particles are shared soft billboards. Look is data driven: colours come from the skill's vfx_color, the hero's
 ## accent / rune count from assets/data/vfx_style.json (VfxStyle). Purely cosmetic; never reads or changes combat state.
@@ -54,6 +54,10 @@ static func play(arena, style, color, p):
 			_aura(arena, color, acc, p["origin"])
 		"heal":
 			_heal(arena, color, acc, p["center"], p["radius"])
+		"prism":
+			_prism(arena, color, acc, p["center"], p["radius"], int(p.get("runes", 3)))
+		"veil":
+			_veil(arena, color, acc, p["center"], p["radius"])
 		"tele":
 			_tele(arena, color, acc, p)
 		"spark":
@@ -515,6 +519,35 @@ static func _vortex(arena, color, acc, center, radius, runes):
 	_ground(arena, center, radius, color, acc, {"mode": 1, "life": 0.7, "alpha": 0.7, "r0": 0.2, "y": 0.13})
 	_particles(arena, center + Vector3(0, 0.3, 0), color.lerp(acc, 0.3), 44, 0.8, {"emit_radius": radius * 0.9, "dir": Vector3(0, 1, 0), "spread": 20.0, "speed": 2.5, "orbit": 1.6, "radial": -radius * 2.5, "size": 0.2, "explosiveness": 0.2})
 	_flash_light(arena, color, center, 1.8, 0.7)
+
+
+## Prism (batch D, 廷达罗斯 W): a faceted field - three thin light blades forming a rotating triangle over a soft rune disc.
+static func _prism(arena, color, acc, center, radius, runes):
+	_res()
+	_ground(arena, center, radius, color, acc, {"mode": 0, "life": 0.9, "alpha": 0.32, "runes": maxi(runes, 3), "spin": 0.9, "soft": 0.25, "y": 0.1, "deco": true})
+	_ground(arena, center, radius, color, acc, {"mode": 1, "life": 0.5, "alpha": 0.7, "r0": 0.2, "y": 0.14})
+	var n = 3 if Settings.vfx_quality() >= 1 else 0
+	for i in n:
+		var a = TAU * float(i) / 3.0
+		var mid = center + Vector3(cos(a), 0, sin(a)) * radius * 0.5
+		var blade = _shell(arena, _plane, Vector3(mid.x, 0.9, mid.z), Vector3(0.18, 1.0, radius * 0.87), color.lerp(acc, 0.4), acc,
+			{"mode": 2, "life": 0.8, "alpha": 0.85, "yaw": a + PI * 0.5, "head": 0.5, "fade": 0.5})
+		if blade != null:
+			var tw = arena.create_tween()
+			tw.tween_property(blade, "rotation:y", blade.rotation.y + 0.9, 0.8)
+	_particles(arena, center + Vector3(0, 0.6, 0), acc, 18, 0.7, {"emit_radius": radius * 0.6, "dir": Vector3(0, 1, 0), "spread": 25.0, "speed": 1.6, "size": 0.14, "explosiveness": 0.6})
+	_flash_light(arena, color, center, 1.6, 0.4)
+
+
+## Veil (batch D, 哈斯塔 disguise / R): a falling theatre curtain - dark column shell collapsing inward + drifting motes.
+static func _veil(arena, color, acc, center, radius):
+	_res()
+	var col = _shell(arena, _column, Vector3(center.x, 1.4, center.z), Vector3(radius, 2.8, radius), color.darkened(0.45), acc, {"mode": 1, "life": 0.7, "alpha": 0.55, "fade": 0.5, "prio": -1})
+	if col != null:
+		var tw = arena.create_tween()
+		tw.tween_property(col, "scale", Vector3(radius * 0.2, 3.2, radius * 0.2), 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_ground(arena, center, radius * 1.4, color, acc, {"mode": 1, "life": 0.5, "alpha": 0.6, "r0": 0.3, "y": 0.13})
+	_particles(arena, center + Vector3(0, 2.2, 0), color.lerp(acc, 0.5), 20, 0.8, {"emit_radius": radius, "dir": Vector3(0, -1, 0), "spread": 15.0, "speed": 1.8, "size": 0.18, "explosiveness": 0.4})
 
 
 static func _arc(core: bool):

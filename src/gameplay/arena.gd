@@ -1330,7 +1330,8 @@ func update_vision():
 	var allies = []
 	for u in units:
 		if u.team == player_team and not u.dead:
-			allies.append(u.global_position)
+			var sm = SkillExt.sight_mult(u) if u.kind == "hero" else 1.0   # meter forms can shrink a hero's own sight
+			allies.append([u.global_position, sight * sight * sm * sm])
 	for u in units:
 		if u.team == player_team:
 			u.seen = true
@@ -1341,7 +1342,7 @@ func update_vision():
 		var p = u.global_position
 		var vis = false
 		for a in allies:
-			if Vector2(a.x - p.x, a.z - p.z).length_squared() <= sight * sight:
+			if Vector2(a[0].x - p.x, a[0].z - p.z).length_squared() <= a[1]:
 				vis = true
 				break
 		u.seen = vis and not (u.kind == "hero" and terrain != null and terrain.hides(u, player_team))   # heroes in a bush stay hidden
@@ -1762,6 +1763,8 @@ func _unhandled_input(event):
 			if player.learn_skill(idx):
 				sfx("level_up")
 			return
+		if Settings.is_pressed(event, "passive_skill"):
+			player.cast_passive(player.global_position)   # passive active key (e.g. disguise), SkillExt
 		for si in 2:
 			if Settings.is_pressed(event, "spell_%d" % (si + 1)):
 				var gps = ground_point()

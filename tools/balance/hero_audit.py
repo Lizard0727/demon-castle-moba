@@ -51,6 +51,14 @@ def fx_tokens(prefix, fx, out):
             out.add(prefix + "next_attack")
             fx_tokens("N:", v.get("fx", {}), out)
             continue
+        if k in ("barrage", "confuse", "ambush") and isinstance(v, dict):   # v4 nested blocks
+            out.add(prefix + k)
+            for sub in ("fx", "then"):
+                if sub in v:
+                    fx_tokens(prefix + k + ".", v[sub], out)
+            if "summon" in v:
+                out.add(prefix + k + ".summon")
+            continue
         if k in ("tether", "brand") and isinstance(v, dict):
             out.add(prefix + k)
             for sub in ("snap", "end", "fx"):
@@ -90,11 +98,13 @@ def skill_tokens(s):
         fx_tokens("ZA:", pr["end_zone"].get("ally_fx", {}), t)
     z = s.get("zone")
     if z:
-        for k in ("trap", "follow", "barrier", "movable"):
+        for k in ("trap", "follow", "barrier", "movable", "prism"):
             if z.get(k):
                 t.add("M:zone_" + k + ("_" + str(z[k]) if k == "barrier" else ""))
         if z.get("pull", 0):
             t.add("M:zone_suction")
+        if float(z.get("tick", 0.5)) >= float(z.get("duration", 3.0)) and not z.get("trap"):   # applies once on landing, then lingers
+            t.add("M:zone_once")
         if z.get("ally_all"):
             t.add("M:ally_minions")
         fx_tokens("Z:", z.get("fx", {}), t)
@@ -108,8 +118,19 @@ def skill_tokens(s):
         if "land" in d:
             t.add("M:land")
             fx_tokens("L:", d["land"].get("fx", {}), t)
+        if "phase" in d:   # v4 smart wall phasing
+            t.add("M:wall_phase")
+        if "leave" in d:   # v4 puppet left at the dash start
+            t.add("M:leave_summon")
+            t.add("S:%s/%s" % (d["leave"].get("style"), d["leave"].get("ai")))
     if act == "blink":
         t.add("M:blink_" + s.get("to", "point"))
+    for k in ("target_status", "target_kind", "prey_sense", "lockon"):   # v4 targeting flags
+        if k in s:
+            t.add("M:" + k + ("_" + str(s[k]) if isinstance(s[k], str) else ""))
+    if "twin" in s:   # v4 burst replayed by puppets; both-hit bonus
+        t.add("M:twin")
+        fx_tokens("E:twin.", s["twin"].get("both_fx", {}), t)
     sm = s.get("summon")
     if sm:
         t.add("S:%s/%s" % (sm.get("style"), sm.get("ai")))
@@ -202,6 +223,21 @@ def skill_jobs(s, hero):
         jobs.add("anti_tank")
     if has_any(t, {"wound"}):
         jobs.add("anti_heal")
+    # v4 primitives
+    if "M:target_status_prey" in t or "M:prey_sense" in t:
+        jobs.update({"pick", "anti_squish"})
+    if any(x.endswith("barrage") for x in t):
+        jobs.update({"dps", "zone"})
+    if has_any(t, {"confuse"}):
+        jobs.update({"peel", "zone"})
+    if has_any(t, {"curse", "missing_hp"}) or any(x.startswith("S:ambush") for x in t):
+        jobs.update({"burst", "anti_squish"})
+    if "M:twin" in t:
+        jobs.update({"pick", "burst"})
+    if "M:wall_phase" in t:
+        jobs.add("engage")
+    if any(x.startswith("S:decoys") for x in t):
+        jobs.add("vision")
     if any(x.startswith("S:") and x[2:] in ("atk_speed", "next_attack", "lifesteal", "dmg") for x in t) or has_any(t, {"bleed", "brand"}):
         jobs.add("dps")
     if act in ("projectile", "line") and rng >= 9 and dmg:

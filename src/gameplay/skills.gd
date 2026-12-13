@@ -6,6 +6,8 @@ extends RefCounted
 ## Engine primitives v3 (docs/skill-schema.md "v3 primitives"): at ally|any, echo, blink to swap, summon taunt/zone,
 ## enemy fx taunt/tether/soul_link/brand/wound/cull/steal/banish/vs_structure, ally fx pull_to/guard/shield_burst/
 ## reflect/objective, skill flag ally_minions. Unit hooks call on_hurt / consume_brand / taunt_update below.
+## Engine primitives v4 (meters/forms, wall phasing, prism bounces, puppets, curse, disguise, barrage...) live in
+## SkillExt (src/gameplay/skill_ext.gd); this file only calls its hooks.
 
 const MINION_KINDS = ["minion", "ranged_minion", "super_minion", "cannon"]
 const STRUCTURE_KINDS = ["tower", "seal", "throne"]
@@ -179,7 +181,12 @@ static func cast(caster, idx, point):
 	var at = sk.get("at", "self")
 	var target = null
 	if at == "target":
-		target = find_target(caster, point, sk.get("range", 8.0))
+		if sk.has("target_status"):   # v4: only a target marked by the caster (e.g. prey)
+			target = SkillExt.find_status_target(caster, point, sk.get("range", 8.0), str(sk["target_status"]))
+		elif sk.has("target_kind"):   # v4: e.g. only enemy heroes
+			target = SkillExt.find_kind_target(caster, point, sk.get("range", 8.0), str(sk["target_kind"]))
+		else:
+			target = find_target(caster, point, sk.get("range", 8.0))
 		if target == null:
 			return false
 	elif at == "ally" or at == "any":
@@ -201,10 +208,13 @@ static func cast(caster, idx, point):
 			if sk.has(fk) and sk[fk] is Dictionary and not sk[fk].has("dmg_type"):
 				sk[fk]["dmg_type"] = sk["dmg_type"]
 	arena.audio.play(sk.get("sfx", "cast_dark"), origin)
+	SkillExt.on_cast(caster)   # v4: casting drops a disguise
 	caster.status.erase("stealth") if sk.get("breaks_stealth", true) and sk.get("action", "") != "buff" else null
 	if sk.get("sanity_cost", 0.0) > 0.0:
 		caster.change_sanity(-sk["sanity_cost"])
 	_run_action(ctx)
+	if sk.get("action", "") in ["dash", "blink"]:
+		SkillExt.on_mobility(caster)   # v4 prey sense
 	if sk.has("echo"):
 		# the skill replays from the same origin / aim `delay` seconds later at `mult` power (no cost, no cooldown)
 		var ec = ctx.duplicate()
@@ -264,7 +274,7 @@ static func find_hero(caster, point, rng, any = false):
 	for h in caster.arena.heroes:
 		if h == caster or h.dead or not h.is_targetable():
 			continue
-		if h.team != caster.team and (not any or not h.visible_to(caster)):
+		if h.team != caster.team and (not any or not h.visible_to(caster)) and not SkillExt.fooled(h, caster):
 			continue
 		if caster.distance_to(h) > rng + h.radius:
 			continue
@@ -330,6 +340,8 @@ static func _hit_set(ctx, targets, hit_origin):
 	var afx = sk.get("ally_fx", {})
 	for t in targets:
 		if t.team != caster.team:
+			if not afx.is_empty() and SkillExt.fooled(t, caster) and SkillExt.absorb(t, afx, ctx["power"], caster):
+				continue   # v4: a disguised enemy soaks the buff meant for "an ally"
 			if fx.is_empty():
 				continue
 			SkillVfx.hit_spark(ctx["arena"], col, t.global_position)
@@ -385,6 +397,8 @@ static func _burst(ctx):
 				_hit_set(cx, units_in_circle(arena, c, radius), c))
 		return
 	_hit_set(ctx, targets, ctx["origin"] if at == "self" else center)
+	if sk.has("twin"):
+		SkillExt.twin_burst(ctx, targets)   # v4: puppets replay the burst
 	if sk.get("shake", 0.0) > 0.0 and caster.is_player:
 		arena.shake(sk["shake"])
 
@@ -423,12 +437,25 @@ static func _dash(ctx):
 	var dir = ctx["dir"]
 	var from = ctx["origin"]
 	var to = arena.clamp_point(from + dir * dist)
+	var phased = false
+	if dd.has("phase"):   # v4: smart wall phasing
+		var ph = SkillExt.phase_end(arena, from, dir, dist, dd["phase"])
+		to = ph["to"]
+		phased = ph["phased"]
 	if sk.get("at", "dir") == "target" and ctx["target"] != null:
 		var tp = ctx["target"].global_position
 		to = arena.clamp_point(tp - dir * (ctx["target"].radius + 1.0))
 	var speed = float(dd.get("speed", 30.0))
 	var total = from.distance_to(to)
 	var secs = maxf(total / speed, 0.05)
+	if phased:
+		caster.add_status("phasing", secs + 0.05)
+		var hs = dd["phase"].get("haste", {})
+		if not hs.is_empty():
+			caster.add_status("haste", secs + float(hs.get("secs", 1.5)), {"pct": float(hs.get("pct", 0.3))})
+		PixelFx.play(arena, "blinkin_lila", to, {"scale": 0.7})
+	if dd.has("leave"):   # v4: a puppet stays where the dash started
+		SkillExt.spawn_puppet(caster, dd["leave"], from, ctx["power"])
 	caster.displace(to - from, secs)
 	if dd.get("untargetable", false):
 		caster.add_status("invuln", secs)
@@ -473,12 +500,18 @@ static func _blink(ctx):
 				other.move_target = null
 				PixelFx.play(arena, sk.get("pfx_out", "poof"), other.global_position, {"scale": 0.8})
 				arena.spawn_beam(from, to, Color.html(sk.get("vfx_color", "#ffffff")))
+		"edge", "behind", "puppet":   # v4 (SkillExt.blink_to)
+			var bt = SkillExt.blink_to(ctx)
+			to = bt if bt != null else from
 	to = arena.clamp_point(to)
 	PixelFx.play(arena, sk.get("pfx_out", "poof"), from, {"scale": 0.8})
 	caster.global_position = to
 	var args = {"origin": from, "dir": ctx["dir"], "center": to, "radius": maxf(1.0, sk.get("radius", 1.0)), "from": from, "to": to}
 	_vfx(ctx, args)
-	if sk.get("radius", 0.0) > 0.0:
+	if sk.get("to", "") == "behind" and ctx["target"] != null and Unit.valid(ctx["target"]):
+		caster.face_point(ctx["target"].global_position)
+		_hit_set(ctx, [ctx["target"]], to)
+	elif sk.get("radius", 0.0) > 0.0:
 		_hit_set(ctx, units_in_circle(arena, to, sk["radius"]), to)
 
 
@@ -491,7 +524,8 @@ static func _zone(ctx):
 	elif sk.get("at", "") in ["target", "ally", "any"] and ctx["target"] != null:
 		center = ctx["target"].global_position
 	center.y = 0.0
-	SkillZone.spawn(ctx["arena"], ctx["caster"], center, z, sk, ctx["power"])
+	var zn = SkillZone.spawn(ctx["arena"], ctx["caster"], center, z, sk, ctx["power"])
+	SkillExt.register_zone(ctx["arena"], zn)
 	_vfx(ctx, {"origin": ctx["origin"], "dir": ctx["dir"], "center": center, "radius": z.get("radius", 3.0)})
 
 
@@ -548,7 +582,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		cc_scale = 0.3
 	if fx.has("steal"):
 		_steal(caster, t)   # before the hit: the stolen shield does not soak this skill
-	var dmg = fx.get("damage", 0.0) + fx.get("atk_ratio", 0.0) * caster.atk + fx.get("hp_ratio", 0.0) * minf(t.max_hp, 2000.0)
+	var dmg = fx.get("damage", 0.0) + fx.get("atk_ratio", 0.0) * caster.atk + fx.get("hp_ratio", 0.0) * minf(t.max_hp, 2000.0) \
+		+ fx.get("missing_hp", 0.0) * minf(t.max_hp - t.hp, 2000.0)
 	if dmg > 0.0:
 		dmg *= power
 		if fx.has("low_sanity_bonus") and t.kind == "hero" and t.sanity < t.arena.balance["sanity"]["low_threshold"]:
@@ -568,6 +603,7 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		if fx.has("vs_structure") and t.kind in STRUCTURE_KINDS:
 			dmg *= fx["vs_structure"]
 		caster.deal_damage(t, dmg, fx.get("true", false), str(fx.get("dmg_type", caster.default_dmg_type())), true)
+		SkillExt.on_fx_hit(caster, t)
 	if t.dead:
 		return
 	if fx.has("cull") and t.kind == "hero" and t.hp / t.max_hp < float(fx["cull"]):
@@ -633,6 +669,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			t.arena.terrain.reveal(t)   # also flushes a hero out of a bush
 	if fx.has("heal_self"):
 		caster.heal(fx["heal_self"] * power)
+	if fx.has("confuse") or fx.has("curse"):
+		SkillExt.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)
 
 
 ## Applies a beneficial effect block to `t` (the caster itself or an ally hero).
@@ -696,6 +734,8 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 			t.move_target = null
 	if fx.has("shield_burst"):
 		_arm_shield_burst(t, fx, power * hp_mult, giver)
+	if fx.has("meter") or fx.has("reset_cd") or fx.has("barrage") or fx.has("decoys") or fx.has("ambush") or fx.has("detonate"):
+		SkillExt.apply_self(t, fx, power, giver)
 
 
 # ------------------------------------------------------------ v3 primitives
@@ -776,6 +816,8 @@ static func _banish(caster, t, bd, power):
 static func on_hurt(u, amount, source, silent):
 	if amount <= 0.0 or u.status.is_empty():
 		return amount
+	if u.status.has("curse"):
+		SkillExt.record_curse(u, amount, source)   # v4: curse records the caster's damage
 	if u.status.has("guard"):
 		var g = u.status["guard"].get("by", null)
 		if Unit.valid(g) and g != u:

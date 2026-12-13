@@ -142,14 +142,15 @@ func _draw():
 		match u.kind:
 			"hero":
 				# portrait icon: you can tell WHICH hero is exposed on the map (enemies only appear while seen)
-				var tex = _portrait(u.hero_data["id"])
+				var look = SkillExt.look_hero(u)   # a disguised enemy shows the impersonated hero (ally frame)
+				var tex = _portrait(u.hero_data["id"] if look == null else look.hero_data["id"])
 				var half_px = 9.0 * k
 				var rect = Rect2(pt - Vector2(half_px, half_px), Vector2(half_px, half_px) * 2.0)
 				if tex != null:
 					draw_texture_rect(tex, rect, false)
 				else:
 					draw_circle(pt, 6.0 * k, col)
-				var enemy = u.team != arena.player_team
+				var enemy = u.team != arena.player_team and look == null
 				if enemy:
 					var pulse = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.008)
 					draw_rect(rect.grow(2.0), Color(1.0, 0.25, 0.2, pulse), false, 2.5)

@@ -21,6 +21,7 @@ const ACTIONS := {
 	"spell_1": ["召唤师技能 1", KEY_D],
 	"spell_2": ["召唤师技能 2", KEY_F],
 	"recall": ["回城", KEY_B],
+	"passive_skill": ["被动专属技能键（如千面剧场）", KEY_T],
 	"shop": ["商店", KEY_P],
 	"buy_rec_1": ["购买推荐装备 1", KEY_1],
 	"buy_rec_2": ["购买推荐装备 2", KEY_2],

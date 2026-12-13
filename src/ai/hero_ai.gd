@@ -44,6 +44,7 @@ static func update(u, delta):
 	if b["skill_t"] <= 0.0:
 		b["skill_t"] = maxf(0.12, P["reaction"] * 0.7)
 		_skills(u)
+		SkillExt.ai_passive(u)   # passive active key (disguise) when out of combat
 		_spells(u)
 		_dodge(u)
 	if arena.can_shop(u):
@@ -349,6 +350,8 @@ static func _skills(u):
 		var role = Skills.ai_role(sk)
 		if randf() > P["skill_use"]:
 			continue
+		if SkillExt.ai_skip(u, i, sk, focus):   # data hints (ai_roles.json hero_hints): prey leap, puppet swap, curse timing
+			continue
 		var reach = Skills.reach(sk)
 		match role:
 			"heal", "shield":
@@ -559,7 +562,7 @@ static func _needy_ally(u, sk, reach):
 	var best = null
 	var bscore = 0.0
 	for a in u.arena.heroes:
-		if a.dead or a.team != u.team:
+		if a.dead or (a.team != u.team and not SkillExt.fooled(a, u)):   # a disguised enemy looks like a teammate
 			continue
 		if u.distance_to(a) > reach + 2.0:
 			continue

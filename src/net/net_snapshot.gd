@@ -65,7 +65,7 @@ static func hero_detail(h) -> Dictionary:
 		stats[k] = h.stats[k]
 	return {"s": h.slot, "lv": h.level, "xp": h.xp, "gold": h.gold, "sh": h.shield, "san": h.sanity, "mad": h.madness_left,
 		"fr": h.frenzy_left, "stun": h.stun_left, "resp": h.respawn_left, "rec": h.recall_left, "sp": sp, "sk": sk, "it": items, "st": st, "stats": stats,
-		"db": h.dmg_buff_left, "tb": h.team_buff_left, "sb": h.speed_buff_left, "scc": h.skill_cast_count}
+		"db": h.dmg_buff_left, "tb": h.team_buff_left, "sb": h.speed_buff_left, "scc": h.skill_cast_count, "pz": SkillExt.net_state(h)}
 
 
 static func encode(arena, seq: int) -> PackedByteArray:

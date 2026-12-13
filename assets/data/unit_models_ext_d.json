@@ -1,0 +1,66 @@
+{
+ "tindalos": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.9,
+   "skin": "#b0b0c8",
+   "cloth": "#1a1636",
+   "accent": "#8a6cff",
+   "eye": "#c0a0ff"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_tindalos.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "marksman",
+   "pulse": 0.3
+  },
+  "light": {
+   "c": "#8060ff",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.2
+  }
+ },
+ "hastur": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.95,
+   "skin": "#d8d0b0",
+   "cloth": "#4a3a10",
+   "accent": "#e8c030",
+   "eye": "#fff0a0"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_hastur.png",
+  "height": 2.15,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "assassin",
+   "pulse": 0.3
+  },
+  "light": {
+   "c": "#e8c030",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.2
+  }
+ },
+ "summon_puppet": {
+  "sprite": "res://assets/art/sprite_summon_puppet.png",
+  "height": 1.7,
+  "bar_width": 0.9,
+  "anim": {
+   "archetype": "swarm"
+  }
+ },
+ "summon_hastur_decoy": {
+  "sprite": "res://assets/art/sprite_hastur.png",
+  "height": 2.15,
+  "bar_width": 1.2,
+  "anim": {
+   "archetype": "assassin"
+  }
+ }
+}

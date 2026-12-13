@@ -659,7 +659,8 @@ func _process(delta):
 	if _shop_panel.is_open():
 		_shop_panel.refresh(player, arena.items_data)
 	var san_max = arena.balance["sanity"]["max"]
-	_hp_orb.set_value(player.hp, player.max_hp, 1.0 if player.hp / player.max_hp < 0.25 else 0.0)
+	var shown = SkillExt.shown_hp(player)   # curse illusion mirrors the cursed player's own hp
+	_hp_orb.set_value(shown, player.max_hp, 1.0 if shown / player.max_hp < 0.25 else 0.0)
 	_san_orb.set_value(player.sanity, san_max, 1.0 if player.sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
 	for i in range(_slots.size()):
 		_slots[i].cd_left = player.skills[i]["cd_left"]

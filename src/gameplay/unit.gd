@@ -536,7 +536,7 @@ func _build_visual(color, size, show_name):
 
 func _update_bar(delta):
 	_bar_root.rotation.y = -rotation.y
-	var ratio = clamp(hp / max_hp, 0.0, 1.0)
+	var ratio = SkillExt.bar_ratio(self, clamp(hp / max_hp, 0.0, 1.0))   # disguise look / curse illusion (cosmetic)
 	_bar_trail = max(ratio, _bar_trail - delta * 0.45)
 	_bar_mat.set_shader_parameter("hp", ratio)
 	_bar_mat.set_shader_parameter("trail", _bar_trail)
@@ -570,6 +570,8 @@ func is_targetable():
 
 ## True when `viewer` (an enemy) can see/target this unit (stealth reveals within a short range).
 func visible_to(viewer):
+	if not status.is_empty() and SkillExt.hidden_by_disguise(self, viewer):
+		return false   # disguise: towers / minions / AI heroes of the fooled team ignore this hero
 	if kind == "hero" and viewer != null and viewer.team != team and arena != null and arena.terrain != null and viewer.kind not in ["tower", "seal", "throne"] and arena.terrain.hides(self, viewer.team):
 		return false   # hiding in a bush
 	if not status.has("stealth") or status.has("revealed"):
@@ -583,9 +585,9 @@ func visible_to(viewer):
 func add_status(sname, secs, data = {}):
 	if dead:
 		return
-	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "brand"]:
+	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "brand", "confuse", "curse"]:
 		return
-	if has_status("cc_immune") and sname in ["slow", "root", "silence", "fear", "stun", "weaken"]:
+	if has_status("cc_immune") and sname in ["slow", "root", "silence", "fear", "stun", "weaken", "confuse"]:
 		return
 	var st = status.get(sname, null)
 	if st == null:
@@ -614,7 +616,7 @@ func status_val(sname, key, default = 0.0):
 
 func clear_status(names = null):
 	if names == null:
-		names = ["slow", "root", "silence", "fear", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "tether", "brand", "soul_link"]
+		names = ["slow", "root", "silence", "fear", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "tether", "brand", "soul_link", "confuse", "curse", "prey"]
 		stun_left = 0.0
 	for n in names:
 		status.erase(n)
@@ -678,6 +680,7 @@ func attack_interval():
 	var asp = item_bonus["atk_speed"]
 	if status.has("atk_speed"):
 		asp += status["atk_speed"].get("pct", 0.3)
+	asp += SkillExt.atk_speed_bonus(self)   # meter form (skill primitives v4)
 	return atk_cd / (1.0 + asp)
 
 
@@ -705,7 +708,7 @@ func deal_damage(target, amount, true_dmg = false, dmg_type = "phys", from_skill
 		total *= ItemPassives.damage_mult(self, target)
 	if true_dmg:
 		dmg_type = "true"
-	var pen = item_bonus["magic_pen"] if dmg_type == "magic" else item_bonus["armor_pen"]
+	var pen = item_bonus["magic_pen"] if dmg_type == "magic" else item_bonus["armor_pen"] + SkillExt.attack_pen(self, from_skill, dmg_type)
 	if (kind == "boss" or kind == "beast") and target.team != team:
 		total *= float(arena.balance.get("jungle", {}).get("boss_dmg_dealt_mult", 1.4))   # abyss bosses hit +40 %
 	var dealt = target.take_damage(total, self, dmg_type == "true", false, dmg_type, pen)
@@ -859,6 +862,9 @@ func move_toward_point(p, delta):
 	var goal = arena.terrain.steer(self, p) if arena.terrain != null else p   # detour around obstacles
 	var d = goal - global_position
 	d.y = 0.0
+	if status.has("confuse"):   # skill fx confuse (v4): movement direction reversed
+		d = -d
+		goal = global_position + d
 	var dist = d.length()
 	var step = current_speed() * delta
 	if step <= 0.0:
@@ -918,6 +924,8 @@ func try_attack(target):
 		arena.spawn_beam(global_position, target.global_position, beam_col)
 	if extra != null and Unit.valid(target):
 		Skills.apply_enemy_fx(self, extra, target, 1.0 + arena.balance["hero"]["stat_per_level"] * (level - 1), {"origin": global_position})
+	if kind == "hero":
+		SkillExt.on_attack(self, target)   # meter / form split / ambush / disguise (skill primitives v4)
 	_passive_on_attack(target)
 	if not item_passives.is_empty() and Unit.valid(target):
 		ItemPassives.on_attack(self, target)
@@ -968,6 +976,15 @@ func on_scored_kill(victim, assist = false):
 		shield += ps["shield"]
 	if ps.has("speed"):
 		add_status("haste", ps.get("speed_secs", 2.0), {"pct": ps["speed"]})
+
+
+## Presses the hero passive's active key (e.g. 哈斯塔 千面剧场 disguise; SkillExt.activate_passive). Online clients send
+## a `passive` command; the host does the work. Returns true when it fired.
+func cast_passive(point = Vector3.ZERO):
+	if puppet:
+		arena.net_send({"t": "passive", "p": point})
+		return true
+	return SkillExt.activate_passive(self)
 
 
 func cast_skill(idx, point):
@@ -1039,7 +1056,7 @@ func _process(delta):
 	if _disp_left > 0.0:
 		var step = minf(delta, _disp_left)
 		_disp_left -= step
-		global_position = arena.clamp_point(global_position + _disp_vel * step)
+		global_position = SkillExt.disp_clamp(self, global_position + _disp_vel * step)   # phasing dashes ignore walls
 	if life_left > 0.0:
 		life_left -= delta
 		if life_left <= 0.0:
@@ -1065,6 +1082,7 @@ func _process(delta):
 		arena.tick_passive_xp(self, delta)
 		_tick_sanity(delta)
 		_tick_passive(delta)
+		SkillExt.tick(self, delta)
 		ItemPassives.tick(self, delta)
 		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0)
 		if team_buff_left > 0.0:
@@ -1212,6 +1230,7 @@ func _update_visual(delta):
 			_bar_root.visible = seen
 	elif _bar_root != null and not _bar_root.visible:
 		_bar_root.visible = true
+	SkillExt.visual_tick(self)   # disguise look for the local viewer
 	if stun_left > 0.0 and fmod(_anim_time, 0.9) < delta:
 		PixelFx.play(arena, "stunned", global_position, {"height": _sprite_h + 0.3, "scale": 0.5, "minor": true})
 	if team != arena.player_team and team != -1 and kind in ["hero", "minion", "ranged_minion", "super_minion", "cannon", "summon"] and not dead:

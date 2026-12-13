@@ -182,6 +182,8 @@ func _apply():
 	var col = _color
 	for u in Skills.units_in_circle(arena, global_position, radius):
 		if u.team != caster.team:
+			if not _afx.is_empty() and SkillExt.fooled(u, caster) and SkillExt.absorb(u, _afx, power, caster):
+				continue   # v4: disguised enemy soaks the ally effect
 			if _fx.is_empty() or (not u.visible_to(caster) and not _fx.get("reveal", false)):   # reveal fields find hidden units
 				continue
 			if _sk.has("pfx_hit") and u.kind == "hero":

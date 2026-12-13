@@ -7,16 +7,17 @@ extends SceneTree
 
 const ACTIONS = ["burst", "line", "projectile", "dash", "blink", "zone", "channel", "summon", "buff"]
 const AI_ROLES = ["damage", "engage", "escape", "heal", "shield", "buff", "summon", "zone"]
-const PASSIVES = ["nth_attack", "stacks", "sanity_power", "on_kill", "aura", "low_hp", "low_sanity_armor"]
-const VFX_STYLES = ["nova", "dome", "trail", "pillar", "vortex", "slash", "beam", "aura", "heal"]
+const PASSIVES = ["nth_attack", "stacks", "sanity_power", "on_kill", "aura", "low_hp", "low_sanity_armor", "meter"]
+const VFX_STYLES = ["nova", "dome", "trail", "pillar", "vortex", "slash", "beam", "aura", "heal", "prism", "veil"]
 const ENEMY_FX = ["damage", "atk_ratio", "hp_ratio", "true", "low_sanity_bonus", "execute", "vs_marked", "vs_low_hp", "vs_monster", "vs_minion",
 	"stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "sanity_enemy", "reveal", "heal_self",
-	"vs_structure", "cull", "taunt", "tether", "soul_link", "brand", "wound", "steal", "banish", "dmg_type"]
+	"vs_structure", "cull", "taunt", "tether", "soul_link", "brand", "wound", "steal", "banish", "dmg_type", "missing_hp", "confuse", "curse"]
 const ALLY_FX = ["heal", "heal_pct", "shield", "sanity", "dmg", "speed", "haste", "reduce", "atk_speed", "lifesteal", "stealth", "invuln", "cleanse",
-	"cd_refund", "hp_cost", "next_attack", "guard", "pull_to", "shield_burst", "reflect", "objective"]
+	"cd_refund", "hp_cost", "next_attack", "guard", "pull_to", "shield_burst", "reflect", "objective",
+	"meter", "reset_cd", "barrage", "decoys", "ambush", "detonate"]
 const ITEM_STATS = ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "hp_regen", "sanity_regen", "sanity_max", "speed", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
 const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "taunt", "tether", "soul_link",
-	"brand", "wound", "banish"]
+	"brand", "wound", "banish", "confuse", "curse"]
 const AT_VALUES = ["self", "point", "dir", "target", "ally", "any"]
 
 var arena = null
@@ -98,6 +99,18 @@ func _check_fx(label, fx, allowed):
 	for k in ["guard", "soul_link", "wound", "reflect", "objective"]:
 		if fx.has(k):
 			_need(label + "." + k, fx[k], ["pct", "secs"])
+	if fx.has("confuse"):
+		_need(label + ".confuse", fx["confuse"], ["secs"])
+		_check_fx(label + ".confuse.then", fx["confuse"].get("then", {}), ENEMY_FX)
+	if fx.has("curse"):
+		_need(label + ".curse", fx["curse"], ["secs", "ratio"])
+	if fx.has("barrage"):
+		_need(label + ".barrage", fx["barrage"], ["secs", "rate", "range", "fx"])
+		_check_fx(label + ".barrage.fx", fx["barrage"].get("fx", {}), ENEMY_FX)
+	if fx.has("decoys"):
+		_need(label + ".decoys", fx["decoys"], ["count", "secs", "style"])
+	if fx.has("meter") and not (fx["meter"].has("add") or fx["meter"].has("set")):
+		_fail(label + ": meter needs add or set")
 	if fx.has("execute") and (not fx["execute"].has("below") or not fx["execute"].has("mult")):
 		_fail(label + ": execute needs below+mult")
 	if fx.has("next_attack"):
@@ -305,6 +318,17 @@ func _validate_data(roster, items, models):
 				_check_fx(hid + ".passive.self_fx", ps.get("self_fx", {}), ALLY_FX)
 			"low_sanity_armor":
 				_need(hid + ".passive", ps, ["pct"])
+			"meter":
+				_need(hid + ".passive", ps, ["meter"])
+				_need(hid + ".passive.meter", ps.get("meter", {}), ["max", "label"])
+				for f in ps.get("forms", []):
+					_need(hid + ".passive.form", f, ["at", "name"])
+					if f.has("split"):
+						_check_fx(hid + ".passive.form.split", f["split"].get("fx", {}), ENEMY_FX)
+				if ps.has("full_attack"):
+					_check_fx(hid + ".passive.full_attack", ps["full_attack"].get("fx", {}), ENEMY_FX)
+				if ps.has("active") and not (str(ps["active"].get("kind", "")) in ["disguise"]):
+					_fail(hid + ": unknown passive active kind")
 		for i in 4:
 			_validate_skill(hid, h["skills"][i], i)
 		# art
@@ -341,7 +365,7 @@ func _validate_data(roster, items, models):
 	var distinct_sig = {}
 	for h in roster:
 		for s in h["skills"]:
-			if s["action"] in ["dash", "blink"]:
+			if s["action"] in ["dash", "blink"] and not s.get("lockon", false):   # lockon: only onto a locked target (v4)
 				distinct_sig[h["id"]] = distinct_sig.get(h["id"], 0) + 1
 	for hid in distinct_sig:
 		if distinct_sig[hid] > 1:
@@ -632,6 +656,8 @@ func _test_skill(h, idx):
 		aim = tmate.position
 		await process_frame
 		btmate = _snap_self(tmate)
+	if s.has("target_status"):   # v4: the target must carry a status from the caster (prey)
+		foes[0].add_status(str(s["target_status"]), 5.0, {"by": p})
 	var before = _snap(foes)
 	var bself = _snap_self(p)
 	var nsum = _units_of_owner(p)
@@ -641,7 +667,7 @@ func _test_skill(h, idx):
 		rows.append([lab, "FAIL", "cast returned false"])
 		fails += 1
 		return
-	if s.has("recast"):
+	if s.has("recast") and s["recast"]["skill"].get("action", "") != "buff":   # a buff recast (e.g. early detonation) is proven by its hero probe
 		await _wait(0.2)
 		if not p.cast_skill(idx, aim):
 			rows.append([lab, "FAIL", "recast returned false"])
@@ -815,6 +841,29 @@ func _test_passive(h):
 			else:
 				status = "WARN"
 				note = "dead=%s refund=%s" % [e.dead, refunded]
+		"meter":
+			e.position = Vector3(1.5, 0, 0)
+			var m0 = SkillExt.meter(p)
+			var dm = []
+			if ps.has("full_attack"):
+				SkillExt.set_meter(p, SkillExt.meter_max(p))
+			for i in 3:
+				p.atk_timer = 0.0
+				var hp1 = e.hp
+				p.try_attack(e)
+				dm.append(int(hp1 - e.hp))
+			var m1 = SkillExt.meter(p)
+			if ps.has("full_attack"):
+				if dm[0] > dm[1] + 10 and m1 < 1.0:
+					note = "full-meter attack dmgs=%s" % [dm]
+				else:
+					status = "WARN"
+					note = "no full-meter bonus %s" % [dm]
+			elif m1 > m0 + 1.0:
+				note = "meter %d -> %d dmgs=%s" % [int(m0), int(m1), dm]
+			else:
+				status = "WARN"
+				note = "meter not rising"
 		"aura":
 			e.position = Vector3(3.0, 0, 0)
 			var mate = _heroes_of(0)[0]

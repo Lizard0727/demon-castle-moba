@@ -358,6 +358,7 @@ func _apply_hero_detail(h, d: Dictionary) -> void:
 			h.status[k] = {"left": float(d["st"][k])}
 	for k in d["stats"].keys():
 		h.stats[k] = d["stats"][k]
+	SkillExt.apply_net(h, d.get("pz", {}))   # meter + disguise look slot (skill primitives v4)
 
 
 func _client_mark_dead(u) -> void:
@@ -461,6 +462,8 @@ func _apply_event(ev: Array) -> void:
 				"dark_tide_end":
 					if atmo != null:
 						atmo.set_darkness(0.0)
+				"illusion":   # curse illusion: only the cursed player's own view (SkillExt.on_event)
+					SkillExt.on_event(self, type, data)
 				"net_takeover":
 					var h = hero_by_slot.get(int(data.get("slot", -1)), null)
 					if h != null and not h.display_name.ends_with("(AI)"):

@@ -277,6 +277,9 @@ func _on_command(slot: int, cmd) -> void:
 				h.cast_skill(i, p2)
 			elif i < h.spells.size():
 				h.cast_spell(i, p2)
+		"passive":   # hero passive active key (SkillExt.activate_passive, e.g. disguise); validated there
+			if not h.dead:
+				h.cast_passive()
 		"learn":
 			var li = _int_in(cmd, "i", 0, 3)
 			if li < 0:

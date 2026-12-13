@@ -141,5 +141,12 @@
    "terrifying": {"aggression": 1.0, "start": 1.4, "group_max": 4, "split": true, "defend": 1.0, "dive": true, "siege_min": 1},
    "pro": {"aggression": 1.0, "start": 1.3, "group_max": 4, "split": true, "defend": 1.0, "dive": true, "siege_min": 1}
   }
+ },
+
+ "hero_hints": {
+  "_doc": "Per-mechanic casting hints for skill primitives v4 (src/gameplay/skill_ext.gd ai_passive / ai_skip, docs/heroes_ext_d.md). passive_active: press a passive's active key (disguise) only when no enemy hero is within enemy_radius, with this chance per skill think. puppet_swap: recast a dash that left a puppet (swap places) when own hp < hp, or when the puppet is `closer` m nearer the focus than the hero. curse_detonate: recast a curse early only when recorded damage x ratio x margin would kill. Prey leaps (target_status) are skipped while nobody carries the status.",
+  "passive_active": {"enemy_radius": 10.0, "chance": 0.5},
+  "puppet_swap": {"hp": 0.35, "closer": 3.0},
+  "curse_detonate": {"margin": 0.9}
  }
 }
