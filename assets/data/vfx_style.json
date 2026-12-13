@@ -139,6 +139,16 @@
    "accent": "#b8b8e8",
    "runes": 6,
    "magic": "violet"
+  },
+  "tindalos": {
+   "accent": "#9a7cff",
+   "runes": 4,
+   "magic": "violet"
+  },
+  "hastur": {
+   "accent": "#f0d060",
+   "runes": 7,
+   "magic": "violet"
   }
  }
 }
