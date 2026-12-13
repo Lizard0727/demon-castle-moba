@@ -42,7 +42,9 @@ R 剧本改写：隐身 1.5 秒 +60% 移速，散出 3 个 3 秒幻影（受击�
 * `tests/integration/hero_probe_d_test.gd`：逐条证明（穿 7 米墙、弹射 1.2/1.44/1.73、边缘突袭距离=射程、飞弹/迷失/减速、伪装/塔不攻击/骗招护盾、
   换位、双重横扫眩晕、诅咒记录与 35% 引爆、血条反转、提前引爆、隐身/幻影/伏击斩杀）+ `--match=N` 5v5 电脑对局。
 * `kit_test.gd`、`hero_audit_test.gd`、`tools/balance/hero_audit.py --check`（新颖度 8/8 = 3）。
-* 截图：`production/qa/evidence/heroes_d/`。
+* 网络：`hero_probe_d_test --case=tindalos.N / hastur.N`（快照编码→解码后 `pz` 还原痴愚值/射程与伪装对象、敌方视角换皮、`illusion` 事件只对受害者生效）；`net_test.gd` 全过。
+* 截图：`production/qa/evidence/heroes_d/`（`--shots=<dir>` 在 xvfb 下渲染；`art_sheet.jpg` 为美术总览）。截图模式帧率低，个别计时断言会失败，门禁以 headless 运行为准。
+  伪装换皮同时改脚下的阵营圆盘颜色（否则红圈会暴露身份）。
 
 ## 已知限制
 * 伪装只骗电脑与建筑；人类敌人看到的是别的英雄，但仍可点选。认知错乱只改头顶血条与 HUD 血球，不改记分板/目标框数值。

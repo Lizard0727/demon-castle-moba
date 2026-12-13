@@ -264,10 +264,13 @@ static func prism_check(p) -> void:
 	if p.has_meta("x_chain") or not p.arena.has_meta("x_prisms"):
 		return
 	var pos = Vector3(p.global_position.x, 0, p.global_position.z)
+	var prev: Vector3 = p.get_meta("x_ppos", pos)   # swept test: a fast bolt on a long frame must not skip the zone
+	p.set_meta("x_ppos", pos)
 	for z in p.arena.get_meta("x_prisms"):
 		if not is_instance_valid(z) or z.is_queued_for_deletion() or z.caster != p.caster:
 			continue
-		if pos.distance_to(z.global_position) > z.radius:
+		var c = Vector3(z.global_position.x, 0, z.global_position.z)
+		if Geometry3D.get_closest_point_to_segment(c, prev, pos).distance_to(c) > z.radius:
 			continue
 		var pr = z.z["prism"]
 		var chain = {"c": Vector3(z.global_position.x, 0, z.global_position.z), "reach": float(pr.get("reach", 7.0)),
@@ -689,7 +692,7 @@ static func _barrage_tick(u, delta: float) -> void:
 		var sk = st.get("_sk", null)
 		if sk == null:
 			sk = {"proj": {"speed": float(st.get("speed", 26.0)), "homing": true, "on_hit": st.get("on_hit", true)}, "fx": st.get("fx", {}),
-				"range": rng * 1.8, "width": 0.7, "vfx_color": str(st.get("color", "#a080ff")), "pfx_hit": "hit_spark", "pfx_hit_scale": 0.5}
+				"range": rng * 1.8, "width": float(st.get("width", 0.5)), "vfx_color": str(st.get("color", "#8a5cff")), "pfx_hit": "hit_spark", "pfx_hit_scale": 0.5}
 			st["_sk"] = sk
 		var dir = t.global_position - u.global_position
 		dir.y = 0.0
@@ -912,6 +915,8 @@ static func _apply_look(u, slot: int) -> void:
 	if not u.has_meta("x_tex0"):
 		u.set_meta("x_tex0", u._sprite_mat.get_shader_parameter("tex"))
 		u.set_meta("x_col0", u._bar_mat.get_shader_parameter("team_col"))
+		if u.has_meta("x_disc"):
+			u.set_meta("x_disc0", u.get_meta("x_disc").albedo_color)
 	var label = null
 	for c in u._bar_root.get_children():
 		if c is Label3D and c != u._level_label:
@@ -922,13 +927,18 @@ static func _apply_look(u, slot: int) -> void:
 	if as_h == null or not is_instance_valid(as_h):
 		u._sprite_mat.set_shader_parameter("tex", u.get_meta("x_tex0"))
 		u._bar_mat.set_shader_parameter("team_col", u.get_meta("x_col0"))
+		if u.has_meta("x_disc0"):
+			u.get_meta("x_disc").albedo_color = u.get_meta("x_disc0")
 		if label != null:
 			label.text = str(u.get_meta("x_name0", label.text))
 		return
 	var spec = GameData.models().get(str(as_h.hero_data.get("id", "")), {})
 	if spec.has("sprite") and ResourceLoader.exists(spec["sprite"]):
 		u._sprite_mat.set_shader_parameter("tex", load(spec["sprite"]))
-	u._bar_mat.set_shader_parameter("team_col", Color(0.3, 0.8, 0.45) if as_h.team == u.arena.player_team else Color(0.9, 0.22, 0.22))
+	var friendly = as_h.team == u.arena.player_team
+	u._bar_mat.set_shader_parameter("team_col", Color(0.3, 0.8, 0.45) if friendly else Color(0.9, 0.22, 0.22))
+	if u.has_meta("x_disc"):   # same colours as Unit._build's team disc
+		u.get_meta("x_disc").albedo_color = Color(0.35, 0.6, 1.0, 0.5) if friendly else Color(1.0, 0.3, 0.3, 0.5)
 	if label != null:
 		label.text = as_h.unit_name
 

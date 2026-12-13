@@ -91,7 +91,7 @@ func _run() -> void:
 	var local_build = int(Updater.local_version()["build"])
 	var local_ver = str(Updater.local_version()["version"])
 	ok("mail_config.json loads", not base_cfg.is_empty() and base_cfg.has("remote") and base_cfg.has("templates"))
-	ok("roster has ext heroes (23)", MetaData.hero_ids().size() >= 23, str(MetaData.hero_ids().size()))
+	ok("roster has ext heroes (25)", MetaData.hero_ids().size() >= 25, str(MetaData.hero_ids().size()))
 	_test_launch(local_build, local_ver)
 	_test_claim()
 	_test_pick_box()

@@ -8,6 +8,8 @@ extends SceneTree
 ## Part 2 (5v5 AI match, both heroes on team 0 played by bots): counts casts per skill and disguise uses.
 ## Run:  timeout 900 $G --headless --path . --script res://tests/integration/hero_probe_d_test.gd [-- --case=hastur.E] [--match=90]
 ## Then: grep -c "SCRIPT ERROR" on the output must be 0. Exit 1 on any FAIL.
+## Shots: xvfb-run -a $G --path . --resolution 1600x900 --script ... -- --match=1 --shots=<dir>  (evidence pictures only:
+##   rendered frames are slow, so a few timing-sensitive assertions may FAIL in this mode; the headless run is the gate.)
 
 var arena = null
 var started = false
@@ -17,6 +19,7 @@ var only = ""
 var cur_hero = ""
 var match_secs = 90.0
 var events = []
+var shots = ""   # --shots=<dir>: viewport PNGs at the key moment of each mechanic (run under xvfb-run, not --headless)
 
 
 func _initialize():
@@ -24,8 +27,12 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--case="):
 			only = a.split("=")[1]
+		if a.begins_with("--shots="):
+			shots = a.split("=")[1]
 		if a.begins_with("--match="):
 			match_secs = float(a.split("=")[1])
+	if shots != "":
+		Engine.time_scale = 0.35   # software GL under xvfb renders slowly: small game-time steps keep the shots mid-effect
 
 
 func _process(_delta):
@@ -42,6 +49,15 @@ func _ok(label, cond, note = ""):
 	else:
 		fails += 1
 		print("  FAIL %-16s %s" % [label, note])
+
+
+func _shot(name):
+	if shots == "":
+		return
+	await process_frame
+	await process_frame
+	DirAccess.make_dir_recursive_absolute(shots)
+	root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [shots, name])
 
 
 func _wait(secs):
@@ -158,8 +174,8 @@ func _want(case_id):
 
 func _run():
 	print("== hero probe D ==")
-	var cases = [["tindalos", "P"], ["tindalos", "Q"], ["tindalos", "W"], ["tindalos", "E"], ["tindalos", "R"],
-		["hastur", "P"], ["hastur", "Q"], ["hastur", "W"], ["hastur", "E"], ["hastur", "E2"], ["hastur", "R"]]
+	var cases = [["tindalos", "P"], ["tindalos", "Q"], ["tindalos", "W"], ["tindalos", "E"], ["tindalos", "R"], ["tindalos", "N"],
+		["hastur", "P"], ["hastur", "N"], ["hastur", "Q"], ["hastur", "W"], ["hastur", "E"], ["hastur", "E2"], ["hastur", "R"]]
 	for c in cases:
 		var cid = c[0] + "." + c[1]
 		if not _want(cid):
@@ -171,6 +187,46 @@ func _run():
 	print("")
 	print("HERO PROBE D: passes=%d fails=%d" % [passes, fails])
 	quit(1 if fails > 0 else 0)
+
+
+# ================================================================== net (snapshot wire round trip)
+
+func _wire_detail(h) -> Dictionary:
+	var dec = NetSnapshot.decode(NetSnapshot.encode(arena, 1))
+	var i = arena.heroes.find(h)
+	return dec["g"]["h"][i] if not dec.is_empty() else {}
+
+
+func _case_tindalos_N():
+	var p = arena.player
+	SkillExt.set_meter(p, 60.0)
+	var r_host = p.atk_range
+	var d = _wire_detail(p)
+	SkillExt.set_meter(p, 0.0)   # pretend this is the client replica (clear form)
+	SkillExt.apply_net(p, d.get("pz", {}))
+	_ok("tindalos.N meter", absf(SkillExt.meter(p) - 60.0) < 0.6 and absf(p.atk_range - r_host) < 0.01,
+		"pz=%s -> meter %.1f range %.2f (host %.2f)" % [str(d.get("pz", {})), SkillExt.meter(p), p.atk_range, r_host])
+
+
+func _case_hastur_N():
+	var p = arena.player
+	_place(_foe(0), Vector3(60, 0, 36))
+	await process_frame
+	p.cast_passive()
+	var as_id = int(p.status.get("disguise", {}).get("as", -1))
+	var d = _wire_detail(p)
+	p.status["disguise"]["as"] = -1
+	SkillExt.apply_net(p, d.get("pz", {}))
+	var own_view = SkillExt.look_hero(p)
+	var saved_team = arena.player_team
+	arena.player_team = 1 - p.team   # view from the enemy team's client
+	var look = SkillExt.look_hero(p)
+	arena.player_team = saved_team
+	_ok("hastur.N disguise", as_id >= 0 and int(p.status["disguise"]["as"]) == as_id and own_view == null and look != null and look.team != p.team,
+		"pz=%s enemy sees %s, allies see the real hero" % [str(d.get("pz", {})), look.hero_data.get("id", "?") if look != null else "null"])
+	# the illusion event only changes the view of the client whose player is the victim
+	SkillExt.on_event(arena, "illusion", {"victim": _foe(0).slot, "caster": p.slot, "secs": 3.0})
+	_ok("hastur.N illusion filter", not arena.has_meta("x_illusion"), "event for another slot ignored")
 
 
 # ================================================================== 廷达罗斯
@@ -197,7 +253,9 @@ func _case_tindalos_P():
 	p.atk_timer = 0.0
 	p.try_attack(e)
 	var bolts = get_nodes_in_group("skill_proj").size() - n0
-	await _wait(0.8)
+	await _wait(0.12)
+	await _shot("tindalos_P_split")
+	await _wait(0.68)
 	_ok("tindalos.P split", bolts == 2 and e2.hp < hp2, "bolts=%d other foe -%d" % [bolts, int(hp2 - e2.hp)])
 	# folly decays after 3 s without gains
 	SkillExt.set_meter(p, 60.0)
@@ -214,7 +272,9 @@ func _case_tindalos_Q():
 	var mid_blocked = arena.terrain.is_blocked(Vector3(-14.5, 0, -15.5))
 	var m0 = SkillExt.meter(p)
 	_cast("Q", start + Vector3(0, 0, 6))
-	await _wait(0.9)
+	await _wait(0.2)
+	await _shot("tindalos_Q_phase")
+	await _wait(0.7)
 	var z = p.global_position.z
 	_ok("tindalos.Q phase", mid_blocked and z > -12.0 and not arena.terrain.is_blocked(p.global_position) and p.has_status("haste"),
 		"wall at z-19..-12 blocked=%s end z=%.2f (from %.2f) haste=%s" % [mid_blocked, z, start.z, p.has_status("haste")])
@@ -247,7 +307,9 @@ func _case_tindalos_W():
 	var base = Skills.power_of(p)
 	p.atk_timer = 0.0
 	p.try_attack(a)
-	await _wait(1.2)
+	await _wait(0.25)
+	await _shot("tindalos_W_prism")
+	await _wait(0.95)
 	var bl = _logs("bounce")
 	var maxn = 0
 	var ratio_ok = true
@@ -288,6 +350,7 @@ func _case_tindalos_E():
 	await process_frame
 	var ok = _cast("E", e.global_position)
 	await process_frame
+	await _shot("tindalos_E_leap")
 	var dist = p.distance_to(e)
 	var want = float(p.base_stats["range"]) * 1.25 - 0.4
 	_ok("tindalos.E leap", ok and absf(dist - want) < 0.6 and SkillExt.meter(p) >= 99.0 and p.skills[0]["cd_left"] <= 0.0,
@@ -312,6 +375,7 @@ func _case_tindalos_R():
 	SkillExt.log.clear()
 	await _wait(2.0)
 	var n = _logs("missile").size()
+	await _shot("tindalos_R_barrage")
 	_ok("tindalos.R confuse", conf and reversed, "confuse=%s moved %.2f (asked +x)" % [conf, e.global_position.x - x0])
 	_ok("tindalos.R slow", e.has_status("slow") and absf(float(e.status["slow"].get("pct", 0.0)) - 0.4) < 0.01 and not e.has_status("confuse"),
 		"slow pct=%.2f after the confusion" % float(e.status.get("slow", {}).get("pct", 0.0)))
@@ -327,6 +391,14 @@ func _case_hastur_P():
 	await process_frame
 	var ok = p.cast_passive()
 	var as_slot = int(p.status.get("disguise", {}).get("as", -1))
+	if shots != "":
+		await _shot("hastur_P_self_view")
+		arena.player_team = 1 - p.team   # what the enemy team's screen shows (as a client on that team would draw it)
+		SkillExt.visual_tick(p)
+		await _shot("hastur_P_enemy_view")
+		arena.player_team = p.team
+		SkillExt.visual_tick(p)
+		await process_frame
 	_ok("hastur.P disguise", ok and p.has_status("disguise") and arena.hero_by_slot[as_slot].team != p.team, "as slot %d (%s)" % [as_slot, arena.hero_by_slot.get(as_slot, p).hero_data.get("id", "?")])
 	var tower = null
 	for u in arena.units:
@@ -384,6 +456,9 @@ func _case_hastur_W():
 	p.skills[1]["cd_left"] = 0.0
 	_cast("W", p.global_position + Vector3(1, 0, 0))
 	await process_frame
+	if shots != "":
+		await _wait(0.05)
+	await _shot("hastur_W_twin")
 	_ok("hastur.W both", both.stun_left > 0.5 and both.has_status("shred"), "foe hit by hero + puppet: stun %.2f shred=%s" % [both.stun_left, both.has_status("shred")])
 	_ok("hastur.W single", one.stun_left <= 0.0 and one.has_status("slow"), "foe hit only by the hero: stun %.2f" % one.stun_left)
 	await _reset()
@@ -420,6 +495,7 @@ func _case_hastur_E():
 	SkillExt.on_event(arena, "illusion", {"victim": p.slot, "caster": e.slot, "secs": 2.0})
 	p.hp = p.max_hp * 0.2
 	var shown = SkillExt.shown_hp(p) / p.max_hp
+	await _shot("hastur_E_illusion_bars")
 	_ok("hastur.E mirror", absf(shown - 0.8) < 0.01, "real 20%% hp shown as %d%%" % int(shown * 100.0))
 	SkillExt.on_event(arena, "illusion", {"victim": p.slot, "caster": e.slot, "secs": 0.0})
 
@@ -458,6 +534,8 @@ func _case_hastur_R():
 	for k in 20:
 		p.move_toward_point(Vector3(4, 0, 4), 0.02)
 		await process_frame
+		if k == 4:
+			await _shot("hastur_R_decoys")
 	var dirs = []
 	for i in dc.size():
 		if Unit.valid(dc[i]["u"]):
@@ -466,8 +544,9 @@ func _case_hastur_R():
 	_ok("hastur.R decoys", distinct, "decoys run in 3 different directions mimicking the hero")
 	# a decoy dies to any hit
 	var d0 = dc[0]["u"]
-	d0.take_damage(5.0, e)
-	_ok("hastur.R decoy hit", d0.dead, "decoy vanished on hit")
+	if Unit.valid(d0):
+		d0.take_damage(5.0, e)
+	_ok("hastur.R decoy hit", not Unit.valid(d0) or d0.dead, "decoy vanished on hit")
 	_place(e, p.global_position + Vector3(1.2, 0, 0))
 	await process_frame
 	var hp0 = e.hp

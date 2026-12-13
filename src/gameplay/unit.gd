@@ -462,6 +462,7 @@ func _build_visual(color, size, show_name):
 		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		dm.render_priority = -3
 		disc.material_override = dm
+		set_meta("x_disc", dm)   # SkillExt disguise look recolours the team disc
 		disc.position = Vector3(0, 0.04, 0)
 		add_child(disc)
 	var top = size.y + 0.45
