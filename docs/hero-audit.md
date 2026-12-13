@@ -158,6 +158,15 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
   的强度未做大规模对局平衡，只做了探针对局与 1v1 假人测试。
 * 图标：标“不符”的 7 个图标（maelis Q/W/R、morwen W、hollis R 等）按要求未重绘，建议后续重绘。
 
+## 7b. 批次 D：廷达罗斯 / 哈斯塔（docs/heroes_ext_d.md）
+
+两位新英雄全部 8 个技能新颖度 3（见下表），独有机制来自 v4 原语（docs/skill-schema.md「v4 原语」，`src/gameplay/skill_ext.gd`）。
+为让审计识别新机制，`hero_audit.py` 增加了令牌：`M:wall_phase`、`M:leave_summon`、`M:zone_once`/`M:zone_prism`、`M:blink_edge|behind|puppet`、
+`M:target_status_*`/`M:target_kind_*`、`M:prey_sense`、`M:twin` + `E:twin.*`、嵌套 `confuse/barrage/ambush` 令牌，以及被动 `P:meter P:forms P:active P:full_attack`。
+* 团队职能：廷达罗斯 = 下路射手（持续输出、区域控制、抓位移）；哈斯塔 = 打野刺客/战士（爆发、切后排、视野欺骗）。
+* 套件规则例外：`lockon: true` 的位移（只能落到锁定目标身上：廷达罗斯 E、哈斯塔 E）不计入“每英雄至多一个位移”。两人各自只有一个自由位移（Q）。
+* 风险：伪装（千面剧场）对人类敌人只是视觉欺骗，人类仍可点选；电脑英雄/塔/兵通过 `Unit.visible_to` 被骗。认知错乱只反转被诅咒者自己屏幕上的头顶血条和 HUD 血球。
+
 ## 8. 重做后矩阵（tools/balance/hero_audit.py --md）
 | 英雄 | 键 | 技能 | 投放 | 修饰 | 效果签名 | 冷却档 | 射程 | 新颖度 | 最相似 (Jaccard) | 独有机制 | 团队职能 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -253,6 +262,14 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | tamsin | W | 铁笼禁闭 | zone@point | zone_barrier_in | Z:dmg Z:slow | long | 6 | 3 | lila.R 0.50 | M:zone_barrier_in | 保护 区域控制 |
 | tamsin | E | 囚笼 | burst@self | delay | E:dmg E:root S:shield | long | 3.4 | 2 | nyx.R 0.50 | - | 前排 保护 |
 | tamsin | R | 终身监禁 | burst@point | delay | E:dmg E:pull E:silence E:stun | ult | 7 | 2 | bram.R 0.50 | - |  |
+| tindalos | Q | 折光步 | dash@dir | wall_phase | S:meter | mid |  | 3 | gideon.E 0.20 | M:wall_phase S:meter | 开团 |
+| tindalos | W | 空间夹角 | zone@point | zone_once zone_prism | Z:dmg Z:slow | mid | 8 | 3 | tamsin.W 0.50 | M:zone_once M:zone_prism | 区域控制 |
+| tindalos | E | 猎犬嗅觉 | blink@target | blink_edge lockon prey_sense target_status_prey | S:meter S:reset_cd | long | 14 | 3 | hastur.E 0.14 | M:blink_edge M:prey_sense M:target_status_prey S:meter S:reset_cd | 切后排 抓单 |
+| tindalos | R | 阿撒托斯之笛 | burst@self |  | E:confuse E:confuse.slow E:dmg S:barrage S:barrage.dmg S:speed | ult | 7.0 | 3 | thorne.Q 0.22 | E:confuse E:confuse.slow S:barrage S:barrage.dmg | 持续输出 保护 区域控制 |
+| hastur | Q | 黄衣残影 | dash@dir | leave_summon recast | E:dmg S:puppet/turret | mid | 1.3 | 3 | gideon.E 0.22 | 2M:blink_puppet M:leave_summon S:puppet/turret |  |
+| hastur | W | 不可名状之舞 | burst@self | twin | E:dmg E:slow E:twin.shred E:twin.stun | mid | 3.2 | 3 | isabeau.E 0.38 | E:twin.shred E:twin.stun M:twin | 反坦 爆发 保护 抓单 |
+| hastur | E | 终幕·剧场谢幕 | blink@target | blink_behind lockon recast target_kind_hero | E:curse E:dmg | long | 6.5 | 3 | tindalos.E 0.14 | 2S:detonate E:curse M:blink_behind M:target_kind_hero | 切后排 爆发 |
+| hastur | R | 剧本改写 | buff@self |  | S:ambush S:ambush.summon S:decoys S:haste S:stealth | ult |  | 3 | orrin.W 0.20 | S:ambush S:ambush.summon S:decoys | 切后排 爆发 视野/侦察 |
 
 | 英雄 | 被动 | 被动签名 |
 |---|---|---|
@@ -279,10 +296,12 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | sevrin | 裂隙回响 | P:assist P:cd_refund P:on_kill P:speed P:speed_secs |
 | morwen | 缝影 | P:n P:nth_attack Pfx:bleed Pfx:dmg Pfx:mark |
 | tamsin | 枷锁加身 | P:n P:nth_attack Pfx:dmg Pfx:slow Pself_fx:shield |
+| tindalos | 盲目痴愚 | P:forms P:meter |
+| hastur | 千面剧场 | P:active P:full_attack P:meter |
 
 | 英雄 | 路线 | 新颖度≥2 技能数 | 主要团队职能 (权重) |
 |---|---|---|---|
-| aldric 阿尔德里克·沃恩 | top | 4 | 保护 4, 治疗/护盾 3, 前排 2, 区域控制 2, 消耗 1 |
+| aldric 阿尔德里克·沃恩 | top | 4 | 保护 4, 治疗/护盾 3, 前排 2, 区域控制 2, 抓单 1 |
 | selena 瑟琳娜·马洛 | top | 4 | 持续输出 4, 爆发 3, 切后排 2, 区域控制 2, 反治疗 1 |
 | orrin 奥瑞恩·塔德 | jungle | 4 | 爆发 5, 切后排 4, 视野/侦察 2, 开团 2, 消耗 1 |
 | lila 莉拉·艾什 | mid | 4 | 爆发 2, 区域控制 2, 消耗 1, 持续输出 1 |
@@ -292,39 +311,41 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | mara 玛拉·墨痕 | mid | 4 | 推进/拆塔 3, 治疗/护盾 2, 保护 2, 消耗 1, 区域控制 1 |
 | thorne 索恩·默言 | support | 4 | 保护 5, 治疗/护盾 3, 前排 2, 区域控制 1 |
 | nyx 妮可丝·潮语 | support | 4 | 保护 3, 消耗 1, 治疗/护盾 1 |
-| jasper 贾斯珀·齿轮 | bot | 4 | 保护 3, 前排 2, 推进/拆塔 2, 持续输出 1, 视野/侦察 1 |
-| ezra 以斯拉·赤诫 | top | 4 | 持续输出 4, 前排 2, 爆发 2, 切后排 1, 抓单 1 |
+| jasper 贾斯珀·齿轮 | bot | 4 | 保护 3, 前排 2, 推进/拆塔 2, 持续输出 1, 抓单 1 |
+| ezra 以斯拉·赤诫 | top | 4 | 持续输出 4, 前排 2, 爆发 2, 抓单 1, 切后排 1 |
 | gregor 格雷戈尔·墓铲 | jungle | 4 | 推进/拆塔 3, 野区/资源 2, 反坦 1, 前排 1 |
-| bram 布拉姆·沉锚 | top | 4 | 反坦 2, 治疗/护盾 1, 保护 1, 区域控制 1, 开团 1 |
+| bram 布拉姆·沉锚 | top | 4 | 反坦 2, 区域控制 1, 治疗/护盾 1, 保护 1, 开团 1 |
 | isabeau 伊莎贝拉·停摆 | mid | 4 | 保护 2, 切后排 2, 爆发 2, 消耗 1 |
-| mirel 米蕾尔·雾灯 | support | 4 | 治疗/护盾 4, 区域控制 4, 视野/侦察 3, 保护 2 |
-| lucan 卢坎·六弹 | bot | 4 | 切后排 5, 爆发 5, 反坦 1, 消耗 1, 持续输出 1 |
-| maelis 玛莉丝·镜纱 | mid | 4 | 视野/侦察 3, 区域控制 2, 消耗 1, 前排 1, 保护 1 |
+| mirel 米蕾尔·雾灯 | support | 4 | 区域控制 4, 治疗/护盾 4, 视野/侦察 3, 保护 2 |
+| lucan 卢坎·六弹 | bot | 4 | 切后排 5, 爆发 5, 消耗 1, 反坦 1, 持续输出 1 |
+| maelis 玛莉丝·镜纱 | mid | 4 | 视野/侦察 3, 区域控制 2, 消耗 1, 前排 1, 推进/拆塔 1 |
 | brannoch 布兰诺克·潮契 | top | 4 | 保护 5, 前排 4, 推进/拆塔 2, 持续输出 2, 治疗/护盾 1 |
 | hollis 霍利斯·窃骨 | jungle | 4 | 反治疗 4, 野区/资源 3, 持续输出 1, 区域控制 1, 切后排 1 |
 | sevrin 瑟维恩·裂隙 | mid | 4 | 切后排 4, 抓单 3, 爆发 2, 反坦 1 |
 | morwen 莫薇恩·千针 | bot | 4 | 爆发 5, 切后排 2, 视野/侦察 2, 消耗 1, 抓单 1 |
-| tamsin 塔姆辛·锁魂 | top | 4 | 保护 2, 切后排 1, 消耗 1, 抓单 1, 区域控制 1 |
+| tamsin 塔姆辛·锁魂 | top | 4 | 保护 2, 抓单 1, 消耗 1, 切后排 1, 区域控制 1 |
+| tindalos 廷达罗斯·锐角 | bot | 4 | 区域控制 3, 保护 2, 持续输出 2, 开团 1, 抓单 1 |
+| hastur 哈斯塔·无面 | jungle | 4 | 爆发 4, 切后排 3, 视野/侦察 2, 抓单 1, 反坦 1 |
 
 | 职能 | top | jungle | mid | bot | support | 合计 |
 |---|---|---|---|---|---|---|
 | 前排 | 3 | 0 | 0 | 1 | 1 | 5 |
 | 开团 | 0 | 1 | 0 | 0 | 0 | 1 |
-| 保护 | 3 | 0 | 2 | 1 | 4 | 10 |
-| 爆发 | 2 | 2 | 3 | 2 | 0 | 9 |
-| 持续输出 | 3 | 0 | 0 | 0 | 0 | 3 |
+| 保护 | 3 | 0 | 2 | 2 | 4 | 11 |
+| 爆发 | 2 | 3 | 3 | 2 | 0 | 10 |
+| 持续输出 | 3 | 0 | 0 | 1 | 0 | 4 |
 | 消耗 | 0 | 0 | 0 | 1 | 0 | 1 |
 | 抓单 | 0 | 1 | 1 | 0 | 0 | 2 |
-| 区域控制 | 2 | 0 | 2 | 1 | 1 | 6 |
+| 区域控制 | 2 | 0 | 2 | 2 | 1 | 7 |
 | 治疗/护盾 | 1 | 0 | 1 | 0 | 3 | 5 |
-| 视野/侦察 | 0 | 1 | 1 | 2 | 1 | 5 |
+| 视野/侦察 | 0 | 2 | 1 | 2 | 1 | 6 |
 | 推进/拆塔 | 1 | 1 | 1 | 1 | 0 | 4 |
 | 野区/资源 | 0 | 2 | 0 | 0 | 0 | 2 |
 | 反坦 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 切后排 | 1 | 2 | 2 | 2 | 0 | 7 |
+| 切后排 | 1 | 3 | 2 | 2 | 0 | 8 |
 | 反治疗 | 0 | 1 | 0 | 0 | 0 | 1 |
 
-新颖度分布 (0/1/2/3): [0, 0, 37, 55]；问题数：0
+新颖度分布 (0/1/2/3): [0, 0, 37, 63]；问题数：0
 
 ## 附录 A. 审计前矩阵（同一工具，HERO_AUDIT_DATA=提交 d705de8 的 JSON）
 

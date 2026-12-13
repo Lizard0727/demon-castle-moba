@@ -108,3 +108,39 @@ both ends; banish = `poof` on vanish + `vortex` SkillVfx on return; shield_burst
 summon taunt = `nova` around the summon; brand pop = `hit_spark` PixelFx. Barrier zones / reveal auras use the normal
 SkillZone disc (zone discs are not mirrored to clients; use `pfx_every` for a client-visible pulse). Statuses with no
 dedicated visual yet (candidates for icons/overlays): taunt, tether, soul_link, brand, wound, banished, guard, reflect, objective.
+
+## v4 primitives (batch D heroes, docs/heroes_ext_d.md)
+All in `src/gameplay/skill_ext.gd` (class `SkillExt`, header lists every hook site). Data-driven, host-only gameplay;
+cosmetic helpers (`bar_ratio`, `shown_hp`, `look_hero`, `on_event`, `apply_net`) also run on online clients.
+Tests: `tests/integration/hero_probe_d_test.gd` (1v1 proof per mechanic + `--match=N` AI match), `kit_test.gd` (schema).
+
+**Passive `type: "meter"`** — `meter: {max, on_attack?, on_hit?, on_hit_hero?, decay?, decay_delay?, label, color}` (state in
+`passive_state.x_meter`, drawn as the hero's resource label). `forms: [{at, name, range_mult?, atk_speed?, sight_mult?, attack_pen?,
+split?: {count, range, speed, width, fx}}]` — the highest form whose `at` ≤ meter is active (`split` = extra homing bolts per basic
+attack; `sight_mult` scales the hero's own vision radius in Arena.update_vision; `attack_pen` = armour ignored by basic attacks).
+`full_attack: {fx}` — at a full meter the next basic attack also lands fx and resets the meter.
+`active: {kind: "disguise", ooc, secs, cd, absorb_mult, absorb_min, break_meter, refresh: [keys]}` — a passive key
+(`passive_skill`, default T; `Unit.cast_passive`) appears after `ooc` s out of combat: the hero looks like a random enemy hero
+that the enemy team cannot see (or is dead) for `secs`; towers, minions and AI heroes ignore it (Unit.visible_to). Attacking or
+casting breaks it (+`break_meter`). Enemy ally-fx (heals/shields) aimed at a disguised hero are absorbed into a shield
+(heal×absorb_mult, ≥ absorb_min), break it and reset the `refresh` cooldowns.
+
+**Skill keys** — `target_status: "<status>"` (only targets carrying that status from the caster), `target_kind: "hero"`,
+`prey_sense: {radius, secs}` (enemy heroes in radius using a dash/blink/flash get status `prey`), `lockon: true` (movement that
+can only land on a locked target; exempt from the kit's one-dash/blink rule), `twin: {both_fx}` (burst replayed at each own
+puppet; enemies hit by both get both_fx).
+**Dash** `phase: {extra, look, haste?}` — if a wall is on the path or within `look` m past the end, the dash is extended up to
+`extra` m to come out the far side (map_terrain obstacles); `leave: {summon}` — a summon (puppet) is left at the start point.
+**Blink** `to: "edge"` (caster's max attack range from the target, on the caster's side), `"behind"` (just past the target; fx
+land on the target only), `"puppet"` (swap places with the caster's newest puppet).
+**Zone** `prism: {reach, mult, max}` — basic-attack bolts (`proj.prism`) entering the zone bounce to the next enemy hero within
+reach, ×mult per bounce, at most max bounces.
+**Enemy fx** `missing_hp` (+ratio of the target's missing hp, capped at 2000), `confuse: {secs, then?}` (movement direction
+reversed; `then` fx land when it ends), `curse: {secs, ratio, illusion?}` (damage by the caster and its puppets is recorded and
+detonates for ratio× at expiry or on `detonate`; `illusion` mirrors the cursed player's and the caster's hp bars on the cursed
+player's own screen).
+**Self fx** `meter: {add|set}`, `reset_cd: [keys]`, `barrage: {secs, rate, range, speed?, fx, on_hit?}` (auto missiles at enemies,
+heroes first, round-robin; `on_hit` triggers item on-attack passives), `decoys: {count, secs, hp, spread, style}` (fake copies run
+in different directions, die to any hit), `ambush: {secs, summon?}` (the first hit on an enemy hero within secs lands the passive
+`full_attack` and spawns the summon), `detonate` (the caster's curses explode now).
+New statuses: confuse, curse, prey, phasing, disguise, ambush (confuse/curse count as CC for invuln/cleanse).

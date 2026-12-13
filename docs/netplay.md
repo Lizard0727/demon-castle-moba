@@ -98,6 +98,11 @@ Binary frames: `[0]=0x01, [1..4]=peer id (BE; host->server: destination, 0 = all
 * Events (reliable batch before each snapshot): `spawn`, `ev` (game_event), `notice`, `px` (PixelFx), `svfx` (SkillVfx), `popup`, `beam`, `sfx`, `anim`.
 * Client commands (reliable): `move, attack(id), stop, cast, spell, learn, buy, sell, recall, ping, chat, surrender, auto_learn`.
   Client move/attack are detected by diffing `player.move_target/attack_target`, so Arena's input code is reused unchanged.
+* Batch D (`SkillExt`, docs/heroes_ext_d.md): hero detail key `pz` = `{m: meter, dg: disguised-as unit id}` (passive meter /
+  form and disguise replicate; the client re-derives form range and the disguise look); client command `passive` (passive active
+  key, e.g. 千面剧场 disguise; validated host-side by `SkillExt.activate_passive`); game event `illusion {victim, caster, secs}` —
+  broadcast to all, but `SkillExt.on_event` applies it only on the client whose player slot is the victim (secs 0 clears). The
+  illusion is cosmetic (overhead bars + HUD orb); the host-side hp is unchanged. Snapshots still send true hp to every client.
 * Clients render positions `interp_delay` (0.12 s) behind the newest snapshot; jumps larger than `teleport_snap_dist` snap.
 
 ## Validation / anti-cheat (basic)
