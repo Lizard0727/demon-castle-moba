@@ -49,7 +49,8 @@ var sc_idx := -1
 var sc_arena = null
 var sc_t0 := 0.0
 var sc: Dictionary = {}
-const SCENARIOS := ["won_fight", "no_suicide", "defend"]
+var scenarios: Array = ["won_fight", "no_suicide", "defend"]
+var fight_mode := false
 
 
 class ErrLogger extends Logger:
@@ -86,6 +87,10 @@ func _initialize() -> void:
 			report = true
 		elif a == "--push":
 			push_mode = true
+		elif a == "--fight":
+			push_mode = true
+			fight_mode = true
+			scenarios = ["assist", "lost_fight", "wipe_convert"]
 		elif a == "--full":
 			full = true
 			limit = 3000.0
@@ -261,7 +266,8 @@ func _aborted_near(team: int, kind: String) -> bool:
 
 func _in_zone(h, role: String, tb) -> bool:
 	# sieging / defending / escorting a push is part of the job, wherever it happens
-	if str(h.brain.get("why", "")).begins_with("siege") or str(h.brain.get("why", "")) in ["defend", "dive", "tower_retreat", "tower_retreat_hp"]:
+	var why = str(h.brain.get("why", ""))
+	if why.begins_with("siege") or why.begins_with("wipe") or why.begins_with("assist") or why in ["defend", "dive", "tower_retreat", "tower_retreat_hp", "teamfight", "fight_retreat"]:
 		return true
 	match role:
 		"jungle":
@@ -339,6 +345,10 @@ func _finish(result) -> void:
 		if report and s.has("off"):
 			print("      off-zone: ", s["off"])
 		check(share >= ZONE_MIN, "slot %d %s (%s) zone share %.0f%% >= 60%%" % [h.slot, h.hero_data["id"], AiRoles.role_of(h), share * 100.0])
+	# every bot spends its first points on all three basic skills (E used to be learned last)
+	for h in arena.heroes:
+		if h.level >= 4:
+			check(h.skill_level(2) >= 1, "slot %d %s learned E by level %d (Q%d W%d E%d R%d)" % [h.slot, h.hero_data["id"], h.level, h.skill_level(0), h.skill_level(1), h.skill_level(2), h.skill_level(3)])
 	# support opener
 	for team in [0, 1]:
 		var tb = _tb(team)
@@ -411,6 +421,18 @@ func _full_report() -> void:
 	print("  game length %.1f min, decided by nexus: %s" % [arena.elapsed / 60.0, str(nexus_down)])
 	for k in [0, 1]:
 		print("  team %d push stats: %s" % [k, str(_tb(k).stats)])
+		var tbk = _tb(k)
+		var kills = 0
+		var assists = 0
+		var deaths = []
+		for h in arena.heroes:
+			if h.team == k:
+				kills += int(h.stats["kills"])
+				assists += int(h.stats["assists"])
+				deaths.append(int(h.stats["deaths"]))
+		print("  team %d teamfights %d (won %d lost %d), helps %d, retreats %d, group fights %d (won %d), conversions %d | deaths per hero %s, assists per kill %.2f" % [k,
+			tbk.stats["fights"], tbk.stats["fights_won"], tbk.stats["fights_lost"], tbk.stats["helps"], tbk.stats["retreats"], tbk.stats["wipes"], tbk.stats["wipe_wins"],
+			tbk.stats["conversions"], str(deaths), float(assists) / maxf(float(kills), 1.0)])
 	var by_role = {}
 	for h in arena.heroes:
 		var s = samples[h.slot]
@@ -435,10 +457,10 @@ func _full_report() -> void:
 func _scenario_step() -> void:
 	if sc_arena == null:
 		sc_idx += 1
-		if sc_idx >= SCENARIOS.size():
+		if sc_idx >= scenarios.size():
 			_finish_push()
 			return
-		_scenario_begin(SCENARIOS[sc_idx])
+		_scenario_begin(scenarios[sc_idx])
 		return
 	arena = sc_arena
 	_scenario_sample()
@@ -509,6 +531,47 @@ func _scenario_begin(name: String) -> void:
 					_put(h, t1.global_position + Vector3(-6.0 - float(i2) * 0.5, 0, float(i2) * 1.2 - 2.0))
 					i2 += 1
 			sc["secs"] = 40.0
+		"assist":
+			var c0 = Vector3(0, 0, 0)
+			for h in a.heroes:
+				match h.slot:
+					0: _put(h, c0 + Vector3(-3, 0, -1))
+					1: _put(h, c0 + Vector3(-3, 0, 1))
+					2: _put(h, a.fountain_point(0))
+					3: _put(h, c0 + Vector3(-22, 0, 9))
+					4: _put(h, c0 + Vector3(-44, 0, 0))
+					5: _put(h, c0 + Vector3(3, 0, -1))
+					6: _put(h, c0 + Vector3(3, 0, 0))
+					7: _put(h, c0 + Vector3(3, 0, 1))
+					_:
+						_put(h, a.fountain_point(1))
+						h.stun_left = 999.0
+			sc["secs"] = 40.0
+		"lost_fight":
+			for h in a.heroes:
+				if h.team == 0:
+					_put(h, Vector3(-3, 0, float(h.slot) - 0.5) if h.slot < 2 else a.fountain_point(0))
+				else:
+					_put(h, Vector3(3, 0, float(h.slot - 5) - 2.0))
+					h.level = 12
+			sc["secs"] = 25.0
+		"wipe_convert":
+			t1.max_hp = 4500.0
+			t1.hp = 4500.0
+			var base = t1.global_position
+			var j = 0
+			for h in a.heroes:
+				if h.team == 0:
+					_put(h, base + Vector3(-34.0 + float(j) * 1.2, 0, float(j % 3) * 1.5 - 1.5))
+					j += 1
+				elif h.slot <= 6:
+					_put(h, base + Vector3(-15.0, 0, float(h.slot - 5) * 2.0))
+				else:
+					h.take_damage(1e7, a.hero_by_slot[0], true)
+					h.respawn_left = 200.0
+			for k in range(5):
+				_staged_minion(0, 1, base + Vector3(-5.0 - float(k) * 0.8, 0, float(k % 3) - 1.0))
+			sc["secs"] = 100.0
 		"defend":
 			var i3 = 0
 			for h in a.heroes:
@@ -555,6 +618,31 @@ func _scenario_sample() -> void:
 				inside += 1
 		if arena.elapsed - sc_t0 > 12.0:
 			sc["late_inside"] = int(sc.get("late_inside", 0)) + inside
+	if n == "assist":
+		var cc = Vector3(0, 0, 0)
+		for sl in [3, 4]:
+			var hh = arena.hero_by_slot[sl]
+			if not hh.dead and hh.global_position.distance_to(cc) <= 14.0 and not sc.has("arr_%d" % sl):
+				sc["arr_%d" % sl] = arena.elapsed - sc_t0
+	if n == "lost_fight":
+		var h3 = arena.hero_by_slot[3]
+		var w3 = "%s/%s" % [h3.brain.get("mode", ""), h3.brain.get("why", "")]
+		var tr: Array = sc.get("trace3", [])
+		if tr.is_empty() or tr[-1][1] != w3:
+			tr.append([snappedf(arena.elapsed - sc_t0, 0.1), w3, int(h3.global_position.x), int(h3.global_position.z), h3.dead])
+			sc["trace3"] = tr
+		for sl in [0, 1]:
+			if str(arena.hero_by_slot[sl].brain.get("why", "")) == "fight_retreat":
+				sc["retreat_seen"] = true
+	if n == "wipe_convert":
+		var alive_e = 0
+		for h in arena.heroes:
+			if h.team == 1 and not h.dead:
+				alive_e += 1
+		if alive_e == 0 and not sc.has("wipe_t"):
+			sc["wipe_t"] = arena.elapsed - sc_t0
+		if (not is_instance_valid(t1) or t1.dead) and not sc.has("tower_t"):
+			sc["tower_t"] = arena.elapsed - sc_t0
 	if n == "defend" and is_instance_valid(t0):
 		var near = 0
 		for h in arena.heroes:
@@ -584,6 +672,25 @@ func _scenario_end() -> void:
 			check(dead0 == 0, "no hero dies to a tower without friendly minions (%d deaths)" % dead0)
 			check(int(sc.get("late_inside", 0)) <= 2 * int(sc["samples"]) / 20, "heroes stay out of an unescorted tower's range (%d inside samples)" % int(sc.get("late_inside", 0)))
 			check(dmg0 < 1500.0, "little tower damage taken (%.0f)" % dmg0)
+		"assist":
+			print("  helps %d, jungler arrived %s s, far support arrived %s s, history %s" % [tb0.stats["helps"], str(sc.get("arr_3", "never")), str(sc.get("arr_4", "never")), str(tb0.history.slice(-5))])
+			check(sc.has("arr_3") and float(sc["arr_3"]) <= 15.0, "the nearby jungler assists the 2v3 within 15 s")
+			check(sc.has("arr_4") and float(sc["arr_4"]) <= 35.0, "the far support rotates to the fight")
+			check(int(tb0.stats["helps"]) + int(tb0.stats["wipes"]) >= 1, "assists / group fights are counted (%d / %d)" % [int(tb0.stats["helps"]), int(tb0.stats["wipes"])])
+		"lost_fight":
+			var by_slot = []
+			for h in arena.heroes:
+				if h.team == 0:
+					by_slot.append(int(h.stats["deaths"]))
+			print("  ally deaths %d by slot %s, retreats %d, helps %d, wipes %d, history %s" % [dead0, str(by_slot), int(tb0.stats["retreats"]), int(tb0.stats["helps"]), int(tb0.stats["wipes"]), str(tb0.history.slice(-6))])
+			check(sc.has("retreat_seen") and int(tb0.stats["retreats"]) >= 1, "a lost 2v5 is disengaged (retreat order seen)")
+			print("  jungler trace: ", str(sc.get("trace3", [])))
+			check(dead0 <= 3, "no feeding: at most three deaths around a lost 2v5 (%d)" % dead0)
+		"wipe_convert":
+			print("  wipe at %s s, tower down at %s s, wipes %d conversions %d history %s" % [str(sc.get("wipe_t", "never")), str(sc.get("tower_t", "never")), int(tb0.stats["wipes"]), int(tb0.stats["conversions"]), str(tb0.history.slice(-8))])
+			check(sc.has("wipe_t"), "the advantage turns into a team wipe")
+			check(sc.has("tower_t") and sc.has("wipe_t") and float(sc["tower_t"]) - float(sc["wipe_t"]) <= 45.0, "the tower falls within 45 s of the wipe")
+			check(int(tb0.stats["conversions"]) >= 1, "the won fight is converted into a push (%d)" % int(tb0.stats["conversions"]))
 		"defend":
 			print("  best number of allies near the tower: %d, defends %d" % [int(sc["near_defend"]), int(tb0.stats["defends"])])
 			check(int(sc["near_defend"]) >= 2, "at least two allies rotate to defend the pushed tower (%d)" % int(sc["near_defend"]))

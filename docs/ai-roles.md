@@ -9,9 +9,10 @@ AI heroes play a lane (深渊路 top, 祭坛路 mid, 海潮路 bot), the jungle 
 | `team_brain.gd` | One "director" per team (arena meta `ai_tb_<team>`): what was seen of the enemy, who may leave a lane, the beast / boss call and its members, support openers, history log and counters |
 | `role_ai.gd` | The plan of one hero for its role: `plan(u, tb)` returns `{mode, goal, target?, why}` or `{}` |
 | `push_ai.gd` | Push / siege layer: per-lane tower evaluation, group push plan, defence calls, siege / wait / dive / retreat orders (section 4) |
+| `fight_ai.gd` | Teamfight / map-awareness layer: fight tracking, power balance, help requests, join / retreat decisions, group fight calls, focus fire, post-fight conversion (section 5) |
 | `hero_ai.gd` | Brain (fight, recall, shop, skills, orders); asks `RoleAI.plan` after its fight / recall / player-order checks |
 
-`ai_roles.gd`, `team_brain.gd`, `role_ai.gd`, `push_ai.gd` have no `class_name` (no class cache entry); other files `preload` them.
+`ai_roles.gd`, `team_brain.gd`, `role_ai.gd`, `push_ai.gd`, `fight_ai.gd` have no `class_name` (no class cache entry); other files `preload` them.
 
 ## 1. Lane assignment
 
@@ -105,12 +106,44 @@ tower's range, towers hit heroes hard and shoot minions first. The AI therefore 
 Tiers: `push.levels` (aggression, start, group_min / group_max, solo, split, defend, dive, lord, siege_min); `afk` has `aggression 0`.
 Debug: `tb.stats` has `pushes, defends, dives, siege_ticks, tower_kills`; `tb.history` logs `push`, `push_state`, `push_end`, `defend`, `defend_end`, `dive`.
 
-## 5. Debugging
+## 5. Teamfights and assists (`fight_ai.gd`, json `teamfight`)
+
+`FightAI.update(tb)` runs every director tick (0.4 s); `FightAI.plan(u, tb)` is called from `RoleAI.plan` right after the push layer's tower
+retreat / defend orders and before objective calls; `RoleAI.allow_fight` asks `FightAI.avoid`.
+
+1. **Fights.** Allies that were hit by a hero / tower / boss / beast / shadow lord in the last `combat_secs`, or see an enemy hero within
+   `engage_radius`, are clustered (`cluster_radius`) into fights. Fight ids persist across ticks (`match_radius`) and are resolved
+   `settle` seconds after they end as won / lost by the team-kill difference. Player "danger" pings (`ping_types`, `ping_life`) become requests too.
+2. **Power balance.** `AiRoles.power(hero)` = hp share x level / item growth x ult-ready / cc bonuses (`power`). A fight's balance is
+   allied / enemy power, plus tower bonus (`tower_bonus`: enemy tower bare / escorted, own tower), objective power (boss / lord) and seen
+   reinforcements nearby (`reinf_*`). Urgency and value make the request: how bad it is, and what is at stake.
+3. **Help decision** (`_plan_help`, only after `help.min_time`, never for heroes holding an objective call): after the tier's `react` delay,
+   a hero joins when ETA <= `max_eta` and the balance it sees (with `misread` noise) is above `min_balance + far_penalty * eta/max_eta -
+   urgency_relief * urgency + lane duty` divided by the role weight (`help.role`: support / jungle join most, top least). Laners keep
+   `lane_duty` when their tower is under pressure. Tiers add `late` arrivals and `overcommit`.
+4. **Avoid / retreat.** If the balance is below `lost_balance` (or the hero is low) the hero stops fighting (`avoid`) and walks to the
+   nearest own tower (`fight_retreat`, sticky `retreat_until`); tiers with `disengage` do it earlier. Nobody joins a fight judged lost.
+5. **Group fight call** (wipe, `wipe`): from `wipe.min_time`, when >= `min` enemies are seen within reach and our power is >= `adv` x theirs,
+   the director picks members by ETA, stages them (`stage_dist`), then releases them with a stance-dependent delay (`stance_delay`:
+   front 0, peel, back, flank around the enemy). Focus fire (`pick_focus`) picks one target per call, ults are staggered (`combo_delay`, hero
+   brain key `fight_ult`). Ends on no members / win / lost / target lost / `max_life`, `cooldown` before the next call.
+6. **Conversion.** After a won fight with >= `convert_min_dead` enemies dead (after `convert_min_time`) `PushAI.convert` forces a push plan at
+   the closest enemy tower for `convert_secs`, so the respawn window is spent on towers.
+7. **Tiers.** `teamfight.levels` (`help`, `react`, `late`, `late_secs`, `overcommit`, `misread`, `disengage`, `focus`, `combo`, `wipe`,
+   `convert`); `afk` has `help 0`. Nothing about tiers is shown in the UI.
+
+Debug: `tb.stats` has `fights, fights_won, fights_lost, helps, retreats, wipes, wipe_wins, conversions`; `tb.history` logs `fight`, `assist`,
+`wipe_call`, `wipe_go`, `wipe_end`, `convert`.
+
+Skill learning: bots (`Unit.auto_learn`) take R when unlocked, then one point in every basic skill (hint order `skill_order`, else Q W E)
+before maxing any, so E exists by level 3 - 4.
+
+## 6. Debugging
 
 `TeamBrain.history` (array of `{t, kind, ...}`) logs openers, calls, call state changes, ganks, roams, steals; `TeamBrain.stats`
 counts them. `brain["why"]` of a hero holds the reason of its current mode. Both are printed by the test with `--report`.
 
-## 6. Test
+## 7. Test
 
 `tests/integration/ai_roles_test.gd` (headless, accelerated): `godot --headless --path . --script res://tests/integration/ai_roles_test.gd -- [--seconds=480] [--level=normal|noob|pro|mixed] [--opener=jungle_help|protect_adc] [--map=canyon] [--report] [--trace=<slot>] [--full]`.
 
@@ -121,3 +154,8 @@ is stuck, no SCRIPT ERROR (via `OS.add_logger`). `--full` plays a whole match an
 the game length and whether the nexus decided it. `--push` runs the staged push scenarios: `won_fight` (4 enemies dead, own wave at the enemy
 mid tower: it must be taken), `no_suicide` (heroes inside an unescorted tower's range leave and take almost no damage), `defend` (enemy at an
 own tower: >= 2 allies rotate). Push / defend time counts as "in zone" for the lane-share check.
+
+`--fight` runs the staged teamfight scenarios: `assist` (2v3 at a lane: the jungler arrives within 15 s, a far support within 35 s),
+`lost_fight` (outnumbered allies retreat, <= 3 deaths), `wipe_convert` (4 enemies dead: a group fight call happens and a tower falls within
+45 s). The `--full` report also prints per-team teamfight counts (won / lost), helps, retreats, group fights, conversions, deaths per hero
+and assists per kill. The default run also checks that every bot with level >= 4 has learned E.

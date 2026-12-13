@@ -49,7 +49,7 @@ OUT_DIR = os.path.join(ROOT, "build", "test-results")
 TESTS = {
     "smoke_test":        dict(timeout=300, long=True, quick_args=["--seconds=30"]),
     "kit_test":          dict(timeout=900, long=True, needs_result=True, quick_args=["--hero=aldric"]),
-    "ai_roles_test":     dict(timeout=900, long=True, quick_args=["--seconds=150"]),
+    "ai_roles_test":     dict(timeout=900, long=True, quick_args=["--seconds=175"]),
     "map_test":          dict(timeout=420, long=True, needs_result=True),
     "net_test":          dict(timeout=300, long=True, needs_result=True),
     "hero_probe_a_test": dict(timeout=300, long=True, args=["--seconds=90"], quick_args=["--seconds=20"]),

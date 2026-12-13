@@ -148,5 +148,38 @@
   "passive_active": {"enemy_radius": 10.0, "chance": 0.5},
   "puppet_swap": {"hp": 0.35, "closer": 3.0},
   "curse_detonate": {"margin": 0.9}
+ },
+
+ "teamfight": {
+  "_doc": "Teamfight layer (src/ai/fight_ai.gd). Fights = clusters of allies hit by heroes / towers / objectives or with enemy heroes close; power = hp share x (level + items growth) x ult / cc ready bonuses; balance = allies / enemies (+ tower bonus, objective power, reinforcements seen nearby). Help: a hero joins another fight when (power after joining) / enemy >= min_balance + far_penalty * eta / max_eta - urgency_relief * urgency (+ lane duty), divided by its role weight; fights below lost_balance are retreated from. Wipe: when >= wipe.min heroes can reach a visible enemy group with ratio >= wipe.adv, the team stages, then goes (front first, flankers wait stance_delay, ults per combo), and a win with >= convert_min_dead enemy heroes dead becomes a forced push (PushAI.convert). Per AI level in levels.",
+  "combat_secs": 3.0,
+  "cluster_radius": 15.0,
+  "engage_radius": 13.0,
+  "match_radius": 16.0,
+  "settle": 6.0,
+  "focus_radius": 14.0,
+  "ping_life": 15.0,
+  "ping_types": ["danger"],
+  "power": {"level": 0.1, "items": 0.05, "ult": 0.25, "cc": 0.12, "stunned": 0.5},
+  "tower_bonus": {"enemy_bare": 1.2, "enemy_escorted": 0.4, "own": 0.6},
+  "objective_power": 3.0,
+  "reinf_radius": 30.0,
+  "reinf_age": 6.0,
+  "reinf_weight": 0.5,
+  "help": {"min_time": 100.0, "max_eta": 16.0, "min_balance": 0.95, "far_penalty": 0.5, "urgency_relief": 0.3, "lost_balance": 0.55, "lane_duty": 0.45, "stick": 0.2, "hp": 0.4, "role": {"top": 0.55, "mid": 0.85, "bot": 0.65, "jungle": 1.0, "support": 1.0}},
+  "wipe": {"min": 3, "adv": 1.8, "min_time": 300.0, "convert_min_time": 420.0, "eta": 15.0, "hp": 0.55, "stage_dist": 11.0, "stage_timeout": 9.0, "present_radius": 14.0, "cooldown": 40.0, "end_unseen": 5.0, "max_life": 35.0, "combo_delay": 3.0, "flank_dist": 10.0, "convert_min_dead": 3, "unseen_weight": 0.5, "stance_delay": {"front": 0.0, "peel": 0.8, "back": 1.0, "flank": 1.8}},
+  "levels": {
+   "_doc": "Per AI level. help = multiplier of the help radius (0 = never helps); react = seconds before answering a new request; late = chance of an extra late_secs delay; overcommit = chance to join an unwinnable fight; misread = relative error of the power estimate; disengage = chance to retreat from a lost fight (low tiers keep feeding); focus = focus-fire quality 0..1; combo = ult combos; wipe = may call group fights; convert = turns a won fight into a push.",
+   "default": {"help": 1.0, "react": 0.8, "late": 0.1, "late_secs": 2.0, "overcommit": 0.05, "misread": 0.15, "disengage": 0.85, "focus": 0.7, "combo": true, "wipe": true, "convert": true},
+   "afk": {"help": 0.0},
+   "noob": {"help": 0.7, "react": 1.8, "late": 0.35, "late_secs": 2.5, "overcommit": 0.35, "misread": 0.35, "disengage": 0.4, "focus": 0.3, "combo": false, "wipe": false, "convert": false},
+   "pig": {"help": 0.6, "react": 2.2, "late": 0.45, "late_secs": 3.0, "overcommit": 0.45, "misread": 0.4, "disengage": 0.3, "focus": 0.2, "combo": false, "wipe": false, "convert": false},
+   "normal": {"help": 1.0, "react": 0.9, "disengage": 0.8},
+   "good": {"help": 1.1, "react": 0.7, "late": 0.05, "overcommit": 0.03, "misread": 0.12, "disengage": 0.9, "focus": 0.8},
+   "strong": {"help": 1.2, "react": 0.55, "late": 0.03, "overcommit": 0.02, "misread": 0.1, "disengage": 0.95, "focus": 0.88},
+   "expert": {"help": 1.3, "react": 0.4, "late": 0.0, "overcommit": 0.0, "misread": 0.07, "disengage": 1.0, "focus": 0.95},
+   "terrifying": {"help": 1.4, "react": 0.3, "late": 0.0, "overcommit": 0.0, "misread": 0.05, "disengage": 1.0, "focus": 1.0},
+   "pro": {"help": 1.4, "react": 0.25, "late": 0.0, "overcommit": 0.0, "misread": 0.04, "disengage": 1.0, "focus": 1.0}
+  }
  }
 }

@@ -126,7 +126,7 @@ static func _think(u):
 			want -= 0.3
 		if want > randf() * 0.8:
 			b["mode"] = "fight"
-			b["target"] = near_enemy
+			b["target"] = RoleAI.focus_target(u, near_enemy, TeamBrain.of(arena, u.team))
 			return
 		elif enemies_near > allies_near and hp_r < 0.7:
 			b["mode"] = "return"
@@ -385,7 +385,7 @@ static func _skills(u):
 				if is_ult:
 					var count = _count_near_point(u, focus.global_position, 5.0, 1 - u.team, true)
 					var killable = focus.kind == "hero" and focus.hp / focus.max_hp < 0.55
-					if not (count >= 2 or killable or P["skill_use"] > 0.95) and randf() > 0.25:
+					if not (count >= 2 or killable or P["skill_use"] > 0.95 or b.get("fight_ult", false)) and randf() > 0.25:
 						continue
 				if focus.kind != "hero" and randf() > 0.4 and not is_ult:
 					continue

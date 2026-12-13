@@ -275,11 +275,49 @@ static func _lane_score(tb, info: Dictionary, es: Dictionary, st: Dictionary, pt
 	return s
 
 
+## A won fight at `pos`: start a forced group push on the lane whose attackable structure is nearest (respawn window), siege state at once.
+static func convert(tb, pos: Vector3) -> bool:
+	var arena = tb.arena
+	var pt: Dictionary = tb.push_pt
+	if float(pt.get("aggression", 0.0)) <= 0.0:
+		return false
+	var best = {}
+	var bd = _num(cfg(), "convert_radius", 80.0)
+	for lane in tb.push_lanes.keys():
+		var info = tb.push_lanes[lane]
+		if info["target"] == null:
+			continue
+		var d = _flat(info["target"].global_position, pos)
+		if d < bd:
+			bd = d
+			best = info
+	if best.is_empty():
+		return false
+	var plan = _new_plan(tb, best, pt, tb.push_state)
+	if plan.is_empty():
+		return false
+	plan["forced_until"] = arena.elapsed + _num(cfg(), "convert_secs", 40.0)
+	plan["state"] = "siege"
+	tb.push_plan = plan
+	tb.stats["pushes"] += 1
+	tb.stats["conversions"] += 1
+	tb.log_event("convert", {"lane": plan["lane"], "tier": best["tier"], "members": plan["members"].size()})
+	return true
+
+
 static func _update_plan(tb, st: Dictionary) -> void:
 	var arena = tb.arena
 	var pt: Dictionary = tb.push_pt
 	var plan: Dictionary = tb.push_plan
 	var aggr = float(pt.get("aggression", 0.0))
+	if not plan.is_empty() and float(plan.get("forced_until", -1.0)) > arena.elapsed and aggr > 0.0:
+		var finfo = tb.push_lanes.get(int(plan["lane"]), {})
+		if finfo.is_empty() or finfo["target"] == null:
+			_drop_plan(tb, "no_target")
+		else:
+			_refresh_members(tb, plan, pt)
+			plan["target_hp"] = finfo["hp"]
+		return
 	if aggr <= 0.0 or arena.elapsed < _num(cfg(), "min_time", 150.0):
 		_drop_plan(tb, "off")
 		return
@@ -437,16 +475,19 @@ static func _update_defend(tb, st: Dictionary) -> void:
 	var best = null
 	var best_pr = 0.0
 	var best_eh = 0
+	var best_epow = 0.0
 	var elord = shadow_lord(arena, 1 - tb.team)
 	for t in _own_structures(tb):
 		var R = (t.atk_range if t.kind == "tower" else 8.0) + t.radius
 		var eh = 0
+		var epow = 0.0
 		for h in arena.heroes:
 			if h.team == tb.team or h.dead:
 				continue
 			var info = tb.seen_info(h.slot, 4.0)
 			if not info.is_empty() and _flat(info["pos"], t.global_position) <= R + _num(dc, "hero_pad", 9.0):
 				eh += 1
+				epow += AiRoles.power(h)
 		var em = 0
 		for e in arena.units:
 			if e.dead or e.team == tb.team or e.team < 0 or not (e.kind in MINION_KINDS):
@@ -466,6 +507,7 @@ static func _update_defend(tb, st: Dictionary) -> void:
 			best_pr = pr
 			best = t
 			best_eh = eh + (2 if lord_near else 0)
+			best_epow = epow + (_num(dc, "lord_power", 3.0) if lord_near else 0.0)
 	if best == null:
 		if not cur.is_empty():
 			if arena.elapsed - float(cur.get("last_threat", 0.0)) > _num(dc, "release", 4.0):
@@ -483,6 +525,7 @@ static func _update_defend(tb, st: Dictionary) -> void:
 		tb.log_event("defend", {"lane": cur["lane"], "tier": cur["tier"], "enemies": best_eh})
 	cur["last_threat"] = arena.elapsed
 	cur["eh"] = best_eh
+	cur["e_pow"] = best_epow
 	_assign_defenders(tb, cur, st, dc)
 
 
@@ -519,10 +562,15 @@ static func _assign_defenders(tb, cur: Dictionary, st: Dictionary, dc: Dictionar
 		cands.append({"h": h, "s": sc})
 	cands.sort_custom(func(a, b): return a["s"] > b["s"])
 	var members = []
+	var a_pow = _num(dc, "tower_power", 0.8)
 	for e in cands:
 		if members.size() >= need + int(dc.get("extra", 1)):
 			break
 		members.append(e["h"].slot)
+		a_pow += AiRoles.power(e["h"])
+	# an unwinnable defence is not joined (the structure is lost, the heroes are saved)
+	if a_pow / maxf(float(cur.get("e_pow", 0.0)), 0.2) < _num(dc, "min_balance", 0.6):
+		members = []
 	cur["members"] = members
 
 

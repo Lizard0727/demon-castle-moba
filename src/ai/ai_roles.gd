@@ -42,7 +42,17 @@ static func tier(level_id: String) -> Dictionary:
 
 ## Push / siege tier (`push.levels`): the `default` entry overlaid by the entry of the AI level.
 static func push_tier(level_id: String) -> Dictionary:
-	var lv = section("push").get("levels", {})
+	return level_tier("push", level_id)
+
+
+## Teamfight tier (`teamfight.levels`): reaction, help radius, mistakes, wipe / convert switches.
+static func fight_tier(level_id: String) -> Dictionary:
+	return level_tier("teamfight", level_id)
+
+
+## `<section>.levels` entry of an AI level over the section's `default` entry.
+static func level_tier(sec: String, level_id: String) -> Dictionary:
+	var lv = section(sec).get("levels", {})
 	var out = (lv.get("default", {}) as Dictionary).duplicate()
 	var own = lv.get(level_id if level_id != "" else "normal", {})
 	if own is Dictionary:
@@ -165,3 +175,32 @@ static func apply_team(arena, team: int) -> void:
 		h.set_meta("spawn_index", idx[r])
 		if arena.elapsed < 5.0:
 			h.position = arena.spawn_point(team, idx[r])
+
+
+# ------------------------------------------------------------------ fight strength
+
+static func _is_cc(sk: Dictionary) -> bool:
+	var fx: Dictionary = sk.get("fx", {})
+	for k in ["stun", "root", "taunt", "fear", "silence", "slow"]:
+		var v = fx.get(k, null)
+		if v is Dictionary or (v is bool and v) or ((v is float or v is int) and float(v) > 0.0):
+			return true
+	return false
+
+
+## Fight strength of a hero: hp share x (level + item growth) x ult / cc ready bonuses (0 when dead). `teamfight.power` in the json.
+static func power(h) -> float:
+	if h.dead:
+		return 0.0
+	var c: Dictionary = section("teamfight").get("power", {})
+	var p = (h.hp / h.max_hp) * (1.0 + float(c.get("level", 0.1)) * float(h.level - 1) + float(c.get("items", 0.05)) * float(h.items.size()))
+	if h.skills.size() > 3 and Skills.can_cast(h, 3):
+		p *= 1.0 + float(c.get("ult", 0.25))
+	var cc = 0
+	for i in range(h.skills.size()):
+		if Skills.can_cast(h, i) and _is_cc(Skills.normalize(h.skills[i]["data"])):
+			cc += 1
+	p *= 1.0 + float(c.get("cc", 0.12)) * float(mini(cc, 2))
+	if h.stun_left > 0.3:
+		p *= float(c.get("stunned", 0.5))
+	return p

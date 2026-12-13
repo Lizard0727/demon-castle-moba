@@ -318,6 +318,13 @@ func auto_learn():
 		if can_learn(3):
 			done = learn_skill(3)
 		if not done:
+			# first point in every basic skill (order of the hint) before maxing any of them
+			for k in order + ["Q", "W", "E"]:
+				var ki = keys.find(k)
+				if ki >= 0 and ki < 3 and skill_level(ki) == 0 and learn_skill(ki):
+					done = true
+					break
+		if not done:
 			for k in order:
 				if learn_skill(keys.find(k)):
 					done = true
