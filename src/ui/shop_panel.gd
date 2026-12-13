@@ -41,7 +41,7 @@ const STAT_KEYS := ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr",
 ## Rough ranking weights (gold-ish value per stat unit, = tools/balance/item_efficiency.py VALUE, v0.7 flat item stats)
 ## used to rank items for the recommended build / "推荐" tab.
 const REC_WEIGHT := {
-	"hp": 1.0, "atk": 15.0, "armor": 15.0, "mr": 15.0, "skill_dmg": 3000.0, "atk_speed": 1700.0, "cdr": 4000.0,
+	"hp": 1.0, "atk": 15.0, "armor": 15.0, "mr": 15.0, "skill_dmg": 2200.0, "atk_speed": 1700.0, "cdr": 4000.0,
 	"lifesteal": 4500.0, "spell_vamp": 3600.0, "hp_regen": 45.0, "sanity_regen": 200.0, "sanity_max": 8.0, "speed": 600.0,
 	"armor_pen": 3000.0, "magic_pen": 3000.0, "heal_power": 1100.0, "tenacity": 1000.0, "thorns": 800.0,
 	"jungle_dmg": 600.0, "camp_gold": 800.0,

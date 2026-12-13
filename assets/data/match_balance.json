@@ -32,7 +32,7 @@
   "xp": 35
  },
  "tower": {
-  "hp": 3200,
+  "hp": 3600,
   "atk": 95,
   "range": 9.5,
   "atk_cd": 1.2,
@@ -51,7 +51,7 @@
   "minion_kinds": ["minion", "ranged_minion", "cannon", "super_minion"]
  },
  "throne": {
-  "hp": 5000,
+  "hp": 6000,
   "armor": 30
  },
  "camp": {
@@ -75,7 +75,7 @@
   "buff_dmg": 1.12,
   "buff_secs": 50.0,
   "armor": 35,
-  "first_spawn": 540.0,
+  "first_spawn": 600.0,
   "warn_secs": 30.0,
   "empower_minions": true,
   "buff_regen_pct": 0.012,
@@ -104,11 +104,11 @@
  "hero": {
   "level_cap": 15,
   "stat_per_level": 0.08,
-  "gold_kill": 300,
+  "gold_kill": 220,
   "xp_kill": 180,
-  "gold_per_sec": 2.0,
+  "gold_per_sec": 1.7,
   "xp_range": 16.0,
-  "assist_gold": 120,
+  "assist_gold": 80,
   "streak_gold": 50,
   "shutdown_gold": 100,
   "tower_team_gold": 90,
@@ -399,11 +399,11 @@
   "armor": 25
  },
  "seal": {
-  "hp": 3200,
+  "hp": 3600,
   "armor": 30
  },
  "nexus_tower": {
-  "hp": 3200,
+  "hp": 3600,
   "atk": 110,
   "range": 9.5,
   "atk_cd": 1.1,

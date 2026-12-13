@@ -19,7 +19,7 @@ import sys
 # gold value of one unit of each stat (fractions are per 1.0, i.e. 0.01 = 1%)
 VALUE = {
     "hp": 1.0, "atk": 15, "armor": 15, "mr": 15,
-    "skill_dmg": 3000, "atk_speed": 1700, "cdr": 4000, "lifesteal": 4500, "spell_vamp": 3600,
+    "skill_dmg": 2200, "atk_speed": 1700, "cdr": 4000, "lifesteal": 4500, "spell_vamp": 3600,
     "hp_regen": 45, "sanity_regen": 200, "sanity_max": 8, "speed": 600,
     "armor_pen": 3000, "magic_pen": 3000, "heal_power": 1100, "tenacity": 1000, "thorns": 800,
     "jungle_dmg": 600, "camp_gold": 800,

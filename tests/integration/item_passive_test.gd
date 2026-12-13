@@ -256,7 +256,7 @@ func _run() -> void:
 		Skills.apply_enemy_fx(pb, {"stun": 0.5}, pa, 1.0)
 		pa.stun_left = 0.0
 	_check(n_pass >= 20, "catalog passives exercised (%d)" % n_pass)
-	_check(logger.count == 0, "no SCRIPT ERROR (%d)" % logger.count)
+	_check(logger.count == 0, "no script errors logged (%d)" % logger.count)
 
 	print("item_passive_test: %d checks, %d FAIL" % [checks, fails])
 	print("RESULT: ", "PASS" if fails == 0 else "FAIL (%d)" % fails)
