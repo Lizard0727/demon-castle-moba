@@ -468,13 +468,14 @@
    {
     "key": "W",
     "name": "回溯沙漏",
-    "desc": "立下沙漏锚点，向周围震出时间涟漪：造成30点伤害并减速35%2.5秒。4秒内再次施放，回溯到锚点：回复8%最大生命，并在落点震出50点伤害、眩晕0.5秒的冲击。",
+    "desc": "在指定地点（最远9米）立下沙漏锚点，向周围3.2米震出时间涟漪：造成30点伤害并减速35%2.5秒。4秒内再次施放，回溯到锚点：回复8%最大生命，并在落点震出50点伤害、眩晕0.5秒的冲击。",
     "cd": 13,
     "sfx": "cast_light",
     "vfx": "nova",
     "vfx_color": "#e0b050",
     "action": "burst",
-    "at": "self",
+    "at": "point",
+    "range": 9,
     "radius": 3.2,
     "fx": {
      "damage": 30,
@@ -487,7 +488,7 @@
     "pfx_mode": "center",
     "pfx_scale": 0.9,
     "pfx_hit": "hit_spark",
-    "ai": "escape",
+    "ai": "zone",
     "recast": {
      "window": 4.0,
      "skill": {
@@ -500,8 +501,8 @@
       "vfx_color": "#c8a0f0",
       "action": "blink",
       "at": "self",
-      "to": "origin",
-      "range": 14,
+      "to": "mark",
+      "range": 20,
       "radius": 3.0,
       "fx": {
        "damage": 50,
@@ -522,14 +523,14 @@
    {
     "key": "E",
     "name": "凝滞时刻",
-    "desc": "消耗12点理智，让周围3.4米的时间凝固：敌人受到40点伤害并定身眩晕0.8秒并减速30%（再持续2.5秒），自己无敌0.6秒。",
+    "desc": "消耗12点理智，让周围4.6米的时间凝固：敌人受到40点伤害并定身眩晕0.8秒并减速30%（再持续2.5秒），自己无敌0.6秒。",
     "cd": 14,
     "sfx": "stun",
     "vfx": "dome",
     "vfx_color": "#8ac8e8",
     "action": "burst",
     "at": "self",
-    "radius": 3.4,
+    "radius": 4.6,
     "sanity_cost": 12,
     "fx": {
      "damage": 40,

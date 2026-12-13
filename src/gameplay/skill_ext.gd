@@ -995,6 +995,13 @@ static func ai_skip(u, i: int, sk: Dictionary, focus) -> bool:
 	if float(slot.get("recast_left", 0.0)) > 0.0 and sk.has("recast"):
 		var rs = sk["recast"]["skill"]
 		var h = hints(u)
+		if str(rs.get("to", "")) == "mark":
+			# targeted anchor (isabeau hourglass): only blink back to flee - low hp and the anchor is farther from the enemy
+			var foe = focus if focus != null else u.arena.nearest_enemy(u, 12.0, false, "hero")
+			if foe == null or u.hp / u.max_hp > 0.4:
+				return true
+			var anc = u.skills[i].get("anchor", {}).get("point", u.global_position)
+			return anc.distance_to(foe.global_position) <= u.distance_to(foe) + 1.0
 		if str(rs.get("to", "")) == "puppet":
 			var pp = newest_puppet(u)
 			if pp == null:

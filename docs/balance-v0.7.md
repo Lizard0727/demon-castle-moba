@@ -271,3 +271,52 @@
 * 没有按键主动装备（只有自动触发的特效）。
 * 截图：`production/qa/evidence/items/v07_shop_{desktop,touch}_{all,detail_shadow_fang,recommend}.jpg`（1280x720，JPEG）。
   触屏模式下商店面板与桌面布局相同，差别只在面板外的 HUD。
+
+## 7. v0.8 刺客削弱（assassin trim）
+
+范围：职业含「刺客」的 6 名英雄（orrin、gideon、hollis、sevrin、morwen、hastur）。技能伤害（`damage` 与 `atk_ratio`）约 -10%，
+普攻 `atk` -5%；控制、位移、标记、治疗、召唤物与召唤师技能「斩杀」均未改动。
+
+| 英雄 | 技能 | 字段 | 改动前 | 改动后 |
+|---|---|---|---:|---:|
+| orrin |  | atk | 66 | 63 |
+| orrin | Q/fx | damage | 50 | 45 |
+| orrin | W/self_fx/next_attack/fx | atk_ratio | 1.0 | 0.9 |
+| orrin | W/self_fx/next_attack/fx | damage | 40 | 36 |
+| orrin | E/zone/fx | damage | 60 | 54 |
+| orrin | R/dash/land/fx | damage | 60 | 54 |
+| orrin | R/fx | atk_ratio | 1.7 | 1.53 |
+| orrin | R/fx | damage | 100 | 90 |
+| gideon |  | atk | 66 | 63 |
+| gideon | Q/fx | damage | 50 | 45 |
+| gideon | E/fx | damage | 55 | 50 |
+| gideon | R/fx | damage | 90 | 81 |
+| gideon | R/fx | atk_ratio | 1.0 | 0.9 |
+| hollis |  | atk | 60 | 57 |
+| hollis | Q/self_fx/next_attack/fx | damage | 30 | 27 |
+| hollis | W/zone/fx | damage | 10 | 9 |
+| hollis | E/fx | damage | 40 | 36 |
+| hollis | E/fx | atk_ratio | 0.5 | 0.45 |
+| hollis | R/fx | damage | 120 | 108 |
+| hollis | R/fx | atk_ratio | 0.8 | 0.72 |
+| sevrin |  | atk | 67 | 64 |
+| sevrin | Q/fx | damage | 60 | 54 |
+| sevrin | E/fx | damage | 50 | 45 |
+| sevrin | E/fx | atk_ratio | 0.6 | 0.54 |
+| sevrin | R/fx/banish/fx | damage | 90 | 81 |
+| sevrin | R/fx/banish/fx | atk_ratio | 1.3 | 1.17 |
+| morwen |  | atk | 66 | 63 |
+| morwen | Q/fx | damage | 30 | 27 |
+| morwen | W/fx | damage | 45 | 40 |
+| morwen | E/fx | damage | 45 | 40 |
+| morwen | R/fx | damage | 70 | 63 |
+| hastur |  | atk | 62 | 59 |
+| hastur | Q/fx | damage | 50 | 45 |
+| hastur | Q/fx | atk_ratio | 0.5 | 0.45 |
+| hastur | W/fx | damage | 55 | 50 |
+| hastur | W/fx | atk_ratio | 0.55 | 0.5 |
+| hastur | E/fx | damage | 40 | 36 |
+| hastur | E/fx | atk_ratio | 0.4 | 0.36 |
+
+同批改动（伊萨贝拉）：回溯沙漏改为指定地点施放（`at: point`，最远 9 米，半径 3.2 米不变；再次施放回到所立锚点，机器人只在
+低血量且锚点更远离敌人时回溯）；凝滞时刻范围 3.4 米 -> 4.6 米（约 +35%）。
