@@ -365,7 +365,7 @@ func _validate_data(roster, items, models):
 			_fail(it["id"] + ": tier 1-3")
 		var stats = 0
 		for k in it.keys():
-			if not (k in ["id", "name", "cost", "desc", "tier", "max", "cat", "build_from", "unique"]):
+			if not (k in ["id", "name", "cost", "desc", "tier", "max", "cat", "build_from", "unique", "passive", "classes"]):
 				stats += 1
 				if not (k in ITEM_STATS):
 					_fail("%s: unknown stat %s" % [it["id"], k])
