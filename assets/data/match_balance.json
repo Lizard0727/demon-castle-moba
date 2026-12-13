@@ -50,6 +50,11 @@
   "no_minion_hero_dmg_mult": 0.3,
   "minion_kinds": ["minion", "ranged_minion", "cannon", "super_minion"]
  },
+ "jungle": {
+  "camp_dmg_mult_no_smite": 0.7,
+  "boss_dmg_taken_mult_no_smite": 0.6,
+  "boss_dmg_dealt_mult": 1.4
+ },
  "throne": {
   "hp": 6000,
   "armor": 50

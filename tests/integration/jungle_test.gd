@@ -1,0 +1,131 @@
+extends SceneTree
+## Jungle rule test (docs/jungle.md): heroes without 猎杀 deal x0.7 to camps and x0.6 to the two abyss bosses (魔王 / 深渊巨兽),
+## heroes with it deal normal damage, the bosses deal x1.4, other targets are untouched. Headless. Exit code 1 on FAIL.
+## Run: timeout 120 $G --headless --path . --script res://tests/integration/jungle_test.gd
+
+var fails := 0
+var checks := 0
+var started := false
+var arena = null
+
+
+func _process(_d) -> bool:
+	if not started:
+		started = true
+		_run()
+	return false
+
+
+func _check(cond: bool, msg: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", msg)
+
+
+func _neutral(kind, key = null):
+	var u = Unit.new()
+	var st = arena.balance[key if key != null else kind].duplicate()
+	u.setup_simple(kind, -1, st, arena, Color.WHITE, Vector3(1.2, 1.2, 1.2), false)
+	u.armor = 0.0
+	u.max_hp = 1.0e6
+	u.hp = u.max_hp
+	arena._add_unit(u)
+	return u
+
+
+func _lost(target, source, amount, true_dmg = true):
+	var before = target.hp
+	target.take_damage(amount, source, true_dmg, true)
+	var l = before - target.hp
+	target.hp = before
+	return l
+
+
+func _run():
+	arena = Arena.new()
+	root.add_child(arena)
+	await process_frame
+	arena.start("selena")
+	await process_frame
+	arena.wave_timer = 1.0e9
+	for s in arena.slots:
+		s["timer"] = 1.0e9
+	var j = arena.balance["jungle"]
+	_check(is_equal_approx(float(j["camp_dmg_mult_no_smite"]), 0.7), "camp mult 0.7")
+	_check(is_equal_approx(float(j["boss_dmg_taken_mult_no_smite"]), 0.6), "boss taken mult 0.6")
+	_check(is_equal_approx(float(j["boss_dmg_dealt_mult"]), 1.4), "boss dealt mult 1.4")
+
+	var hero = arena.player
+	hero.spells = [{"id": "flash", "cd_left": 0.0}, {"id": "heal", "cd_left": 0.0}]
+	_check(not Arena.has_smite(hero), "hero without smite detected")
+	var camp = _neutral("camp")
+	var buff = _neutral("camp", "camp_buff")
+	var beast = _neutral("beast")
+	var boss = _neutral("boss")
+
+	# --- no smite
+	_check(is_equal_approx(_lost(camp, hero, 100.0), 70.0), "no smite: camp x0.7")
+	_check(is_equal_approx(_lost(buff, hero, 100.0), 70.0), "no smite: buff camp x0.7")
+	_check(is_equal_approx(_lost(beast, hero, 100.0), 60.0), "no smite: beast x0.6")
+	_check(is_equal_approx(_lost(boss, hero, 100.0), 60.0), "no smite: boss x0.6")
+	var dd = hero.deal_damage(camp, 100.0, true)
+	_check(is_equal_approx(dd, 70.0 * hero.get_damage_mult()), "no smite: deal_damage path x0.7 (%.1f)" % dd)
+	camp.hp = camp.max_hp
+	_check(is_equal_approx(_lost(camp, hero, 100.0, false), 70.0), "no smite: physical damage (armor 0) x0.7")
+	# summons count as their owner
+	var summon = arena.spawn_summon(hero, {"hp": 300, "atk": 10, "range": 2.0, "secs": 30.0}, camp.global_position + Vector3(0, 0, 8), 1.0)
+	if summon == null:
+		for u in arena.units:
+			if u.kind == "summon":
+				summon = u
+	_check(summon != null, "summon spawned")
+	if summon != null:
+		_check(is_equal_approx(_lost(camp, summon, 100.0), 70.0), "no smite: summon of the hero x0.7")
+		_check(is_equal_approx(_lost(boss, summon, 100.0), 60.0), "no smite: summon vs boss x0.6")
+
+	# --- with smite
+	hero.spells = [{"id": "flash", "cd_left": 0.0}, {"id": "smite", "cd_left": 0.0}]
+	_check(Arena.has_smite(hero), "hero with smite detected")
+	for t in [camp, buff, beast, boss]:
+		_check(is_equal_approx(_lost(t, hero, 100.0), 100.0), "smite: %s x1" % t.kind)
+	if summon != null:
+		_check(is_equal_approx(_lost(camp, summon, 100.0), 100.0), "smite: summon x1")
+
+	# --- other sources / targets untouched
+	hero.spells = [{"id": "flash", "cd_left": 0.0}, {"id": "heal", "cd_left": 0.0}]
+	var other = null
+	for u in arena.units:
+		if u.kind == "hero" and u != hero and u.team != hero.team:
+			other = u
+	_check(other != null, "enemy hero exists")
+	if other != null:
+		other.armor = 0.0
+		_check(is_equal_approx(_lost(other, hero, 100.0), 100.0), "no smite: hero vs hero untouched")
+	var mn = Unit.new()
+	mn.setup_simple("minion", 1, arena.balance["minion"].duplicate(), arena, Color.WHITE, Vector3(0.8, 1.0, 0.8), false)
+	arena._add_unit(mn)
+	mn.max_hp = 1.0e6
+	mn.hp = mn.max_hp
+	_check(is_equal_approx(_lost(mn, hero, 100.0), 100.0), "no smite: hero vs minion untouched")
+	_check(is_equal_approx(_lost(camp, mn, 100.0), 100.0), "minion vs camp untouched")
+	_check(is_equal_approx(_lost(camp, null, 100.0), 100.0), "sourceless damage vs camp untouched")
+
+	# --- bosses deal x1.4
+	var victim = other if other != null else mn
+	victim.armor = 0.0
+	victim.max_hp = 1.0e6
+	victim.hp = victim.max_hp
+	for b in [boss, beast]:
+		var base = Unit.new()
+		base.setup_simple("camp", -1, arena.balance["camp"].duplicate(), arena, Color.WHITE, Vector3(1, 1, 1), false)
+		arena._add_unit(base)
+		var m0 = base.get_damage_mult()
+		var ref = base.deal_damage(victim, 100.0, true)
+		victim.hp = victim.max_hp
+		var got = b.deal_damage(victim, 100.0, true)
+		victim.hp = victim.max_hp
+		_check(is_equal_approx(got / b.get_damage_mult(), 140.0), "%s deals x1.4 (%.1f, ref %.1f)" % [b.kind, got, ref])
+		_check(is_equal_approx(ref / m0, 100.0), "camp deals x1 (%.1f)" % ref)
+	print("jungle_test: %d checks, %d fails" % [checks, fails])
+	quit(1 if fails > 0 else 0)

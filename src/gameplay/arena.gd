@@ -1511,6 +1511,30 @@ func tower_hero_dmg_mult(tower, source):
 	return float(balance["tower"].get("no_minion_hero_dmg_mult", 0.3))
 
 
+## True when `h` carries 猎杀 (smite) in one of its D / F summoner slots.
+static func has_smite(h) -> bool:
+	if h == null or not is_instance_valid(h):
+		return false
+	for sp in h.spells:
+		if str(sp.get("id", "")) == "smite":
+			return true
+	return false
+
+
+## Jungle rule (docs/jungle.md, balance `jungle`): hero-owned damage to a camp is x`camp_dmg_mult_no_smite`, to the two
+## abyss bosses (魔王 `boss`, 深渊巨兽 `beast`) x`boss_dmg_taken_mult_no_smite`, unless the hero carries 猎杀. Else 1.
+func jungle_dmg_mult(target, source):
+	if not (target.kind in ["camp", "boss", "beast"]):
+		return 1.0
+	var h = Arena.hero_side(source)
+	if h == null or Arena.has_smite(h):
+		return 1.0
+	var j = balance.get("jungle", {})
+	if target.kind == "camp":
+		return float(j.get("camp_dmg_mult_no_smite", 0.7))
+	return float(j.get("boss_dmg_taken_mult_no_smite", 0.6))
+
+
 func spawn_beam(a, b, color):
 	if net_tap.is_valid():
 		net_tap.call("beam", a, b, color)

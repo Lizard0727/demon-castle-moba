@@ -1,0 +1,19 @@
+# 打野机制 (jungle rule)
+
+Data: `assets/data/match_balance.json` -> `jungle`. Code: `Arena.has_smite`, `Arena.jungle_dmg_mult`, `Unit.take_damage`
+(damage taken), `Unit.deal_damage` (damage dealt), `TowerRings._jungle_hint` (hint).
+
+| key | default | meaning |
+|---|---|---|
+| `camp_dmg_mult_no_smite` | 0.7 | hero-owned damage to a camp (`kind == "camp"`: small camps, 清明 / 狂怒 buff camps) when the hero has no 猎杀 |
+| `boss_dmg_taken_mult_no_smite` | 0.6 | same, vs the two abyss bosses: 深渊巨兽 (`beast`) and 魔王 (`boss`) |
+| `boss_dmg_dealt_mult` | 1.4 | damage dealt by `beast` / `boss` to anything on the other team (+40 %) |
+
+* "Has 猎杀" = `smite` is in the hero's `spells` (D / F slots; jungle heroes and assassins can equip it). Heroes with it deal normal damage.
+* Applied centrally in `Unit.take_damage` (victim kind camp / boss / beast), so basic attacks, skills, zones, DoTs, thorns,
+  item on-hit / true damage and summons (counted as their owner) are all covered. Minions, towers and other neutrals' damage to camps is unchanged. The 魔王之影 (shadow lord) is a lane pusher, not a boss: unchanged.
+* Other targets (heroes, minions, towers) are never affected by the no-smite rule.
+* AI bots obey the same rules (their spells come from `SummonerSpells.fix_choice`: junglers always carry 猎杀).
+* Feedback: a floating `无猎杀 -30%` / `无猎杀 -40%` over the target while the viewed hero attacks it, at most every 4 s
+  (host and online clients: only needs replicated `spells` / `attack_target`); also in the buff codex lines of 巨兽 / 魔王 and the news "游戏规则" text.
+* Test: `tests/integration/jungle_test.gd`.

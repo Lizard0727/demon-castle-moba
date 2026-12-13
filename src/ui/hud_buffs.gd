@@ -296,15 +296,22 @@ func codex_entries():
 		{"glyph": "怒", "color": Color(1.0, 0.4, 0.3), "name": "狂怒", "from": "血怒兽（野区红色野怪，生命 %d，重生 %d 秒）" % [int(cb["hp"]), int(cb["respawn"])],
 			"lines": ["击杀者获得 %d 秒：造成的伤害 +%d%%" % [int(cb["buff_secs"]), int(round(fd * 100.0))]]},
 		{"glyph": "兽", "color": Color(0.2, 0.8, 0.85), "name": be.get("buff_name", "深渊巨兽之力"), "from": "深渊巨兽（河道，%s 首次出现，之后每 %d 秒重生，生命 %d）" % [_t_fmt(be["first_spawn"]), int(be["respawn"]), int(be["hp"])],
-			"lines": ["每层：全队伤害 +%d%%，最多 %d 层，永久有效" % [int(round(float(be["stack_dmg"]) * 100.0)), int(be["max_stacks"])], "全队立刻获得 %d 金币" % int(be["stack_gold"])]},
+			"lines": ["每层：全队伤害 +%d%%，最多 %d 层，永久有效" % [int(round(float(be["stack_dmg"]) * 100.0)), int(be["max_stacks"])], "全队立刻获得 %d 金币" % int(be["stack_gold"]), _jungle_line(b)]},
 		{"glyph": "魔", "color": Color(0.75, 0.3, 0.85), "name": bo.get("buff_name", "魔王祝福"), "from": "魔王（地图中央，%s 首次出现，之后每 %d 秒重生，生命 %d）" % [_t_fmt(bo["first_spawn"]), int(bo["respawn"]), int(bo["hp"])],
 			"lines": ["%d 秒内全队伤害 +%d%%，每秒回复 %s%% 最大生命，复活时间 -%d%%，兵线强化" % [int(bo["buff_secs"]), int(round((float(bo["buff_dmg"]) - 1.0) * 100.0)),
 				String.num(float(bo.get("buff_regen_pct", 0.0)) * 100.0, 1), int(round((1.0 - float(bo.get("buff_respawn_mult", 1.0))) * 100.0))],
 				"同时召唤 %s（生命 %d，对防御塔伤害 ×%s）沿兵线推进" % [sh.get("name", "魔王之影"), int(sh.get("hp", 0)), String.num(float(sh.get("tower_dmg_mult", 1.0)), 1)],
-				"靠近魔王会持续消耗理智"]},
+				"靠近魔王会持续消耗理智", _jungle_line(b)]},
 		{"glyph": "潮", "color": Color(0.62, 0.35, 0.95), "name": "暗潮", "from": "周期事件（%s 首次，之后每 %d 秒）" % [_t_fmt(dt["first"]), int(dt["interval"])],
 			"lines": ["持续 %d 秒（提前 %d 秒预警）：灯光范围外每秒损失 %s 点理智" % [int(dt["duration"]), int(dt["warn_secs"]), String.num(float(dt["drain"]), 1)], "这是对所有人的负面效果，躲进友方防御塔 / 王座的灯光里。"]},
 	]
+
+
+## Jungle rule line shown in the buff codex for the two bosses (balance `jungle`, docs/jungle.md).
+func _jungle_line(b):
+	var j = b.get("jungle", {})
+	return "未携带「猎杀」的英雄对其伤害 -%d%%；它造成的伤害 +%d%%" % [int(round((1.0 - float(j.get("boss_dmg_taken_mult_no_smite", 0.6))) * 100.0)),
+		int(round((float(j.get("boss_dmg_dealt_mult", 1.4)) - 1.0) * 100.0))]
 
 
 func _build_codex():

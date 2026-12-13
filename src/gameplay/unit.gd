@@ -706,6 +706,8 @@ func deal_damage(target, amount, true_dmg = false, dmg_type = "phys", from_skill
 	if true_dmg:
 		dmg_type = "true"
 	var pen = item_bonus["magic_pen"] if dmg_type == "magic" else item_bonus["armor_pen"]
+	if (kind == "boss" or kind == "beast") and target.team != team:
+		total *= float(arena.balance.get("jungle", {}).get("boss_dmg_dealt_mult", 1.4))   # abyss bosses hit +40 %
 	var dealt = target.take_damage(total, self, dmg_type == "true", false, dmg_type, pen)
 	if from_skill and item_bonus["spell_vamp"] > 0.0 and dealt > 0.0:
 		heal(dealt * item_bonus["spell_vamp"] * (0.5 if kind != "hero" else 1.0))
@@ -726,6 +728,8 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		cancel_recall()
 	if kind == "tower" and amount > 0.0 and source != null:
 		amount *= arena.tower_hero_dmg_mult(self, source)   # backdoor rule: heroes alone hit towers for 30 %
+	if amount > 0.0 and source != null and (kind == "camp" or kind == "boss" or kind == "beast"):
+		amount *= arena.jungle_dmg_mult(self, source)   # jungle rule: no 猎杀 = camps x0.7, bosses x0.6
 	if not true_dmg:
 		var resist = (mr if dmg_type == "magic" else armor + status_val("shred", "flat", 0.0))
 		resist = maxf(resist * (1.0 - clampf(pen, 0.0, 0.8)), -50.0)

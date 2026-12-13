@@ -26,6 +26,7 @@ var warn_you = false  # true while an enemy tower targets the viewed hero (HUD r
 var _ward = {}        # tower -> bool: no friendly minion (of the viewer's team) in range, refreshed a few times per second
 var _ward_t = 0.0
 var _hint_t = 0.0
+var _jhint_t = 0.0   # jungle (无猎杀) hint cooldown
 
 
 func setup(p_arena):
@@ -74,10 +75,12 @@ func _process(delta):
 	var enabled = bool(Settings.get_value("tower_range"))
 	warn_you = false
 	_hint_t -= delta
+	_jhint_t -= delta
 	_ward_t -= delta
 	var refresh = _ward_t <= 0.0
 	if refresh:
 		_ward_t = 0.2
+	_jungle_hint(viewer)
 	var vpos = viewer.global_position if viewer != null else Vector3(1e6, 0, 1e6)
 	for team in [0, 1]:
 		for t in arena.towers[team]:
@@ -126,18 +129,36 @@ func _hint(tower):
 		return
 	_hint_t = HINT_EVERY
 	var pct = int(round((1.0 - float(arena.balance["tower"].get("no_minion_hero_dmg_mult", 0.3))) * 100.0))
+	_float_text(tower.global_position + Vector3(0, 6.2, 0), "护盾：附近没有己方小兵，对防御塔伤害 -%d%%" % pct, Color(0.75, 0.68, 1.0), 36)
+
+
+## Jungle rule hint (docs/jungle.md): viewer without 猎杀 is hitting a camp / boss / beast. At most every HINT_EVERY s.
+func _jungle_hint(viewer):
+	if _jhint_t > 0.0 or viewer == null or viewer.dead or viewer.kind != "hero":
+		return
+	var tgt = viewer.attack_target
+	if tgt == null or not is_instance_valid(tgt) or tgt.dead:
+		return
+	var m = arena.jungle_dmg_mult(tgt, viewer)
+	if m >= 1.0:
+		return
+	_jhint_t = HINT_EVERY
+	var pct = int(round((1.0 - m) * 100.0))
+	_float_text(tgt.global_position + Vector3(0, 4.0, 0), "无猎杀 -%d%%" % pct, Color(1.0, 0.72, 0.35), 40)
+
+
+func _float_text(pos, text, color, size):
 	var l = Label3D.new()
-	l.text = "护盾：附近没有己方小兵，对防御塔伤害 -%d%%" % pct
+	l.text = text
 	l.font = arena._font
-	l.font_size = 36
+	l.font_size = size
 	l.pixel_size = 0.011
-	l.modulate = Color(0.75, 0.68, 1.0)
+	l.modulate = color
 	l.outline_size = 10
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	arena.add_child(l)
-	var y0 = tower.global_position.y + 6.2
-	l.global_position = Vector3(tower.global_position.x, y0, tower.global_position.z)
+	l.global_position = pos
 	var tw = l.create_tween()
 	tw.tween_interval(1.6)
 	tw.tween_property(l, "modulate:a", 0.0, 0.8)
