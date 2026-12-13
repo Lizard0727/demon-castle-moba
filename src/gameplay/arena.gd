@@ -530,7 +530,7 @@ func _make_hero(data, pl):
 		u.remote_auto_learn = bool(pl.get("auto_learn", true))
 	var rng_sp = RandomNumberGenerator.new()
 	rng_sp.seed = int(pl["slot"]) * 7919 + 13
-	for sid in SummonerSpells.fix_choice(pl.get("spells", []), data, rng_sp):
+	for sid in SummonerSpells.fix_choice(pl.get("spells", []), data, rng_sp, not bool(pl.get("is_player", false)) and not bool(pl.get("remote", false))):
 		u.spells.append({"id": sid, "cd_left": 0.0})
 	u.set_meta("spawn_index", int(pl["slot"]) % 5)
 	u.position = spawn_point(u.team, int(pl["slot"]) % 5)

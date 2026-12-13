@@ -336,7 +336,7 @@ func _do_pick(slot: int, id: String) -> void:
 		_phase_label.text = "已锁定：%s" % MetaData.hero_short_name(id)
 	else:
 		p["hero"] = id
-		p["spells"] = SummonerSpells.fix_choice(p.get("spells", []), MetaData.hero(id), _rng)
+		p["spells"] = SummonerSpells.fix_choice(p.get("spells", []), MetaData.hero(id), _rng, true)
 		(_locked_heroes[team] as Dictionary)[id] = slot
 		var card = _card_for(slot)
 		if card != null:

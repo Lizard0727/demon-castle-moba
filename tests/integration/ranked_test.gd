@@ -726,17 +726,17 @@ func _test_draft_screen() -> void:
 			var smite_ok = true
 			for pl in cfg["players"]:
 				var lane = Ranked.hero_lane(str(pl["hero"]))
-				if ("smite" in pl["spells"]) and lane != "jungle":
+				if ("smite" in pl["spells"]) and lane != "jungle" and not SummonerSpells.has_role(MetaData.hero(str(pl["hero"])), ["刺客"]):
 					smite_ok = false
 				if lane == "jungle" and not ("smite" in pl["spells"]):
 					smite_ok = false
-			check(smite_ok, "tier %d: 猎杀 only on jungle heroes (and always on them)" % tier)
+			check(smite_ok, "tier %d: 猎杀 only on jungle heroes / assassins (and always on jungle heroes)" % tier)
 		host.queue_free()
 		await _frames(2)
 	_test_spell_rule()
 
 
-## The base draft screen's spell picker: 猎杀 is jungle only.
+## The base draft screen's spell picker: 猎杀 is for jungle heroes and assassins only.
 func _test_spell_rule() -> void:
 	var host = MetaFlowShotHost.new()
 	root.add_child(host)
@@ -746,19 +746,30 @@ func _test_spell_rule() -> void:
 	host.add_child(s)
 	var jungle = ""
 	var other = ""
+	var lane_assassin = ""
 	for id in MetaData.hero_ids():
+		var assassin = SummonerSpells.has_role(MetaData.hero(id), ["刺客"])
 		if Ranked.hero_lane(id) == "jungle" and jungle == "":
 			jungle = id
-		elif Ranked.hero_lane(id) != "jungle" and other == "":
+		elif Ranked.hero_lane(id) != "jungle" and not assassin and other == "":
 			other = id
+		elif Ranked.hero_lane(id) != "jungle" and assassin and lane_assassin == "":
+			lane_assassin = id
+	check(lane_assassin != "", "roster has a non-jungle assassin")
+	s._selected = lane_assassin
+	check(s._spell_allowed("smite"), "non-jungle assassin can take 猎杀")
+	s._spells = ["flash", "smite"]
+	s._normalize_spells()
+	check("smite" in s._spells, "normalising keeps 猎杀 for a non-jungle assassin")
+	check(not (s._spell_buttons["smite"] as Button).disabled, "猎杀 button is enabled for a non-jungle assassin")
 	s._selected = ""
 	check(not s._spell_allowed("smite") and s._spell_allowed("flash"), "no hero selected: 猎杀 unavailable")
 	s._selected = other
-	check(not s._spell_allowed("smite"), "non-jungle hero cannot take 猎杀")
+	check(not s._spell_allowed("smite"), "non-jungle, non-assassin hero cannot take 猎杀")
 	s._spells = ["flash", "smite"]
 	s._normalize_spells()
-	check(not ("smite" in s._spells) and s._spells.size() == 2, "normalising drops 猎杀 for a non-jungle hero")
-	check((s._spell_buttons["smite"] as Button).disabled, "猎杀 button is disabled for a non-jungle hero")
+	check(not ("smite" in s._spells) and s._spells.size() == 2, "normalising drops 猎杀 for a non-jungle, non-assassin hero")
+	check((s._spell_buttons["smite"] as Button).disabled, "猎杀 button is disabled for a non-jungle, non-assassin hero")
 	s._selected = jungle
 	s._spells = ["flash", "ignite"]
 	s._normalize_spells()

@@ -71,8 +71,11 @@ Ladder tier: win +25 points, loss -20, shown with a pseudo leaderboard place (`l
   the human's most mastered heroes and role counters (`role_counters`). Ally AI bans counters to the human's likely pick.
 - AI picks (`Ranked.ai_pick`): lane coverage from `hero.lane`, power, counters to the enemy's picks; careless levels
   (noob, pig) are noisy.
-- Summoner spell picker (all draft screens): 猎杀 (`only_lanes: ["jungle"]`) is only selectable for jungle heroes and is
-  forced on them; bots get a legal pair too.
+- Summoner spell picker (all draft screens): 猎杀 (`only_lanes: ["jungle"]`, `only_roles: ["刺客"]` in summoner_spells.json) is
+  selectable for jungle heroes and for every hero whose `role` contains 刺客 (any lane); it is forced on jungle heroes.
+  Bots get a legal pair; `fix_choice(..., bot=true)` gives assassin bots 斩杀 (`prefer_roles`, `prefer_chance`) most of the time.
+- 斩杀 (execute) is data-driven: `damage + per_level*(lv-1) + missing_pct*target missing HP`, x`mult` below `below` HP, a
+  `dash` lunge, `kill_reset` cooldown refund and `kill_haste` on a kill. Test: `tests/integration/summoner_test.gd`.
 
 ## Data written to the profile (`profile.json`, key `ranked`, defaults when missing)
 `season, tier, div, stars, points, win_streak, loss_streak, best_tier, best_ever, games, wins, shields, shield_armed,

@@ -148,3 +148,9 @@ sanity_max speed armor_pen magic_pen heal_power tenacity thorns jungle_dmg camp_
 
 装备栏已满时，主按钮变为“替换已选装备”：必须先点下方装备栏选中要卖掉的装备，否则提示。按钮会计算
 `金币 + 卖出价 >= 合成价`（引擎 `Unit.replace_item` 同样先卖后买）。若要买的是配方且部件在背包里，装备栏满了也可以直接购买（部件被消耗腾出位置）。
+
+### 随处购买 (shop.anywhere)
+
+`match_balance.json` 的 `shop.anywhere: true`（默认开启）：任何位置、存活或阵亡都能买卖装备（`Arena.can_shop`、`request_buy` / `request_sell`；
+联机客户端 `ClientArena` 与主机 `net_host` 走同一套判定）。置为 `false` 恢复旧规则：只有泉水 / 基地内或阵亡时可买卖，否则返回 `"far"`。
+回城（B）与泉水回复不变；机器人开启后原地购买，不再为买装备而回城。

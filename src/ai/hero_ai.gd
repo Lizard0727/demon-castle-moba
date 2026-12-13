@@ -307,10 +307,7 @@ static func _spells(u):
 					fire = true
 			"finish":
 				if enemy != null and u.distance_to(enemy) <= float(def.get("range", 6.0)):
-					var dmg = float(def["damage"]) + float(def.get("per_level", 0.0)) * (u.level - 1)
-					if enemy.hp / enemy.max_hp < float(def["below"]):
-						dmg *= float(def["mult"])
-					fire = enemy.hp <= dmg
+					fire = enemy.hp <= SummonerSpells.execute_damage(def, u.level, enemy)
 			"camp":
 				for c in arena.units:
 					if c.dead or not (c.kind in ["camp", "beast", "boss"]) or u.distance_to(c) > float(def.get("range", 6.0)) - 0.5:

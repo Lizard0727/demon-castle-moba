@@ -351,11 +351,11 @@ func _set_preview(id: String) -> void:
 
 # ----------------------------------------------------------------------------- spells
 
-## True when the spell may be taken with the currently selected hero (猎杀 is jungle-only: `only_lanes` in
+## True when the spell may be taken with the currently selected hero (猎杀 is for jungle heroes and 刺客: `only_lanes` / `only_roles` in
 ## summoner_spells.json). With no hero selected, lane-restricted spells stay off.
 func _spell_allowed(id: String) -> bool:
 	var sp = SummonerSpells.get_spell(id)
-	if sp.is_empty() or (sp.get("only_lanes", []) as Array).is_empty():
+	if sp.is_empty() or not SummonerSpells.restricted(sp):
 		return true
 	var h = MetaData.hero(_selected)
 	return not h.is_empty() and SummonerSpells.allowed(sp, h)
@@ -381,7 +381,7 @@ func _on_spell(id: String) -> void:
 		_sync_spells()
 		return
 	if not _spell_allowed(id):
-		MetaUI.toast(self, "「%s」只有拾荒者（打野）英雄可以携带" % str(MetaData.spell(id).get("name", "")), MetaUI.RED)
+		MetaUI.toast(self, "「%s」只有拾荒者（打野）和刺客英雄可以携带" % str(MetaData.spell(id).get("name", "")), MetaUI.RED)
 		_sync_spells()
 		return
 	_spells.pop_front()
@@ -450,7 +450,7 @@ func _lock_bot(slot: int) -> void:
 		if pick == "":
 			pick = MatchBuilder.pick_bot_hero(_rng, taken)
 	p["hero"] = pick
-	p["spells"] = SummonerSpells.fix_choice(p.get("spells", []), MetaData.hero(pick), _rng)   # 猎杀 only for jungle heroes
+	p["spells"] = SummonerSpells.fix_choice(p.get("spells", []), MetaData.hero(pick), _rng, true)   # 猎杀 only for jungle heroes / assassins; assassin bots prefer 斩杀
 	(_locked_heroes[team] as Dictionary)[pick] = slot
 	var card = _card_for(slot)
 	if card != null:
