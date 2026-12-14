@@ -39,7 +39,7 @@ func _run() -> void:
 	_check(stateful.has("tindalos") and stateful.has("hastur") and stateful.has("harold"), "audit covers tindalos / hastur / harold")
 	print("stateful passives: ", stateful)
 	# --- reading state
-	for hid in ["tindalos", "hastur", "harold", "viola", "lila", "thorne", "aldric", "jin"]:
+	for hid in ["tindalos", "hastur", "harold", "viola", "lila", "thorne", "aldric", "jin", "sikong_yao", "moyuan"]:
 		var arena = load("res://src/gameplay/arena.gd").new()
 		root.add_child(arena)
 		arena.start(hid)
@@ -107,8 +107,19 @@ func _run() -> void:
 			"aldric":
 				var i6 = PassiveInfo.read(p)
 				_check(i6["kind"] == "passive" and i6["text"] == "被动", "aldric always-on passive badge")
+			"sikong_yao":   # batch E: 星轨屏障 state (charging -> up with block count)
+				p.passive_state["x_combat_t"] = arena.elapsed
+				p.last_hit_time = arena.elapsed
+				var s0 = PassiveInfo.read(p)
+				p.add_status("star_barrier", 999.0, {"blocks": 4})
+				var s1 = PassiveInfo.read(p)
+				_check(s0["kind"] == "ext" and s0["text"].contains("蓄能") and s1["active"] and s1["text"].contains("可挡4"), "sikong barrier read (%s / %s)" % [s0["text"], s1["text"]])
+			"moyuan":   # batch E: 墨魂 pips + 刑天 ready
+				p.passive_state["x_souls"] = 3
+				var m1 = PassiveInfo.read(p)
+				_check(int(m1["value"]) == 3 and m1.get("pips", false) and m1["text"].contains("刑天"), "moyuan souls 3/3 -> 刑天可唤 (%s)" % m1["text"])
 		# --- HUD widget
-		if hid in ["tindalos", "aldric", "hastur"]:
+		if hid in ["tindalos", "aldric", "hastur", "sikong_yao"]:
 			var hud = load("res://src/ui/hud.gd").new()
 			root.add_child(hud)
 			hud.setup(arena)
@@ -117,6 +128,16 @@ func _run() -> void:
 			_check(hud._passive != null and hud._passive.visible, "%s: HUD passive slot visible" % hid)
 			_check(hud._passive.tip_text().contains(str(p.hero_data["passive"]["name"])), "%s: tooltip has passive name" % hid)
 			_check((hud._passive.world != null) == (hid != "aldric"), "%s: world meter only for stateful passives" % hid)
+			if hid == "sikong_yao":   # batch E: fusion E slot sealed, then lit (glow) after Q + W
+				p.skills[2]["level"] = 1
+				await process_frame
+				var sealed = hud._slots[2].locked
+				var el0 = arena.elapsed
+				p.passive_state["x_cast_Q"] = el0
+				p.passive_state["x_cast_W"] = el0
+				p.skills[2]["x_lit"] = el0 + 3.0
+				await process_frame
+				_check(sealed and not hud._slots[2].locked and hud._slots[2].glow > 0.5, "sikong E slot sealed -> lit after Q+W (glow %.2f)" % hud._slots[2].glow)
 			if hid == "tindalos":
 				SkillExt.set_meter(p, 80.0)
 				await process_frame

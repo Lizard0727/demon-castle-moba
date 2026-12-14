@@ -20,11 +20,11 @@ const ITEM_STATS = ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr",
 const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "taunt", "tether", "soul_link",
 	"brand", "wound", "banish", "confuse", "curse", "knockup", "suppress"]
 const AT_VALUES = ["self", "point", "dir", "target", "ally", "any"]
-
 ## batch E (SkillExtE, docs/heroes_ext_e.md): extra fx keys, VfxExtE skill styles, passive types, summon styles / ai.
 const E_FX_KEYS = ["wall_stun", "mix", "stasis", "airborne", "dive", "free_cast", "shatter"]
 const E_VFX = ["star_repulse", "hollow_purple", "ink_veil", "crows", "xingtian_rise", "ink_soul", "star_domain", "ink_sea", "kui_charge"]
 const E_PASSIVES = ["starsight", "ink"]
+
 var arena = null
 var started = false
 var fails = 0
@@ -187,8 +187,6 @@ func _validate_skill(hid, s, idx):
 		_need(lab + ".echo", s["echo"], ["delay", "mult"])
 	if s.has("recast"):
 		_validate_recast(lab, s["recast"])
-	match s["action"]:
-		"burst":
 	if s.has("unlock"):   # batch E fusion skill
 		_need(lab + ".unlock", s["unlock"], ["after", "within", "lit"])
 	if s.has("evolve"):   # batch E souls-gated variant: validated like a skill of the same key, needs its own icon
@@ -201,6 +199,8 @@ func _validate_skill(hid, s, idx):
 		_validate_skill(hid + ".evolve", ev, idx)
 		if not FileAccess.file_exists("res://assets/art/skill_%s_%s2.png" % [hid, ev["key"]]):
 			_fail(lab + ".evolve: needs its own icon skill_%s_%s2.png" % [hid, ev["key"]])
+	match s["action"]:
+		"burst":
 			_need(lab, s, ["at", "radius"])
 			if at in ["point", "target"]:
 				_need(lab, s, ["range"])
@@ -242,9 +242,9 @@ func _validate_skill(hid, s, idx):
 			_need(lab, s, ["summon", "range"])
 			if s.has("summon"):
 				_need(lab + ".summon", s["summon"], ["count", "hp", "atk", "range", "atk_cd", "speed", "secs", "style", "ai", "name"])
-				if not (s["summon"].get("style", "") in ["wisp", "turret", "raven", "tentacle", "ink", "thrall"]):
+				if not (s["summon"].get("style", "") in ["wisp", "turret", "raven", "tentacle", "ink", "thrall", "stele", "xingtian"]):
 					_fail(lab + ": bad summon style")
-				if not (s["summon"].get("ai", "") in ["melee", "turret", "follow"]):
+				if not (s["summon"].get("ai", "") in ["melee", "turret", "follow", "none"]):
 					_fail(lab + ": bad summon ai")
 		"buff":
 			if not s.has("self_fx") and not s.has("ally_fx"):
@@ -697,6 +697,8 @@ func _test_skill(h, idx):
 		if fx.has("sanity_enemy"):
 			exp_san = true
 	var exp_summon = s["action"] == "summon"
+	if s.get("recast", {}).get("skill", {}).get("self_fx", {}).has("shatter"):   # batch E: the recast consumes the summon (stele burst)
+		exp_summon = false
 	var exp_self = not fxs["self"].is_empty() or not fxs["ally"].is_empty() or s["action"] in ["dash", "blink"]
 	var notes = []
 	var status = "PASS"
@@ -723,6 +725,12 @@ func _test_skill(h, idx):
 	var bself = _snap_self(p)
 	var nsum = _units_of_owner(p)
 	var cost = float(s.get("sanity_cost", 0))
+	if s.has("unlock"):   # batch E fusion skill: cast its `after` keys first (they light it up for unlock.lit s)
+		for k in s["unlock"]["after"]:
+			p.cast_skill("QWER".find(str(k)), aim)
+		before = _snap(foes)
+		bself = _snap_self(p)
+		cost = SkillExtE.cost(p, s)
 	var ok = p.cast_skill(idx, aim)
 	if not ok:
 		rows.append([lab, "FAIL", "cast returned false"])
@@ -742,8 +750,6 @@ func _test_skill(h, idx):
 		if eff["dmg"] > 0.5:
 			notes.append("dmg=%d" % int(eff["dmg"]))
 		else:
-	if s.get("recast", {}).get("skill", {}).get("self_fx", {}).has("shatter"):   # batch E: the recast consumes the summon (stele burst)
-		exp_summon = false
 			status = "WARN"
 			notes.append("no damage dealt")
 	if exp_cc:
@@ -770,12 +776,6 @@ func _test_skill(h, idx):
 		elif s["action"] != "dash":
 			# ally portion of a mixed skill: re-cast onto the caster
 			pass
-	if s.has("unlock"):   # batch E fusion skill: cast its `after` keys first (they light it up for unlock.lit s)
-		for k in s["unlock"]["after"]:
-			p.cast_skill("QWER".find(str(k)), aim)
-		before = _snap(foes)
-		bself = _snap_self(p)
-		cost = SkillExtE.cost(p, s)
 		else:
 			status = "WARN"
 			notes.append("dash did not move")
@@ -962,6 +962,28 @@ func _test_passive(h):
 					status = "WARN"
 					parts.append("no ally reduce")
 			note = " ".join(parts)
+		"starsight":   # batch E: the barrier appears out of combat and stops a ranged attack
+			p.last_hit_time = -100.0
+			await _wait(float(ps["barrier"].get("ooc", 4.0)) + 0.3)
+			e.atk_range = 7.0
+			e.atk_timer = 0.0
+			e.position = Vector3(4.0, 0, 0)
+			var hp2 = p.hp
+			e.try_attack(p)
+			if p.status.has("star_barrier") and absf(p.hp - hp2) < 0.5:
+				note = "barrier blocked a ranged attack"
+			else:
+				status = "WARN"
+				note = "no star barrier"
+			e.atk_range = float(e.base_stats.get("range", 2.0))
+		"ink":   # batch E: a cast leaves an ink pool that hides the hero standing in it
+			p.cast_skill(1, Vector3(4.0, 0, 3.0))
+			await _wait(0.4)
+			if p.status.has("stealth") and p.status.has("inked"):
+				note = "ink pool: stealth + on-hit"
+			else:
+				status = "WARN"
+				note = "no ink pool effect"
 	rows.append([lab, status, note])
 	if status == "WARN":
 		warns += 1
@@ -1017,25 +1039,3 @@ func _run():
 	print("")
 	print("KIT TEST: fails=%d warns=%d rows=%d" % [fails, warns, rows.size()])
 	quit(1 if fails > 0 else 0)
-		"starsight":   # batch E: the barrier appears out of combat and stops a ranged attack
-			p.last_hit_time = -100.0
-			await _wait(float(ps["barrier"].get("ooc", 4.0)) + 0.3)
-			e.atk_range = 7.0
-			e.atk_timer = 0.0
-			e.position = Vector3(4.0, 0, 0)
-			var hp2 = p.hp
-			e.try_attack(p)
-			if p.status.has("star_barrier") and absf(p.hp - hp2) < 0.5:
-				note = "barrier blocked a ranged attack"
-			else:
-				status = "WARN"
-				note = "no star barrier"
-			e.atk_range = float(e.base_stats.get("range", 2.0))
-		"ink":   # batch E: a cast leaves an ink pool that hides the hero standing in it
-			p.cast_skill(1, Vector3(4.0, 0, 3.0))
-			await _wait(0.4)
-			if p.status.has("stealth") and p.status.has("inked"):
-				note = "ink pool: stealth + on-hit"
-			else:
-				status = "WARN"
-				note = "no ink pool effect"

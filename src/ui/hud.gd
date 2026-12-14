@@ -943,8 +943,8 @@ func _process(delta):
 		_slots[i].cd_left = player.skills[i]["cd_left"]
 	_sync_form()
 	var low = arena.balance["sanity"]["low_threshold"]
-	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
 	_sync_ext_e()
+	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
 	if player.madness_left > 0.0:
 		a = 1.0
 	_vignette.modulate.a = a

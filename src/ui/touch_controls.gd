@@ -915,13 +915,13 @@ func _draw_skill(i: int, c: Vector2, r: float, gold: Color, down: bool) -> void:
 	if down:
 		ring = Color(1, 1, 0.8)
 	_ring(c, r + 1.0, Color(ring.r, ring.g, ring.b, minf(o + 0.3, 1.0)), 2.2 if can else 1.6)
+	SkillExtE.draw_slot(self, player, i, c, r, _t)   # batch E: fusion lock / lit glow, evolved skill marker
 	# key letter badge + level pips
 	var key = str(sl["data"]["key"])
 	var kb = Rect2(c + Vector2(-8, r - 7), Vector2(16, 14))
 	draw_rect(kb, Color(0.06, 0.04, 0.08, 0.9))
 	_text(key, kb.get_center(), 12, Color(1, 0.9, 0.7), -1.0, false)
 	var maxl = HudSkillPanel.max_level(player, i)
-	SkillExtE.draw_slot(self, player, i, c, r, _t)   # batch E: fusion lock / lit glow, evolved skill marker
 	var pw = 5.0 * s
 	var x0 = c.x - (maxl * pw + (maxl - 1) * 2.0) * 0.5
 	for k in range(maxl):

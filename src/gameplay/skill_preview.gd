@@ -206,7 +206,7 @@ static func color_of(hero, sk: Dictionary) -> Color:
 ## Plain description of the area a skill will cover when cast at `aim` (ground point). See the class comment.
 ## Keys: kind, range (cast-range ring radius around the hero, 0 = none), radius, width, length, angle, center, dir, in_range, color.
 static func describe(hero, sk0: Dictionary, aim: Vector3) -> Dictionary:
-	var sk = Skills.normalize(sk0)
+	var sk = Skills.normalize(SkillExtE.preview_skill(hero, sk0))   # batch E: evolved variant
 	var o = hero.global_position
 	o.y = 0.0
 	var d = aim - o
@@ -259,6 +259,7 @@ static func describe(hero, sk0: Dictionary, aim: Vector3) -> Dictionary:
 			_point_shape(spec, o, dir, dist, rng, 0.8)
 		_:
 			_point_shape(spec, o, dir, dist, rng, 1.0)
+	SkillExtE.preview_shape(sk, spec)   # batch E: wall / cleave discs, dive step range
 	return spec
 
 

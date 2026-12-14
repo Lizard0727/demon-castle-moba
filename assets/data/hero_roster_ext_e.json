@@ -427,7 +427,7 @@
      "duration": 2.0,
      "tick": 0.5,
      "fx": {
-      "damage": 26
+      "damage": 18
      },
      "gravity": {
       "pull": 5.5
@@ -462,7 +462,7 @@
     "range": 7.5,
     "width": 2.6,
     "fx": {
-     "damage": 125,
+     "damage": 105,
      "knock": 3.5,
      "wall_stun": {
       "stun": 1.0,
@@ -497,7 +497,7 @@
      "lit": 3.0
     },
     "fx": {
-     "damage": 190,
+     "damage": 135,
      "mix": {
       "pen": 0.35,
       "true_ratio": 0.3
@@ -523,7 +523,7 @@
      "duration": 3.0,
      "tick": 0.5,
      "fx": {
-      "damage": 22
+      "damage": 14
      },
      "domain": {
       "lock": 1.5,
@@ -603,7 +603,7 @@
     "secs": 5.0,
     "haste": 0.25,
     "on_hit": {
-     "damage": 28,
+     "damage": 36,
      "dmg_type": "magic"
     }
    },
@@ -636,8 +636,8 @@
      "ghost_vfx": "kui_charge"
     },
     "fx": {
-     "damage": 55,
-     "atk_ratio": 0.55,
+     "damage": 80,
+     "atk_ratio": 0.8,
      "dmg_type": "phys",
      "wall_stun": {
       "stun": 1.25,
@@ -688,8 +688,8 @@
       "range": 30.0,
       "radius": 3.2,
       "fx": {
-       "damage": 50,
-       "atk_ratio": 0.5,
+       "damage": 75,
+       "atk_ratio": 0.7,
        "dmg_type": "phys",
        "slow": {
         "pct": 0.4,
@@ -726,8 +726,8 @@
        "secs": 4.0,
        "range": 6.0,
        "fx": {
-        "damage": 45,
-        "atk_ratio": 0.45,
+        "damage": 70,
+        "atk_ratio": 0.7,
         "dmg_type": "phys"
        }
       }
@@ -752,7 +752,7 @@
      "duration": 6.0,
      "tick": 0.5,
      "fx": {
-      "damage": 10,
+      "damage": 16,
       "slow": {
        "pct": 0.55,
        "secs": 0.6

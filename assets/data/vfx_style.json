@@ -150,6 +150,16 @@
    "runes": 7,
    "magic": "violet"
   },
+  "sikong_yao": {
+   "accent": "#ff4a6a",
+   "runes": 9,
+   "magic": "teal"
+  },
+  "moyuan": {
+   "accent": "#e8e6f0",
+   "runes": 5,
+   "magic": "violet"
+  },
   "jin": {
    "accent": "#ffb040",
    "runes": 8,

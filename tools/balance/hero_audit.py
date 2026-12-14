@@ -84,7 +84,7 @@ def skill_tokens(s):
     if s.get("ally_minions"):
         t.add("M:ally_minions")
     pr = s.get("proj", {})
-    for k in ("boomerang", "pierce", "homing", "hit_allies", "pull_to_caster"):
+    for k in ("boomerang", "pierce", "homing", "hit_allies", "pull_to_caster", "shove"):
         if pr.get(k):
             t.add("M:proj_" + k)
     if int(pr.get("count", 1)) > 1:
@@ -107,6 +107,12 @@ def skill_tokens(s):
             t.add("M:zone_once")
         if z.get("ally_all"):
             t.add("M:ally_minions")
+        for k in ("gravity", "domain", "ink_sea"):   # batch E zone primitives (SkillExtE)
+            if k in z:
+                t.add("M:zone_" + k)
+        if "collapse" in z:
+            t.add("M:zone_collapse")
+            fx_tokens("C:", z["collapse"].get("fx", {}), t)
         fx_tokens("Z:", z.get("fx", {}), t)
         fx_tokens("ZA:", z.get("ally_fx", {}), t)
     d = s.get("dash")
@@ -140,6 +146,9 @@ def skill_tokens(s):
             t.add("M:ward")
         if "taunt" in sm:
             t.add("M:summon_taunt")
+        for k in ("wall", "cleave", "share", "cc_immune", "threat"):   # batch E summon primitives
+            if k in sm:
+                t.add("M:summon_" + k)
         if "zone" in sm:
             t.add("M:summon_zone")
             fx_tokens("Z:", sm["zone"].get("fx", {}), t)
@@ -150,6 +159,11 @@ def skill_tokens(s):
     if "recast" in s:
         t.add("M:recast")
         t |= {"2" + x for x in skill_tokens(s["recast"]["skill"])}
+    if "unlock" in s:   # batch E fusion: castable only for a while after its `after` keys
+        t.add("M:fusion_unlock")
+    if "evolve" in s:   # batch E souls-gated variant
+        t.add("M:evolve")
+        t |= {"3" + x for x in skill_tokens(s["evolve"]["skill"])}
     return t
 
 
@@ -257,6 +271,19 @@ def skill_jobs(s, hero):
         jobs.add("siege")
     if has_any(t, {"vs_monster"}) or any(x.endswith("objective") for x in t):
         jobs.add("objective")
+    # batch E primitives (SkillExtE)
+    if has_any(t, {"wall_stun"}):
+        jobs.add("pick")
+    if "M:zone_gravity" in t or "M:zone_domain" in t:
+        jobs.update({"zone", "engage"})
+    if "M:fusion_unlock" in t or has_any(t, {"mix"}):
+        jobs.update({"burst", "anti_squish"})
+    if "M:summon_wall" in t:
+        jobs.update({"peel", "zone"})
+    if any(x.startswith("S:dive") for x in t):
+        jobs.update({"engage", "anti_squish"})
+    if "M:evolve" in t and "3M:summon_cleave" in t:
+        jobs.update({"frontline", "engage"})
     return jobs
 
 

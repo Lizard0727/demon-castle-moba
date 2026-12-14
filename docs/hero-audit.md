@@ -167,6 +167,15 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 * 套件规则例外：`lockon: true` 的位移（只能落到锁定目标身上：廷达罗斯 E、哈斯塔 E）不计入“每英雄至多一个位移”。两人各自只有一个自由位移（Q）。
 * 风险：伪装（千面剧场）对人类敌人只是视觉欺骗，人类仍可点选；电脑英雄/塔/兵通过 `Unit.visible_to` 被骗。认知错乱只反转被诅咒者自己屏幕上的头顶血条和 HUD 血球。
 
+## 7c. 批次 E：司空曜 / 墨渊（docs/heroes_ext_e.md）
+
+两位联动英雄 8 个技能新颖度均 ≥2（司空曜 W 与 harold.Q 同为击退直线，Jaccard 0.50，其余全部 3），独有机制来自「E 原语」（docs/skill-schema.md「E 原语」，`src/gameplay/skill_ext_e.gd`）。
+新增审计令牌：`M:proj_shove`、`M:zone_gravity|domain|ink_sea|collapse` + `C:*`（坍缩效果）、`M:summon_wall|cleave|share|cc_immune|threat`、`M:fusion_unlock`、`M:evolve` + `3*`（进化变体签名）；
+职能规则：`wall_stun` → 抓单，引力/领域 → 区域控制+开团，融合/混伤 → 爆发+切后排，墙体召唤 → 保护+区域，`S:dive` → 开团+切后排，进化顺劈召唤 → 前排+开团。
+* 团队职能：司空曜 = 中路法刺（区域控制、开团、抓单、爆发）；墨渊 = 打野控制刺客（地形制造、保护、开团；满魂后前排）。
+* 套件规则：司空曜 E 只能在 Q、W 均于 3 秒内命中/施放后点亮 3 秒；墨渊 R 的进化变体有独立冷却（`x_cd2`），不与普通 R 共用。
+* 风险：墨山碑是临时地形（MapTerrain.add_dynamic），会短暂改变寻路；刑天无视控制，只能被击杀或等 8 秒结束。静态 TTK 不计墙撞追加伤害、墨池普攻附伤和刑天顺劈，墨渊实战爆发约高 15-20%。
+
 ## 8. 重做后矩阵（tools/balance/hero_audit.py --md）
 | 英雄 | 键 | 技能 | 投放 | 修饰 | 效果签名 | 冷却档 | 射程 | 新颖度 | 最相似 (Jaccard) | 独有机制 | 团队职能 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -196,7 +205,7 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | viola | R | 复苏手术 | burst@self |  | A:cleanse A:heal A:heal_pct A:invuln A:sanity A:shield | ult | 7 | 3 | aldric.E 0.38 | A:cleanse A:heal A:heal_pct A:invuln | 保护 治疗/护盾 |
 | gideon | Q | 渡鸦俯冲 | projectile@dir | proj_boomerang | E:dmg E:mark | short | 9 | 3 | orrin.Q 0.50 | M:proj_boomerang | 切后排 爆发 消耗 |
 | gideon | W | 鸦群盘旋 | summon@point | multi | S:raven/follow | long | 3 | 3 | mara.W 0.50 | S:raven/follow | 推进/拆塔 |
-| gideon | E | 乌羽突进 | dash@dir |  | E:dmg E:mark | mid | 1.6 | 2 | selena.E 0.40 | - | 切后排 爆发 |
+| gideon | E | 乌羽突进 | dash@dir |  | E:dmg E:mark | mid | 1.6 | 2 | jin.Q 0.50 | - | 切后排 爆发 |
 | gideon | R | 终末鸦鸣 | burst@target |  | E:cull E:dmg E:vs_cond | ult | 9 | 3 | sevrin.E 0.50 | E:cull | 切后排 爆发 抓单 |
 | mara | Q | 墨线书写 | projectile@dir | end_zone | E:dmg Z:dmg Z:slow | short | 10 | 2 | harold.W 0.50 | - | 消耗 区域控制 |
 | mara | W | 墨渍成形 | summon@point | multi | S:ink/melee | long | 4 | 3 | gideon.W 0.50 | S:ink/melee | 推进/拆塔 |
@@ -227,8 +236,8 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | bram | E | 拖锚冲撞 | dash@dir | land | E:dmg E:slow L:dmg L:stun | mid | 1.8 | 3 | selena.E 0.43 | L:stun | 开团 |
 | bram | R | 沉船之锚 | burst@point | delay | E:dmg E:hp_ratio E:shred E:stun | ult | 7.5 | 2 | lucan.R 0.50 | - | 反坦 |
 | isabeau | Q | 回响沙弹 | projectile@dir | echo explode | E:dmg E:slow | short | 9 | 3 | harold.W 0.50 | M:echo | 消耗 |
-| isabeau | W | 回溯沙漏 | burst@self | recast | E:dmg E:slow | long | 3.2 | 3 | bram.Q 0.29 | 2E:stun 2M:blink_origin 2S:heal_pct | 保护 |
-| isabeau | E | 凝滞时刻 | burst@self |  | E:dmg E:slow E:stun S:invuln | long | 3.4 | 3 | brannoch.Q 0.43 | S:invuln | 保护 |
+| isabeau | W | 回溯沙漏 | burst@point | recast | E:dmg E:slow | long | 9 | 3 | maelis.E 0.38 | 2E:stun 2S:heal_pct |  |
+| isabeau | E | 凝滞时刻 | burst@self |  | E:dmg E:slow E:stun S:invuln | long | 4.6 | 3 | brannoch.Q 0.43 | S:invuln | 保护 |
 | isabeau | R | 终焉钟声 | burst@point | delay | E:dmg E:execute E:silence S:cd_refund | ult | 9 | 2 | lucan.R 0.50 | - | 切后排 爆发 |
 | mirel | Q | 雾灯投掷 | projectile@dir | end_zone proj_hit_allies | A:sanity A:shield E:dmg E:reveal Z:dmg Z:reveal Z:slow ZA:shield | short | 8.5 | 2 | mara.Q 0.45 | - | 保护 治疗/护盾 视野/侦察 区域控制 |
 | mirel | W | 浓雾 | zone@point |  | Z:dmg Z:slow ZA:haste ZA:stealth | long | 7 | 3 | tamsin.W 0.50 | ZA:haste ZA:stealth | 区域控制 |
@@ -240,12 +249,12 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | lucan | R | 终局裁决 | burst@point | delay | E:dmg E:execute E:stun E:vs_cond | ult | 9 | 2 | bram.R 0.50 | - | 切后排 爆发 |
 | maelis | Q | 镜丝追魂 | projectile@target | proj_homing | E:dmg E:silence | short | 9 | 3 | mara.E 0.33 | M:proj_homing | 消耗 |
 | maelis | W | 镜中替身 | summon@point | summon_taunt | S:stealth S:wisp/melee | long | 6 | 3 | jasper.R 0.33 | S:wisp/melee | 前排 保护 推进/拆塔 |
-| maelis | E | 镜中门 | burst@point | recast | E:dmg E:reveal E:slow | mid | 7 | 3 | harold.R 0.30 | 2E:slow 2M:blink_mark | 视野/侦察 |
+| maelis | E | 镜中门 | burst@point | recast | E:dmg E:reveal E:slow | mid | 7 | 2 | isabeau.W 0.38 | - | 视野/侦察 |
 | maelis | R | 万镜回廊 | zone@point |  | Z:dmg Z:reveal Z:slow ZA:reflect | ult | 8 | 3 | orrin.E 0.57 | ZA:reflect | 视野/侦察 区域控制 |
 | brannoch | Q | 破城锚击 | burst@self | cone | E:dmg E:slow E:vs_structure | short | 3.8 | 3 | sevrin.Q 0.50 | E:vs_structure | 保护 推进/拆塔 |
 | brannoch | W | 溺契·沉浮 | buff@self | recast | S:reduce S:speed | mid |  | 3 | bram.Q 0.29 | 2S:dmg | 前排 保护 |
 | brannoch | E | 潮涌号令 | burst@self | ally_minions | A:dmg A:haste A:shield E:slow | long | 7 | 2 | mara.R 0.56 | - | 保护 推进/拆塔 治疗/护盾 |
-| brannoch | R | 溺亡契约 | burst@self |  | E:dmg E:knock E:stun S:hp_cost S:lifesteal S:shield S:shield_burst | ult | 4.5 | 3 | ezra.R 0.36 | E:knock S:shield_burst | 持续输出 前排 保护 |
+| brannoch | R | 溺亡契约 | burst@self |  | E:dmg E:knock E:stun S:hp_cost S:lifesteal S:shield S:shield_burst | ult | 4.5 | 3 | ezra.R 0.36 | S:shield_burst | 持续输出 前排 保护 |
 | hollis | Q | 嗅尸寻宝 | buff@self |  | N:dmg N:vs_monster N:wound S:haste S:next_attack S:objective | mid |  | 3 | orrin.W 0.30 | N:vs_monster N:wound S:objective | 反治疗 持续输出 野区/资源 |
 | hollis | W | 腐臭随身 | zone@self | zone_follow | Z:dmg Z:vs_monster Z:wound | long |  | 3 | aldric.R 0.38 | Z:vs_monster Z:wound | 反治疗 野区/资源 区域控制 |
 | hollis | E | 窃取战利品 | burst@target |  | E:dmg E:execute E:heal_self E:vs_monster S:haste | mid | 3.2 | 2 | sevrin.E 0.38 | - | 切后排 爆发 野区/资源 |
@@ -262,42 +271,57 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | tamsin | W | 铁笼禁闭 | zone@point | zone_barrier_in | Z:dmg Z:slow | long | 6 | 3 | lila.R 0.50 | M:zone_barrier_in | 保护 区域控制 |
 | tamsin | E | 囚笼 | burst@self | delay | E:dmg E:root S:shield | long | 3.4 | 2 | nyx.R 0.50 | - | 前排 保护 |
 | tamsin | R | 终身监禁 | burst@point | delay | E:dmg E:pull E:silence E:stun | ult | 7 | 2 | bram.R 0.50 | - |  |
-| tindalos | Q | 折光步 | dash@dir | wall_phase | S:meter | mid |  | 3 | gideon.E 0.20 | M:wall_phase S:meter | 开团 |
+| tindalos | Q | 折光步 | dash@dir | wall_phase | S:meter | mid |  | 3 | gideon.E 0.20 | M:wall_phase | 开团 |
 | tindalos | W | 空间夹角 | zone@point | zone_once zone_prism | Z:dmg Z:slow | mid | 8 | 3 | tamsin.W 0.50 | M:zone_once M:zone_prism | 区域控制 |
-| tindalos | E | 猎犬嗅觉 | blink@target | blink_edge lockon prey_sense target_status_prey | S:meter S:reset_cd | long | 14 | 3 | hastur.E 0.14 | M:blink_edge M:prey_sense M:target_status_prey S:meter S:reset_cd | 切后排 抓单 |
+| tindalos | E | 猎犬嗅觉 | blink@target | blink_edge lockon prey_sense target_status_prey | S:meter S:reset_cd | long | 14 | 3 | jin.R 0.18 | M:blink_edge M:prey_sense M:target_status_prey S:reset_cd | 切后排 抓单 |
 | tindalos | R | 阿撒托斯之笛 | burst@self |  | E:confuse E:confuse.slow E:dmg S:barrage S:barrage.dmg S:speed | ult | 7.0 | 3 | thorne.Q 0.22 | E:confuse E:confuse.slow S:barrage S:barrage.dmg | 持续输出 保护 区域控制 |
 | hastur | Q | 黄衣残影 | dash@dir | leave_summon recast | E:dmg S:puppet/turret | mid | 1.3 | 3 | gideon.E 0.22 | 2M:blink_puppet M:leave_summon S:puppet/turret |  |
 | hastur | W | 不可名状之舞 | burst@self | twin | E:dmg E:slow E:twin.shred E:twin.stun | mid | 3.2 | 3 | isabeau.E 0.38 | E:twin.shred E:twin.stun M:twin | 反坦 爆发 保护 抓单 |
-| hastur | E | 终幕·剧场谢幕 | blink@target | blink_behind lockon recast target_kind_hero | E:curse E:dmg | long | 6.5 | 3 | tindalos.E 0.14 | 2S:detonate E:curse M:blink_behind M:target_kind_hero | 切后排 爆发 |
+| hastur | E | 终幕·剧场谢幕 | blink@target | blink_behind lockon recast target_kind_hero | E:curse E:dmg | long | 6.5 | 3 | jin.R 0.25 | 2S:detonate E:curse M:blink_behind | 切后排 爆发 |
 | hastur | R | 剧本改写 | buff@self |  | S:ambush S:ambush.summon S:decoys S:haste S:stealth | ult |  | 3 | orrin.W 0.20 | S:ambush S:ambush.summon S:decoys | 切后排 爆发 视野/侦察 |
+| jin | Q | 崩山重拳 | dash@dir |  | E:dmg E:knockup | mid | 1.1 | 3 | gideon.E 0.50 | E:knockup |  |
+| jin | W | 不动金刚身 | buff@self |  | S:brace | long | 3.5 | 3 | moyuan.E 0.33 | S:brace |  |
+| jin | E | 傩面反转 | buff@self |  | S:form_swap | short |  | 3 | moyuan.E 0.33 | S:form_swap |  |
+| jin | R | 舍身·业火焚心 | dash@target | lockon target_kind_hero | E:dmg S:hp_cost S:meter | ult | 6.5 | 2 | hastur.E 0.25 | - | 开团 |
+| sikong_yao | Q | 星引·苍 | zone@point | zone_collapse zone_gravity | C:dmg C:slow Z:dmg | mid | 8.0 | 3 | jasper.E 0.25 | C:dmg C:slow M:zone_collapse M:zone_gravity | 开团 区域控制 |
+| sikong_yao | W | 星斥·赫 | line@dir |  | E:dmg E:knock E:wall_stun | mid | 7.5 | 2 | harold.Q 0.50 | - | 抓单 |
+| sikong_yao | E | 太极·虚式湮灭 | line@dir | fusion_unlock | E:dmg E:mix | mid | 11.0 | 3 | harold.Q 0.50 | E:mix M:fusion_unlock | 切后排 爆发 消耗 |
+| sikong_yao | R | 领域·万象归寂 | zone@self | zone_domain | Z:dmg | ult | 6.5 | 3 | hollis.W 0.33 | M:zone_domain | 开团 区域控制 |
+| moyuan | Q | 墨兽·夔牛踏岳 | projectile@dir | proj_pierce proj_shove | E:dmg E:wall_stun | mid | 7.5 | 3 | nyx.Q 0.50 | M:proj_shove | 抓单 |
+| moyuan | W | 墨阵·移山填海 | summon@point | recast summon_wall ward | S:stele/none | mid | 7.0 | 3 | bram.Q 0.12 | 2S:shatter M:summon_wall M:ward S:stele/none | 保护 视野/侦察 区域控制 |
+| moyuan | E | 遁影·咫尺天涯 | buff@self |  | S:dive | long |  | 3 | jin.W 0.33 | S:dive | 切后排 开团 |
+| moyuan | R | 禁卷·万象墨海 | zone@self | evolve zone_ink_sea | 3D:summon@point 3M:summon_cc_immune 3M:summon_cleave 3M:summon_share 3M:summon_threat 3S:free_cast 3S:hp_cost 3S:xingtian/melee Z:dmg Z:slow | ult | 7.5 | 3 | aldric.R 0.19 | 3D:summon@point 3M:summon_cc_immune 3M:summon_cleave 3M:summon_share 3M:summon_threat 3S:free_cast 3S:hp_cost 3S:xingtian/melee M:evolve M:zone_ink_sea | 开团 前排 保护 区域控制 |
 
 | 英雄 | 被动 | 被动签名 |
 |---|---|---|
-| aldric | 守夜灯火 | P:ally_reduce P:ally_sanity P:aura P:radius P:self_reduce |
-| selena | 血誓之躯 | P:per_missing P:sanity_power |
-| orrin | 深潜追猎 | P:cd_refund P:heal P:on_kill P:speed P:speed_secs |
-| lila | 耳语侵蚀 | P:n P:nth_attack Pfx:dmg Pfx:sanity_enemy |
-| harold | 灯塔聚能 | P:max P:per_stack P:secs P:stacks |
-| viola | 保命针剂 | P:below P:cd P:low_hp Pself_fx:cleanse Pself_fx:haste Pself_fx:shield |
-| gideon | 猎魔本能 | P:n P:nth_attack Pfx:dmg Pfx:mark Pfx:vs_cond |
-| mara | 残页 | P:cd_refund P:on_kill P:sanity P:shield |
-| thorne | 缄默誓言 | P:low_sanity_armor P:pct |
-| nyx | 潮声低鸣 | P:aura P:enemy_sanity P:radius |
-| jasper | 磁化弹 | P:n P:nth_attack Pfx:dmg Pfx:slow |
-| ezra | 殉道者 | P:below P:cd P:low_hp Pself_fx:lifesteal Pself_fx:shield |
-| gregor | 拾骨 | P:heal P:on_kill P:sanity P:shield |
-| bram | 锚钩 | P:n P:nth_attack Pfx:dmg Pfx:pull Pfx:slow Pself_fx:shield |
-| isabeau | 秒针 | P:n P:nth_attack Pfx:dmg Pfx:slow Pself_fx:cd_refund |
-| mirel | 雾中归途 | P:below P:cd P:low_hp Pself_fx:haste Pself_fx:shield Pself_fx:stealth |
-| lucan | 六发轮盘 | P:n P:nth_attack Pfx:dmg Pfx:vs_cond |
-| maelis | 碎镜 | P:below P:cd P:low_hp Pself_fx:haste Pself_fx:invuln |
-| brannoch | 破舱 | P:n P:nth_attack Pfx:dmg Pfx:shred Pfx:vs_structure |
-| hollis | 食腐者 | P:n P:nth_attack Pfx:bleed Pfx:dmg Pfx:heal_self Pfx:vs_monster |
-| sevrin | 裂隙回响 | P:assist P:cd_refund P:on_kill P:speed P:speed_secs |
-| morwen | 缝影 | P:n P:nth_attack Pfx:bleed Pfx:dmg Pfx:mark |
-| tamsin | 枷锁加身 | P:n P:nth_attack Pfx:dmg Pfx:slow Pself_fx:shield |
-| tindalos | 盲目痴愚 | P:forms P:meter |
-| hastur | 千面剧场 | P:active P:full_attack P:meter |
+| aldric | 守夜灯火 | P:ally_reduce P:ally_sanity P:aura P:hud P:radius P:self_reduce |
+| selena | 血誓之躯 | P:hud P:per_missing P:sanity_power |
+| orrin | 深潜追猎 | P:cd_refund P:heal P:hud P:on_kill P:speed P:speed_secs |
+| lila | 耳语侵蚀 | P:hud P:n P:nth_attack Pfx:dmg Pfx:sanity_enemy |
+| harold | 灯塔聚能 | P:hud P:max P:per_stack P:secs P:stacks |
+| viola | 保命针剂 | P:below P:cd P:hud P:low_hp Pself_fx:cleanse Pself_fx:haste Pself_fx:shield |
+| gideon | 猎魔本能 | P:hud P:n P:nth_attack Pfx:dmg Pfx:mark Pfx:vs_cond |
+| mara | 残页 | P:cd_refund P:hud P:on_kill P:sanity P:shield |
+| thorne | 缄默誓言 | P:hud P:low_sanity_armor P:pct |
+| nyx | 潮声低鸣 | P:aura P:enemy_sanity P:hud P:radius |
+| jasper | 磁化弹 | P:hud P:n P:nth_attack Pfx:dmg Pfx:slow |
+| ezra | 殉道者 | P:below P:cd P:hud P:low_hp Pself_fx:lifesteal Pself_fx:shield |
+| gregor | 拾骨 | P:heal P:hud P:on_kill P:sanity P:shield |
+| bram | 锚钩 | P:hud P:n P:nth_attack Pfx:dmg Pfx:pull Pfx:slow Pself_fx:shield |
+| isabeau | 秒针 | P:hud P:n P:nth_attack Pfx:dmg Pfx:slow Pself_fx:cd_refund |
+| mirel | 雾中归途 | P:below P:cd P:hud P:low_hp Pself_fx:haste Pself_fx:shield Pself_fx:stealth |
+| lucan | 六发轮盘 | P:hud P:n P:nth_attack Pfx:dmg Pfx:vs_cond |
+| maelis | 碎镜 | P:below P:cd P:hud P:low_hp Pself_fx:haste Pself_fx:invuln |
+| brannoch | 破舱 | P:hud P:n P:nth_attack Pfx:dmg Pfx:shred Pfx:vs_structure |
+| hollis | 食腐者 | P:hud P:n P:nth_attack Pfx:bleed Pfx:dmg Pfx:heal_self Pfx:vs_monster |
+| sevrin | 裂隙回响 | P:assist P:cd_refund P:hud P:on_kill P:speed P:speed_secs |
+| morwen | 缝影 | P:hud P:n P:nth_attack Pfx:bleed Pfx:dmg Pfx:mark |
+| tamsin | 枷锁加身 | P:hud P:n P:nth_attack Pfx:dmg Pfx:slow Pself_fx:shield |
+| tindalos | 盲目痴愚 | P:forms P:hud P:meter |
+| hastur | 千面剧场 | P:active P:full_attack P:hud P:meter |
+| jin | 一心同体 | P:dual P:hud P:meter |
+| sikong_yao | 天衍星瞳 | P:barrier P:cost_mult P:hud P:starsight |
+| moyuan | 泼墨成渊 | P:hud P:ink P:pool P:souls |
 
 | 英雄 | 路线 | 新颖度≥2 技能数 | 主要团队职能 (权重) |
 |---|---|---|---|
@@ -308,35 +332,38 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | harold 哈罗德·皮克 | bot | 4 | 消耗 4, 视野/侦察 3, 区域控制 2, 治疗/护盾 1, 推进/拆塔 1 |
 | viola 维奥拉·斯通 | support | 4 | 治疗/护盾 5, 保护 3, 消耗 1 |
 | gideon 吉迪恩·克罗 | jungle | 4 | 切后排 4, 爆发 4, 抓单 2, 消耗 1, 推进/拆塔 1 |
-| mara 玛拉·墨痕 | mid | 4 | 推进/拆塔 3, 治疗/护盾 2, 保护 2, 消耗 1, 区域控制 1 |
+| mara 玛拉·墨痕 | mid | 4 | 推进/拆塔 3, 保护 2, 治疗/护盾 2, 区域控制 1, 消耗 1 |
 | thorne 索恩·默言 | support | 4 | 保护 5, 治疗/护盾 3, 前排 2, 区域控制 1 |
 | nyx 妮可丝·潮语 | support | 4 | 保护 3, 消耗 1, 治疗/护盾 1 |
 | jasper 贾斯珀·齿轮 | bot | 4 | 保护 3, 前排 2, 推进/拆塔 2, 持续输出 1, 抓单 1 |
-| ezra 以斯拉·赤诫 | top | 4 | 持续输出 4, 前排 2, 爆发 2, 抓单 1, 切后排 1 |
+| ezra 以斯拉·赤诫 | top | 4 | 持续输出 4, 前排 3, 爆发 2, 抓单 1, 切后排 1 |
 | gregor 格雷戈尔·墓铲 | jungle | 4 | 推进/拆塔 3, 野区/资源 2, 反坦 1, 前排 1 |
-| bram 布拉姆·沉锚 | top | 4 | 反坦 2, 区域控制 1, 治疗/护盾 1, 保护 1, 开团 1 |
-| isabeau 伊莎贝拉·停摆 | mid | 4 | 保护 2, 切后排 2, 爆发 2, 消耗 1 |
-| mirel 米蕾尔·雾灯 | support | 4 | 区域控制 4, 治疗/护盾 4, 视野/侦察 3, 保护 2 |
-| lucan 卢坎·六弹 | bot | 4 | 切后排 5, 爆发 5, 消耗 1, 反坦 1, 持续输出 1 |
-| maelis 玛莉丝·镜纱 | mid | 4 | 视野/侦察 3, 区域控制 2, 消耗 1, 前排 1, 推进/拆塔 1 |
+| bram 布拉姆·沉锚 | top | 4 | 反坦 2, 保护 1, 治疗/护盾 1, 区域控制 1, 开团 1 |
+| isabeau 伊莎贝拉·停摆 | mid | 4 | 切后排 2, 爆发 2, 消耗 1, 保护 1 |
+| mirel 米蕾尔·雾灯 | support | 4 | 治疗/护盾 4, 区域控制 4, 视野/侦察 3, 保护 2 |
+| lucan 卢坎·六弹 | bot | 4 | 切后排 5, 爆发 5, 反坦 1, 消耗 1, 持续输出 1 |
+| maelis 玛莉丝·镜纱 | mid | 4 | 视野/侦察 3, 区域控制 2, 消耗 1, 保护 1, 前排 1 |
 | brannoch 布兰诺克·潮契 | top | 4 | 保护 5, 前排 4, 推进/拆塔 2, 持续输出 2, 治疗/护盾 1 |
 | hollis 霍利斯·窃骨 | jungle | 4 | 反治疗 4, 野区/资源 3, 持续输出 1, 区域控制 1, 切后排 1 |
 | sevrin 瑟维恩·裂隙 | mid | 4 | 切后排 4, 抓单 3, 爆发 2, 反坦 1 |
 | morwen 莫薇恩·千针 | bot | 4 | 爆发 5, 切后排 2, 视野/侦察 2, 消耗 1, 抓单 1 |
-| tamsin 塔姆辛·锁魂 | top | 4 | 保护 2, 抓单 1, 消耗 1, 切后排 1, 区域控制 1 |
+| tamsin 塔姆辛·锁魂 | top | 4 | 保护 2, 前排 2, 抓单 1, 切后排 1, 消耗 1 |
 | tindalos 廷达罗斯·锐角 | bot | 4 | 区域控制 3, 保护 2, 持续输出 2, 开团 1, 抓单 1 |
-| hastur 哈斯塔·无面 | jungle | 4 | 爆发 4, 切后排 3, 视野/侦察 2, 抓单 1, 反坦 1 |
+| hastur 哈斯塔·无面 | jungle | 4 | 爆发 4, 切后排 3, 视野/侦察 2, 保护 1, 反坦 1 |
+| jin 傩面武僧·烬 | jungle | 4 | 开团 2 |
+| sikong_yao 司空曜·星瞳 | mid | 4 | 开团 3, 区域控制 3, 抓单 1, 爆发 1, 切后排 1 |
+| moyuan 墨渊·影兽 | jungle | 4 | 保护 3, 区域控制 3, 开团 3, 前排 2, 抓单 1 |
 
 | 职能 | top | jungle | mid | bot | support | 合计 |
 |---|---|---|---|---|---|---|
-| 前排 | 3 | 0 | 0 | 1 | 1 | 5 |
-| 开团 | 0 | 1 | 0 | 0 | 0 | 1 |
-| 保护 | 3 | 0 | 2 | 2 | 4 | 11 |
+| 前排 | 4 | 1 | 0 | 1 | 1 | 7 |
+| 开团 | 0 | 3 | 1 | 0 | 0 | 4 |
+| 保护 | 3 | 1 | 1 | 2 | 4 | 11 |
 | 爆发 | 2 | 3 | 3 | 2 | 0 | 10 |
 | 持续输出 | 3 | 0 | 0 | 1 | 0 | 4 |
 | 消耗 | 0 | 0 | 0 | 1 | 0 | 1 |
 | 抓单 | 0 | 1 | 1 | 0 | 0 | 2 |
-| 区域控制 | 2 | 0 | 2 | 2 | 1 | 7 |
+| 区域控制 | 2 | 1 | 3 | 2 | 1 | 9 |
 | 治疗/护盾 | 1 | 0 | 1 | 0 | 3 | 5 |
 | 视野/侦察 | 0 | 2 | 1 | 2 | 1 | 6 |
 | 推进/拆塔 | 1 | 1 | 1 | 1 | 0 | 4 |
@@ -345,7 +372,7 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | 切后排 | 1 | 3 | 2 | 2 | 0 | 8 |
 | 反治疗 | 0 | 1 | 0 | 0 | 0 | 1 |
 
-新颖度分布 (0/1/2/3): [0, 0, 37, 63]；问题数：0
+新颖度分布 (0/1/2/3): [0, 0, 40, 72]；问题数：0
 
 ## 附录 A. 审计前矩阵（同一工具，HERO_AUDIT_DATA=提交 d705de8 的 JSON）
 

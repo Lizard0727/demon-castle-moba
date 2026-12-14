@@ -564,6 +564,11 @@ func _case_moyuan_R2():
 	p.passive_state["x_souls"] = 3
 	p.skills[3]["cd_left"] = 20.0   # the normal ink sea is on cooldown: the evolved skill has its own
 	_ok("moyuan.R2 ready", Skills.can_cast(p, 3) and SkillExtE.slot_view(p, 3).get("icon_suffix", "") == "2", "")
+	var pv = SkillPreview.describe(p, Skills.normalize(p.skills[3]["data"]), c + Vector3(2, 0, 0))
+	var pw = SkillPreview.describe(p, Skills.normalize(p.skills[1]["data"]), c + Vector3(2, 0, 0))
+	var pe = SkillPreview.describe(p, Skills.normalize(p.skills[2]["data"]), c + Vector3(2, 0, 0))
+	_ok("moyuan.R2 preview", str(pv["kind"]) == "circle" and absf(float(pv["radius"]) - 3.6) < 0.01 and absf(float(pw["radius"]) - 1.2) < 0.01 and float(pe["range"]) == 6.0,
+		"R2 %s r %.1f / stele r %.1f / dive range %.1f" % [pv["kind"], pv["radius"], pw["radius"], pe["range"]])
 	var hp0 = p.hp
 	_cast("R", c + Vector3(2, 0, 0))
 	await _wait(0.1)

@@ -751,3 +751,99 @@ static func draw_slot(ci, u, idx: int, c: Vector2, r: float, t: float) -> void:
 		ci.draw_arc(c, r + 2.0, -PI * 0.5, -PI * 0.5 + TAU * g, 40, Color(1.0, 0.9, 0.55), 4.0, true)
 	if v.get("icon_suffix", "") != "":
 		ci.draw_arc(c, r + 3.0, 0.0, TAU, 40, Color(0.92, 0.92, 0.98, 0.6 + 0.3 * sin(t * 5.0)), 2.5, true)
+
+
+# ================================================================== bot play (HeroAI._skills hook)
+## Bot timing for E-primitive kits. Returns 1 when it cast slot i itself, -1 to skip the slot this think, 0 for the default logic.
+## Fusion combo: an `unlock.after` key fires right after its partner (Q -> W -> E inside the window); a lit fusion skill fires
+## on the focus. Stele + shove: the wall is planted behind the focus first, the shove waits for it, the recast waits for the shove.
+## Dive engages from step range; domain / evolved summon wait until the focus is inside the lock radius.
+static func ai(u, i: int, sk: Dictionary, focus) -> int:
+	if focus == null or not Unit.valid(focus) or u.brain.get("mode", "") != "fight" or focus.kind != "hero":
+		return 0
+	var slot = u.skills[i]
+	var data = slot["data"]
+	var key = str(data.get("key", ""))
+	var d = u.distance_to(focus)
+	var el = u.arena.elapsed
+	var reach = Skills.reach(sk)
+	if data.has("unlock"):   # lit fusion: never let the window run out
+		if d <= reach + focus.radius:
+			u.cast_skill(i, focus.global_position)
+			return 1
+		return -1
+	if data.has("evolve") and evolved(u, slot):
+		if d <= 4.0:
+			u.cast_skill(i, focus.global_position)
+			return 1
+		return -1
+	for j in range(u.skills.size()):   # combo partner of a fusion skill
+		var ul = u.skills[j]["data"].get("unlock", {})
+		if ul.is_empty() or not (key in ul["after"]) or int(u.skills[j].get("level", 0)) <= 0:
+			continue
+		for k in ul["after"]:
+			if str(k) != key and el - float(u.passive_state.get("x_cast_" + str(k), -99.0)) < float(ul["within"]) - 0.6:
+				if d <= reach + focus.radius + 0.5:
+					u.cast_skill(i, focus.global_position)
+					return 1
+	if sk.has("zone") and sk["zone"].has("domain"):
+		if d > float(sk["zone"].get("radius", 6.0)) - 1.2:
+			return -1
+	var wall = _ai_wall_slot(u)
+	if wall >= 0 and wall != i:   # a shove waits for its wall while the wall is ready
+		var sh = sk.get("fx", {}).has("wall_stun") or sk.has("shove")
+		if sh and Skills.can_cast(u, wall) and float(u.skills[wall].get("recast_left", 0.0)) <= 0.0 and d <= Skills.reach(u.skills[wall]["data"]) + 1.0:
+			return -1
+	if i == wall:
+		if float(slot.get("recast_left", 0.0)) > 0.0:   # recast burst only after the shove went out
+			var sh_cd = 0.0
+			for j in range(u.skills.size()):
+				var o = Skills.normalize(u.skills[j]["data"])
+				if j != i and (o.get("fx", {}).has("wall_stun") or o.has("shove")):
+					sh_cd = float(u.skills[j].get("cd_left", 0.0))
+			return 0 if sh_cd > 0.0 or float(slot["recast_left"]) < 0.6 else -1
+		if d <= reach + 0.5:
+			var dir = (focus.global_position - u.global_position)
+			dir.y = 0.0
+			u.cast_skill(i, focus.global_position + dir.normalized() * 1.8)
+			return 1
+		return -1
+	if sk.get("self_fx", {}).has("dive"):
+		var st = sk["self_fx"]["dive"].get("step", {})
+		if d <= float(st.get("range", 6.0)) and d > u.atk_range + 0.5:
+			u.cast_skill(i, focus.global_position)
+			return 1
+		return -1
+	return 0
+
+
+static func _ai_wall_slot(u) -> int:
+	for j in range(u.skills.size()):
+		var s = u.skills[j]["data"]
+		if s.get("action", "") == "summon" and s.get("summon", {}).has("wall"):
+			return j
+	return -1
+
+
+# ================================================================== aim preview (SkillPreview.describe hook)
+## Swaps in the evolved variant (souls full) and adds E-primitive shapes: wall summons show their wall disc, a cleaving summon its
+## swing radius, a dive its blink-step range ring. Returns the skill to describe (possibly the variant).
+static func preview_skill(hero, sk0: Dictionary) -> Dictionary:
+	if sk0.has("evolve") and hero != null and "skills" in hero:
+		for slot in hero.skills:
+			if slot["data"].has("evolve") and str(slot["data"].get("key", "")) == str(sk0.get("key", "")) and evolved(hero, slot):
+				var ev = sk0["evolve"]["skill"].duplicate()
+				ev["key"] = sk0.get("key", "")
+				return ev
+	return sk0
+
+
+static func preview_shape(sk: Dictionary, spec: Dictionary) -> void:
+	var sm = sk.get("summon", {})
+	if sm.has("wall"):
+		spec["radius"] = float(sm["wall"].get("radius", 1.0)) + 0.2
+	elif sm.has("cleave"):
+		spec["radius"] = float(sm["cleave"].get("radius", 3.0))
+	var dv = sk.get("self_fx", {}).get("dive", {})
+	if dv.has("step"):
+		spec["range"] = float(dv["step"].get("range", 6.0))

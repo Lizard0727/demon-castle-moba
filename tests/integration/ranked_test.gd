@@ -468,6 +468,7 @@ func _test_bans_and_picks() -> void:
 	check(Ranked.ban_error("nope", [], owned) != "", "unknown hero cannot be banned")
 	check(Ranked.ban_error(ids[8], [ids[8]], owned) != "", "already banned hero cannot be banned again")
 	check(Ranked.ban_error(ids[8], [], owned) == "", "any hero of the roster can be banned")
+	check(ids.has("sikong_yao") and ids.has("moyuan") and Ranked.ban_error("moyuan", [], owned) == "", "batch E heroes are in the ranked ban/pick pool")
 	var banned = [owned[0], owned[1], owned[2], owned[3], owned[4]]
 	check(Ranked.ban_error(owned[5], banned, owned) != "", "the human cannot ban their last usable hero")
 	check(Ranked.pick_error(owned[0], [owned[0]], [], owned) != "", "banned hero is not pickable")

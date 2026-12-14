@@ -706,10 +706,10 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		caster.heal(fx["heal_self"] * power)
 	if fx.has("confuse") or fx.has("curse"):
 		SkillExt.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)
-	if fx.has("knockup") or fx.has("suppress"):
-		SkillForm.apply_enemy(caster, fx, t, cc_ok, cc_scale)
 	if fx.has("stasis") or fx.has("airborne"):
 		SkillExtE.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)   # E: domain hard lock, giant knock-up
+	if fx.has("knockup") or fx.has("suppress"):
+		SkillForm.apply_enemy(caster, fx, t, cc_ok, cc_scale)
 
 
 ## Applies a beneficial effect block to `t` (the caster itself or an ally hero).
@@ -775,10 +775,10 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 		_arm_shield_burst(t, fx, power * hp_mult, giver)
 	if fx.has("meter") or fx.has("reset_cd") or fx.has("barrage") or fx.has("decoys") or fx.has("ambush") or fx.has("detonate"):
 		SkillExt.apply_self(t, fx, power, giver)
-	if fx.has("form_swap") or fx.has("brace") or fx.has("empower") or fx.has("blade_fan") or fx.has("altar"):
-		SkillForm.apply_self(t, fx, power, giver)
 	if fx.has("dive") or fx.has("free_cast") or fx.has("shatter"):
 		SkillExtE.apply_self(t, fx, power)   # E: shadow dive, free casting
+	if fx.has("form_swap") or fx.has("brace") or fx.has("empower") or fx.has("blade_fan") or fx.has("altar"):
+		SkillForm.apply_self(t, fx, power, giver)
 
 
 # ------------------------------------------------------------ v3 primitives
