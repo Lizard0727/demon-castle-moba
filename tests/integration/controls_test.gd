@@ -172,6 +172,45 @@ func _run() -> void:
 	_key(Settings.key_for("attack_range"), false)
 	await _frames(3)
 	_check(not arena._aim_node.visible, "releasing the range key hides it")
+	# --- auto attack-range ring while targeting, setting "always", live range
+	enemy.global_position = Vector3(3, 0, 0)
+	arena.order_stop()
+	await _frames(3)
+	_check(not arena._aim_node.visible, "no range ring when idle (default setting)")
+	await _click(MOUSE_BUTTON_RIGHT, _scr(enemy.global_position))
+	await _frames(2)
+	_check(arena.focus_target == enemy and arena._aim_node.visible and arena._aim_node.last_spec.get("kind", "") == "attack", "range ring shows while an enemy is right-click targeted")
+	var r0 = float(arena._aim_node.last_spec["range"])
+	_check(absf(r0 - p.atk_range) < 0.01, "ring range equals the hero attack range")
+	p.atk_range += 2.0
+	await _frames(2)
+	_check(absf(float(arena._aim_node.last_spec["range"]) - p.atk_range) < 0.01 and float(arena._aim_node.last_spec["range"]) > r0 + 1.9, "ring range updates live")
+	p.atk_range -= 2.0
+	arena.order_stop()
+	await _frames(3)
+	_check(not arena._aim_node.visible, "range ring hides when the target is cleared")
+	Settings.set_value("show_attack_range", "always")
+	await _frames(3)
+	_check(arena._aim_node.visible, "show_attack_range=always keeps the ring up")
+	Settings.set_value("show_attack_range", "target")
+	await _frames(3)
+	_check(not arena._aim_node.visible, "back to target mode hides it")
+	var ta = load("res://src/gameplay/arena.gd").new()
+	root.add_child(ta)
+	ta.start("tindalos")
+	await _frames(2)
+	var base_r = ta.player.atk_range
+	SkillExt.set_meter(ta.player, 80.0)
+	_check(ta.player.atk_range > base_r * 1.2 or SkillExt.form(ta.player).get("range_mult", 1.0) > 1.2, "tindalos folly form raises the attack range the ring reads")
+	ta.queue_free()
+	var hold_flag := [false]
+	arena.attack_held_fn = func(): return hold_flag[0]
+	hold_flag[0] = true
+	await _frames(3)
+	_check(arena._aim_node.visible, "touch attack button held shows the ring")
+	hold_flag[0] = false
+	arena.attack_held_fn = Callable()
+	await _frames(3)
 	# --- shapes across heroes
 	var seen := {}
 	for hid in ["harold", "selena", "lila", "mara", "tindalos", "hastur", "nyx", "viola"]:

@@ -1539,6 +1539,44 @@ func jungle_dmg_mult(target, source):
 	return float(j.get("boss_dmg_taken_mult_no_smite", 0.6))
 
 
+## Set by 猎杀 while it resolves: the 6 m smite is allowed to hit a boss from outside its melee reach.
+var reach_exempt = false
+
+
+## True for the two abyss bosses whose damage is gated by the attacker's distance (docs/jungle.md).
+static func is_reach_boss(u) -> bool:
+	return u != null and (u.kind == "boss" or u.kind == "beast")
+
+
+## Hero must stand within boss.atk_range + boss.radius + `jungle.boss_reach_margin` (flat distance) to damage `boss`.
+func boss_reach_ok(boss, hero) -> bool:
+	var margin = float(balance.get("jungle", {}).get("boss_reach_margin", 1.5))
+	return boss.distance_to(hero) - boss.radius <= boss.atk_range + margin
+
+
+## Reach gate for damage `source` (hero, or summon / zone / projectile owned by one) deals to `boss`. Hero-owned only;
+## the caster's position at the moment of damage counts. Returns false = nullify the hit.
+func boss_reach_allows(boss, source) -> bool:
+	if reach_exempt or not Arena.is_reach_boss(boss):
+		return true
+	var h = Arena.hero_side(source)
+	if h == null or h.team == boss.team:
+		return true
+	return boss_reach_ok(boss, h)
+
+
+## Throttled (4 s per hero) floating hint to the blocked attacker; popups are replicated to online clients.
+func boss_reach_hint(boss, source):
+	var h = Arena.hero_side(source)
+	if h == null:
+		return
+	var last = float(h.get_meta("reach_hint_t", -100.0))
+	if elapsed - last < 4.0:
+		return
+	h.set_meta("reach_hint_t", elapsed)
+	spawn_popup(h.global_position + Vector3(0, 3.0, 0), "需进入魔王攻击范围", Color(1.0, 0.45, 0.35))
+
+
 func spawn_beam(a, b, color):
 	if net_tap.is_valid():
 		net_tap.call("beam", a, b, color)
@@ -1754,11 +1792,19 @@ func _tick_aim() -> void:
 	_aim_node.show_skill(player, _skill_for_preview(aim_idx), gp)
 
 
-## Holding the attack_range key shows the basic-attack range ring (only when no skill is being aimed).
+## Basic-attack range ring (only when no skill is being aimed): while the attack_range key is held, while an enemy is
+## locked as the attack target (right click / touch select) or the touch attack button is held, or always (setting
+## `show_attack_range` = "always"). The ring radius is read from `player.atk_range` every frame, so forms / items / buffs apply live.
 func _tick_range_key() -> void:
+	var held := false
 	var k = Settings.key_for("attack_range")
-	var held = k != KEY_NONE and Input.is_key_pressed(k) and player != null and not player.dead and not TouchMode.enabled() and not _range_typing()
-	if held:
+	if k != KEY_NONE and Input.is_key_pressed(k) and not _range_typing():
+		held = true
+	var show = held or str(Settings.get_value("show_attack_range")) == "always" or focus_target != null
+	if attack_held_fn.is_valid() and attack_held_fn.call():
+		show = true
+	show = show and player != null and not player.dead
+	if show:
 		_ensure_preview()
 		_aim_node.show_attack_range(player)
 		_range_shown = true
@@ -1766,6 +1812,9 @@ func _tick_range_key() -> void:
 		_range_shown = false
 		if _aim_node != null:
 			_aim_node.hide_all()
+
+
+var attack_held_fn: Callable = Callable()   ## touch: returns true while the attack button is held (set by Hud)
 
 
 func _range_typing() -> bool:

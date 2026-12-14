@@ -144,6 +144,7 @@ func _enter_touch_mode() -> void:
 	_touch = TouchControls.new()
 	_screen.add_child(_touch)
 	_touch.setup(self, arena)
+	arena.attack_held_fn = _touch.attack_held
 	_tip.block_fn = func(): return _touch.has_fingers()
 	apply_minimap_corner()
 

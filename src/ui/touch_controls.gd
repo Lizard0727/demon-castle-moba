@@ -688,6 +688,11 @@ func _tick_joystick() -> void:
 	_joy_moving = true
 
 
+## True while a finger holds the attack button (the Arena shows the basic-attack range ring then).
+func attack_held() -> bool:
+	return _atk_idx != -1
+
+
 func _tick_attack() -> void:
 	if _atk_idx == -1 or _joy_moving:
 		return

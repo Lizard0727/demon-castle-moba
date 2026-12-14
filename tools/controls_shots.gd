@@ -26,6 +26,8 @@ func _run() -> void:
 	var hero := "harold"
 	if shot.begins_with("passive_") and shot != "passive_touch":
 		hero = shot.get_slice("_", 1)
+	if shot == "range":
+		hero = "tindalos"
 	if shot == "passive_touch":
 		hero = "tindalos"
 		TouchMode.force = true
@@ -66,6 +68,9 @@ func _run() -> void:
 			p.passive_state["stack_left"] = 9.0
 		"passive_touch":
 			SkillExt.set_meter(p, 72.0)
+		"range":
+			SkillExt.set_meter(p, 80.0)
+			arena.click_order(arena.ground_point(arena.camera.unproject_position(enemy.global_position)), MOUSE_BUTTON_RIGHT)
 		"target":
 			arena.click_order(arena.ground_point(arena.camera.unproject_position(enemy.global_position)), MOUSE_BUTTON_RIGHT)
 	await _frames(20)

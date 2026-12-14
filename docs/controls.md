@@ -20,7 +20,10 @@ command replaces `player.attack_target` (move, stop, new target).
   move), **right click, Esc, X (`cancel_cast`) or the same key cancels** without spending the cooldown. Same rules in both schemes.
 * Not in the way: clicks over any UI control (shop, minimap, overlays) are ignored by world orders (`gui_hovered_control`); the minimap
   click handler is unchanged; camera drag = middle mouse or Alt + left drag (checked before orders); Space / Y camera keys unchanged.
-* Hold V (`attack_range`, rebindable; C is inspect and Alt is camera drag, so V was picked) = basic-attack range ring.
+* Basic-attack range ring (`SkillPreview.show_attack_range`, radius = live `player.atk_range`, so Tindalos' folly form, items and buffs apply at once).
+  Setting 显示普攻范围 (`show_attack_range`): `target` (default) = shown while an enemy is locked as the attack target (right click /
+  touch select) or while V (`attack_range`, rebindable; C is inspect, Alt is camera drag) is held; `always` = permanently. Touch:
+  also while the attack button is held (`Arena.attack_held_fn`). Never drawn while a skill is being aimed (that preview has its own faint ring).
 
 ## Skill preview (`src/gameplay/skill_preview.gd`, pooled single node, data driven from the skill dict)
 `SkillPreview.describe(hero, skill, aim)` returns kind/range/radius/width/length/angle/center/in_range/color:

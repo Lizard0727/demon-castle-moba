@@ -192,6 +192,7 @@ func _build_cone(angle_deg: float) -> void:
 func show_attack_range(hero) -> void:
 	last_spec = {"kind": "attack", "range": hero.atk_range}
 	visible = true
+	_flash = 0.0
 	for mi in [_range_ring, _disc, _disc_edge, _rect, _cone, _label]:
 		mi.visible = false
 	var o = hero.global_position

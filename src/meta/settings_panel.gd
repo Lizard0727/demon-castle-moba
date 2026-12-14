@@ -266,6 +266,7 @@ func _build_game() -> void:
 	_content.add_child(_toggle_row("语音播报（解说）", "announcer"))
 	_content.add_child(_toggle_row("自动加点（关闭后由你自己选择技能）", "auto_learn"))
 	_content.add_child(_choice_row("操作方式", "control_scheme", [["左键移动 / 右键攻击", "lol"], ["经典（右键移动与攻击）", "classic"]]))
+	_content.add_child(_choice_row("显示普攻范围", "show_attack_range", [["瞄准目标时 / 按住 V", "target"], ["常显", "always"]]))
 	_content.add_child(_toggle_row("智能施法（开：按键立即释放；关：按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_corner_row())
@@ -367,7 +368,7 @@ func _reset_tab() -> void:
 		2:
 			Settings.reset_keys()
 		3:
-			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "control_scheme"]:
+			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "control_scheme", "show_attack_range"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"
