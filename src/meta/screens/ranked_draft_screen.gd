@@ -124,11 +124,34 @@ func _is_banned(id: String) -> bool:
 	return _banned.has(id)
 
 
+## Heroes the other side has locked (only when the hero pool is shared; [] keeps mirror picks legal).
+func _enemy_taken() -> Array:
+	if not Ranked.shared_pool():
+		return []
+	var my_team = int(_player_dict(_player_slot)["team"])
+	return _team_picked(1 - my_team)
+
+
+## Owned list used for the human's pick checks. Fallback: when bans / enemy picks left no owned hero, any free hero is allowed.
+func _owned_for_pick() -> Array:
+	var my_team = int(_player_dict(_player_slot)["team"])
+	if Ranked.player_pool(_owned, _banned, _team_picked(my_team), _enemy_taken()).is_empty():
+		return []
+	return _owned
+
+
+func _pick_err(id: String) -> String:
+	var my_team = int(_player_dict(_player_slot)["team"])
+	return Ranked.pick_error(id, _banned, _team_picked(my_team), _owned_for_pick(), _enemy_taken())
+
+
 func _refresh_grid() -> void:
 	for c in _grid.get_children():
 		c.queue_free()
 	_cards.clear()
 	var taken = _taken_in_my_team()
+	var enemy_taken = _enemy_taken()
+	var fallback = _owned_for_pick().is_empty()
 	var ban_phase = _current_kind() == "ban"
 	for h in MetaData.heroes():
 		var id = str(h["id"])
@@ -140,21 +163,38 @@ func _refresh_grid() -> void:
 				continue
 		var card = MetaHeroCard.new(id, true)
 		var banned = _is_banned(id)
-		card.locked = (not ban_phase) and profile != null and not profile.owns(id)
-		card.disabled = banned or taken.has(id) or _player_locked
+		card.locked = (not ban_phase) and profile != null and not profile.owns(id) and not fallback
+		card.disabled = banned or taken.has(id) or enemy_taken.has(id) or _player_locked
 		card.selected = id == _selected
 		card.pressed.connect(_on_pick_hero)
 		card.hovered.connect(func(hid: String): _set_preview(hid))
 		card.blocked.connect(func(hid: String):
 			if _player_locked:
 				return
-			MetaUI.toast(self, "该英雄已被禁用" if _is_banned(hid) else "该英雄已被队友选择", MetaUI.RED))
+			MetaUI.toast(self, "该英雄已被禁用" if _is_banned(hid) else ("该英雄已被敌方选择" if _enemy_taken().has(hid) else "该英雄已被我方选择"), MetaUI.RED))
 		card.mouse_exited.connect(func(): _set_preview(_selected if _selected != "" else id))
 		_grid.add_child(card)
 		card.refresh()
 		if banned:
 			_grid_mark_banned(card)
+		elif taken.has(id) or enemy_taken.has(id):
+			_grid_mark_taken(card, "已被我方选择" if taken.has(id) else "已被敌方选择", taken.has(id))
 		_cards[id] = card
+
+
+func _grid_mark_taken(card: Control, text: String, ally: bool) -> void:
+	var m = Control.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MetaUI.fill(m)
+	m.draw.connect(func():
+		var r = Rect2(Vector2(5, 5), card.size - Vector2(10, card.size.y - card.size.x + 2))
+		var col = Color(0.35, 0.8, 0.95) if ally else Color(0.95, 0.35, 0.3)
+		m.draw_rect(r, Color(0, 0, 0, 0.5))
+		var bar = Rect2(Vector2(r.position.x, r.get_center().y - 11), Vector2(r.size.x, 22))
+		m.draw_rect(bar, Color(col.r * 0.3, col.g * 0.3, col.b * 0.3, 0.92))
+		var f = ThemeDB.fallback_font
+		m.draw_string(f, bar.position + Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 13, col.lightened(0.3)))
+	card.add_child(m)
 
 
 func _grid_mark_banned(card: Control) -> void:
@@ -242,7 +282,7 @@ func _invalidate_selection() -> void:
 	if _selected == "" or _player_locked:
 		return
 	var my_team = int(_player_dict(_player_slot)["team"])
-	if _is_banned(_selected) or (_locked_heroes[my_team] as Dictionary).has(_selected):
+	if _is_banned(_selected) or (_locked_heroes[my_team] as Dictionary).has(_selected) or _enemy_taken().has(_selected):
 		_selected = ""
 		var me = _card_for(_player_slot)
 		if me != null and me.state != "locked":
@@ -285,7 +325,7 @@ func _on_pick_hero(id: String) -> void:
 			_set_preview(id)
 			return
 	else:
-		var err2 = Ranked.pick_error(id, _banned, _team_picked(my_team), _owned)
+		var err2 = _pick_err(id)
 		if err2 != "":
 			MetaUI.toast(self, err2 + ("，可在「英雄」页解锁" if err2.begins_with("尚未") else ""), MetaUI.RED)
 			return
@@ -308,7 +348,7 @@ func _on_lock() -> void:
 		_do_ban(int(tn["team"]), int(tn["slot"]), _selected, "mine")
 	else:
 		var my_team = int(_player_dict(_player_slot)["team"])
-		if Ranked.pick_error(_selected, _banned, _team_picked(my_team), _owned) != "":
+		if _pick_err(_selected) != "":
 			return
 		_do_pick(_player_slot, _selected)
 
@@ -364,9 +404,11 @@ func _bot_decide() -> String:
 	var my_team = int(_player_dict(_player_slot)["team"])
 	var mine = _team_picked(team)
 	var guard = []
-	if team == my_team and not _player_locked:
-		guard = Ranked.player_pool(_owned, _banned, mine)
-	return Ranked.ai_pick({"banned": _banned, "team_picked": mine, "enemy_picked": _team_picked(1 - team),
+	var shared = Ranked.shared_pool()
+	if not _player_locked and (team == my_team or shared):
+		# With a shared pool enemy bots can also take the human's heroes, so they leave the last one(s) too.
+		guard = Ranked.player_pool(_owned, _banned, _team_picked(my_team), _enemy_taken())
+	return Ranked.ai_pick({"banned": _banned, "team_picked": mine, "enemy_picked": _team_picked(1 - team), "shared_pool": shared,
 		"ai_level": str(_player_dict(slot).get("ai_level", "normal")) if slot >= 0 else "normal", "rng": _rng, "guard_pool": guard})
 
 
@@ -380,7 +422,8 @@ func _bot_act(system: bool = false) -> void:
 		_do_ban(int(tn["team"]), int(tn["slot"]), id, why)
 	else:
 		var my_team = int(_player_dict(_player_slot)["team"])
-		if Ranked.pick_error(id, _banned, _team_picked(int(tn["team"]))) != "":
+		var tt = int(tn["team"])
+		if Ranked.pick_error(id, _banned, _team_picked(tt), [], _team_picked(1 - tt) if Ranked.shared_pool() else []) != "":
 			id = _bot_decide()
 		_do_pick(int(tn["slot"]), id)
 
@@ -401,13 +444,13 @@ func _on_timeout() -> void:
 		_do_ban(my_team, _player_slot, id, "system")
 		return
 	var pick = _selected
-	if pick == "" or Ranked.pick_error(pick, _banned, _team_picked(my_team), _owned) != "":
-		var pool = Ranked.player_pool(_owned, _banned, _team_picked(my_team))
+	if pick == "" or _pick_err(pick) != "":
+		var pool = Ranked.player_pool(_owned, _banned, _team_picked(my_team), _enemy_taken())
 		pool.sort_custom(func(a, b): return int(_mastery.get(a, 0)) > int(_mastery.get(b, 0)))
 		pick = str(pool[0]) if not pool.is_empty() else ""
 	if pick == "":
 		for id2 in MetaData.hero_ids():
-			if Ranked.pick_error(id2, _banned, _team_picked(my_team)) == "":
+			if Ranked.pick_error(id2, _banned, _team_picked(my_team), [], _enemy_taken()) == "":
 				pick = id2
 				break
 	_do_pick(_player_slot, pick)

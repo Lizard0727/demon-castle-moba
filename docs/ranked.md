@@ -67,6 +67,15 @@ Ladder tier: win +25 points, loss -20, shown with a pseudo leaderboard place (`l
   pick timer 30 s, a timed-out turn is played by the system. Banned heroes are crossed out and cannot be selected; the
   human can only pick owned heroes minus bans minus teammates' picks; the ban rules never leave the human without a
   usable hero (`bans.protect_pool_min`, bots never take the human's last usable hero).
+- Shared hero pool (`draft.shared_hero_pool`, default true; ranked only, casual / practice keep mirror picks): a hero
+  picked by either side cannot be picked by the other. The draft is strictly turn-based (bans alternate, picks follow the
+  1-2-2-2-2-1 snake, one actor at a time), so no simultaneous conflicts exist; the first-pick team is random. Taken heroes
+  are greyed in the grid for both teams with the label 已被我方选择 / 已被敌方选择 (bans keep the red cross). Bots
+  (`Ranked.ai_pick` with `shared_pool`) never take a taken hero. A pick is final after confirming (lock). Timeout auto-picks
+  the human's most mastered owned hero that is still free. Config check: roster size >= 10 + 2 x bans per team.
+- Small-pool fallback: enemy bots (like ally bots) never take the human's last usable owned hero while the human has not
+  locked. If bans + enemy picks still leave no owned hero, the ownership check is dropped and the human may pick any free
+  hero. The ranked queue shows a warning when the player owns fewer than 4 + 2 x bans heroes.
 - AI bans (`Ranked.ban_ranking`): hero power from roster stats + popularity in the match history + (smartness by tier)
   the human's most mastered heroes and role counters (`role_counters`). Ally AI bans counters to the human's likely pick.
 - AI picks (`Ranked.ai_pick`): lane coverage from `hero.lane`, power, counters to the enemy's picks; careless levels

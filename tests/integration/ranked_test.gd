@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_ai_levels()
 	_test_draft_plan()
 	_test_bans_and_picks()
+	_test_shared_pool()
 	_test_profile()
 	await _test_draft_screen()
 	if shots_dir != "":
@@ -722,6 +723,13 @@ func _test_draft_screen() -> void:
 				if bool(pl["is_player"]) and not prof.owns(str(pl["hero"])):
 					unowned_pick = true
 			check(not clash, "tier %d: nobody picked a banned hero" % tier)
+			var seen = {}
+			var mirror = false
+			for pl in cfg["players"]:
+				if seen.has(str(pl["hero"])) and int(seen[str(pl["hero"])]) != int(pl["team"]):
+					mirror = true
+				seen[str(pl["hero"])] = int(pl["team"])
+			check(not mirror, "tier %d: shared pool, no hero on both teams" % tier)
 			check(not unowned_pick, "tier %d: the human picked an owned hero" % tier)
 			var smite_ok = true
 			for pl in cfg["players"]:
@@ -734,6 +742,64 @@ func _test_draft_screen() -> void:
 		host.queue_free()
 		await _frames(2)
 	_test_spell_rule()
+
+
+## Shared hero pool (ranked): no mirror picks, bans respected, casual keeps mirrors, tiny-pool fallback.
+func _test_shared_pool() -> void:
+	print("shared hero pool")
+	check(Ranked.shared_pool(), "ranked_config draft.shared_hero_pool is on")
+	var ids = MetaData.hero_ids()
+	check(ids.size() >= 10 + 2 * Ranked.ban_count(Ranked.top_tier()), "roster (%d) covers 10 picks + max bans" % ids.size())
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 4242
+	var levels = ["noob", "normal", "strong", "pro"]
+	var dup = false
+	var banned_hit = false
+	var empty_pick = false
+	var drafts = 150
+	for d in range(drafts):
+		var bans = []
+		var nb = rng.randi() % 7
+		while bans.size() < nb:
+			var b = ids[rng.randi() % ids.size()]
+			if not bans.has(b):
+				bans.append(b)
+		var teams = [[], []]
+		var cur = rng.randi() % 2
+		for cnt in Ranked.cfg()["draft"]["pick_pattern"]:
+			for _k in range(int(cnt)):
+				var h = Ranked.ai_pick({"banned": bans, "team_picked": teams[cur], "enemy_picked": teams[1 - cur],
+					"shared_pool": true, "ai_level": levels[rng.randi() % 4], "rng": rng})
+				if h == "":
+					empty_pick = true
+				if teams[0].has(h) or teams[1].has(h):
+					dup = true
+				if bans.has(h):
+					banned_hit = true
+				teams[cur].append(h)
+			cur = 1 - cur
+	check(not dup, "shared pool: no hero on both teams over %d simulated drafts" % drafts)
+	check(not banned_hit and not empty_pick, "shared pool: bans respected, never an empty pick")
+	# casual: mirror picks stay legal
+	var all_but = ids.slice(1)
+	var mirror = Ranked.ai_pick({"banned": all_but, "team_picked": [], "enemy_picked": [ids[0]], "ai_level": "normal", "rng": rng})
+	check(mirror == ids[0], "non-shared (casual): AI may mirror-pick an enemy hero")
+	var strict = Ranked.ai_pick({"banned": all_but, "team_picked": [], "enemy_picked": [ids[0]], "shared_pool": true, "ai_level": "normal", "rng": rng})
+	check(strict == "", "shared: the only enemy-taken hero is not pickable")
+	check(Ranked.pick_error(ids[0], [], [], [], [ids[0]]) != "", "pick_error: enemy-taken hero rejected")
+	check(Ranked.pick_error(ids[0], [], [], []) == "", "pick_error: mirror allowed when enemy list not passed (casual)")
+	# small-pool fallback: every owned hero gone -> pool empty, ownership check dropped so a free hero is still pickable
+	var owned = ids.slice(0, 4)
+	var pool = Ranked.player_pool(owned, [ids[0]], [], [ids[1], ids[2], ids[3]])
+	check(pool.is_empty(), "small pool: bans + enemy picks can cover all owned heroes")
+	check(Ranked.pick_error(ids[9], [ids[0]], [], [], [ids[1], ids[2], ids[3]]) == "", "small pool fallback: any free hero is pickable")
+	# guard: enemy bots leave the human's last usable hero
+	var g_ok = true
+	for i in range(60):
+		var h = Ranked.ai_pick({"banned": [], "team_picked": [], "enemy_picked": [], "shared_pool": true, "ai_level": "noob", "rng": rng, "guard_pool": [ids[5]]})
+		if h == ids[5]:
+			g_ok = false
+	check(g_ok, "shared pool: enemy bots leave the human's last usable hero")
 
 
 ## The base draft screen's spell picker: 猎杀 is for jungle heroes and assassins only.
@@ -983,6 +1049,10 @@ func _shot_draft() -> void:
 			break
 	await _snap("draft_pick_selected", 0.5)
 	s._on_lock()
+	s.time_scale = 6.0
+	await _run_until(s, func(): return s._done or s._cur >= s._turns.size() - 2)
+	s.time_scale = 0.0
+	await _snap("draft_shared_pool_taken", 0.6)
 	s.time_scale = 6.0
 	await _run_until(s, func(): return s._done)
 	s.time_scale = 0.0

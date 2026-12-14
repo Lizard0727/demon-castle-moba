@@ -40,6 +40,11 @@ func _build_card(st: Dictionary) -> Control:
 	var bans = Ranked.ban_count(t)
 	v.add_child(MetaUI.label("禁用阶段：每队禁用 %d 个英雄" % bans if bans > 0 else "禁用阶段：本段位暂无（古印持有者起开启）", 14, MetaUI.CREAM if bans > 0 else MetaUI.DIM))
 	v.add_child(MetaUI.label("选人顺序：蛇形 1-2-2-2-2-1，限时选择", 14, MetaUI.CREAM))
+	if Ranked.shared_pool():
+		v.add_child(MetaUI.label("共享英雄池：已被任一方选择或禁用的英雄，双方都不能再选", 14, MetaUI.CREAM))
+		var n_owned = profile.owned_ids().size() if profile != null else 0
+		if n_owned < 4 + 2 * bans:
+			v.add_child(MetaUI.label("提示：你拥有的英雄较少，可能被敌方抢先选走；若全部不可用，将允许你选择任意空闲英雄。", 13, MetaUI.RED))
 	var mult = Ranked.reward_mult(t)
 	v.add_child(MetaUI.label("奖励加成：旧印 / 经验 ×%.2f" % mult, 14, MetaUI.GOLD_HI if mult > 1.0 else MetaUI.DIM))
 	v.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))

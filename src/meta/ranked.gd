@@ -745,24 +745,32 @@ static func ban_error(hero_id: String, banned: Array, owned: Array) -> String:
 	return ""
 
 
-## Error text for a pick ("" = valid). `owned` empty = no ownership check (AI).
-static func pick_error(hero_id: String, banned: Array, team_picked: Array, owned: Array = []) -> String:
+## Shared hero pool (data switch `draft.shared_hero_pool`): a hero picked by either side cannot be picked by the other.
+static func shared_pool() -> bool:
+	return bool(cfg().get("draft", {}).get("shared_hero_pool", true))
+
+
+## Error text for a pick ("" = valid). `owned` empty = no ownership check (AI). `enemy_picked` only matters when the pool
+## is shared (`shared_pool()`; callers pass [] for casual / practice modes, where mirror picks stay legal).
+static func pick_error(hero_id: String, banned: Array, team_picked: Array, owned: Array = [], enemy_picked: Array = []) -> String:
 	if MetaData.hero(hero_id).is_empty():
 		return "未知英雄"
 	if banned.has(hero_id):
 		return "该英雄已被禁用"
 	if team_picked.has(hero_id):
-		return "该英雄已被队友选择"
+		return "该英雄已被我方选择"
+	if enemy_picked.has(hero_id):
+		return "该英雄已被敌方选择"
 	if not owned.is_empty() and not owned.has(hero_id):
 		return "尚未拥有该英雄"
 	return ""
 
 
 ## Heroes the human could still pick: owned minus bans minus teammates' picks.
-static func player_pool(owned: Array, banned: Array, team_picked: Array) -> Array:
+static func player_pool(owned: Array, banned: Array, team_picked: Array, enemy_picked: Array = []) -> Array:
 	var out = []
 	for id in owned:
-		if not banned.has(id) and not team_picked.has(id):
+		if not banned.has(id) and not team_picked.has(id) and not enemy_picked.has(id):
 			out.append(id)
 	return out
 
@@ -856,6 +864,7 @@ static func ai_pick(ctx: Dictionary) -> String:
 	var mine: Array = ctx.get("team_picked", [])
 	var enemy: Array = ctx.get("enemy_picked", [])
 	var guard: Array = ctx.get("guard_pool", [])
+	var shared: bool = bool(ctx.get("shared_pool", false))   # ranked drafts pass shared_pool(); casual keeps mirror picks
 	var rng: RandomNumberGenerator = ctx.get("rng", null)
 	if rng == null:
 		rng = RandomNumberGenerator.new()
@@ -869,7 +878,7 @@ static func ai_pick(ctx: Dictionary) -> String:
 	var best_score = -1e9
 	var fallback = ""
 	for id in MetaData.hero_ids():
-		if banned.has(id) or mine.has(id):
+		if banned.has(id) or mine.has(id) or (shared and enemy.has(id)):
 			continue
 		if fallback == "":
 			fallback = id
@@ -939,4 +948,8 @@ static func config_errors() -> Array:
 		pat += int(c)
 	if pat != 10:
 		errs.append("pick_pattern 之和必须为 10")
+	if shared_pool():
+		for i in range(n):
+			if MetaData.hero_ids().size() < 10 + 2 * ban_count(i):
+				errs.append("共享英雄池：英雄数量不足以容纳 10 个选人 + 段位 %d 的禁用" % i)
 	return errs
