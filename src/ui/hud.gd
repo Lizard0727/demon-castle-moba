@@ -551,7 +551,7 @@ func _build_bottom_touch(root):
 		var sk = player.skills[i]["data"]
 		slot.key_text = sk["key"]
 		slot.cd_total = sk["cd"]
-		slot.icon = load("res://assets/art/skill_%s_%s.png" % [hero_id, sk["key"]])
+		slot.icon = load(SkillForm.icon_path(hero_id, sk))
 		root.add_child(slot)
 		_slots.append(slot)
 	_portrait = pic
@@ -944,8 +944,8 @@ func _process(delta):
 	_sync_form()
 	var low = arena.balance["sanity"]["low_threshold"]
 	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
-	if player.madness_left > 0.0:
 	_sync_ext_e()
+	if player.madness_left > 0.0:
 		a = 1.0
 	_vignette.modulate.a = a
 	_time += delta
