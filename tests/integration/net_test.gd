@@ -336,6 +336,8 @@ func _client_play() -> void:
 	if T > 15.0 and once("kill_seen"):
 		ok("kill: host kill event reached the client", _kill_for_me and int(_events.get("kill", 0)) >= 1, "kills=%d" % int(_events.get("kill", 0)))
 		ok("kill: victim is dead on the replica", enemy.dead)
+		var kbn = hud._events.kill_banner if hud != null and hud._events != null else null
+		ok("kill: client shows a kill banner", kbn != null and kbn.shown_log.size() >= 1)
 	if T > 14.0 and once("chat"):
 		arena.send_chat(p.slot, "你好联机", true)
 	if T > 17.0 and once("leave"):

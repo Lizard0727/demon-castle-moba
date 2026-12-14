@@ -32,6 +32,7 @@ var _map_hint = null
 var _score_panel = null
 var _score_t = 0.0
 var _fps_label = null
+var kill_banner = null
 
 const COMMANDS = [["attack", "进攻"], ["retreat", "撤退"], ["gather", "集合"], ["defend", "防守"], ["push", "推塔"], ["objective", "打龙/魔王"], ["farm", "发育"], ["danger", "小心"]]
 
@@ -44,6 +45,9 @@ func setup(p_arena, p_theme):
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_banner()
 	_build_feed()
+	kill_banner = KillBanner.new()
+	add_child(kill_banner)
+	kill_banner.setup(arena)
 	_build_dead()
 	_build_chat()
 	_build_map()

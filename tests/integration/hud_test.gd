@@ -170,6 +170,68 @@ func _run() -> void:
 	arena.balance["shop"]["anywhere"] = false
 	_check(not arena.can_shop(p) and arena.request_buy(p, cheap) == "far", "with shop.anywhere off the old base-only rule returns 'far'")
 	arena.balance["shop"]["anywhere"] = true
+	# --- kill banners (team-global, non-hero killers, queueing)
+	var kb = hud._events.kill_banner
+	_check(kb != null, "kill banner exists")
+	var mine = p.slot
+	var ally = null
+	var foe = null
+	for h in arena.heroes:
+		if h != p and h.team == p.team and ally == null:
+			ally = h
+		if h.team != p.team and foe == null:
+			foe = h
+	var base = func(v, k, vt, kt, extra):
+		var d = {"victim_slot": v, "victim_team": vt, "killer_slot": k, "killer_team": kt, "assists": [], "streak": 0, "multikill": 0, "first_blood": false, "shutdown": false, "ace": false, "killer_kind": "hero", "killer_name": ""}
+		d.merge(extra, true)
+		return d
+	var m1 = KillBanner.describe(arena, base.call(foe.slot, mine, foe.team, p.team, {}))
+	_check(m1["kind"] == "you_kill" and m1["big"] and m1["title"] == "击杀", "you kill an enemy hero -> big gold banner")
+	var m2 = KillBanner.describe(arena, base.call(mine, foe.slot, p.team, foe.team, {}))
+	_check(m2["kind"] == "you_die" and m2["big"] and m2["text"].contains("你被") and m2["text"].contains("击杀"), "enemy hero kills you -> big red banner")
+	var m3 = KillBanner.describe(arena, base.call(foe.slot, ally.slot, foe.team, p.team, {"multikill": 2, "first_blood": true}))
+	_check(m3["kind"] == "ally_kill" and not m3["big"] and m3["tags"].has("双杀") and m3["tags"].has("第一滴血"), "teammate kills enemy -> small banner with tags")
+	var m4 = KillBanner.describe(arena, base.call(ally.slot, foe.slot, p.team, foe.team, {"assists": [foe.slot]}))
+	_check(m4["kind"] == "ally_die" and m4["text"].begins_with("队友") and not m4["assists"].is_empty(), "enemy kills teammate -> small red banner with assists")
+	var m5 = KillBanner.describe(arena, base.call(mine, -1, p.team, 1 - p.team, {"killer_slot": -1, "killer_kind": "minion", "killer_name": "小兵"}))
+	_check(m5["text"] == "你被 小兵 击杀", "killed by minion shows its Chinese name")
+	var m6 = KillBanner.describe(arena, base.call(ally.slot, -1, p.team, -2, {"killer_kind": ""}))
+	_check(m6["text"].contains("阵亡了"), "teammate dying to the environment")
+	var m7 = KillBanner.describe(arena, base.call(mine, -1, p.team, -2, {"killer_kind": ""}))
+	_check(m7["text"] == "你阵亡了", "self death / environment shows 你阵亡了")
+	_check(arena.killer_label(null) == "", "no killer -> empty label")
+	var tw_unit = null
+	for u in arena.get_tree().get_nodes_in_group("units"):
+		if is_instance_valid(u) and u.kind == "tower":
+			tw_unit = u
+			break
+	if tw_unit != null:
+		_check(arena.killer_label(tw_unit) != "", "tower killer has a name")
+	# through the real event path
+	var kn0 = kb.shown_log.size()
+	arena.game_event.emit("kill", base.call(foe.slot, mine, foe.team, p.team, {}))
+	arena.game_event.emit("kill", base.call(mine, foe.slot, p.team, foe.team, {}))
+	for i in range(4):
+		arena.game_event.emit("kill", base.call(foe.slot, ally.slot, foe.team, p.team, {}))
+	await _frames(3)
+	_check(kb.shown_log.size() > kn0 and kb.visible_count() <= 1 + KillBanner.MAX_SMALL, "banners shown, at most 1 big + 3 small visible")
+	_check(kb.queued_count() >= 1 or kb.visible_count() >= 4, "burst beyond 3 small is queued")
+	Settings.set_value("kill_banner", false)
+	var kn1 = kb.shown_log.size() + kb.queued_count()
+	arena.game_event.emit("kill", base.call(foe.slot, mine, foe.team, p.team, {}))
+	await _frames(2)
+	_check(kb.shown_log.size() + kb.queued_count() == kn1, "setting off suppresses banners")
+	Settings.set_value("kill_banner", true)
+	# an enemy minion dying never makes a hero kill banner
+	var kn2 = kb.shown_log.size() + kb.queued_count()
+	for u in arena.get_tree().get_nodes_in_group("units"):
+		if is_instance_valid(u) and u.kind == "minion" and u.team != p.team:
+			u.take_damage(99999.0, p) if u.has_method("take_damage") else null
+			break
+	await _frames(2)
+	_check(kb.shown_log.size() + kb.queued_count() == kn2, "no banner for a dead enemy minion")
+	if OS.get_environment("KB_SHOT") != "":
+		await _shots(kb, base, p, ally, foe)
 	Settings.set_value("auto_learn", auto_before)
 	print("hud_test: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -180,3 +242,23 @@ func _click():
 	ev.pressed = true
 	ev.button_index = MOUSE_BUTTON_LEFT
 	return ev
+
+
+## Evidence screenshots (only when KB_SHOT=<dir> is set; needs a rendering driver, not headless).
+func _shots(kb, base, p, ally, foe) -> void:
+	var dir = OS.get_environment("KB_SHOT")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var cases = {
+		"you_kill": [base.call(foe.slot, p.slot, foe.team, p.team, {"first_blood": true, "assists": [ally.slot], "multikill": 2})],
+		"you_die": [base.call(p.slot, foe.slot, p.team, foe.team, {})],
+		"ally_kill": [base.call(foe.slot, ally.slot, foe.team, p.team, {"streak": 4})],
+		"ally_die": [base.call(ally.slot, foe.slot, p.team, foe.team, {})],
+		"minion_kill": [base.call(p.slot, -1, p.team, 1 - p.team, {"killer_kind": "minion", "killer_name": "小兵"})],
+		"stacked": [base.call(foe.slot, p.slot, foe.team, p.team, {}), base.call(foe.slot, ally.slot, foe.team, p.team, {}), base.call(ally.slot, -1, p.team, 1 - p.team, {"killer_kind": "tower", "killer_name": "防御塔"}), base.call(ally.slot, foe.slot, p.team, foe.team, {})],
+	}
+	for k in cases.keys():
+		await _frames(60)
+		for d in cases[k]:
+			arena.game_event.emit("kill", d)
+		await _frames(5)
+		root.get_viewport().get_texture().get_image().save_jpg("%s/kill_banner_%s.jpg" % [dir, k], 0.85)

@@ -51,6 +51,8 @@ const DEFAULTS := {
 	"screen_shake": 1.0,     # 0..1 multiplier
 	"show_damage_numbers": true,
 	"show_fps": false,
+	"kill_banner": true,     # 击杀播报: kill / death banners (you, teammates, non-hero killers)
+	"kill_banner_size": 1.0, # 0.8 small, 1.0 normal, 1.25 large
 	"fullscreen": false,
 	"cam_sensitivity": 1.8, # 视角灵敏度: drag-pan multiplier 0.5 .. 3 (mouse + touch)
 	"hud_scale": 1.0,       # desktop HUD size 0.8 .. 1.2

@@ -118,8 +118,10 @@ func _run() -> void:
 	var nh = NetHost.new()
 	nh.arena = arena
 	var sl = arena.sight_list(tm)
-	var evs = [["popup", far, "1", Color.RED], ["popup", p.global_position, "1", Color.RED], ["px", "x", far, {}]]
+	var kd = {"victim_slot": e.slot, "victim_team": e.team, "killer_slot": p.slot, "killer_team": tm, "killer_name": "小兵"}
+	var evs = [["popup", far, "1", Color.RED], ["popup", p.global_position, "1", Color.RED], ["px", "x", far, {}], ["ev", "kill", kd]]
 	var out = nh.filter_events(evs, tm, sl)
-	_check(out.size() == 1, "events outside team vision filtered (%d)" % out.size())
+	_check(out.size() == 2, "events outside team vision filtered (%d)" % out.size())
+	_check(out.any(func(x): return x[0] == "ev" and x[1] == "kill"), "kill events are team-global (never fog-filtered), banner reaches clients")
 	print("vision_test: ", "PASS" if fails == 0 else "FAIL (%d)" % fails)
 	quit(1 if fails > 0 else 0)
