@@ -19,7 +19,7 @@ command replaces `player.attack_target` (move, stop, new target).
 * Normal cast (`smart_cast` off): key = start aiming (preview follows the cursor), **left click confirms** (the click is consumed: no
   move), **right click, Esc, X (`cancel_cast`) or the same key cancels** without spending the cooldown. Same rules in both schemes.
 * Not in the way: clicks over any UI control (shop, minimap, overlays) are ignored by world orders (`gui_hovered_control`); the minimap
-  click handler is unchanged; camera drag = middle mouse or Alt + left drag (checked before orders); Space / Y camera keys unchanged.
+  click handler is unchanged; camera drag = middle mouse or Alt + left drag (checked before orders; never started over a HUD panel / the minimap); Space / Y camera keys unchanged.
 * Basic-attack range ring (`SkillPreview.show_attack_range`, radius = live `player.atk_range`, so Tindalos' folly form, items and buffs apply at once).
   Setting 显示普攻范围 (`show_attack_range`): `target` (default) = shown while an enemy is locked as the attack target (right click /
   touch select) or while V (`attack_range`, rebindable; C is inspect, Alt is camera drag) is held; `always` = permanently. Touch:
@@ -43,3 +43,16 @@ Stateful passives with a HUD entry (tests/integration/passive_hud_test.gd assert
 (痴愚), hastur (狂热 + T disguise ready); stacks = harold (层数), n-th attack counters = lila gideon jasper bram isabeau lucan brannoch
 hollis morwen tamsin; cooldown = viola ezra mirel maelis; state = thorne (low-sanity armour). Badge only: aldric nyx selena orrin mara
 gregor sevrin.
+
+## Camera (desktop)
+* **No edge scrolling / no drift** towards the move direction: the setting `camera_edge_pan` and its toggle were removed; the camera
+  follows the hero, or sits where the player put it (drag, minimap) until Space (`center_cam`) / Y (`cam_lock`).
+* **Zoom**: mouse wheel (not over a HUD panel) between `Arena.CAM_ZOOM_MIN` 0.85 and `CAM_ZOOM_MAX` 1.75; default `cam_zoom` 1.3
+  (the old view was 1.0: camera distance +30%). Touch has no wheel zoom.
+* **Drag sensitivity** `cam_sensitivity` (设置 > 游戏 > 视角灵敏度, 0.5x-3x, default 1.8x, persisted) multiplies middle-drag /
+  Alt + left drag and the touch one-finger drag (`Arena.cam_gain()`, `cam_pan_screen(from, to, gain)`). There are no keyboard pan keys.
+* **Minimap peek** (desktop): left press on the map jumps the camera there without touching the hero's orders; dragging over the map
+  scrubs; releasing after a short click (< 0.3 s) leaves the camera detached until Space / Y, releasing after a hold snaps back to the
+  hero. A locked camera (Y) is unlocked by a peek. **Right click on the map still moves the hero** (existing behaviour, kept). The old
+  left click "小心" ping on the corner map was replaced by the peek; the command map (large) still pings / commands. Only the drawn
+  map rectangle reacts (the margin swallows the click); touch keeps tap = move, long press = ping.

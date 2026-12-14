@@ -19,8 +19,10 @@ func _process(delta):
 
 
 func _draw():
-	var d = minf(size.x, 74.0)
-	var c = Vector2(size.x * 0.5, d * 0.5)
+	var compact = size.y < 70.0   # desktop bottom bar: smaller icon with the "+" button above it
+	var d = minf(size.x, 74.0) if not compact else HudBar.SKILL_ICON
+	var top = HudBar.SKILL_TOP if compact else 0.0
+	var c = Vector2(size.x * 0.5, top + d * 0.5)
 	var r = d * 0.5 - 4.0
 	var learned = level > 0
 	draw_circle(c, r + 3.0, Color(0.05, 0.03, 0.07))
@@ -49,28 +51,28 @@ func _draw():
 	if ready:
 		var pulse = 0.5 + 0.5 * sin(_t * 4.0)
 		ring = Color(0.95, 0.78, 0.4).lerp(Color(1, 0.95, 0.7), pulse)
-		width = 3.0
+		width = 2.5 if compact else 3.0
 	elif can_learn:
 		ring = Color(1.0, 0.82, 0.3).lerp(Color(1, 1, 0.7), 0.5 + 0.5 * sin(_t * 6.0))
 		width = 3.0
 	draw_arc(c, r + 1.5, 0.0, TAU, 48, ring, width, true)
 	# diamond studs at the cardinal points
-	for ang in [0.0, PI * 0.5, PI, PI * 1.5]:
+	for ang in ([] if compact else [0.0, PI * 0.5, PI, PI * 1.5]):
 		var p = c + Vector2(cos(ang), sin(ang)) * (r + 2.5)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), ring)
 	# key badge on the lower rim
-	var kb = Rect2(Vector2(c.x - 11, d - 12), Vector2(22, 16))
+	var kb = Rect2(Vector2(c.x - 11, top + d - 12), Vector2(22, 16))
 	draw_rect(kb, Color(0.06, 0.04, 0.08))
 	draw_rect(kb, ring, false, 1.5)
 	var f2 = get_theme_default_font()
 	var ks = f2.get_string_size(key_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 13)
-	draw_string(f2, Vector2(c.x - ks.x * 0.5, d), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.7) if learned else Color(0.6, 0.58, 0.62))
+	draw_string(f2, Vector2(c.x - ks.x * 0.5, top + d), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.7) if learned else Color(0.6, 0.58, 0.62))
 	# level pips under the slot
 	var pw = 9.0
 	var gap = 3.0
 	var total = max_level * pw + (max_level - 1) * gap
 	var x0 = c.x - total * 0.5
-	var y = d + 8.0
+	var y = top + d + (1.5 if compact else 8.0)   # compact desktop bar: pips hug the icon
 	for i in range(max_level):
 		var pr = Rect2(Vector2(x0 + i * (pw + gap), y), Vector2(pw, 6))
 		if i < level:

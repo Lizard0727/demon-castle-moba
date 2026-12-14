@@ -111,7 +111,7 @@ func _run() -> void:
 	var mp = arena._focus_mark.ring.global_position
 	_check(absf(mp.x - enemy.global_position.x) < 0.1, "marker follows the target")
 	# a new move command clears it
-	await _click(MOUSE_BUTTON_LEFT, _scr(Vector3(0, 0, 8)))
+	await _click(MOUSE_BUTTON_LEFT, _scr(Vector3(0, 0, 3)))
 	await _frames(2)
 	_check(arena.focus_target == null and not arena._focus_mark.visible, "highlight clears on another command")
 	await _click(MOUSE_BUTTON_RIGHT, _scr(enemy.global_position))

@@ -4,6 +4,13 @@ extends Control
 ## Draws lanes, structures, objectives, visible units and pings. Clicking emits `clicked(world_pos, button)`.
 
 signal clicked(world_pos, button)
+## Desktop camera peek: left press / drag on the map (held = true) and its release (held seconds).
+signal peek(world_pos)
+signal peek_ended(held_secs)
+
+var desktop_peek := false   ## true on desktop (set by Hud): left button peeks instead of emitting `clicked`
+var _peeking := false
+var _peek_secs := 0.0
 
 var arena = null
 var big = false
@@ -38,6 +45,11 @@ func _portrait(hero_id):
 
 
 func _process(_delta):
+	if _peeking:
+		_peek_secs += _delta
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):   # release happened outside the control
+			_peeking = false
+			peek_ended.emit(_peek_secs)
 	if visible:
 		queue_redraw()
 
@@ -65,8 +77,24 @@ func to_world(m):
 
 
 func _gui_input(event):
-	if event is InputEventMouseButton and event.pressed:
-		clicked.emit(to_world(event.position), event.button_index)
+	# Only the drawn map rectangle acts; the margin around it (and the whole control) still swallows the click.
+	var inside = _rect().has_point(event.position) if "position" in event else false
+	if event is InputEventMouseButton:
+		if desktop_peek and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed and inside:
+				_peeking = true
+				_peek_secs = 0.0
+				peek.emit(to_world(event.position))
+			elif not event.pressed and _peeking:
+				_peeking = false
+				peek_ended.emit(_peek_secs)
+			accept_event()
+			return
+		if event.pressed and inside:
+			clicked.emit(to_world(event.position), event.button_index)
+		accept_event()
+	elif event is InputEventMouseMotion and _peeking:
+		peek.emit(to_world(event.position.clamp(_rect().position, _rect().end)))
 		accept_event()
 
 

@@ -88,7 +88,7 @@ func _process(delta):
 			var c = r["ctrl"]
 			if not is_instance_valid(c):
 				_regions.remove_at(i)
-			elif c.is_visible_in_tree() and c.get_global_rect().has_point(mp):
+			elif c.is_visible_in_tree() and (c.get_global_transform() * Rect2(Vector2.ZERO, c.size)).has_point(mp):
 				text = r["fn"].call()
 				if text != "":
 					break

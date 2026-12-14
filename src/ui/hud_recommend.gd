@@ -7,6 +7,7 @@ signal buy_pressed(item)
 
 const CELLS := 3
 const CELL := 58.0
+const TOP := 290.0   ## right edge, below the kill feed and clear of the minimap (any corner)
 
 var arena = null
 var player = null
@@ -23,24 +24,32 @@ func setup(p_arena, p_shop_panel, tip) -> void:
 	player = arena.player
 	shop_panel = p_shop_panel
 	_font = load(GameData.FONT_PATH)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if TouchMode.enabled() else Control.MOUSE_FILTER_STOP   # desktop: the strip (gaps included) swallows clicks
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	var gap = 8.0   # dead margin between the cells
 	anchor_left = 1.0
 	anchor_right = 1.0
-	offset_left = -(CELL * CELLS + 4.0 * (CELLS - 1) + 24.0) - 14.0
+	offset_left = -(CELL * CELLS + gap * (CELLS - 1) + 24.0) - 14.0
 	offset_right = -14.0
-	offset_top = 8.0
-	offset_bottom = 8.0 + CELL + 28.0
+	var top = 8.0 if TouchMode.enabled() else TOP   # touch layout unchanged
+	offset_top = top
+	offset_bottom = top + CELL + 28.0
 	for i in range(CELLS):
 		var c = _Cell.new()
-		c.position = Vector2(12.0 + i * (CELL + 4.0), 22.0)
+		c.position = Vector2(12.0 + i * (CELL + gap), 22.0)
 		c.size = Vector2(CELL, CELL)
 		c.mouse_filter = Control.MOUSE_FILTER_STOP
 		c.owner_strip = self
 		c.index = i
 		c.gui_input.connect(func(ev):
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-				buy_index(i))
+			# buys on RELEASE with the cursor still inside the cell (a press that slides away does nothing)
+			if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+				if ev.pressed:
+					c.armed = true
+				elif c.armed:
+					c.armed = false
+					if Rect2(Vector2.ZERO, c.size).has_point(ev.position):
+						buy_index(i))
 		add_child(c)
 		_cells.append(c)
 		if tip != null:
@@ -153,6 +162,7 @@ func _draw() -> void:
 class _Cell extends Control:
 	var owner_strip = null
 	var index = 0
+	var armed := false   ## pressed inside; buys on release inside
 
 	func _draw() -> void:
 		var a = owner_strip

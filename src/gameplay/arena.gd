@@ -53,6 +53,10 @@ var first_blood_slot = -1
 var spectate_target = null
 var cam_free = false           ## true: the camera is detached from the followed unit and looks at cam_free_pos (drag / edge pan)
 var cam_free_pos = Vector3.ZERO ## world point a detached camera looks at
+var cam_zoom := 1.3             ## camera distance multiplier (default +30% over the old view; mouse wheel changes it)
+const CAM_ZOOM_MIN := 0.85
+const CAM_ZOOM_MAX := 1.75
+var _peek_t := -1.0             ## >=0 while a minimap press (camera peek) is held: seconds held
 var cam_locked = false         ## true: panning is disabled and the camera always follows (touch lock toggle / Y key)
 var _cam_drag = false          ## a left-drag camera pan (Alt + drag, or a touch drag on empty ground) is in progress
 var _cam_drag_moved = false
@@ -288,12 +292,37 @@ func cam_pan_world(d: Vector3) -> void:
 
 
 ## Pans the camera so the ground under the screen point `from` ends up under `to` (finger / mouse drag).
-func cam_pan_screen(from: Vector2, to: Vector2) -> void:
+func cam_pan_screen(from: Vector2, to: Vector2, gain := 1.0) -> void:
 	var a = ground_point(from)
 	var b = ground_point(to)
 	if a == null or b == null:
 		return
-	cam_pan_world(Vector3(a.x - b.x, 0.0, a.z - b.z))
+	cam_pan_world(Vector3(a.x - b.x, 0.0, a.z - b.z) * gain)
+
+
+## Player setting 视角灵敏度 (drag-pan gain, mouse and touch).
+func cam_gain() -> float:
+	return clampf(float(Settings.get_value("cam_sensitivity")), 0.5, 3.0)
+
+
+## Mouse wheel zoom (delta > 0 zooms in).
+func cam_zoom_step(delta: float) -> void:
+	cam_zoom = clampf(cam_zoom - delta * 0.07, CAM_ZOOM_MIN, CAM_ZOOM_MAX)
+
+
+## Minimap peek: the camera looks at `world_pos` without touching the hero's orders (unlocks a locked camera).
+func cam_peek(world_pos: Vector3) -> void:
+	if camera == null:
+		return
+	if cam_locked:
+		cam_locked = false
+	var tgt = camera_target()
+	if tgt == null:
+		return
+	cam_free = true
+	_cam_tgt = tgt
+	var half = _half()
+	cam_free_pos = Vector3(clampf(world_pos.x, -half[0], half[0]), 0.0, clampf(world_pos.z, -half[1], half[1]))
 
 
 ## Puts the camera back on the followed hero ("视角回到英雄", Space, portrait double click, touch button).
@@ -312,31 +341,6 @@ func cam_set_locked(v: bool) -> void:
 	cam_locked = v
 	if v:
 		cam_recenter()
-
-
-## Moves the camera with the mouse at a window edge (setting camera_edge_pan; desktop, not in touch mode).
-func _tick_edge_pan(delta: float) -> void:
-	if not Settings.get_value("camera_edge_pan") or TouchMode.enabled() or cam_locked or camera == null or not DisplayServer.window_is_focused():
-		return
-	if Input.is_key_pressed(Settings.key_for("center_cam")):
-		return
-	var vp = get_viewport()
-	var sz = vp.get_visible_rect().size
-	var mp = vp.get_mouse_position()
-	if mp.x < 0 or mp.y < 0 or mp.x > sz.x or mp.y > sz.y:
-		return
-	var m = 6.0
-	var v = Vector3.ZERO
-	if mp.x <= m:
-		v.x = -1.0
-	elif mp.x >= sz.x - m:
-		v.x = 1.0
-	if mp.y <= m:
-		v.z = -1.0
-	elif mp.y >= sz.y - m:
-		v.z = 1.0
-	if v != Vector3.ZERO:
-		cam_pan_world(v.normalized() * 28.0 * delta)
 
 
 ## The unit the camera follows: the player, or (while dead / spectating) an ally.
@@ -378,8 +382,7 @@ func _update_camera(delta):
 	var tgt = camera_target()
 	if tgt == null:
 		return
-	var offset = Vector3(0, balance["map"]["camera_height"], balance["map"]["camera_back"])
-	_tick_edge_pan(delta)
+	var offset = Vector3(0, balance["map"]["camera_height"], balance["map"]["camera_back"]) * cam_zoom
 	_tick_aim()
 	_tick_focus()
 	if cam_free and (cam_locked or tgt != _cam_tgt):
@@ -1687,8 +1690,15 @@ func _camera_input(event) -> bool:
 	var touch = TouchMode.enabled()
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_MIDDLE:
+			if event.pressed and get_viewport().gui_get_hovered_control() != null:
+				return false   # a HUD panel / the minimap owns the press: the camera must not steal it
 			_cam_drag = event.pressed and not cam_locked
 			return true
+		if (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN) and not touch:
+			if event.pressed and get_viewport().gui_get_hovered_control() == null:
+				cam_zoom_step(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+				return true
+			return false
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				if get_viewport().gui_get_hovered_control() != null:
@@ -1721,10 +1731,10 @@ func _camera_input(event) -> bool:
 				if not cam_locked:
 					_cam_drag = true
 					_cam_drag_start = _tap_pos
-					cam_pan_screen(_tap_pos, event.position)
+					cam_pan_screen(_tap_pos, event.position, cam_gain())
 				return true
 		if _cam_drag:
-			cam_pan_screen(event.position - event.relative, event.position)
+			cam_pan_screen(event.position - event.relative, event.position, cam_gain())
 			return true
 	return false
 

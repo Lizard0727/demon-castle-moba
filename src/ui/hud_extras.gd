@@ -20,7 +20,9 @@ var _t = 0.0
 var touch := false         ## touch mode: the touch controls draw their own spell / "+" buttons
 
 
-func setup(p_arena, p_slots, p_tip, spell_origin):
+## `compact` = desktop bottom bar (docs/hud-layout.md): spell buttons stacked vertically at `spell_origin` (bar-local), the "+"
+## buttons sit inside the skill slot, and the tower warning goes to `overlay_parent` (the HUD frame) instead of this control.
+func setup(p_arena, p_slots, p_tip, spell_origin, compact := false, overlay_parent = null):
 	arena = p_arena
 	player = arena.player
 	slots = p_slots
@@ -30,9 +32,15 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 	# summoner spells
 	for i in range(player.spells.size()):
 		var b = SpellButton.new()
-		b.position = spell_origin + Vector2(i * (SPELL_SIZE + 8.0), 0)
-		b.size = Vector2(SPELL_SIZE, SPELL_SIZE + 16.0)
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if compact:
+			b.compact = true
+			b.position = spell_origin + Vector2(0, i * (HudBar.SPELL + 8.0))
+			b.size = Vector2(HudBar.SPELL, HudBar.SPELL)
+			b.mouse_filter = Control.MOUSE_FILTER_STOP
+		else:
+			b.position = spell_origin + Vector2(i * (SPELL_SIZE + 8.0), 0)
+			b.size = Vector2(SPELL_SIZE, SPELL_SIZE + 16.0)
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(b)
 		_spell_btns.append(b)
 		tip.add_region(b, spell_tip.bind(i))
@@ -42,7 +50,10 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 		bt.text = "+"
 		bt.size = Vector2(26, 26)
 		bt.position = slots[i].position + Vector2(slots[i].size.x - 24, -10)
-		bt.add_theme_font_size_override("font_size", 20)
+		if compact:
+			bt.size = Vector2(44, 20)
+			bt.position = slots[i].position + Vector2((slots[i].size.x - 44.0) * 0.5, 0)
+		bt.add_theme_font_size_override("font_size", 20 if not compact else 18)
 		bt.add_theme_color_override("font_color", Color(0.1, 0.06, 0.02))
 		bt.add_theme_color_override("font_hover_color", Color(0.1, 0.06, 0.02))
 		bt.add_theme_color_override("font_pressed_color", Color(0.1, 0.06, 0.02))
@@ -51,9 +62,13 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 			sb.bg_color = Color(1.0, 0.82, 0.3) if st != "hover" else Color(1.0, 0.95, 0.6)
 			sb.border_color = Color(0.45, 0.3, 0.1)
 			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(13)
+			sb.set_corner_radius_all(13 if not compact else 5)
 			sb.set_content_margin_all(0)
+			if compact:
+				sb.content_margin_left = 8
 			bt.add_theme_stylebox_override(st, sb)
+		if compact:
+			bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		bt.visible = false
 		bt.pressed.connect(_learn.bind(i))
 		var kl = Label.new()
@@ -65,6 +80,12 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 		kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		kl.size = Vector2(40, 14)
 		kl.position = Vector2(-7, 25)   # under the + button (the badge sits above)
+		if compact:
+			kl.size = Vector2(22, 20)
+			kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			kl.position = Vector2(20, 0)
+			kl.add_theme_font_size_override("font_size", 10)
 		bt.add_child(kl)
 		add_child(bt)
 		_plus.append(bt)
@@ -87,12 +108,12 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 	_badge_label.add_theme_color_override("font_color", Color(1, 0.88, 0.4))
 	_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge.add_child(_badge_label)
-	_badge.position = slots[0].position + Vector2(0, -32)
+	_badge.position = slots[0].position + Vector2(0, -32 if not compact else -26)
 	_badge.visible = false
 	add_child(_badge)
 	# recall bar
 	_recall = RecallBar.new()
-	_recall.position = Vector2(640 - 130, 516)
+	_recall.position = Vector2(640 - 130, 516) if not compact else Vector2(HudBar.W * 0.5 - 130.0, -66.0)
 	_recall.size = Vector2(260, 24)
 	_recall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_recall.visible = false
@@ -110,7 +131,10 @@ func setup(p_arena, p_slots, p_tip, spell_origin):
 	_warn.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_warn.visible = false
-	add_child(_warn)
+	if compact and overlay_parent != null:
+		overlay_parent.add_child(_warn)
+	else:
+		add_child(_warn)
 
 
 func _learn(i):
@@ -185,11 +209,15 @@ class SpellButton extends Control:
 	var key_text = "D"
 	var cd_total = 1.0
 	var cd_left = 0.0
+	var compact := false   ## desktop bar: 36 px disc, key letter on the lower-right rim
 
 	func _process(_d):
 		queue_redraw()
 
 	func _draw():
+		if compact:
+			_draw_compact()
+			return
 		var c = Vector2(size.x * 0.5, size.x * 0.5)
 		var r = size.x * 0.5 - 3.0
 		draw_circle(c, r + 2.0, Color(0.05, 0.03, 0.07))
@@ -221,6 +249,37 @@ class SpellButton extends Control:
 		draw_rect(kb, ring, false, 1.5)
 		var ks = f.get_string_size(key_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 13)
 		draw_string(f, Vector2(c.x - ks.x * 0.5, size.x + 9), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.7))
+
+	func _draw_compact():
+		var c = size * 0.5
+		var r = size.x * 0.5 - 2.0
+		var f = get_theme_default_font()
+		var ready = cd_left <= 0.0
+		draw_circle(c, r + 1.0, Color(0.05, 0.03, 0.07))
+		draw_circle(c, r - 1.0, col.darkened(0.55))
+		var gs = f.get_string_size(glyph, HORIZONTAL_ALIGNMENT_CENTER, -1, 20)
+		draw_string_outline(f, c + Vector2(-gs.x * 0.5, gs.y * 0.3), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 4, Color(0, 0, 0, 0.9))
+		draw_string(f, c + Vector2(-gs.x * 0.5, gs.y * 0.3), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, col.lightened(0.35))
+		if not ready:
+			var frac = clampf(cd_left / maxf(cd_total, 0.01), 0.0, 1.0)
+			var pts = PackedVector2Array([c])
+			var a0 = -PI * 0.5 + TAU * (1.0 - frac)
+			for i in range(33):
+				var a = lerpf(a0, -PI * 0.5 + TAU, float(i) / 32.0)
+				pts.append(c + Vector2(cos(a), sin(a)) * (r - 1.0))
+			draw_colored_polygon(pts, Color(0, 0, 0, 0.7))
+			var txt = "%.1f" % cd_left if cd_left < 10.0 else "%d" % int(ceil(cd_left))
+			var ts = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 13)
+			draw_string_outline(f, c + Vector2(-ts.x * 0.5, ts.y * 0.3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0))
+			draw_string(f, c + Vector2(-ts.x * 0.5, ts.y * 0.3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.95, 0.85))
+		var ring = Color(0.45, 0.38, 0.3) if not ready else col.lightened(0.2)
+		draw_arc(c, r, 0.0, TAU, 32, ring, 2.0, true)
+		var kb = Rect2(Vector2(size.x - 14, size.y - 13), Vector2(14, 13))
+		draw_rect(kb, Color(0.06, 0.04, 0.08))
+		draw_rect(kb, ring, false, 1.0)
+		var ks = f.get_string_size(key_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 10)
+		draw_string(f, Vector2(kb.position.x + (14.0 - ks.x) * 0.5, size.y - 3), key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 0.9, 0.7))
+
 
 
 ## Horizontal channel bar with centred text.

@@ -52,7 +52,8 @@ const DEFAULTS := {
 	"show_damage_numbers": true,
 	"show_fps": false,
 	"fullscreen": false,
-	"camera_edge_pan": false,
+	"cam_sensitivity": 1.8, # 视角灵敏度: drag-pan multiplier 0.5 .. 3 (mouse + touch)
+	"hud_scale": 1.0,       # desktop HUD size 0.8 .. 1.2
 	"smart_cast": true,      # true: skill keys cast instantly at the cursor; false: key = aim, left click confirms, right click / Esc / same key cancels
 	"control_scheme": "lol", # "lol": left click = move, right click = attack (red target mark); "classic": right/left click = move or attack (desktop only; touch ignores it)
 	"show_attack_range": "target",  # basic-attack range ring: "target" = while targeting an enemy or holding the attack_range key, "always"

@@ -57,6 +57,7 @@ TESTS = {
     "hero_probe_c_test": dict(timeout=300, long=True, args=["--seconds=90"], quick_args=["--seconds=20"]),
     "touch_test":        dict(timeout=300, args=["--touch"], needs_result=True),
     "hud_test":          dict(timeout=120, needs_result=True),
+    "hud_layout_test":   dict(timeout=120, needs_result=True),
     "shop_panel_test":   dict(timeout=120, needs_result=True),
     "meta_test":         dict(timeout=120, needs_result=True),
     "ranked_test":       dict(timeout=120, needs_result=True),

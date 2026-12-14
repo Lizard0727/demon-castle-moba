@@ -404,8 +404,15 @@ func _resolve_spec(specs, key):
 	return sp
 
 
+## Visual-only size of heroes / minions / monsters (collision radius, skill radii and ranges are untouched).
+const VISUAL_SCALE := 0.82
+## Health bars and name tags stay legible next to the smaller models and the farther camera.
+const BAR_BOOST := 1.2
+
+
 func _build_visual(color, size, show_name):
 	_color = color
+	var vscale = 1.0 if kind in ["tower", "throne", "seal"] else VISUAL_SCALE
 	var key = hero_data["id"] if kind == "hero" else (model_key if model_key != "" else kind)
 	var specs = GameData.models()
 	var spec_r = _resolve_spec(specs, key)
@@ -415,7 +422,7 @@ func _build_visual(color, size, show_name):
 			spec_r = _resolve_spec(specs, "summon_wisp")
 	if spec_r != null and spec_r.has("sprite"):
 		var sp = spec_r
-		_sprite_h = sp["height"]
+		_sprite_h = sp["height"] * vscale
 		size.y = _sprite_h
 		var tex = load(sp["sprite"])
 		var aspect = float(tex.get_width()) / float(tex.get_height())
@@ -453,6 +460,7 @@ func _build_visual(color, size, show_name):
 		if team != -1:
 			tc = Color(0.35, 0.6, 1.0) if team == arena.player_team else Color(1.0, 0.3, 0.3)
 		_model = ModelBuilder.build(spec, tc)
+		size.y *= vscale
 		_model["root"].scale = Vector3.ONE * (size.y / spec["h"])
 		add_child(_model["root"])
 	if kind in ["hero", "minion", "ranged_minion", "super_minion", "cannon", "summon"]:
@@ -474,6 +482,8 @@ func _build_visual(color, size, show_name):
 		add_child(disc)
 	var top = size.y + 0.45
 	_bar_root = Node3D.new()
+	_bar_root.scale = Vector3.ONE * BAR_BOOST
+	top /= BAR_BOOST
 	add_child(_bar_root)
 	var bar_h = 0.3 if kind == "hero" else 0.16
 	_bar_width = spec_r.get("bar_width", 1.6) if spec_r != null else 1.6

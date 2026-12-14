@@ -42,7 +42,17 @@ var _frame = null        # 1280x720 design-size frame centred in the viewport (a
 var _touch = null        # TouchControls (phones / tablets, src/ui/touch_controls.gd) or null
 var _passive = null       # HudPassive (passive icon / meter next to the skill bar)
 var _touch_mode := false
-var _deco = null         # HudDeco (bottom plate, portrait frame)
+var _deco = null         # HudDeco (touch layout only: bottom plate, portrait frame)
+var _bottom = null          # desktop bottom bar (HudBar, docs/hud-layout.md); null in touch mode
+var _plate = null
+var _stats = null        # HudBar.StatPanel
+var _item_cells = []     # HudBar.ItemCell x6
+var _score = null        # HudBar.ScoreStrip (top right)
+var _obj_label = null    # small objective timers, top centre
+var _btn_recall = null
+var _btn_shop = null
+var _obj_acc := 0.0
+var _hud_scale_applied := -1.0
 
 
 func setup(p_arena):
@@ -80,6 +90,7 @@ func setup(p_arena):
 	_recommend = HudRecommend.new()
 	root.add_child(_recommend)
 	_recommend.setup(arena, _shop_panel, _tip)
+	root.move_child(_recommend, _shop_panel.get_index())   # the shop / overlays stay above the strip
 	_recommend.buy_pressed.connect(_on_recommend_buy)
 	_screen.add_child(_tip)
 	_pause = MetaPauseMenu.new()
@@ -193,11 +204,15 @@ func _build_minimap(root):
 	_minimap = mm
 	root.add_child(mm)
 	mm.setup(arena)
-	apply_minimap_corner()
+	apply_minimap_corner(true)
+	if not _touch_mode:
+		mm.desktop_peek = true
+		mm.peek.connect(_on_minimap_peek)
+		mm.peek_ended.connect(_on_minimap_peek_end)
 
 
 ## Puts the minimap in the corner chosen in Settings (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right).
-func apply_minimap_corner() -> void:
+func apply_minimap_corner(quiet := false) -> void:
 	var mm = _minimap
 	var corner = clampi(int(Settings.get_value("minimap_corner")), 0, 3)
 	if _touch_mode:
@@ -216,11 +231,22 @@ func apply_minimap_corner() -> void:
 	# right column: below the kill feed / recommendation strip at the top, above the bottom bar at the bottom
 	var my_top = 8.0 if not right else 104.0
 	var my_bottom = 138.0
+	if not _touch_mode:
+		# desktop: the bar is centred, the corner is free; below the score strip at the top right
+		my_top = 8.0 if not right else 44.0
+		my_bottom = 10.0
+		mx = 10.0
 	mm.offset_left = -(mx + w) if right else mx
 	mm.offset_right = -mx if right else mx + w
 	mm.offset_top = (-(my_bottom + h)) if bottom else my_top
 	mm.offset_bottom = -my_bottom if bottom else my_top + h
-	if _minimap_hint_ready:
+	mm.pivot_offset = Vector2(w if right else 0.0, h if bottom else 0.0)
+	var msc = _hud_scale() if not _touch_mode else 1.0
+	if bottom and not _touch_mode:
+		# bottom corners: never grow into the (scaled) bar
+		msc = minf(msc, (640.0 - HudBar.W * 0.5 * _hud_scale() - 22.0) / w)
+	mm.scale = Vector2.ONE * msc
+	if _minimap_hint_ready and not quiet:
 		_show_notice("小地图位置：%s" % ["左上", "右上", "左下", "右下"][corner], 1.5)
 
 
@@ -269,6 +295,44 @@ func _build_vignette(root):
 
 
 func _build_top(root):
+	if not _touch_mode:
+		_build_top_desktop(root)
+	else:
+		_build_top_touch(root)
+
+
+## Desktop: score strip (K/D/A, CS, clock) top right, small objective timers top centre, notice line below.
+func _build_top_desktop(root):
+	_score = HudBar.ScoreStrip.new()
+	_score.position = Vector2(1280.0 - 236.0 - 10.0, 8.0)
+	_score.pivot_offset = Vector2(236.0, 0.0)
+	root.add_child(_score)
+	_tip.add_region(_score, func(): return "[b][color=#f0cc70]战绩[/color][/b]\n击杀 / 死亡 / 助攻，补刀数（小兵 + 野怪），比赛时间。按 %s 查看完整战绩面板。" % Settings.key_name("scoreboard"))
+	_obj_label = Label.new()
+	_obj_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_obj_label.position = Vector2(-170, 6)
+	_obj_label.size = Vector2(340, 20)
+	_obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_obj_label.add_theme_font_size_override("font_size", 14)
+	_obj_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
+	_obj_label.add_theme_constant_override("outline_size", 5)
+	_obj_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	_obj_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_obj_label)
+	_notice_label = Label.new()
+	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_notice_label.position = Vector2(-260, 52)
+	_notice_label.size = Vector2(520, 28)
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice_label.modulate = Color(1, 0.9, 0.6)
+	_notice_label.add_theme_constant_override("outline_size", 6)
+	_notice_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_notice_label)
+
+
+func _build_top_touch(root):
 	var pill = PanelContainer.new()
 	pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	pill.position = Vector2(-110, 8)
@@ -293,6 +357,110 @@ func _build_top(root):
 
 
 func _build_bottom(root):
+	if _touch_mode:
+		_build_bottom_touch(root)
+	else:
+		_build_bottom_desktop(root)
+
+
+## Desktop bottom bar: stats | portrait + spells + skills + gauges | items + shop (see docs/hud-layout.md).
+func _build_bottom_desktop(root):
+	var hero_id = player.hero_data["id"]
+	_bottom = Control.new()
+	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom.size = Vector2(HudBar.W, HudBar.H)
+	_bottom.position = Vector2((1280.0 - HudBar.W) * 0.5, 720.0 - HudBar.H)
+	_bottom.pivot_offset = Vector2(HudBar.W * 0.5, HudBar.H)
+	root.add_child(_bottom)
+	_plate = HudBar.Plate.new()
+	_plate.size = _bottom.size
+	_bottom.add_child(_plate)
+	_stats = HudBar.StatPanel.new()
+	_stats.player = player
+	_stats.position = Vector2(HudBar.STAT_X, 0)
+	_stats.size = Vector2(HudBar.STAT_W, HudBar.H)
+	_bottom.add_child(_stats)
+	_stats.refresh()
+	_tip.add_region(_stats, _stats.tip_text)
+	var pic = HudBar.Portrait.new()
+	pic.tex = load("res://assets/art/portrait_%s.png" % hero_id)
+	pic.position = HudBar.PORTRAIT.position
+	pic.size = HudBar.PORTRAIT.size
+	_bottom.add_child(pic)
+	_portrait = pic
+	var n = player.skills.size()
+	for i in range(n):
+		var slot = SkillSlot.new()
+		slot.size = Vector2(HudBar.SKILL_W, HudBar.SKILL_H)
+		slot.position = HudBar.skill_pos(i)
+		slot.mouse_filter = Control.MOUSE_FILTER_STOP
+		var sk = player.skills[i]["data"]
+		slot.key_text = sk["key"]
+		slot.cd_total = sk["cd"]
+		slot.icon = load("res://assets/art/skill_%s_%s.png" % [hero_id, sk["key"]])
+		_bottom.add_child(slot)
+		_slots.append(slot)
+	var gw = n * HudBar.SKILL_W + (n - 1) * HudBar.SKILL_GAP
+	_hp_orb = HudBar.Gauge.new()
+	_hp_orb.setup(Color(0.78, 0.1, 0.14))
+	_hp_orb.position = Vector2(HudBar.SKILL_X, HudBar.GAUGE_Y)
+	_hp_orb.size = Vector2(gw, HudBar.GAUGE_H)
+	_bottom.add_child(_hp_orb)
+	_san_orb = HudBar.Gauge.new()
+	_san_orb.setup(Color(0.5, 0.28, 0.85))
+	_san_orb.position = Vector2(HudBar.SKILL_X, HudBar.GAUGE_Y + HudBar.GAUGE_H + 1.0)
+	_san_orb.size = Vector2(gw, HudBar.GAUGE_H)
+	_bottom.add_child(_san_orb)
+	for i in 6:
+		var c = HudBar.ItemCell.new()
+		c.position = HudBar.item_pos(i)
+		_bottom.add_child(c)
+		_item_cells.append(c)
+		_tip.add_region(c, func():
+			return HudItems.tip_bb(player.items[i], arena.items_data) if i < player.items.size() else "")
+	_info_label = Label.new()
+	_info_label.position = Vector2(HudBar.ITEM_X, HudBar.H - 13.0)
+	_info_label.size = Vector2(108, 14)
+	_info_label.add_theme_font_size_override("font_size", 12)
+	_info_label.add_theme_color_override("font_color", Color(1, 0.88, 0.45))
+	_info_label.add_theme_constant_override("outline_size", 4)
+	_info_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom.add_child(_info_label)
+	_btn_recall = _bar_button("回城", Vector2(HudBar.BTN_X, 6), func():
+		if not player.dead:
+			player.start_recall())
+	_btn_shop = _bar_button("商店", Vector2(HudBar.BTN_X, 6 + HudBar.BTN_H + 8), func():
+		_shop_panel.toggle()
+		arena.sfx("click"))
+	_tip.add_region(_btn_recall, func(): return "[b][color=#f0cc70]回城[/color][/b]  [%s]\n引导 %d 秒后传送回泉水；受到伤害会被打断。" % [Settings.key_name("recall"), int(arena.balance["hero"]["recall_secs"])])
+	_tip.add_region(_btn_shop, func(): return "[b][color=#f0cc70]商店[/color][/b]  [%s]\n打开装备商店（仅在泉水 / 基地可以购买）。" % Settings.key_name("shop"))
+	_tip.add_region(_portrait, func():
+		var cfg = arena.balance["hero"]
+		var maxed = player.level >= int(cfg["level_cap"])
+		var rate = float(cfg["xp_passive_per_sec"]) * (float(cfg["xp_support_passive_mult"]) if arena.is_support_hero(player) else 1.0)
+		var st = "已满级" if maxed else "经验 %d / %d" % [int(player.xp), int(arena.xp_needed(player.level))]
+		return "[b][color=#f0cc70]%s  等级 %d[/color][/b]\n%s\n经验来源：随时间自动获得（约 %.1f/秒）、附近小兵与野怪、击杀与助攻。双击头像：视角回到英雄。" % [player.hero_data["name"], player.level, st, rate])
+
+
+func _bar_button(text: String, pos: Vector2, action: Callable) -> Button:
+	var b = Button.new()
+	b.text = text
+	b.position = pos
+	b.size = Vector2(HudBar.BTN_W, HudBar.BTN_H)
+	b.focus_mode = Control.FOCUS_NONE
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE   # fires on release with the cursor still inside
+	b.add_theme_font_size_override("font_size", 12)
+	for st in ["normal", "hover", "pressed"]:
+		var sb = _theme.get_stylebox(st, "Button").duplicate()
+		sb.set_content_margin_all(1)
+		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(action)
+	_bottom.add_child(b)
+	return b
+
+
+func _build_bottom_touch(root):
 	var deco = HudDeco.new()
 	_deco = deco
 	deco.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -391,14 +559,25 @@ func _build_bottom(root):
 ## Widgets that live in their own files: spell buttons, level-up buttons, recall bar, buff strip, K panel, inspect panel.
 func _build_widgets(root):
 	_extras = HudExtras.new()
-	root.add_child(_extras)
-	_extras.setup(arena, _slots, _tip, Vector2(412.0 + 4 * 86.0, 720 - 92 - 6 + 11))
 	_passive = HudPassive.new()
-	_passive.position = Vector2(282, 720 - 128 - 50)
-	root.add_child(_passive)
-	_passive.setup(arena, _tip)
 	_buffs = HudBuffs.new()
-	_buffs.position = Vector2(150, 720 - 180)
+	if _bottom != null:
+		_bottom.add_child(_extras)
+		_extras.setup(arena, _slots, _tip, Vector2(HudBar.SPELL_X, 6.0), true, root)
+		# passive slot: above the portrait / spell block (left of the skills), never above the skill keys
+		_passive.position = Vector2(HudBar.MAIN_X, -40.0)
+		_bottom.add_child(_passive)
+		_passive.setup(arena, _tip, true)
+		_passive.custom_minimum_size = Vector2(122, 34)
+		_passive.size = Vector2(122, 34)
+		_buffs.position = Vector2(14, 720 - 54)
+	else:
+		root.add_child(_extras)
+		_extras.setup(arena, _slots, _tip, Vector2(412.0 + 4 * 86.0, 720 - 92 - 6 + 11))
+		_passive.position = Vector2(282, 720 - 128 - 50)
+		root.add_child(_passive)
+		_passive.setup(arena, _tip)
+		_buffs.position = Vector2(150, 720 - 180)
 	root.add_child(_buffs)
 	_buffs.setup(arena, _tip, root)
 	_skill_panel = HudSkillPanel.new()
@@ -409,11 +588,12 @@ func _build_widgets(root):
 	_inspect.setup(arena, _tip)
 	_portrait.mouse_filter = Control.MOUSE_FILTER_STOP
 	_portrait.gui_input.connect(_on_portrait_input)
-	_tip.add_region(_portrait, func():
-		var ps = player.hero_data.get("passive", null)
-		if ps == null:
-			return ""
-		return "[b][color=#f0cc70]被动 · %s[/color][/b]\n%s" % [ps.get("name", ""), ps.get("desc", "")])
+	if _bottom == null:
+		_tip.add_region(_portrait, func():
+			var ps = player.hero_data.get("passive", null)
+			if ps == null:
+				return ""
+			return "[b][color=#f0cc70]被动 · %s[/color][/b]\n%s" % [ps.get("name", ""), ps.get("desc", "")])
 
 
 ## Double click / double tap on the hero portrait: the camera goes back to the hero (same as Space).
@@ -505,7 +685,7 @@ func _show_build_toast():
 		_show_notice("%s\n点右上角的推荐装备购买（任何位置都能买）；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
 		return
 	if _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n右上角按 %s/%s/%s 随时随地购买推荐装备；按 %s 打开商店可自定义，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("buy_rec_2"), Settings.key_name("buy_rec_3"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
+		_show_notice("%s\n右侧推荐栏：按 %s/%s/%s 购买推荐装备；按 %s 打开商店可自定义，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("buy_rec_2"), Settings.key_name("buy_rec_3"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
 
 
 func _build_end(root):
@@ -537,6 +717,71 @@ func _on_minimap_click(pos, button):
 			arena.player.move_target = arena.clamp_point(pos)
 	elif button == MOUSE_BUTTON_LEFT:
 		_events.send_command(pos, "danger")
+
+
+## Desktop minimap: left press / drag = look there (the hero keeps its order); a short click stays, a hold snaps back on release.
+func _on_minimap_peek(pos) -> void:
+	arena.cam_peek(pos)
+
+
+func _on_minimap_peek_end(held: float) -> void:
+	if held >= PEEK_HOLD_SECS:
+		arena.cam_recenter()
+
+
+const PEEK_HOLD_SECS := 0.3
+
+
+func _hud_scale() -> float:
+	return clampf(float(Settings.get_value("hud_scale")), 0.8, 1.2)
+
+
+## Applies the 界面大小 setting (bar, minimap, score strip, recommend strip scale around their screen corner / edge).
+func _apply_hud_scale() -> void:
+	var sc = _hud_scale()
+	if _touch_mode or is_equal_approx(sc, _hud_scale_applied):
+		return
+	_hud_scale_applied = sc
+	if _bottom != null:
+		_bottom.scale = Vector2.ONE * sc
+	if _score != null:
+		_score.scale = Vector2.ONE * sc
+	if _recommend != null:
+		_recommend.pivot_offset = Vector2(_recommend.size.x, 0.0)
+		_recommend.scale = Vector2.ONE * sc
+	apply_minimap_corner(true)
+
+
+## True when `p` (viewport pixels) lies on a HUD panel: world clicks there must be swallowed.
+func blocks_point(p: Vector2) -> bool:
+	for c in blocking_controls():
+		if c.is_visible_in_tree() and (c.get_global_transform() * Rect2(Vector2.ZERO, c.size)).has_point(p):
+			return true
+	return false
+
+
+## Panels that swallow clicks (STOP). Pure decoration is not listed.
+func blocking_controls() -> Array:
+	var out = [_minimap, _recommend]
+	if _plate != null:
+		out.append(_plate)
+	if _score != null:
+		out.append(_score)
+	return out
+
+
+## Every control a player can hover / click on the desktop bar and its neighbours (hit-rect separation tests, docs/hud-layout.md).
+func interactive_controls() -> Array:
+	var out = []
+	out.append_array(_slots)
+	out.append_array(_extras._spell_btns)
+	out.append_array(_extras._plus)
+	out.append_array(_item_cells)
+	for c in [_btn_recall, _btn_shop, _portrait, _stats, _passive, _score, _minimap]:
+		if c != null:
+			out.append(c)
+	out.append_array(_recommend._cells)
+	return out
 
 
 func _on_match_ended(result):
@@ -653,18 +898,40 @@ func _process(delta):
 	if player == null:
 		return
 	var t = int(arena.elapsed)
-	_timer_label.text = "%02d:%02d  ·  击杀 %d" % [t / 60, t % 60, player.stats["kills"]]
-	_info_label.text = "%s    金币 %d    装备 %d/6" % [player.hero_data["name"], int(player.gold), player.items.size()]
-	if player.dead:
-		_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
-	_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
-	_level_text.text = str(player.level)
 	var need = arena.xp_needed(player.level)
 	var maxed = player.level >= int(arena.balance["hero"]["level_cap"])
-	_xp_bar.max_value = need
-	_xp_bar.value = need if maxed else player.xp
-	_xp_label.text = "满级" if maxed else "经验 %d/%d" % [int(player.xp), int(need)]
-	_item_bar.items = player.items
+	if _bottom != null:
+		_score.kda = "%d / %d / %d" % [player.stats["kills"], player.stats["deaths"], player.stats["assists"]]
+		_score.cs = int(player.stats["minions"]) + int(player.stats["monsters"])
+		_score.clock = "%02d:%02d" % [t / 60, t % 60]
+		_score.queue_redraw()
+		_info_label.text = "金币 %d" % int(player.gold)
+		_portrait.level = player.level
+		_portrait.xp_ratio = 1.0 if maxed else clampf(float(player.xp) / maxf(float(need), 1.0), 0.0, 1.0)
+		_portrait.dead = player.dead
+		_portrait.dead_text = "%d" % int(ceil(player.respawn_left)) if player.dead else ""
+		_portrait.queue_redraw()
+		for i in 6:
+			var it = player.items[i] if i < player.items.size() else null
+			if _item_cells[i].item != it:
+				_item_cells[i].item = it
+				_item_cells[i].queue_redraw()
+		_obj_acc += delta
+		if _obj_acc >= 0.25:
+			_obj_acc = 0.0
+			_obj_label.text = _objective_text()
+		_apply_hud_scale()
+	else:
+		_timer_label.text = "%02d:%02d  ·  击杀 %d" % [t / 60, t % 60, player.stats["kills"]]
+		_info_label.text = "%s    金币 %d    装备 %d/6" % [player.hero_data["name"], int(player.gold), player.items.size()]
+		if player.dead:
+			_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
+		_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
+		_level_text.text = str(player.level)
+		_xp_bar.max_value = need
+		_xp_bar.value = need if maxed else player.xp
+		_xp_label.text = "满级" if maxed else "经验 %d/%d" % [int(player.xp), int(need)]
+		_item_bar.items = player.items
 	if _shop_panel.is_open():
 		_shop_panel.refresh(player, arena.items_data)
 	var san_max = arena.balance["sanity"]["max"]
@@ -693,7 +960,24 @@ func _process(delta):
 			_notice_label.text = ""
 
 
-## Decorative bottom plate and portrait frame (pure drawing).
+## "魔 02:10  兽 活跃" style objective timers for the top centre (small).
+func _objective_text() -> String:
+	var parts = []
+	for sl in arena.slots:
+		var k = str(sl["kind"])
+		if k != "boss" and k != "beast":
+			continue
+		var alive = sl["unit"] != null and is_instance_valid(sl["unit"])
+		var nm = "魔王" if k == "boss" else "兽"
+		if alive:
+			parts.append("%s 已刷新" % nm)
+		else:
+			var tl = int(ceil(float(sl["timer"])))
+			parts.append("%s %d:%02d" % [nm, tl / 60, tl % 60])
+	return "   ".join(PackedStringArray(parts))
+
+
+## Decorative bottom plate and portrait frame, touch layout only (pure drawing).
 class HudDeco extends Control:
 	var touch := false
 	var portrait_rect := Rect2()

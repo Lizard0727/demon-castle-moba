@@ -258,7 +258,6 @@ func _build_video() -> void:
 	_content.add_child(_toggle_row("显示伤害数字", "show_damage_numbers"))
 	_content.add_child(_toggle_row("显示 FPS", "show_fps"))
 	_content.add_child(_toggle_row("全屏", "fullscreen", func(): Settings.apply_display()))
-	_content.add_child(_toggle_row("镜头边缘滚动", "camera_edge_pan"))
 	_content.add_child(_choice_row("帧率上限", "max_fps", [["自动", 0], ["30", 30], ["60", 60], ["120", 120]], func(): Settings.apply_fps()))
 
 
@@ -270,6 +269,8 @@ func _build_game() -> void:
 	_content.add_child(_toggle_row("智能施法（开：按键立即释放；关：按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_corner_row())
+	_content.add_child(_range_row("视角灵敏度（拖动 / 中键移动镜头）", "cam_sensitivity", 0.5, 3.0))
+	_content.add_child(_range_row("界面大小（战局 HUD）", "hud_scale", 0.8, 1.2))
 	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
 	_content.add_child(MetaUI.label("触控（手机 / 平板）", 17, MetaUI.GOLD_HI))
 	_content.add_child(_choice_row("触控按键", "touch_controls", [["自动", 0], ["开启", 1], ["关闭", 2]], func(): _touch_changed()))
@@ -362,13 +363,13 @@ func _reset_tab() -> void:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 			Settings.apply_audio()
 		1:
-			for k in ["vfx_quality", "screen_shake", "show_damage_numbers", "show_fps", "fullscreen", "camera_edge_pan", "max_fps"]:
+			for k in ["vfx_quality", "screen_shake", "show_damage_numbers", "show_fps", "fullscreen", "max_fps"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 			Settings.apply_display()
 		2:
 			Settings.reset_keys()
 		3:
-			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "control_scheme", "show_attack_range"]:
+			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "control_scheme", "show_attack_range", "cam_sensitivity", "hud_scale"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"
