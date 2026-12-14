@@ -64,6 +64,8 @@ var _cam_drag_start = Vector2.ZERO
 var _tap_pending = false       ## touch mode: a world tap waits for its release (a drag becomes a camera pan instead of an order)
 var _tap_pos = Vector2.ZERO
 var aim_idx = -1               ## smart_cast off: the skill (0-3) that is being aimed with the mouse, else -1
+var hold_idx = -1              ## hold-to-aim: the skill key (0-3) that is currently held down, else -1
+var _hold_t0 = 0.0             ## ticks (ms) when the held skill key went down
 var _aim_node = null          ## SkillPreview (pooled desktop skill / attack-range indicator)
 var focus_target = null       ## enemy locked by a right click (red ring + marker while it stays the attack target)
 var _focus_mark = null        ## pooled red target marker node (FocusMark)
@@ -1776,19 +1778,52 @@ func flash_preview(idx: int, at_point: Vector3) -> void:
 
 ## Stops aiming without casting. Returns true when an aim was active.
 func cancel_aim() -> bool:
-	var was = aim_idx >= 0
+	var was = aim_idx >= 0 or hold_idx >= 0
 	aim_idx = -1
+	hold_idx = -1
 	if _aim_node != null:
 		_aim_node.visible = false
 	return was
 
 
 func _aim_needed(idx: int) -> bool:
-	var at = str(Skills.normalize(player.skills[idx]["data"]).get("at", "self"))
+	var at = str(_skill_for_preview(idx).get("at", "self"))
 	return at == "dir" or at == "point" or at == "target" or at == "ally" or at == "any"
 
 
+const HOLD_TAP := 0.18   ## seconds: a skill key held shorter than this is a tap (old behaviour)
+
+
+## Hold-to-aim: polls the held skill key. Past HOLD_TAP the preview follows the cursor; releasing the key casts at the cursor.
+func _tick_hold() -> void:
+	if hold_idx < 0:
+		return
+	var k = Settings.key_for("skill_%d" % (hold_idx + 1))
+	var held = k != KEY_NONE and Input.is_key_pressed(k)
+	if player == null or player.dead or hold_idx >= player.skills.size() or not Skills.can_cast(player, hold_idx):
+		cancel_aim()
+		return
+	var long = (Time.get_ticks_msec() - _hold_t0) / 1000.0 >= HOLD_TAP
+	if held:
+		if long and aim_idx < 0:
+			aim_idx = hold_idx
+			_ensure_preview()
+		return
+	var i = hold_idx
+	var smart = Settings.get_value("smart_cast")
+	hold_idx = -1
+	if not smart and not long:
+		return   # tap with smart cast off: keeps aiming (click confirms)
+	cancel_aim()
+	var gp = ground_point()
+	if gp != null:
+		if not TouchMode.enabled():
+			flash_preview(i, gp)
+		player.cast_skill(i, gp)
+
+
 func _tick_aim() -> void:
+	_tick_hold()
 	if aim_idx < 0:
 		_tick_range_key()
 		return
@@ -1872,8 +1907,8 @@ func _unhandled_input(event):
 		if Settings.is_pressed(event, "spectate_next"):
 			cycle_spectate(1)
 		return
-	if aim_idx >= 0 and event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_LEFT and get_viewport().gui_get_hovered_control() == null:
+	if (aim_idx >= 0 or hold_idx >= 0) and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and aim_idx >= 0 and get_viewport().gui_get_hovered_control() == null:
 			var ap = ground_point(event.position)
 			var ai = aim_idx
 			cancel_aim()
@@ -1921,6 +1956,14 @@ func _unhandled_input(event):
 		if Settings.is_pressed(event, "recall"):
 			player.start_recall()
 		if idx >= 0:
+			var holdable = Settings.get_value("hold_aim") and not TouchMode.enabled() and idx < player.skills.size() and _aim_needed(idx) and Skills.can_cast(player, idx)
+			if holdable and (Settings.get_value("smart_cast") or aim_idx != idx):
+				cancel_aim()
+				hold_idx = idx
+				_hold_t0 = Time.get_ticks_msec()
+				if not Settings.get_value("smart_cast"):
+					start_aim(idx)
+				return
 			if not Settings.get_value("smart_cast") and idx < player.skills.size() and _aim_needed(idx):
 				if aim_idx == idx:
 					cancel_aim()

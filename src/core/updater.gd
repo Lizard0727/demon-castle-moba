@@ -4,6 +4,8 @@ extends Node
 ## Remote manifest (downloads branch, written by tools/make_version_json.py):
 ##   {"version": "0.7.0", "build": 2, "notes": "中文更新说明", "force": false,
 ##    "files": {"windows": "MoWangCheng-windows.zip", "macos": "...", "linux": "...", "android": "...apk"},
+##    "sizes": {"windows": 123456, ...}, "sha256": {"windows": "<hex>", ...},      (optional: verified after download)
+##    "history": [ {"version": "0.6.0", "build": 1, "notes": "..."} ],              (optional: older versions' notes, newest first)
 ##    "mails": [ {id, title, body, sender, expires, min_build, max_build, rewards: [...]} ]}   (optional, docs/mailbox.md)
 ## A file value is either a full URL or a name relative to config.download_base.
 ## Every failure of the *check* is silent (offline = nothing happens). Downloads report `download_failed`.
@@ -23,6 +25,11 @@ const VERSION_PATH := "res://assets/data/version.json"
 static var platform_override := ""
 static var config_override: Dictionary = {}
 static var _last_check_msec := -1000000000
+## Last manifest fetched in this run (any build, even skipped / not newer), when it was fetched (unix s, 0 = never) and the
+## error text of the last failed check ("" = ok). Read by the 更新 screen and the main-menu red dot.
+static var latest: Dictionary = {}
+static var last_check_unix := 0
+static var last_error := ""
 
 var checking := false
 var downloading := false
@@ -30,6 +37,8 @@ var _http: HTTPRequest = null
 var _dl: HTTPRequest = null
 var _dl_path := ""
 var _dl_url := ""
+var _expect_size := 0
+var _expect_sha := ""
 
 
 # ----------------------------------------------------------------------------- pure helpers (unit tested)
@@ -74,7 +83,41 @@ static func parse_manifest(text: String) -> Dictionary:
 		"notes": str(d.get("notes", "")),
 		"force": bool(d.get("force", false)),
 		"files": files if files is Dictionary else {},
+		"sizes": d["sizes"] if d.get("sizes") is Dictionary else {},
+		"sha256": d["sha256"] if d.get("sha256") is Dictionary else {},
+		"history": _parse_history(d.get("history")),
 	}
+
+
+## Optional `history` -> [{version, build, notes}] (max 8, entries without notes / version dropped).
+static func _parse_history(h) -> Array:
+	var out := []
+	if not (h is Array):
+		return out
+	for e in h:
+		if e is Dictionary and str(e.get("version", "")) != "" and out.size() < 8:
+			out.append({"version": str(e["version"]), "build": int(e.get("build", 0)), "notes": str(e.get("notes", ""))})
+	return out
+
+
+## Is there an update the player should be told about (red dot)? Newer than this install and not skipped (force ignores skip).
+static func has_update() -> bool:
+	return should_prompt(latest, int(local_version()["build"]), int(Settings.get_value("skipped_build")))
+
+
+static func forget_checks() -> void:
+	latest = {}
+	last_check_unix = 0
+	last_error = ""
+	_last_check_msec = -1000000000
+
+
+## Local-time "HH:MM" (today) / "MM-DD HH:MM" of a unix timestamp; "从未" when 0.
+static func time_text(unix: int) -> String:
+	if unix <= 0:
+		return "从未"
+	var dt = Time.get_datetime_dict_from_unix_time(unix + int(Time.get_time_zone_from_system()["bias"]) * 60)
+	return "%02d-%02d %02d:%02d" % [dt["month"], dt["day"], dt["hour"], dt["minute"]]
 
 
 ## The raw "mails" array of manifest JSON text ([] when absent / not an array). Works even when the manifest has no build.
@@ -125,6 +168,15 @@ static func file_url(manifest: Dictionary, key: String = "") -> String:
 	return str(config().get("download_base", "")) + name
 
 
+## Manifest size / sha256 of this platform's file (0 / "" when absent).
+static func expected_size(manifest: Dictionary, key: String = "") -> int:
+	return int(manifest.get("sizes", {}).get(key if key != "" else platform_key(), 0))
+
+
+static func expected_sha(manifest: Dictionary, key: String = "") -> String:
+	return str(manifest.get("sha256", {}).get(key if key != "" else platform_key(), ""))
+
+
 static func rate_limited(interval_sec: float) -> bool:
 	return Time.get_ticks_msec() - _last_check_msec < int(interval_sec * 1000.0)
 
@@ -133,6 +185,8 @@ static func rate_limited(interval_sec: float) -> bool:
 
 ## True when the game should check on its own (a real game run, not a headless test / --script run).
 func auto_enabled() -> bool:
+	if not bool(Settings.get_value("auto_update_check")):
+		return false
 	if "--no-update-check" in OS.get_cmdline_args() or "--no-update-check" in OS.get_cmdline_user_args():
 		return false
 	if DisplayServer.get_name() == "headless":
@@ -149,6 +203,8 @@ func check(force_now: bool = false) -> void:
 		return
 	var url = str(cfg.get("manifest_url", ""))
 	if url == "":
+		last_error = "未配置更新地址"
+		check_finished.emit(false)
 		return
 	_last_check_msec = Time.get_ticks_msec()
 	checking = true
@@ -161,7 +217,12 @@ func check(force_now: bool = false) -> void:
 
 
 func _on_manifest(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		last_error = "无法连接服务器，请检查网络"
+		_finish_check(false)
+		return
+	if code != 200:
+		last_error = "服务器返回 %d" % code
 		_finish_check(false)
 		return
 	var text = body.get_string_from_utf8()
@@ -170,6 +231,13 @@ func _on_manifest(result: int, code: int, _headers: PackedStringArray, body: Pac
 		mails_received.emit(mails)
 	var m = parse_manifest(text)
 	var local = local_version()
+	last_check_unix = int(Time.get_unix_time_from_system())
+	if m.is_empty():
+		last_error = "更新信息无法解析"
+	else:
+		last_error = ""
+		latest = m.duplicate(true)
+		latest["current_version"] = local["version"]
 	if not should_prompt(m, int(local["build"]), int(Settings.get_value("skipped_build"))):
 		_finish_check(false)
 		return
@@ -193,9 +261,11 @@ static func download_dir() -> String:
 
 
 ## Starts downloading `url` to download_dir()/<file name>. Signals: progress, download_done(path), download_failed(reason).
-func start_download(url: String) -> void:
+func start_download(url: String, expect_size: int = 0, expect_sha256: String = "") -> void:
 	if downloading:
 		return
+	_expect_size = expect_size
+	_expect_sha = expect_sha256.to_lower()
 	var cfg = config()
 	DirAccess.make_dir_recursive_absolute(download_dir())
 	_dl_url = url
@@ -260,10 +330,26 @@ func _on_download(result: int, code: int, _h: PackedStringArray, _b: PackedByteA
 		DirAccess.remove_absolute(_dl_path)
 		download_failed.emit("bad zip")
 		return
+	var why = verify_file(_dl_path, _expect_size, _expect_sha)
+	if why != "":
+		DirAccess.remove_absolute(_dl_path)
+		download_failed.emit(why)
+		return
 	download_done.emit(_dl_path)
 
 
 # ----------------------------------------------------------------------------- unzip + self-replace helper
+
+## "" when the file matches the manifest's size / sha256 (0 / "" = not given), else "size mismatch" / "hash mismatch".
+static func verify_file(path: String, size: int, sha256: String) -> String:
+	if size > 0:
+		var f = FileAccess.open(path, FileAccess.READ)
+		if f == null or f.get_length() != size:
+			return "size mismatch"
+	if sha256 != "" and FileAccess.get_sha256(path).to_lower() != sha256.to_lower():
+		return "hash mismatch"
+	return ""
+
 
 static func zip_ok(path: String) -> bool:
 	var z = ZIPReader.new()

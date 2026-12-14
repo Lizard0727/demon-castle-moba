@@ -18,6 +18,12 @@ command replaces `player.attack_target` (move, stop, new target).
 * Quick cast (`smart_cast` on, default): the skill key casts at the cursor at once; the shape preview flashes for 0.4 s.
 * Normal cast (`smart_cast` off): key = start aiming (preview follows the cursor), **left click confirms** (the click is consumed: no
   move), **right click, Esc, X (`cancel_cast`) or the same key cancels** without spending the cooldown. Same rules in both schemes.
+* **Hold to aim** (`hold_aim`, 设置 > 游戏 > 长按瞄准, default on; desktop only, touch keeps drag-to-aim): pressing an aimable skill key
+  (`at` = dir / point / target / ally / any, incl. the recast half of a two-stage skill) starts a hold (`Arena.hold_idx`). Held < 0.18 s
+  (`HOLD_TAP`) = a tap: quick cast on release (smart_cast on) or start aiming (smart_cast off) as before. Held longer: the preview
+  follows the cursor and **releasing the key casts at the cursor**. Esc / X (`cancel_cast`) / S (`stop`) / right click while holding cancel
+  without casting (no cooldown); the later key release does nothing. Self-cast skills, skills on cooldown / silenced, Ctrl+key learn and
+  F1-F5 spells are unaffected (cast / denied on press). The HUD skill buttons are display-only on desktop, so only keys hold-aim.
 * Not in the way: clicks over any UI control (shop, minimap, overlays) are ignored by world orders (`gui_hovered_control`); the minimap
   click handler is unchanged; camera drag = middle mouse or Alt + left drag (checked before orders; never started over a HUD panel / the minimap); Space / Y camera keys unchanged.
 * Basic-attack range ring (`SkillPreview.show_attack_range`, radius = live `player.atk_range`, so Tindalos' folly form, items and buffs apply at once).

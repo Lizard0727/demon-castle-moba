@@ -6,7 +6,7 @@ extends Node
 ## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
 ## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings|mailbox|ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote>`.
 
-enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX }
+enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX, UPDATE }
 
 signal state_changed(state: int)
 
@@ -34,7 +34,6 @@ var _net: NetSession = null           # online play (src/net/*, docs/netplay.md)
 var _net_host: NetHost = null
 var _online: bool = false
 var _updater: Updater = null          # update check (src/core/updater.gd, docs/updates.md)
-var _update_dialog: UpdateDialog = null
 var _presence: PresenceClient = null  # friends / presence / invites over the relay (src/net/presence_client.gd)
 
 
@@ -81,6 +80,11 @@ func _ready() -> void:
 	add_child(_updater)
 	_updater.update_found.connect(_on_update_found)
 	_updater.mails_received.connect(_on_remote_mails)
+	_updater.check_finished.connect(func(_f): _refresh_update_dot())
+	_settings.open_update.connect(func():
+		_settings.close()
+		if state == State.MAIN_MENU:
+			open_update())
 	Mailbox.on_launch(profile)   # update compensation / welcome mail (docs/mailbox.md)
 	if not _handle_debug_args():
 		goto_menu()
@@ -148,6 +152,7 @@ func goto_menu() -> void:
 	m.open_history.connect(open_history)
 	m.open_profile.connect(open_profile)
 	m.open_mailbox.connect(open_mailbox)
+	m.open_update.connect(func(): open_update())
 	m.open_settings.connect(func(): _settings.open())
 	m.quit_game.connect(func(): get_tree().quit())
 	_show(m)
@@ -157,10 +162,26 @@ func goto_menu() -> void:
 		_updater.check()   # at start and on returning to the menu, at most every update_config.check_interval_sec
 
 
+## The launch check found a newer build: open the 更新 screen on it (same screen as the menu button).
 func _on_update_found(info: Dictionary) -> void:
-	if state != State.MAIN_MENU or (_update_dialog != null and is_instance_valid(_update_dialog)):
+	if state != State.MAIN_MENU:
 		return
-	_update_dialog = UpdateDialog.show_for(_root, _updater, info)
+	open_update(info)
+
+
+## 更新 screen (src/meta/screens/update_screen.gd, docs/updates.md); `info` = a fetched manifest (default: the last one).
+func open_update(info: Dictionary = {}) -> void:
+	var s = MetaUpdateScreen.new()
+	s.updater = _updater
+	s.info = info
+	s.back_requested.connect(goto_menu)
+	_show(s)
+	_set_state(State.UPDATE)
+
+
+func _refresh_update_dot() -> void:
+	if _screen is MetaMainMenu:
+		(_screen as MetaMainMenu).refresh_update_dot()
 
 
 func open_heroes() -> void:
@@ -711,6 +732,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if TouchMode.is_cancel_key(event):
 		if _settings.visible or _screen == null or not _layer.visible:
 			return
-		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY, State.MAILBOX]:
+		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY, State.MAILBOX, State.UPDATE]:
 			get_viewport().set_input_as_handled()
 			_screen.on_escape()

@@ -164,42 +164,88 @@ func _run() -> void:
 	ok("force overrides skipped version", r.get("force", false) == true)
 	Settings.set_value("skipped_build", 0)
 
-	# ---- dialog
+	# ---- 更新 screen
 	var layer = CanvasLayer.new()
 	root.add_child(layer)
 	var host = Control.new()
 	MetaUI.fill(host)
 	layer.add_child(host)
-	var info = await _check(u, "newer.json")
-	var d = UpdateDialog.show_for(host, u, info)
+	Updater.forget_checks()
+	var scr0 = MetaUpdateScreen.show_for(host, u, {})
+	scr0.suppress_os = true
+	await process_frame
+	ok("screen idle state", scr0.state == MetaUpdateScreen.S.IDLE and not scr0.btn_update.visible and scr0.btn_check.visible and scr0.status.text.contains("还没有检查"), "%s %s %s %s" % [scr0.state, scr0.btn_update.visible, scr0.btn_check.visible, scr0.status.text])
+	ok("idle shows the current version", scr0._cur_label.text.contains("build %d" % local_build))
+	await _shot("idle")
+	# checking -> up to date
+	var rs = [false]
+	scr0.back_requested.connect(func(): rs[0] = true)
+	_w("current.json", _manifest(local_build))
+	Updater.config_override = {"manifest_url": "http://127.0.0.1:%d/current.json" % port, "manifest_timeout_sec": 3.0}
+	scr0.check_now()
+	ok("checking state: button disabled", scr0.state == MetaUpdateScreen.S.CHECKING and scr0.btn_check.disabled)
+	await u.check_finished
+	await process_frame
+	ok("up-to-date state", scr0.state == MetaUpdateScreen.S.UP_TO_DATE and scr0.status.text.contains("已是最新") and Updater.last_check_unix > 0 and Updater.last_error == "")
+	ok("last-checked time shown", scr0.last_label.text != "从未")
+	# failed check (offline = nothing listens on that port)
+	Updater.config_override = {"manifest_url": "http://127.0.0.1:1/nope.json", "manifest_timeout_sec": 2.0}
+	scr0.check_now()
+	await u.check_finished
+	await process_frame
+	ok("check failed state shows the error", scr0.state == MetaUpdateScreen.S.CHECK_FAILED and scr0.status.text.contains("无法连接") and scr0.btn_check.text == "重新检查", scr0.status.text)
+	scr0.on_escape()
+	ok("ESC / later leaves the screen", rs[0])
+	scr0.queue_free()
+	Updater.forget_checks()
+	# update available (history, sizes)
+	var hm = JSON.parse_string(_manifest(local_build + 1))
+	hm["history"] = [{"version": "0.8.0", "build": local_build, "notes": "旧版说明一\n旧版说明二"}, {"version": "0.7.0", "build": local_build - 1, "notes": "更旧"}]
+	_w("hist.json", JSON.stringify(hm))
+	var info = await _check(u, "hist.json")
+	ok("manifest history parsed", info["history"].size() == 2 and info["history"][0]["version"] == "0.8.0")
+	ok("red dot logic: has_update", Updater.has_update() and Updater.latest["build"] == local_build + 1)
+	var d = MetaUpdateScreen.show_for(host, u, info)
 	d.suppress_os = true
 	await process_frame
-	ok("dialog has 3 buttons", d.btn_update != null and d.btn_later != null and d.btn_skip != null)
-	ok("dialog button labels", d.btn_update.text == "立即更新" and d.btn_later.text == "稍后" and d.btn_skip.text == "跳过此版本")
-	ok("buttons are touch-sized (>=48)", d.btn_update.custom_minimum_size.y >= 48 and d.btn_skip.custom_minimum_size.y >= 48)
-	await _shot("dialog")
+	ok("available state buttons", d.state == MetaUpdateScreen.S.AVAILABLE and d.btn_update.visible and d.btn_later.visible and d.btn_skip.visible and d.btn_check.visible)
+	ok("button labels", d.btn_update.text == "立即更新" and d.btn_later.text == "稍后" and d.btn_skip.text == "跳过此版本")
+	ok("buttons are touch-sized (>=44)", d.btn_update.custom_minimum_size.y >= 44 and d.btn_skip.custom_minimum_size.y >= 44 and d.btn_check.custom_minimum_size.y >= 44 and d.btn_later.custom_minimum_size.y >= 44)
+	ok("notes rendered multi-line + scrollable", d.notes_label.text.contains("\n") and d.find_child("NotesScroll", true, false) is ScrollContainer)
+	ok("history rendered", d.history_box.get_child_count() == 4 and d.history_box.get_child(1).text.contains("旧版说明二"))
+	ok("latest version shown", d.latest_label.text.contains("0.9.0") and d.latest_label.text.contains("build %d" % (local_build + 1)))
+	ok("link row shown for copy", d._link_row.visible and d._link_label.text.contains("test.zip"))
+	await _shot("available")
+	# skip -> remembered, screen closes, state SKIPPED on reopen, unskip
+	var closed = [0]
+	d.back_requested.connect(func(): closed[0] += 1)
 	d.btn_skip.pressed.emit()
+	ok("skip remembers the build and leaves", int(Settings.get_value("skipped_build")) == local_build + 1 and closed[0] == 1)
+	ok("skipped: no red dot", not Updater.has_update())
+	d.queue_free()
+	var dsk = MetaUpdateScreen.show_for(host, u, info)
+	dsk.suppress_os = true
 	await process_frame
-	ok("skip remembers the build", int(Settings.get_value("skipped_build")) == local_build + 1)
-	ok("skip closes dialog", not is_instance_valid(d) or d.is_queued_for_deletion())
-	Settings.set_value("skipped_build", 0)
-	d = UpdateDialog.show_for(host, u, info)
-	d.suppress_os = true
-	d.btn_later.pressed.emit()
-	await process_frame
-	ok("later closes without remembering", not is_instance_valid(d) and int(Settings.get_value("skipped_build")) == 0)
-
+	ok("skipped state", dsk.state == MetaUpdateScreen.S.SKIPPED and dsk.btn_skip.text == "取消跳过" and dsk.btn_update.visible)
+	dsk.btn_skip.pressed.emit()
+	ok("unskip returns to available", dsk.state == MetaUpdateScreen.S.AVAILABLE and int(Settings.get_value("skipped_build")) == 0 and Updater.has_update())
+	dsk.btn_later.pressed.emit()
+	ok("later leaves without remembering", int(Settings.get_value("skipped_build")) == 0)
+	dsk.queue_free()
 	var finfo = await _check(u, "force.json")
-	var df = UpdateDialog.show_for(host, u, finfo)
+	var df = MetaUpdateScreen.show_for(host, u, finfo)
 	df.suppress_os = true
 	await process_frame
-	ok("force: no skip / later button", df.btn_skip == null and df.btn_later == null and df.btn_update != null)
+	ok("force: no skip / later / back", not df.btn_skip.visible and not df.btn_later.visible and df.btn_update.visible and not (df._header.get_child(0) as Control).visible)
+	var fc = [0]
+	df.back_requested.connect(func(): fc[0] += 1)
 	df.later()
 	df.skip_version()
-	ok("force: cannot be dismissed", not df.is_queued_for_deletion())
-	await _shot("dialog_force")
+	df.on_escape()
+	ok("force: cannot be dismissed", fc[0] == 0)
+	await _shot("force")
 
-	# ---- download (linux) with progress, unzip
+	# ---- download (linux) with progress, unzip, size + hash check
 	var seen := [0, false]
 	var pcb = func(done, total):
 		seen[0] += 1
@@ -207,49 +253,97 @@ func _run() -> void:
 			seen[1] = true
 	u.progress.connect(pcb)
 	df.update_now()
-	ok("download starts", df.state == UpdateDialog.S.DOWNLOADING and df.bar.visible)
+	ok("download starts", df.state == MetaUpdateScreen.S.DOWNLOADING and df.bar.visible and df.btn_cancel.visible and not df.btn_update.visible)
 	await u.download_done
 	await process_frame
 	u.progress.disconnect(pcb)
 	var zpath = Updater.download_dir().path_join("test.zip")
 	ok("zip downloaded and valid", FileAccess.file_exists(zpath) and Updater.zip_ok(zpath))
 	ok("progress reported", bool(seen[1]) or seen[0] > 0, "events=%d" % seen[0])
-	ok("dialog reaches DONE with folder text", df.state == UpdateDialog.S.DONE and df.status.text.contains("下载完成") and df.bar.value == df.bar.max_value)
-	await _shot("dialog_done")
+	ok("screen reaches DONE with folder text", df.state == MetaUpdateScreen.S.DONE and df.status.text.contains("下载完成") and df.bar.value == df.bar.max_value)
+	await _shot("done")
 	df.queue_free()
+	ok("verify_file ok / size / hash", Updater.verify_file(zpath, FileAccess.get_file_as_bytes(zpath).size(), FileAccess.get_sha256(zpath)) == "" and Updater.verify_file(zpath, 5, "") == "size mismatch" and Updater.verify_file(zpath, 0, "00") == "hash mismatch")
 	var out_dir = ProjectSettings.globalize_path("user://update_test_out")
 	var files = Updater.extract_zip(zpath, out_dir)
 	ok("unzip extracts files", "MoWangCheng.x86_64" in files and "sub/README.txt" in files, str(files))
 	ok("unzip skips zip-slip entry", not ("../evil.txt" in files) and not FileAccess.file_exists(out_dir.get_base_dir().path_join("evil.txt")))
 	ok("unzip content", FileAccess.get_file_as_string(out_dir.path_join("MoWangCheng.x86_64")).contains("echo new"))
+	# manifest hash: matching passes, wrong one fails with the URL fallback
+	var hinfo = info.duplicate(true)
+	hinfo["sizes"] = {"linux": FileAccess.get_file_as_bytes(zpath).size()}
+	hinfo["sha256"] = {"linux": "00" + FileAccess.get_sha256(zpath).substr(2)}
+	hinfo["files"] = {"linux": "http://127.0.0.1:%d/test.zip" % port}
+	var dh = MetaUpdateScreen.show_for(host, u, hinfo)
+	dh.suppress_os = true
+	dh.update_now()
+	await u.download_failed
+	await process_frame
+	ok("wrong sha256 -> FAILED, file removed", dh.state == MetaUpdateScreen.S.FAILED and dh.status.text.contains("校验失败") and not FileAccess.file_exists(zpath), dh.status.text)
+	ok("failed state offers retry", dh.btn_update.text == "重试下载" and dh.btn_update.visible)
+	dh.queue_free()
+	# cancel mid-download
+	var dcn = MetaUpdateScreen.show_for(host, u, info)
+	dcn.suppress_os = true
+	dcn.update_now()
+	dcn.btn_cancel.pressed.emit()
+	await process_frame
+	ok("cancel -> AVAILABLE, offers 继续下载, nothing left", dcn.state == MetaUpdateScreen.S.AVAILABLE and dcn.btn_update.text == "继续下载" and not u.downloading and not FileAccess.file_exists(zpath + ".part"))
+	dcn.queue_free()
+
+	# downloading look (state forced, no real transfer): progress bar, size, speed
+	var dsh = MetaUpdateScreen.show_for(host, u, info)
+	dsh.suppress_os = true
+	await process_frame
+	dsh.state = MetaUpdateScreen.S.DOWNLOADING
+	dsh._refresh()
+	dsh._on_progress(8000000, 40000000)
+	await create_timer(0.6).timeout
+	dsh._on_progress(20000000, 40000000)
+	ok("downloading shows size, speed and ETA", dsh.speed_label.text.contains("19.1 / 38.1 MB") and dsh.speed_label.text.contains("/s") and dsh.speed_label.text.contains("剩余") and absf(dsh.bar.value / dsh.bar.max_value - 0.5) < 0.01, dsh.speed_label.text)
+	await _shot("downloading")
+	dsh.state = MetaUpdateScreen.S.AVAILABLE
+	dsh.queue_free()
 
 	# ---- download error -> raw URL fallback
 	var binfo = info.duplicate(true)
 	binfo["files"] = {"linux": "http://127.0.0.1:%d/nope.zip" % port}
-	var db = UpdateDialog.show_for(host, u, binfo)
+	var db = MetaUpdateScreen.show_for(host, u, binfo)
 	db.suppress_os = true
 	db.update_now()
 	await u.download_failed
 	await process_frame
-	ok("download error -> state FAILED", db.state == UpdateDialog.S.FAILED)
+	ok("download error -> state FAILED", db.state == MetaUpdateScreen.S.FAILED)
 	ok("download error -> opens raw URL", db.opened_urls == ["http://127.0.0.1:%d/nope.zip" % port], str(db.opened_urls))
+	await _shot("failed")
 	db.queue_free()
 	# corrupt zip (a .json served as the zip)
 	binfo["files"] = {"linux": "http://127.0.0.1:%d/garbage.json" % port}
-	var dc = UpdateDialog.show_for(host, u, binfo)
+	var dc = MetaUpdateScreen.show_for(host, u, binfo)
 	dc.suppress_os = true
 	dc.update_now()
 	await u.download_failed
-	ok("corrupt download rejected", dc.state == UpdateDialog.S.FAILED and not FileAccess.file_exists(Updater.download_dir().path_join("garbage.json")))
+	ok("corrupt download rejected", dc.state == MetaUpdateScreen.S.FAILED and not FileAccess.file_exists(Updater.download_dir().path_join("garbage.json")))
 	dc.queue_free()
-	# ---- android: URL only
+	# ---- android: URL only, mobile data warning first
 	Updater.platform_override = "android"
-	var da = UpdateDialog.show_for(host, u, info)
+	var da = MetaUpdateScreen.show_for(host, u, info)
 	da.suppress_os = true
+	await process_frame
+	da.update_now()
+	ok("android warns about mobile data first", da.opened_urls.is_empty() and da.status.text.contains("流量") and da.btn_update.text == "仍然下载")
 	da.update_now()
 	ok("android opens apk url, no download", da.opened_urls == ["http://127.0.0.1:%d/app.apk" % port] and not u.downloading, str(da.opened_urls))
 	da.queue_free()
+	Settings.set_value("update_mobile_warn", false)
+	var da2 = MetaUpdateScreen.show_for(host, u, info)
+	da2.suppress_os = true
+	da2.update_now()
+	ok("android warning can be turned off", da2.opened_urls.size() == 1)
+	da2.queue_free()
+	Settings.set_value("update_mobile_warn", true)
 	Updater.platform_override = "linux"
+	ok("speed text", MetaUpdateScreen.speed_text(2097152.0) == "2.0 MB/s" and MetaUpdateScreen.speed_text(51200.0) == "50 KB/s")
 
 	# ---- self-replace helper (Linux sh), run for real
 	var hd = ProjectSettings.globalize_path("user://update_test_helper")
@@ -276,18 +370,48 @@ func _run() -> void:
 	ok("helper removed stage + itself", not DirAccess.dir_exists_absolute(hd.path_join("stage")) and not FileAccess.file_exists(sp))
 	ok("windows helper script shape", Updater.windows_helper_script("C:/a/stage", "x.exe", "C:/g/x.exe").contains("move /Y \"C:\\a\\stage\\x.exe\" \"C:\\g\\x.exe\""))
 
-	# ---- MetaFlow integration: dialog opens on the main menu
+	# ---- MetaFlow integration: launch prompt = the 更新 screen, menu button + red dot, settings 关于
+	Settings.set_value("skipped_build", 0)
+	Updater.forget_checks()
 	var flow = MetaFlow.new()
 	root.add_child(flow)
 	await process_frame
 	await process_frame
 	ok("main menu shows version label", flow._screen.find_child("VersionLabel", true, false) != null)
+	var ub = flow._screen.find_child("UpdateButton", true, false)
+	var dot = flow._screen.find_child("UpdateDot", true, false)
+	ok("menu has 更新 button, no red dot yet", ub != null and ub.text == "更新" and dot != null and not dot.visible, "%s %s %s" % [ub, dot, Updater.latest.size()])
+	Updater.latest = info.duplicate(true)
+	flow._screen.refresh_update_dot()
+	ok("red dot when a newer build is known", dot.visible)
+	ok("menu button is >= 40 high", ub.custom_minimum_size.y >= 40)
+	await _shot("menu_dot")
 	flow._on_update_found(info)
 	await process_frame
-	ok("MetaFlow shows update dialog", flow._update_dialog != null and is_instance_valid(flow._update_dialog))
-	flow._update_dialog.suppress_os = true
-	await _shot("menu_with_dialog")
-	flow._update_dialog.btn_later.pressed.emit()
+	ok("launch prompt opens the 更新 screen", flow._screen is MetaUpdateScreen and flow.state == MetaFlow.State.UPDATE and flow._screen.state == MetaUpdateScreen.S.AVAILABLE)
+	flow._screen.suppress_os = true
+	flow._unhandled_input(_esc())
+	await process_frame
+	ok("Esc closes the screen back to the menu", flow.state == MetaFlow.State.MAIN_MENU and flow._screen is MetaMainMenu)
+	ub = flow._screen.find_child("UpdateButton", true, false)
+	ub.pressed.emit()
+	await process_frame
+	ok("menu 更新 button opens the screen with the last manifest", flow._screen is MetaUpdateScreen and flow._screen.state == MetaUpdateScreen.S.AVAILABLE)
+	flow._screen.later()
+	await process_frame
+	flow._settings.open(4)
+	await process_frame
+	var oub = flow._settings.find_child("OpenUpdate", true, false)
+	ok("settings 关于 shows version + open button", oub != null and oub.visible and flow._settings.find_child("AboutStatus", true, false).text.contains("发现新版本"))
+	oub.pressed.emit()
+	await process_frame
+	ok("关于 > 更新 opens the screen and closes settings", flow._screen is MetaUpdateScreen and not flow._settings.visible)
+	flow._screen.later()
+	await process_frame
+	Settings.set_value("auto_update_check", false)
+	ok("auto check can be turned off", not flow._updater.auto_enabled())
+	Settings.set_value("auto_update_check", true)
+	flow.queue_free()
 
 	# ---- cleanup
 	Settings.set_value("skipped_build", saved_skip)
@@ -296,6 +420,13 @@ func _run() -> void:
 	OS.execute("rm", ["-rf", srv_dir, out_dir, hd, ProjectSettings.globalize_path(Updater.download_dir())])
 	print("update_test: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(0 if fails == 0 else 1)
+
+
+func _esc() -> InputEventKey:
+	var ev = InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.pressed = true
+	return ev
 
 
 func _shot(name: String) -> void:

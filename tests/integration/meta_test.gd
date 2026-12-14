@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_test_weighted_levels()
 	_test_result_helpers()
 	_test_settings_rebind()
+	_test_update_settings()
 	_test_data_driven()
 	_test_ranked_hooks()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
@@ -193,6 +194,13 @@ func _test_result_helpers() -> void:
 	check(MetaData.grade_for(9.5) == "S+" and MetaData.grade_for(8.2) == "S" and MetaData.grade_for(7.0) == "A", "grade thresholds high")
 	check(MetaData.grade_for(5.5) == "B" and MetaData.grade_for(4.0) == "C" and MetaData.grade_for(1.0) == "D", "grade thresholds low")
 	check(MetaData.fmt_time(125.0) == "02:05", "fmt_time")
+
+
+func _test_update_settings() -> void:
+	check(Settings.DEFAULTS["auto_update_check"] == true and Settings.DEFAULTS["hold_aim"] == true, "update / hold-aim defaults on")
+	var m = Updater.parse_manifest(JSON.stringify({"build": 3, "history": [{"version": "1", "notes": "a"}, {"notes": "no version"}], "sizes": {"linux": 5}}))
+	check(m["history"].size() == 1 and m["sizes"]["linux"] == 5 and m["sha256"].is_empty(), "manifest history / sizes parsed, bad entries dropped")
+	check(Updater.time_text(0) == "从未", "time_text never")
 
 
 func _test_settings_rebind() -> void:

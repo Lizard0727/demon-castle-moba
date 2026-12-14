@@ -55,6 +55,7 @@ const DEFAULTS := {
 	"cam_sensitivity": 1.8, # 视角灵敏度: drag-pan multiplier 0.5 .. 3 (mouse + touch)
 	"hud_scale": 1.0,       # desktop HUD size 0.8 .. 1.2
 	"smart_cast": true,      # true: skill keys cast instantly at the cursor; false: key = aim, left click confirms, right click / Esc / same key cancels
+	"hold_aim": true,        # 长按瞄准: hold a skill key to see its range / shape at the cursor, release to cast, Esc / X / S / right click cancels (a tap keeps the smart_cast behaviour)
 	"control_scheme": "lol", # "lol": left click = move, right click = attack (red target mark); "classic": right/left click = move or attack (desktop only; touch ignores it)
 	"show_attack_range": "target",  # basic-attack range ring: "target" = while targeting an enemy or holding the attack_range key, "always"
 	"announcer": true,
@@ -66,6 +67,8 @@ const DEFAULTS := {
 	"touch_scale": 1.0,     # button size: 0.85 small / 1.0 medium (default) / 1.15 large
 	"touch_opacity": 0.45,  # 0.25 .. 1 idle button opacity (a pressed button is drawn at 0.9)
 	"touch_left_hand": false, # mirror the touch layout: buttons on the left, stick on the right
+	"auto_update_check": true, # 启动时自动检查更新 (the 更新 screen can always check by hand)
+	"update_mobile_warn": true, # Android: warn before downloading the apk (may use mobile data)
 	"skipped_build": 0,    # update prompt: highest build the player chose 跳过此版本 for (see src/core/updater.gd)
 	"max_fps": 0,           # 0 = automatic (60 on mobile, unlimited elsewhere)
 }

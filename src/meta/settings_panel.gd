@@ -6,8 +6,9 @@ extends Control
 ## process_mode is ALWAYS so it works while the tree is paused.
 
 signal closed
+signal open_update   ## 关于 > 检查更新: the host opens the 更新 screen
 
-const TABS := ["声音", "画面", "按键", "游戏"]
+const TABS := ["声音", "画面", "按键", "游戏", "关于"]
 const AUDIO_KEYS := [["master", "主音量"], ["music", "音乐"], ["sfx", "音效"], ["voice", "语音播报"]]
 
 var _tab: int = 0
@@ -115,6 +116,7 @@ func _select_tab(i: int) -> void:
 		1: _build_video()
 		2: _build_keys()
 		3: _build_game()
+		4: _build_about()
 
 
 # ----------------------------------------------------------------------------- tabs
@@ -261,12 +263,29 @@ func _build_video() -> void:
 	_content.add_child(_choice_row("帧率上限", "max_fps", [["自动", 0], ["30", 30], ["60", 60], ["120", 120]], func(): Settings.apply_fps()))
 
 
+func _build_about() -> void:
+	_content.add_child(MetaUI.label("魔王城 · Demon Castle", 26, MetaUI.GOLD_HI))
+	_content.add_child(MetaUI.label("当前版本：" + Updater.version_text(), 20, MetaUI.CREAM))
+	var latest = Updater.latest
+	var lt = "尚未检查" if latest.is_empty() else ("发现新版本 v%s（build %d）" % [latest.get("version", "?"), int(latest.get("build", 0))] if Updater.has_update() else "已是最新版本")
+	var l = MetaUI.label("更新状态：%s    上次检查：%s" % [lt, Updater.time_text(Updater.last_check_unix)], 16, MetaUI.GOLD_HI if Updater.has_update() else MetaUI.DIM)
+	l.name = "AboutStatus"
+	_content.add_child(l)
+	var b = MetaButton.new("打开更新界面 / 检查更新", MetaButton.Kind.PRIMARY, Vector2(300, 48))
+	b.name = "OpenUpdate"
+	b.pressed.connect(func(): open_update.emit())
+	b.visible = not get_signal_connection_list("open_update").is_empty()   # the in-match pause menu has no 更新 screen
+	_content.add_child(b)
+	_content.add_child(_toggle_row("启动时自动检查更新", "auto_update_check"))
+
+
 func _build_game() -> void:
 	_content.add_child(_toggle_row("语音播报（解说）", "announcer"))
 	_content.add_child(_toggle_row("自动加点（关闭后由你自己选择技能）", "auto_learn"))
 	_content.add_child(_choice_row("操作方式", "control_scheme", [["左键移动 / 右键攻击", "lol"], ["经典（右键移动与攻击）", "classic"]]))
 	_content.add_child(_choice_row("显示普攻范围", "show_attack_range", [["瞄准目标时 / 按住 V", "target"], ["常显", "always"]]))
 	_content.add_child(_toggle_row("智能施法（开：按键立即释放；关：按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
+	_content.add_child(_toggle_row("长按瞄准（按住技能键显示范围，松开释放；Esc / X / S / 右键取消；轻按保持原样）", "hold_aim"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_corner_row())
 	_content.add_child(_range_row("视角灵敏度（拖动 / 中键移动镜头）", "cam_sensitivity", 0.5, 3.0))
@@ -368,8 +387,10 @@ func _reset_tab() -> void:
 			Settings.apply_display()
 		2:
 			Settings.reset_keys()
+		4:
+			Settings.set_value("auto_update_check", true)
 		3:
-			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "control_scheme", "show_attack_range", "cam_sensitivity", "hud_scale"]:
+			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "hold_aim", "control_scheme", "show_attack_range", "cam_sensitivity", "hud_scale"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"

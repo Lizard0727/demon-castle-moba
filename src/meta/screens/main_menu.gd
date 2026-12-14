@@ -13,6 +13,7 @@ signal open_history
 signal open_profile
 signal open_mailbox     ## 信箱 (Mailbox, docs/mailbox.md)
 signal open_settings
+signal open_update      ## 更新 screen (src/meta/screens/update_screen.gd)
 signal quit_game
 
 var _name_label: Label
@@ -37,6 +38,7 @@ var _ranked_btn: MetaButton
 var _mail_btn: MetaButton
 var _mail_badge: PanelContainer
 var _mail_badge_label: Label
+var _update_dot: PanelContainer
 
 
 func _build() -> void:
@@ -191,6 +193,7 @@ func _build_top_bar() -> void:
 	_xp_text = MetaUI.label("", 12, MetaUI.DIM)
 	sub.add_child(_xp_text)
 	row.add_child(MetaUI.spacer())
+	_build_update_button(row)
 	_build_mail_button(row)
 	var g = make_currency("gold", 0)
 	_gold_label = g["label"]
@@ -226,6 +229,31 @@ func _build_mail_button(row: HBoxContainer) -> void:
 	_mail_badge_label = MetaUI.label("0", 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
 	_mail_badge_label.name = "MailBadgeCount"
 	_mail_badge.add_child(_mail_badge_label)
+
+
+## 更新 button in the top bar with a red dot while a newer, not skipped build is known (Updater.has_update).
+func _build_update_button(row: HBoxContainer) -> void:
+	var b = MetaButton.new("更新", MetaButton.Kind.NORMAL, Vector2(88, 40))
+	b.name = "UpdateButton"
+	b.pressed.connect(func(): open_update.emit())
+	row.add_child(b)
+	_update_dot = MetaUI.panel(Color(0.9, 0.18, 0.22), Color(1, 0.85, 0.8), 1, 7, 0)
+	_update_dot.name = "UpdateDot"
+	_update_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_update_dot.custom_minimum_size = Vector2(14, 14)
+	_update_dot.anchor_left = 1.0
+	_update_dot.anchor_right = 1.0
+	_update_dot.offset_left = -12
+	_update_dot.offset_top = -4
+	_update_dot.offset_right = 2
+	_update_dot.offset_bottom = 10
+	b.add_child(_update_dot)
+	refresh_update_dot()
+
+
+func refresh_update_dot() -> void:
+	if _update_dot != null:
+		_update_dot.visible = Updater.has_update()
 
 
 func _refresh_mail() -> void:

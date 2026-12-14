@@ -164,6 +164,56 @@ func _run() -> void:
 	_check(arena._aim_node != null and arena._aim_node.visible, "aim preview visible while aiming")
 	arena.cancel_aim()
 	Settings.set_value("smart_cast", true)
+	# --- hold-to-aim (smart cast on, hold_aim on)
+	_check(Settings.get_value("hold_aim") == true, "hold_aim defaults on")
+	sk0["at"] = "point"
+	p.skills[qi]["cd_left"] = 0.0
+	arena.cancel_aim()
+	_key(kq, true)
+	await _frames(2)
+	_check(arena.hold_idx == qi and not (arena._aim_node != null and arena._aim_node.visible), "short hold: no preview yet")
+	await create_timer(0.3).timeout
+	await _frames(2)
+	_check(arena.aim_idx == qi and arena._aim_node.visible, "holding the key shows the preview")
+	_check(p.skills[qi]["cd_left"] <= 0.0, "holding does not cast")
+	_key(kq, false)
+	await _frames(2)
+	_check(arena.aim_idx == -1 and arena.hold_idx == -1 and p.skills[qi]["cd_left"] > 0.0, "release casts")
+	p.skills[qi]["cd_left"] = 0.0
+	_key(kq, true)
+	await create_timer(0.3).timeout
+	await _frames(2)
+	await _press(KEY_ESCAPE)
+	_key(kq, false)
+	await _frames(2)
+	_check(arena.aim_idx == -1 and p.skills[qi]["cd_left"] <= 0.0, "Esc while holding cancels, no cooldown")
+	_key(kq, true)
+	await create_timer(0.3).timeout
+	await _frames(2)
+	await _click(MOUSE_BUTTON_RIGHT, _scr(Vector3(0, 0, 4)))
+	_key(kq, false)
+	await _frames(2)
+	_check(p.skills[qi]["cd_left"] <= 0.0 and p.move_target == null, "right click while holding cancels")
+	await _press(kq)
+	_check(p.skills[qi]["cd_left"] > 0.0 and arena.hold_idx == -1, "tap casts (quick cast)")
+	p.skills[qi]["cd_left"] = 0.0
+	Settings.set_value("hold_aim", false)
+	await _press(kq)
+	_check(p.skills[qi]["cd_left"] > 0.0, "hold_aim off: tap casts as before")
+	Settings.set_value("hold_aim", true)
+	p.skills[qi]["cd_left"] = 0.0
+	Settings.set_value("smart_cast", false)
+	_key(kq, true)
+	await create_timer(0.3).timeout
+	await _frames(2)
+	_key(kq, false)
+	await _frames(2)
+	_check(arena.aim_idx == -1 and p.skills[qi]["cd_left"] > 0.0, "smart cast off: long hold + release casts")
+	p.skills[qi]["cd_left"] = 0.0
+	await _press(kq)
+	_check(arena.aim_idx == qi, "smart cast off: tap still starts aiming")
+	arena.cancel_aim()
+	Settings.set_value("smart_cast", true)
 	# --- range key
 	arena._tick_range_key()
 	_key(Settings.key_for("attack_range"), true)
