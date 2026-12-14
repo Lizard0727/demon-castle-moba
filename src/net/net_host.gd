@@ -171,6 +171,37 @@ func _process(delta: float) -> void:
 		_flush()
 
 
+## Drops positional events (vfx, popups, beams, sounds, animations) that happen outside `team`'s vision.
+func filter_events(events: Array, team: int, sight: Array) -> Array:
+	var out = []
+	for e in events:
+		var pos = null
+		match e[0]:
+			"px", "sfx":
+				pos = e[2] if e[0] == "px" else e[2]
+			"popup", "beam":
+				pos = e[1]
+			"svfx":
+				var o = e[3]
+				if o is Dictionary:
+					pos = o.get("center", o.get("origin", o.get("from", null)))
+			"anim":
+				var au = by_id.get(int(e[1]), null)
+				if au != null and is_instance_valid(au) and not arena.seen_by(au, team, sight):
+					continue
+		if pos is Vector3 and not _in_sight(pos, sight) and not (e[0] == "sfx" and e[1] in ["tower_fall", "tower_hit", "boss_roar", "horn", "victory", "defeat"]):
+			continue
+		out.append(e)
+	return out
+
+
+static func _in_sight(pos: Vector3, sight: Array) -> bool:
+	for a in sight:
+		if Vector2(a[0].x - pos.x, a[0].z - pos.z).length_squared() <= a[1]:
+			return true
+	return false
+
+
 func _flush() -> void:
 	for pid in session.match_ready.keys():
 		if not _sent_ready.has(pid):
@@ -187,14 +218,22 @@ func _flush() -> void:
 	if session.match_ready.is_empty():
 		_events.clear()
 	else:
-		if not _events.is_empty():
-			session.send_events(_events)
-			_events = []
 		_seq += 1
-		var bytes = NetSnapshot.encode(arena, _seq)
-		stats["snaps"] += 1
-		stats["bytes"] += bytes.size()
-		session.send_snapshot(bytes)
+		var by_team = {}
+		var sights = {}
+		for pid in session.match_ready.keys():
+			var tm = session.team_of_peer(int(pid))
+			if tm < 0:
+				continue
+			if not by_team.has(tm):
+				by_team[tm] = NetSnapshot.encode(arena, _seq, tm)
+				sights[tm] = arena.sight_list(tm)
+				stats["snaps"] += 1
+				stats["bytes"] += by_team[tm].size()
+			if not _events.is_empty():
+				session.send_events_to(int(pid), filter_events(_events, tm, sights[tm]))
+			session.send_snapshot_to(int(pid), by_team[tm])
+		_events = []
 	_vfx_n = 0
 	_sfx_n = 0
 	_sfx_seen.clear()

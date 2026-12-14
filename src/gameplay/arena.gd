@@ -114,6 +114,7 @@ func start(config_or_hero):
 	geo = map.geo
 	terrain = MapTerrain.new(map)
 	audio = AudioFx.new()
+	audio.fog_check = Callable(self, "fx_hidden")
 	add_child(audio)
 	audio.start_music()
 	announcer = Announcer.new()
@@ -253,7 +254,7 @@ func shake(amount):
 
 ## Blood/ichor burst and stain for a hit or kill. Neutral monsters bleed dark green.
 func spawn_blood(unit, count, stain):
-	if atmo == null:
+	if atmo == null or (unit.team != player_team and not unit.seen and unit.kind not in ["tower", "seal", "throne"]):
 		return
 	var col = Color(0.55, 0.04, 0.06)
 	if unit.team == -1:
@@ -1334,26 +1335,61 @@ func dark_drain(u):
 func update_vision():
 	if terrain != null:
 		terrain.tick(self)
+	var allies = sight_list(player_team)
+	_sight_cache = allies
+	for u in units:
+		u.seen = seen_by(u, player_team, allies) and not u.has_meta("fogged")
+		if u.team != player_team and u.team != -1 and u.kind in ["hero", "minion", "ranged_minion", "super_minion", "cannon", "summon"] and not u.dead:
+			u.visible = u.seen   # one place hides the whole node tree (model, disc, bars, tags, lights)
+
+
+## Sight circles [pos, r^2] of every living unit / structure of `team` (meter forms can shrink a hero's sight).
+func sight_list(team) -> Array:
 	var sight = balance["map"].get("vision", 15.0)
 	var allies = []
 	for u in units:
-		if u.team == player_team and not u.dead:
-			var sm = SkillExt.sight_mult(u) if u.kind == "hero" else 1.0   # meter forms can shrink a hero's own sight
+		if u.team == team and not u.dead:
+			var sm = SkillExt.sight_mult(u) if u.kind == "hero" else 1.0
 			allies.append([u.global_position, sight * sight * sm * sm])
-	for u in units:
-		if u.team == player_team:
-			u.seen = true
-			continue
-		if u.kind in ["tower", "seal", "throne"]:
-			u.seen = true
-			continue
-		var p = u.global_position
-		var vis = false
-		for a in allies:
-			if Vector2(a[0].x - p.x, a[0].z - p.z).length_squared() <= a[1]:
-				vis = true
+	return allies
+
+
+## True when a unit of `team`'s enemy `u` would be visible to `team` (bush + stealth rules included).
+func seen_by(u, team, allies = null) -> bool:
+	if u.team == team or u.kind in ["tower", "seal", "throne"]:
+		return true
+	if allies == null:
+		allies = sight_list(team)
+	var p = u.global_position
+	var near = false
+	var close = false
+	for a in allies:
+		var d2 = Vector2(a[0].x - p.x, a[0].z - p.z).length_squared()
+		if d2 <= a[1]:
+			near = true
+			if d2 < 9.0:
+				close = true
 				break
-		u.seen = vis and not (u.kind == "hero" and terrain != null and terrain.hides(u, player_team))   # heroes in a bush stay hidden
+	if not near:
+		return false
+	if u.kind == "hero" and terrain != null and terrain.hides(u, team):
+		return false   # heroes in a bush stay hidden
+	if u.status.has("stealth") and not u.status.has("revealed") and not close:
+		return false
+	return true
+
+
+var _sight_cache: Array = []
+
+
+## True when an effect / sound at `pos` happens outside the local team's vision (must not be drawn or heard).
+func fx_hidden(pos) -> bool:
+	if _sight_cache.is_empty() or not running:
+		return false
+	for a in _sight_cache:
+		if Vector2(a[0].x - pos.x, a[0].z - pos.z).length_squared() <= a[1]:
+			return false
+	return true
 
 
 ## Sends a chat line from `slot` (the player's slot for typed messages) to team chat; AI teammates may
@@ -1430,6 +1466,8 @@ func spawn_popup(pos, text, color):
 	if net_tap.is_valid():
 		net_tap.call("popup", pos, text, color)
 	if not Settings.get_value("show_damage_numbers") and text.is_valid_int():
+		return
+	if fx_hidden(pos):
 		return
 	var l = Label3D.new()
 	l.text = text
@@ -1585,10 +1623,14 @@ func boss_reach_hint(boss, source):
 func spawn_beam(a, b, color):
 	if net_tap.is_valid():
 		net_tap.call("beam", a, b, color)
+	if fx_hidden(a) and fx_hidden(b):
+		return
 	CombatFx.tracer(self, a, b, color)
 
 
 func spawn_ring(center, radius, color):
+	if fx_hidden(center):
+		return
 	var m = MeshInstance3D.new()
 	var cyl = CylinderMesh.new()
 	cyl.top_radius = radius
@@ -1873,7 +1915,7 @@ var _range_shown := false
 ## Red target highlight: follows `focus_target` while it is still the player's attack target, alive and visible.
 func _tick_focus() -> void:
 	var t = focus_target
-	if t != null and (player == null or player.attack_target != t or not Unit.valid(t) or t.dead or not t.visible_to(player)):
+	if t != null and (player == null or player.attack_target != t or not Unit.valid(t) or t.dead or not t.seen or not t.visible_to(player)):
 		clear_focus()
 		t = null
 	if t == null:
@@ -1990,14 +2032,14 @@ class FocusMark extends Node3D:
 		var tor = TorusMesh.new()
 		tor.rings = 40
 		tor.ring_segments = 4
-		ring = _mk(tor, Color(1.0, 0.1, 0.1, 0.9))
+		ring = _mk(tor, UiStyle.color("enemy", Color(0.85, 0.25, 0.24)))
 		ring.scale.y = 0.15
 		var cone = CylinderMesh.new()
-		cone.top_radius = 0.35
+		cone.top_radius = 0.2
 		cone.bottom_radius = 0.0
-		cone.height = 0.6
+		cone.height = 0.36
 		cone.radial_segments = 4
-		arrow = _mk(cone, Color(1.0, 0.1, 0.1, 0.95))
+		arrow = _mk(cone, UiStyle.color("enemy", Color(0.85, 0.25, 0.24)))
 
 	func _mk(mesh, col: Color) -> MeshInstance3D:
 		var mi = MeshInstance3D.new()
@@ -2006,7 +2048,7 @@ class FocusMark extends Node3D:
 		m.albedo_color = col
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.no_depth_test = true
+		m.no_depth_test = mesh is CylinderMesh   # the floating marker stays visible; the ground ring is depth tested (below units)
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
@@ -2017,10 +2059,14 @@ class FocusMark extends Node3D:
 		visible = true
 		var r = maxf(float(u.radius), 0.6) + 0.35
 		var tor = ring.mesh as TorusMesh
-		tor.outer_radius = r + 0.09
-		tor.inner_radius = r - 0.09
+		tor.outer_radius = r + 0.045
+		tor.inner_radius = r - 0.045
+		var op = UiStyle.opacity()
+		var ta = UiStyle.g("target_alpha", 0.8)
+		(ring.material_override as StandardMaterial3D).albedo_color.a = clampf(ta * op, 0.0, 1.0)
+		(arrow.material_override as StandardMaterial3D).albedo_color.a = clampf(ta * op, 0.0, 1.0)
 		var p = u.global_position
-		ring.global_position = Vector3(p.x, 0.1, p.z)
+		ring.global_position = Vector3(p.x, 0.12, p.z)
 		_t += 0.05
 		arrow.global_position = Vector3(p.x, maxf(float(u._sprite_h), 1.8) + 1.0 + sin(_t * 6.0) * 0.15, p.z)
 		arrow.rotation.x = PI

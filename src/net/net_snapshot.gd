@@ -68,7 +68,9 @@ static func hero_detail(h) -> Dictionary:
 		"db": h.dmg_buff_left, "tb": h.team_buff_left, "sb": h.speed_buff_left, "scc": h.skill_cast_count, "pz": SkillExt.net_state(h)}
 
 
-static func encode(arena, seq: int) -> PackedByteArray:
+## `team` >= 0: anti-maphack. Enemy units outside that team's vision are left out of the unit list and only their ids
+## go into g["hid"], so the client keeps the puppet but learns neither position nor hp.
+static func encode(arena, seq: int, team: int = -1) -> PackedByteArray:
 	var sb = StreamPeerBuffer.new()
 	sb.put_u32(seq)
 	sb.put_float(arena.elapsed)
@@ -81,11 +83,18 @@ static func encode(arena, seq: int) -> PackedByteArray:
 	var g = {"tk": arena.team_kills, "tt": arena.team_towers, "td": arena.team_dragons, "tb": arena.team_bosses,
 		"bs": [arena.beast_stacks[0], arena.beast_stacks[1]], "em": [arena.empower_left[0], arena.empower_left[1]],
 		"dt": arena.dark_tide_left, "wc": arena.wave_count, "fb": arena.first_blood_slot, "sl": slots, "h": details}
-	sb.put_var(g)
 	var list = []
+	var hid = []
+	var sight = arena.sight_list(team) if team >= 0 else []
 	for u in arena.units:
 		if is_instance_valid(u):
-			list.append(u)
+			if team >= 0 and not u.dead and not arena.seen_by(u, team, sight):
+				hid.append(u.net_id)
+			else:
+				list.append(u)
+	if team >= 0:
+		g["hid"] = hid
+	sb.put_var(g)
 	sb.put_u16(list.size())
 	for u in list:
 		var p = u.global_position

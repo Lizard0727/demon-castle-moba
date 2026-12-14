@@ -34,6 +34,10 @@ static func play(arena, style, color, p):
 		arena.net_tap.call("svfx", style, color, p)
 	if p.get("minor", false) and Settings.vfx_quality() == 0:
 		return
+	if arena.has_method("fx_hidden"):
+		var fp = p.get("center", p.get("origin", p.get("from", null)))
+		if fp != null and arena.fx_hidden(fp) and not (p.has("to") and not arena.fx_hidden(p["to"])):
+			return
 	var acc: Color = p["accent"] if p.has("accent") and p["accent"] is Color else color.lightened(0.35)
 	match style:
 		"nova":

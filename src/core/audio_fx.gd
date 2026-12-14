@@ -45,6 +45,10 @@ func _stream(file):
 	return _streams[file]
 
 
+var fog_check: Callable = Callable()
+const FOG_EXEMPT = ["tower_fall", "tower_hit", "boss_roar", "horn", "victory", "defeat"]
+
+
 ## Plays cue `cue_name`. `pos` (Vector3) enables distance attenuation; omit for UI sounds.
 func play(cue_name, pos = null):
 	if not _cues.has(cue_name):
@@ -52,6 +56,8 @@ func play(cue_name, pos = null):
 	var cue = _cues[cue_name]
 	if net_tap.is_valid() and not _voice_names.has(cue_name):   # host: mirror positional sfx to online clients
 		net_tap.call("sfx", cue_name, pos)
+	if pos != null and fog_check.is_valid() and not FOG_EXEMPT.has(cue_name) and fog_check.call(pos):
+		return   # happens outside friendly vision: silent
 	var now = Time.get_ticks_msec() / 1000.0
 	if now - _last_play.get(cue_name, -10.0) < cue["cooldown"]:
 		return

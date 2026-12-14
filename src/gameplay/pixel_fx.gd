@@ -33,6 +33,8 @@ static func play(arena, key: String, pos: Vector3, opts: Dictionary = {}):
 		arena.net_tap.call("px", key, pos, opts)
 	if opts.get("minor", false) and Settings.vfx_quality() == 0:
 		return null
+	if arena.has_method("fx_hidden") and arena.fx_hidden(pos):
+		return null
 	if _shader == null:
 		_shader = load("res://assets/shaders/fx_pixel.gdshader")
 	if not _tex.has(key):

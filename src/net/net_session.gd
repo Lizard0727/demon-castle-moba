@@ -678,6 +678,22 @@ func send_snapshot(bytes: PackedByteArray) -> void:
 		rpc_id(int(pid), "h_snap", bytes)
 
 
+func send_snapshot_to(pid: int, bytes: PackedByteArray) -> void:
+	rpc_id(pid, "h_snap", bytes)
+
+
+func team_of_peer(pid: int) -> int:
+	var s = slot_of_peer(pid)
+	for e in roster:
+		if int(e["slot"]) == s:
+			return int(e["team"])
+	return -1
+
+
+func send_events_to(pid: int, events: Array) -> void:
+	rpc_id(pid, "h_events", events)
+
+
 func send_events(events: Array) -> void:
 	for pid in match_ready.keys():
 		rpc_id(int(pid), "h_events", events)

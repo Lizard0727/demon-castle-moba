@@ -240,6 +240,15 @@ func apply_snapshot(snap: Dictionary) -> void:
 		if slots[i]["unit"] != null and not is_instance_valid(slots[i]["unit"]):
 			slots[i]["unit"] = null
 	var seen_ids = {}
+	for hid in g.get("hid", []):   # fogged by the host: keep the puppet, hide it, forget its stale track
+		var hu = net_by_id.get(int(hid), null)
+		if hu != null and is_instance_valid(hu):
+			seen_ids[int(hid)] = true
+			hu.brain.erase("nb")
+			hu.seen = false
+			hu.set_meta("fogged", true)
+			if hu.team != player_team and hu.team != -1:
+				hu.visible = false
 	var died_now = []
 	var revived_now = []
 	for r in snap["units"]:
@@ -248,6 +257,9 @@ func apply_snapshot(snap: Dictionary) -> void:
 		var u = net_by_id.get(id, null)
 		if u == null or not is_instance_valid(u):
 			continue
+		if u.has_meta("fogged"):
+			u.remove_meta("fogged")   # re-entered vision: start a fresh track at the real position
+			u.global_position = Vector3(r[1], u.global_position.y, r[2])
 		var buf = u.brain.get("nb", null)
 		if buf == null:
 			buf = []
