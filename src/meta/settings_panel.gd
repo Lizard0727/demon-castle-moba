@@ -261,6 +261,7 @@ func _build_video() -> void:
 	_content.add_child(_toggle_row("显示 FPS", "show_fps"))
 	_content.add_child(_toggle_row("击杀播报", "kill_banner"))
 	_content.add_child(_choice_row("击杀播报大小", "kill_banner_size", [["小", 0.8], ["中", 1.0], ["大", 1.25]]))
+	_content.add_child(_choice_row("击杀播报位置", "kill_banner_pos", [["更上", 0.07], ["上", 0.09]]))
 	_content.add_child(_toggle_row("全屏", "fullscreen", func(): Settings.apply_display()))
 	_content.add_child(_choice_row("帧率上限", "max_fps", [["自动", 0], ["30", 30], ["60", 60], ["120", 120]], func(): Settings.apply_fps()))
 
@@ -385,7 +386,7 @@ func _reset_tab() -> void:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 			Settings.apply_audio()
 		1:
-			for k in ["vfx_quality", "screen_shake", "show_damage_numbers", "show_fps", "kill_banner", "kill_banner_size", "fullscreen", "max_fps"]:
+			for k in ["vfx_quality", "screen_shake", "show_damage_numbers", "show_fps", "kill_banner", "kill_banner_size", "kill_banner_pos", "fullscreen", "max_fps"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 			Settings.apply_display()
 		2:

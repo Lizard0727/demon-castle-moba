@@ -216,6 +216,11 @@ func _run() -> void:
 	await _frames(3)
 	_check(kb.shown_log.size() > kn0 and kb.visible_count() <= 1 + KillBanner.MAX_SMALL, "banners shown, at most 1 big + 3 small visible")
 	_check(kb.queued_count() >= 1 or kb.visible_count() >= 4, "burst beyond 3 small is queued")
+	var vh = float(root.get_viewport().get_visible_rect().size.y)
+	var top_f = kb._box.global_position.y / vh
+	var bot_f = (kb._box.global_position.y + kb._box.size.y) / vh
+	_check(top_f >= 0.05 and top_f <= 0.16, "kill banner anchored in the top 5-16%% (%.2f)" % top_f)
+	_check(bot_f < 0.30, "kill banners never reach the centre band (bottom %.2f)" % bot_f)
 	Settings.set_value("kill_banner", false)
 	var kn1 = kb.shown_log.size() + kb.queued_count()
 	arena.game_event.emit("kill", base.call(foe.slot, mine, foe.team, p.team, {}))

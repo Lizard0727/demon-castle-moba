@@ -31,11 +31,21 @@ func setup(p_arena) -> void:
 	_box.anchor_right = 0.5
 	_box.offset_left = -330
 	_box.offset_right = 330
-	_box.offset_top = 204 if not TouchMode.enabled() else 190
-	_box.add_theme_constant_override("separation", 4)
+	_box.grow_vertical = Control.GROW_DIRECTION_END
+	_apply_pos()
+	_box.add_theme_constant_override("separation", 3)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
 	arena.game_event.connect(_on_game_event)
+
+
+## Vertical anchor as a fraction of the viewport height (setting kill_banner_pos: 0.07 更上, 0.09 上); stays out of the 30-70% centre band.
+func _apply_pos() -> void:
+	var f = clampf(float(Settings.get_value("kill_banner_pos")), 0.05, 0.14)
+	_box.anchor_top = f
+	_box.anchor_bottom = f
+	_box.offset_top = 0
+	_box.offset_bottom = 0
 
 
 func _on_game_event(type, d) -> void:
@@ -134,6 +144,7 @@ func _enqueue(m) -> void:
 func _process(delta) -> void:
 	if _box == null:
 		return
+	_apply_pos()
 	for a in _active.duplicate():
 		a["left"] -= delta
 		if a["left"] <= 0.0:
@@ -152,7 +163,7 @@ func _process(delta) -> void:
 		if m["big"] and _big == null:
 			_queue.remove_at(i)
 			_present(m)
-		elif not m["big"] and small_n < MAX_SMALL:
+		elif not m["big"] and small_n < (MAX_SMALL - 1 if _big != null else MAX_SMALL):
 			_queue.remove_at(i)
 			_present(m)
 		else:
@@ -241,7 +252,7 @@ func _panel(col: Color, big: bool):
 	sb.set_corner_radius_all(8 if big else 5)
 	sb.shadow_color = Color(col.r, col.g, col.b, 0.45)
 	sb.shadow_size = 14 if big else 6
-	sb.set_content_margin_all(10 if big else 5)
+	sb.set_content_margin_all(6 if big else 3)
 	pc.add_theme_stylebox_override("panel", sb)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.custom_minimum_size = Vector2(620 if big else 420, 0)
@@ -261,18 +272,18 @@ func _make_big(m):
 	hb.add_theme_constant_override("separation", 14)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(hb)
-	hb.add_child(_killer_icon(m, 64))
+	hb.add_child(_killer_icon(m, 48))
 	var mid = VBoxContainer.new()
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_theme_constant_override("separation", 4)
 	hb.add_child(mid)
-	var t = _lbl(m["title"], 46, col, 10)
+	var t = _lbl(m["title"], 36, col, 8)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(t)
-	var tx = _lbl(m["text"], 22, Color.WHITE)
+	var tx = _lbl(m["text"], 18, Color.WHITE)
 	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(tx)
-	hb.add_child(_portrait(int(m["victim_slot"]), 64))
+	hb.add_child(_portrait(int(m["victim_slot"]), 48))
 	_extras(v, m, col)
 	return pc
 
@@ -304,8 +315,8 @@ func _make_small(m):
 	hb.add_theme_constant_override("separation", 8)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(hb)
-	hb.add_child(_killer_icon(m, 34))
-	hb.add_child(_lbl(m["text"], 20, col.lerp(Color.WHITE, 0.55)))
-	hb.add_child(_portrait(int(m["victim_slot"]), 34))
+	hb.add_child(_killer_icon(m, 26))
+	hb.add_child(_lbl(m["text"], 17, col.lerp(Color.WHITE, 0.55)))
+	hb.add_child(_portrait(int(m["victim_slot"]), 26))
 	_extras(v, m, col)
 	return pc
