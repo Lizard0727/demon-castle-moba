@@ -37,6 +37,7 @@ const ACTIONS := {
 	"cam_drag": ["视角拖动（按住 + 左键拖动；中键直接拖动）", KEY_ALT],
 	"cam_lock": ["锁定 / 解锁视角", KEY_Y],
 	"cancel_cast": ["取消施法 / 取消瞄准", KEY_X],
+	"attack_range": ["显示普攻范围（按住）", KEY_V],
 	"spectate_next": ["观战：下一位", KEY_TAB],
 	"scoreboard": ["战绩面板", KEY_TAB],
 }
@@ -53,6 +54,7 @@ const DEFAULTS := {
 	"fullscreen": false,
 	"camera_edge_pan": false,
 	"smart_cast": true,      # true: skill keys cast instantly at the cursor; false: key = aim, left click confirms, right click / Esc / same key cancels
+	"control_scheme": "lol", # "lol": left click = move, right click = attack (red target mark); "classic": right/left click = move or attack (desktop only; touch ignores it)
 	"announcer": true,
 	"tower_range": true,     # show tower attack-range rings and threat colours
 	"auto_learn": false,    # spend skill points automatically (off: the player picks with the + buttons / Ctrl+key)
@@ -88,11 +90,18 @@ static func _ensure() -> void:
 				for k in DEFAULTS.keys():
 					if parsed.has(k):
 						_data[k] = parsed[k]
+				if not parsed.has("control_scheme"):
+					_data["control_scheme"] = "classic"   # existing players keep the old right-click scheme until they change it
 				var kb = parsed.get("keys", {})
 				if kb is Dictionary:
 					for a in kb.keys():
 						if _keys.has(a):
 							_keys[a] = int(kb[a])
+
+
+## True when the desktop "left click = move, right click = attack" scheme is active (never in touch mode).
+static func lol_controls() -> bool:
+	return str(get_value("control_scheme")) == "lol" and not TouchMode.enabled()
 
 
 ## Persist to disk.

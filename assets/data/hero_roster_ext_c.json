@@ -39,6 +39,7 @@
    "armor_pen": 0.5
   },
   "passive": {
+   "hud": {"kind": "passive", "color": "#c8c8d8", "label": "被动"},
    "name": "裂隙回响",
    "type": "on_kill",
    "assist": true,
@@ -202,6 +203,7 @@
    "lifesteal": 0.2
   },
   "passive": {
+   "hud": {"kind": "stacks", "max": 3, "color": "#ffd070", "label": "普攻"},
    "name": "缝影",
    "type": "nth_attack",
    "n": 3,
@@ -381,6 +383,7 @@
    "skill_dmg": 0.4
   },
   "passive": {
+   "hud": {"kind": "stacks", "max": 3, "color": "#ffd070", "label": "普攻"},
    "name": "枷锁加身",
    "type": "nth_attack",
    "n": 3,

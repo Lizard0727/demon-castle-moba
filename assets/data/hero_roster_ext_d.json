@@ -53,6 +53,7 @@
    "quicksilver_relic"
   ],
   "passive": {
+   "hud": {"kind": "meter", "max": 100, "color": "#8a6cff", "label": "痴愚"},
    "name": "盲目痴愚",
    "type": "meter",
    "meter": {
@@ -296,6 +297,7 @@
    "bloodtide_axe"
   ],
   "passive": {
+   "hud": {"kind": "meter", "max": 100, "color": "#e8c030", "label": "狂热"},
    "name": "千面剧场",
    "type": "meter",
    "meter": {

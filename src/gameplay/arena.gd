@@ -60,7 +60,9 @@ var _cam_drag_start = Vector2.ZERO
 var _tap_pending = false       ## touch mode: a world tap waits for its release (a drag becomes a camera pan instead of an order)
 var _tap_pos = Vector2.ZERO
 var aim_idx = -1               ## smart_cast off: the skill (0-3) that is being aimed with the mouse, else -1
-var _aim_node = null
+var _aim_node = null          ## SkillPreview (pooled desktop skill / attack-range indicator)
+var focus_target = null       ## enemy locked by a right click (red ring + marker while it stays the attack target)
+var _focus_mark = null        ## pooled red target marker node (FocusMark)
 var orders = {0: [], 1: []}   # player commands for AI teammates, see issue_command()
 var ping_list = []          # recent pings: {pos, type, team, slot, time}
 var _vision_t = 0.0
@@ -379,6 +381,7 @@ func _update_camera(delta):
 	var offset = Vector3(0, balance["map"]["camera_height"], balance["map"]["camera_back"])
 	_tick_edge_pan(delta)
 	_tick_aim()
+	_tick_focus()
 	if cam_free and (cam_locked or tgt != _cam_tgt):
 		cam_free = false   # locked, or the followed unit changed (spectate / respawn): snap back
 	_cam_tgt = tgt
@@ -1584,11 +1587,26 @@ func order_ground(p, ring = true):
 	if target != null:
 		player.attack_target = target
 		player.move_target = null
+		set_focus(target)
 	else:
 		player.attack_target = null
 		player.move_target = clamp_point(p)
 		if ring:
 			spawn_ring(p, 0.6, Color(0.9, 0.9, 0.9))
+
+
+## Mouse order at ground point `p` for `button` (MOUSE_BUTTON_LEFT / RIGHT). Scheme "lol": left = walk (never attacks),
+## right = attack the enemy under the cursor (red highlight), or walk when there is none. Classic / touch: both buttons
+## attack an enemy under the cursor, else walk (order_ground).
+func click_order(p, button: int) -> void:
+	if Settings.lol_controls():
+		if button == MOUSE_BUTTON_LEFT:
+			order_move(p)
+			spawn_ring(p, 0.6, Color(0.9, 0.9, 0.9))
+		else:
+			order_ground(p)
+	else:
+		order_ground(p)
 
 
 ## Walk order without the click ring (virtual joystick, minimap taps).
@@ -1605,6 +1623,8 @@ func order_attack(target):
 		return
 	player.attack_target = target
 	player.move_target = null
+	if is_enemy(player, target):
+		set_focus(target)
 
 
 ## Stops walking / attacking (key S, joystick released).
@@ -1681,9 +1701,29 @@ func cancel_tap() -> void:
 func start_aim(idx: int) -> void:
 	aim_idx = idx
 	sfx("click")
+	_ensure_preview()
+
+
+func _ensure_preview() -> void:
 	if _aim_node == null:
-		_aim_node = AimIndicator.new()
+		_aim_node = SkillPreview.new()
 		add_child(_aim_node)
+
+
+## The skill dict that a press of skill `idx` would cast now (the recast half while its window is open).
+func _skill_for_preview(idx: int) -> Dictionary:
+	var sk = Skills.normalize(player.skills[idx]["data"])
+	if player.skills[idx].get("recast_left", 0.0) > 0.0 and sk.has("recast"):
+		sk = Skills.normalize(sk["recast"]["skill"])
+	return sk
+
+
+## Quick cast feedback: briefly shows the shape of the skill that was just cast at the cursor.
+func flash_preview(idx: int, at_point: Vector3) -> void:
+	if player == null or idx < 0 or idx >= player.skills.size() or TouchMode.enabled():
+		return
+	_ensure_preview()
+	_aim_node.show_skill(player, _skill_for_preview(idx), at_point, false, 0.4)
 
 
 ## Stops aiming without casting. Returns true when an aim was active.
@@ -1697,11 +1737,12 @@ func cancel_aim() -> bool:
 
 func _aim_needed(idx: int) -> bool:
 	var at = str(Skills.normalize(player.skills[idx]["data"]).get("at", "self"))
-	return at == "dir" or at == "point" or at == "target"
+	return at == "dir" or at == "point" or at == "target" or at == "ally" or at == "any"
 
 
 func _tick_aim() -> void:
 	if aim_idx < 0:
+		_tick_range_key()
 		return
 	if player == null or player.dead or aim_idx >= player.skills.size() or not Skills.can_cast(player, aim_idx):
 		cancel_aim()
@@ -1709,8 +1750,56 @@ func _tick_aim() -> void:
 	var gp = ground_point()
 	if gp == null:
 		return
-	var sk = Skills.normalize(player.skills[aim_idx]["data"])
-	_aim_node.show_aim(player.global_position, gp, Skills.reach(sk), str(sk.get("at", "self")), float(sk.get("radius", 1.0)))
+	_ensure_preview()
+	_aim_node.show_skill(player, _skill_for_preview(aim_idx), gp)
+
+
+## Holding the attack_range key shows the basic-attack range ring (only when no skill is being aimed).
+func _tick_range_key() -> void:
+	var k = Settings.key_for("attack_range")
+	var held = k != KEY_NONE and Input.is_key_pressed(k) and player != null and not player.dead and not TouchMode.enabled() and not _range_typing()
+	if held:
+		_ensure_preview()
+		_aim_node.show_attack_range(player)
+		_range_shown = true
+	elif _range_shown:
+		_range_shown = false
+		if _aim_node != null:
+			_aim_node.hide_all()
+
+
+func _range_typing() -> bool:
+	var f = get_viewport().gui_get_focus_owner()
+	return f is LineEdit or f is TextEdit
+
+
+var _range_shown := false
+
+
+## Red target highlight: follows `focus_target` while it is still the player's attack target, alive and visible.
+func _tick_focus() -> void:
+	var t = focus_target
+	if t != null and (player == null or player.attack_target != t or not Unit.valid(t) or t.dead or not t.visible_to(player)):
+		clear_focus()
+		t = null
+	if t == null:
+		return
+	_focus_mark.follow(t)
+
+
+## Locks `t` as the highlighted attack target (right click on an enemy).
+func set_focus(t) -> void:
+	if _focus_mark == null:
+		_focus_mark = FocusMark.new()
+		add_child(_focus_mark)
+	focus_target = t
+	_focus_mark.follow(t)
+
+
+func clear_focus() -> void:
+	focus_target = null
+	if _focus_mark != null:
+		_focus_mark.visible = false
 
 
 ## The player's own input: orders, skill keys, camera. Mouse + keyboard; touch mode reuses the click path for taps.
@@ -1743,7 +1832,7 @@ func _unhandled_input(event):
 		var p = ground_point(event.position)
 		if p == null:
 			return
-		order_ground(p)
+		click_order(p, event.button_index)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var idx = -1
 		for i in 4:
@@ -1782,26 +1871,31 @@ func _unhandled_input(event):
 			cancel_aim()
 			var gp = ground_point()
 			if gp != null:
+				if not TouchMode.enabled():
+					flash_preview(idx, gp)
 				player.cast_skill(idx, gp)
 
 
-## Ground marker for mouse aiming (smart_cast off): a line from the hero to the cursor, a reach ring and an end disc.
-class AimIndicator extends Node3D:
-	var _line: MeshInstance3D
-	var _disc: MeshInstance3D
-	var _ring: MeshInstance3D
+## Red target highlight for the enemy the player locked with a right click: a red ring on the ground under it plus a small
+## red marker (down-pointing cone) bobbing above it. One pooled node, re-used for every target.
+class FocusMark extends Node3D:
+	var ring: MeshInstance3D
+	var arrow: MeshInstance3D
+	var _t := 0.0
 
 	func _init() -> void:
 		visible = false
-		_line = _mk(BoxMesh.new(), Color(1.0, 0.9, 0.5, 0.55))
-		var cyl = CylinderMesh.new()
-		cyl.height = 0.02
-		cyl.radial_segments = 32
-		_disc = _mk(cyl, Color(1.0, 0.9, 0.5, 0.4))
-		var cyl2 = CylinderMesh.new()
-		cyl2.height = 0.02
-		cyl2.radial_segments = 48
-		_ring = _mk(cyl2, Color(1.0, 0.9, 0.5, 0.12))
+		var tor = TorusMesh.new()
+		tor.rings = 40
+		tor.ring_segments = 4
+		ring = _mk(tor, Color(1.0, 0.1, 0.1, 0.9))
+		ring.scale.y = 0.15
+		var cone = CylinderMesh.new()
+		cone.top_radius = 0.35
+		cone.bottom_radius = 0.0
+		cone.height = 0.6
+		cone.radial_segments = 4
+		arrow = _mk(cone, Color(1.0, 0.1, 0.1, 0.95))
 
 	func _mk(mesh, col: Color) -> MeshInstance3D:
 		var mi = MeshInstance3D.new()
@@ -1816,22 +1910,15 @@ class AimIndicator extends Node3D:
 		add_child(mi)
 		return mi
 
-	func show_aim(from: Vector3, to: Vector3, reach: float, at: String, radius: float) -> void:
+	## Places the mark on unit `u` (call every frame while it is the target).
+	func follow(u) -> void:
 		visible = true
-		from.y = 0.06
-		var d = to - from
-		d.y = 0.0
-		var len = minf(d.length(), maxf(reach, 2.0))
-		var dir = d.normalized() if d.length() > 0.01 else Vector3(0, 0, 1)
-		var end = from + dir * (len if at != "dir" else maxf(reach, 2.0))
-		_line.mesh.size = Vector3(0.25, 0.02, maxf((end - from).length(), 0.1))
-		_line.global_position = (from + end) * 0.5
-		_line.global_rotation = Vector3(0, atan2(dir.x, dir.z), 0)
-		var rr = maxf(radius, 0.6) if at != "dir" else 0.6
-		(_disc.mesh as CylinderMesh).top_radius = rr
-		(_disc.mesh as CylinderMesh).bottom_radius = rr
-		_disc.global_position = end
-		var rch = maxf(reach, 1.0)
-		(_ring.mesh as CylinderMesh).top_radius = rch
-		(_ring.mesh as CylinderMesh).bottom_radius = rch
-		_ring.global_position = from
+		var r = maxf(float(u.radius), 0.6) + 0.35
+		var tor = ring.mesh as TorusMesh
+		tor.outer_radius = r + 0.09
+		tor.inner_radius = r - 0.09
+		var p = u.global_position
+		ring.global_position = Vector3(p.x, 0.1, p.z)
+		_t += 0.05
+		arrow.global_position = Vector3(p.x, maxf(float(u._sprite_h), 1.8) + 1.0 + sin(_t * 6.0) * 0.15, p.z)
+		arrow.rotation.x = PI

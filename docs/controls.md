@@ -1,0 +1,42 @@
+# Controls (desktop; touch is unchanged)
+
+## Scheme (Settings > Game > 操作方式, `control_scheme`)
+| value | name | left click | right click |
+|---|---|---|---|
+| `lol` (new default) | 左键移动 / 右键攻击 | walk to the point (never attacks, even over an enemy) | attack the enemy under the cursor (locks it, red mark); empty ground = walk |
+| `classic` | 经典（右键移动与攻击） | walk, or attack an enemy under the cursor | same as left |
+
+Existing settings files without `control_scheme` are migrated to `classic`; new players get `lol`. Touch mode ignores the setting
+(`Settings.lol_controls()` is false there). There is no attack-move (A + click) in this game, so none is kept.
+
+## Red target highlight
+`Arena.focus_target` / `FocusMark` (pooled): red ring on the ground under the target plus a bobbing red arrow above it. Set by an
+order that targets an enemy (right click, classic click, attack button). Cleared when the target dies, leaves vision, or any other
+command replaces `player.attack_target` (move, stop, new target).
+
+## Skill casting
+* Quick cast (`smart_cast` on, default): the skill key casts at the cursor at once; the shape preview flashes for 0.4 s.
+* Normal cast (`smart_cast` off): key = start aiming (preview follows the cursor), **left click confirms** (the click is consumed: no
+  move), **right click, Esc, X (`cancel_cast`) or the same key cancels** without spending the cooldown. Same rules in both schemes.
+* Not in the way: clicks over any UI control (shop, minimap, overlays) are ignored by world orders (`gui_hovered_control`); the minimap
+  click handler is unchanged; camera drag = middle mouse or Alt + left drag (checked before orders); Space / Y camera keys unchanged.
+* Hold V (`attack_range`, rebindable; C is inspect and Alt is camera drag, so V was picked) = basic-attack range ring.
+
+## Skill preview (`src/gameplay/skill_preview.gd`, pooled single node, data driven from the skill dict)
+`SkillPreview.describe(hero, skill, aim)` returns kind/range/radius/width/length/angle/center/in_range/color:
+point/zone/summon/blink/unit-target = cast-range ring + disc at the cursor clamped to range; line / projectile (dir) = rectangle
+`width x range`; dash = rectangle `dash.dist` + landing disc; burst with `cone` = sector (angle, radius); self burst/zone/channel =
+disc around the hero. A faint white ring shows the basic-attack range while aiming. Colour: physical orange, magic violet, true white,
+heal/shield green, utility gold; **out of range** = red shape + red ring + "超出范围" label.
+
+## Passive HUD (`passive.hud`, see docs/skill-schema.md v4 section)
+`passive.hud = {kind: meter|stacks|cooldown|state|passive, max?, color?, label?, when?}`; defaults come from the passive type
+(`PassiveInfo.default_hud`). HUD slot (`HudPassive`, above the HP orb; bottom strip in touch layout) shows name, bar / pips /
+cooldown, active-form highlight and a hover / long-press tooltip; meter/stacks/cooldown passives also get a small world meter above
+the own hero (`PassiveMeter3D`). Always-on passives get a plain "被动 · 常驻" badge. Online: `SkillExt.net_state` carries stacks (`ps`),
+n-th attack counter (`pn`), cooldown (`pc`) and the passive-key wait (`pw`), meter already in `m`.
+
+Stateful passives with a HUD entry (tests/integration/passive_hud_test.gd asserts every stateful type has one): meter = tindalos
+(痴愚), hastur (狂热 + T disguise ready); stacks = harold (层数), n-th attack counters = lila gideon jasper bram isabeau lucan brannoch
+hollis morwen tamsin; cooldown = viola ezra mirel maelis; state = thorne (low-sanity armour). Badge only: aldric nyx selena orrin mara
+gregor sevrin.

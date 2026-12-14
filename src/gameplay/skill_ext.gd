@@ -714,6 +714,8 @@ static func passive_ready(u) -> bool:
 	var a = active_cfg(u)
 	if a.is_empty() or u.dead or u.stun_left > 0.0 or u.status.has("disguise"):
 		return false
+	if u.passive_state.has("x_pw_net"):   # online client: the host's wait, counted down locally
+		return passive_wait(u) <= 0.0
 	var el = u.arena.elapsed
 	if el < float(u.passive_state.get("x_dg_cd", 0.0)):
 		return false
@@ -726,6 +728,8 @@ static func passive_wait(u) -> float:
 	var a = active_cfg(u)
 	if a.is_empty() or u.status.has("disguise"):
 		return -1.0
+	if u.passive_state.has("x_pw_net"):
+		return maxf(0.0, float(u.passive_state["x_pw_net"]) - (u.arena.elapsed - float(u.passive_state.get("x_pw_t", 0.0))))
 	var el = u.arena.elapsed
 	var last = maxf(float(u.last_hit_time), float(u.passive_state.get("x_combat_t", -100.0)))
 	return maxf(maxf(0.0, float(u.passive_state.get("x_dg_cd", 0.0)) - el), maxf(0.0, float(a.get("ooc", 3.0)) - (el - last)))
@@ -950,6 +954,17 @@ static func net_state(h) -> Dictionary:
 		d["m"] = snappedf(float(h.passive_state["x_meter"]), 0.5)
 	if h.status.has("disguise"):
 		d["dg"] = int(h.status["disguise"].get("as", -1))
+	# passive HUD state of the other stateful passives (stacks / n-th attack counter / low-hp cooldown) and the passive key wait
+	var ps = h.passive_state
+	if int(ps.get("stacks", 0)) > 0:
+		d["ps"] = int(ps["stacks"])
+	if int(ps.get("n", 0)) > 0:
+		d["pn"] = int(ps["n"])
+	if float(ps.get("cd", 0.0)) > 0.0:
+		d["pc"] = snappedf(float(ps["cd"]), 0.5)
+	var w = passive_wait(h)
+	if w >= 0.0:
+		d["pw"] = snappedf(w, 0.5)
 	return d
 
 
@@ -962,6 +977,15 @@ static func apply_net(h, d) -> void:
 		var f = form(h)
 		if f.has("range_mult"):
 			h.atk_range = float(h.base_stats.get("range", h.atk_range)) * float(f["range_mult"])
+	var ps = h.passive_state
+	ps["stacks"] = int(d.get("ps", 0))
+	ps["n"] = int(d.get("pn", 0))
+	ps["cd"] = float(d.get("pc", 0.0))
+	if d.has("pw"):
+		ps["x_pw_net"] = float(d["pw"])
+		ps["x_pw_t"] = h.arena.elapsed
+	else:
+		ps.erase("x_pw_net")
 	if d.has("dg") and h.status.has("disguise"):
 		h.status["disguise"]["as"] = int(d["dg"])
 

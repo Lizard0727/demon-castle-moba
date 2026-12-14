@@ -40,6 +40,7 @@ var _portrait = null
 var _screen = null       # full-viewport root (post effect, vignette, touch controls)
 var _frame = null        # 1280x720 design-size frame centred in the viewport (all desktop HUD widgets live here)
 var _touch = null        # TouchControls (phones / tablets, src/ui/touch_controls.gd) or null
+var _passive = null       # HudPassive (passive icon / meter next to the skill bar)
 var _touch_mode := false
 var _deco = null         # HudDeco (bottom plate, portrait frame)
 
@@ -137,6 +138,9 @@ func _enter_touch_mode() -> void:
 	_deco.badge_pos = Vector2(640.0 + 27.0, 720.0 - 47.0)
 	_tip.touch = true
 	_buffs.position = Vector2(292, 720 - 190)   # clear of the joystick
+	_passive.position = Vector2(292, 720 - 50)
+	_passive.size = Vector2(156, 46)
+	_passive.custom_minimum_size = _passive.size
 	_touch = TouchControls.new()
 	_screen.add_child(_touch)
 	_touch.setup(self, arena)
@@ -388,6 +392,10 @@ func _build_widgets(root):
 	_extras = HudExtras.new()
 	root.add_child(_extras)
 	_extras.setup(arena, _slots, _tip, Vector2(412.0 + 4 * 86.0, 720 - 92 - 6 + 11))
+	_passive = HudPassive.new()
+	_passive.position = Vector2(282, 720 - 128 - 50)
+	root.add_child(_passive)
+	_passive.setup(arena, _tip)
 	_buffs = HudBuffs.new()
 	_buffs.position = Vector2(150, 720 - 180)
 	root.add_child(_buffs)

@@ -171,8 +171,9 @@ func _choice_row(text: String, key: String, options: Array, on_change: Callable 
 	row.add_child(_row_label(text))
 	var btns = []
 	for o in options:
-		var b = MetaButton.new(str(o[0]), MetaButton.Kind.TAB, Vector2(96, 38))
-		b.button_pressed = is_equal_approx(float(Settings.get_value(key)), float(o[1]))
+		var txt = o[1] is String
+		var b = MetaButton.new(str(o[0]), MetaButton.Kind.TAB, Vector2(200 if txt else 96, 38))
+		b.button_pressed = (str(Settings.get_value(key)) == str(o[1])) if txt else is_equal_approx(float(Settings.get_value(key)), float(o[1]))
 		btns.append(b)
 		row.add_child(b)
 	for i in range(options.size()):
@@ -264,7 +265,8 @@ func _build_video() -> void:
 func _build_game() -> void:
 	_content.add_child(_toggle_row("语音播报（解说）", "announcer"))
 	_content.add_child(_toggle_row("自动加点（关闭后由你自己选择技能）", "auto_learn"))
-	_content.add_child(_toggle_row("智能施法（按键立即释放；关闭后按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
+	_content.add_child(_choice_row("操作方式", "control_scheme", [["左键移动 / 右键攻击", "lol"], ["经典（右键移动与攻击）", "classic"]]))
+	_content.add_child(_toggle_row("智能施法（开：按键立即释放；关：按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_corner_row())
 	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
@@ -365,7 +367,7 @@ func _reset_tab() -> void:
 		2:
 			Settings.reset_keys()
 		3:
-			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast"]:
+			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "control_scheme"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"

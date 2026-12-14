@@ -1,0 +1,115 @@
+extends SceneTree
+## Passive HUD: every stateful passive has a data `hud` block, PassiveInfo reads meter / stacks / cooldown / state,
+## the HUD slot + tooltip + world meter exist, and the online net state round-trips the extra passive fields.
+## Run:  timeout 120 $G --headless --path . --script res://tests/integration/passive_hud_test.gd
+
+var fails := 0
+var checks := 0
+var started := false
+
+
+func _process(_d) -> bool:
+	if not started:
+		started = true
+		_run()
+	return false
+
+
+func _check(cond: bool, msg: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL: ", msg)
+
+
+func _run() -> void:
+	# --- data audit
+	var stateful := []
+	for h in GameData.heroes():
+		var ps = h.get("passive", null)
+		_check(ps != null, "%s has a passive" % h["id"])
+		if ps == null:
+			continue
+		var hud = ps.get("hud", null)
+		_check(hud is Dictionary and str(hud.get("kind", "")) in PassiveInfo.KINDS, "%s passive has a valid hud kind" % h["id"])
+		if PassiveInfo.is_stateful(ps):
+			stateful.append(h["id"])
+			_check(hud is Dictionary and hud.get("kind", "passive") != "passive", "%s stateful passive (%s) has a non-badge hud entry" % [h["id"], ps["type"]])
+			_check(str(hud.get("label", "")) != "", "%s hud has a label" % h["id"])
+	_check(stateful.has("tindalos") and stateful.has("hastur") and stateful.has("harold"), "audit covers tindalos / hastur / harold")
+	print("stateful passives: ", stateful)
+	# --- reading state
+	for hid in ["tindalos", "hastur", "harold", "viola", "lila", "thorne", "aldric"]:
+		var arena = load("res://src/gameplay/arena.gd").new()
+		root.add_child(arena)
+		arena.start(hid)
+		var p = arena.player
+		var i0 = PassiveInfo.read(p)
+		_check(i0["has"] and i0["name"] != "", "%s: passive info readable" % hid)
+		match hid:
+			"tindalos":
+				SkillExt.set_meter(p, 62.0)
+				var i = PassiveInfo.read(p)
+				_check(i["kind"] == "meter" and int(i["value"]) == 62 and i["active"] and i["form"] == "盲目痴愚", "tindalos meter 62 -> blind form active (%s)" % i["text"])
+				SkillExt.set_meter(p, 20.0)
+				i = PassiveInfo.read(p)
+				_check(not i["active"] and i["form"] == "清醒", "tindalos meter 20 -> lucid form")
+			"hastur":
+				SkillExt.set_meter(p, 100.0)
+				var i2 = PassiveInfo.read(p)
+				_check(i2["active"] and int(i2["max"]) == 100, "hastur full frenzy lights up")
+				_check(i2["key_wait"] >= -1.0, "hastur reports passive key wait")
+			"harold":
+				p.passive_state["stacks"] = 3
+				var i3 = PassiveInfo.read(p)
+				_check(i3["kind"] == "stacks" and int(i3["value"]) == 3, "harold stacks read")
+			"viola":
+				p.passive_state["cd"] = 12.0
+				var i4 = PassiveInfo.read(p)
+				_check(i4["kind"] == "cooldown" and not i4["ready"] and i4["cd_left"] == 12.0, "viola cooldown read")
+			"lila":
+				p.passive_state["n"] = 2
+				var i5 = PassiveInfo.read(p)
+				_check(i5["kind"] == "stacks" and int(i5["value"]) == 2, "lila nth-attack counter read")
+			"thorne":
+				p.sanity = 5.0
+				_check(PassiveInfo.read(p)["active"], "thorne low-sanity armor state active at low sanity")
+				p.sanity = 100.0
+				_check(not PassiveInfo.read(p)["active"], "thorne state off at full sanity")
+			"aldric":
+				var i6 = PassiveInfo.read(p)
+				_check(i6["kind"] == "passive" and i6["text"] == "被动", "aldric always-on passive badge")
+		# --- HUD widget
+		if hid in ["tindalos", "aldric"]:
+			var hud = load("res://src/ui/hud.gd").new()
+			root.add_child(hud)
+			hud.setup(arena)
+			for f in 3:
+				await process_frame
+			_check(hud._passive != null and hud._passive.visible, "%s: HUD passive slot visible" % hid)
+			_check(hud._passive.tip_text().contains(str(p.hero_data["passive"]["name"])), "%s: tooltip has passive name" % hid)
+			_check((hud._passive.world != null) == (hid == "tindalos"), "%s: world meter only for stateful passives" % hid)
+			if hid == "tindalos":
+				SkillExt.set_meter(p, 80.0)
+				await process_frame
+				await process_frame
+				_check(hud._passive.world._label.text.contains("80"), "world meter label shows 80")
+			hud.queue_free()
+		# --- net round trip
+		if hid in ["harold", "viola", "hastur"]:
+			p.passive_state["stacks"] = 4
+			p.passive_state["cd"] = 7.0
+			var d = SkillExt.net_state(p)
+			var wire = JSON.parse_string(JSON.stringify(d))
+			var arena2 = load("res://src/gameplay/arena.gd").new()
+			root.add_child(arena2)
+			arena2.start(hid)
+			SkillExt.apply_net(arena2.player, wire)
+			_check(int(arena2.player.passive_state.get("stacks", 0)) == 4 and absf(float(arena2.player.passive_state.get("cd", 0.0)) - 7.0) < 0.6, "%s: stacks / cd replicate through net_state" % hid)
+			if hid == "hastur":
+				_check(wire.has("pw") or p.status.has("disguise"), "hastur net state carries the passive key wait")
+			arena2.queue_free()
+		arena.queue_free()
+		await process_frame
+	print("passive_hud_test: %d checks, %d failed" % [checks, fails])
+	quit(1 if fails > 0 else 0)
