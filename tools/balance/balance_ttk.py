@@ -146,7 +146,7 @@ def evaluate(h, lv, tgt):
             ttk = T
             break
         T += 0.25
-    return b3, one, ttk
+    return b3, one, ttk, dmg_at(10.0) / 10.0
 
 
 def build_targets(lv):
@@ -177,14 +177,14 @@ def main():
                     c, h["id"], 100 * r["squishy"][0] / T["squishy"]["hp"], 100 * r["fighter"][0] / T["fighter"]["hp"],
                     100 * r["tank"][0] / T["tank"]["hp"], 100 * r["squishy"][1] / T["squishy"]["hp"], r["squishy"][2], r["fighter"][2], r["tank"][2], s["hp"]))
                 a = agg.setdefault((c, lv), [])
-                a.append((100 * r["squishy"][0] / T["squishy"]["hp"], 100 * r["squishy"][1] / T["squishy"]["hp"], r["squishy"][2], r["tank"][2], 100 * r["tank"][0] / T["tank"]["hp"]))
-    print("\n== class means: burst3%sq, max-one-skill%sq, ttk-squishy s, ttk-tank s, burst3%tank")
+                a.append((100 * r["squishy"][0] / T["squishy"]["hp"], 100 * r["squishy"][1] / T["squishy"]["hp"], r["squishy"][2], r["tank"][2], 100 * r["tank"][0] / T["tank"]["hp"], r["tank"][3], r["fighter"][3]))
+    print("\n== class means: burst3%sq, max-one-skill%sq, ttk-squishy s, ttk-tank s, burst3%tank, dps/10s vs tank, dps vs fighter")
     for lv in (6, 11, 15):
         for c in order:
             a = agg.get((c, lv))
             if a:
                 n = len(a)
-                print("L%-2d %-9s %5.0f%% %5.0f%% %5.1f %5.1f %5.0f%%" % (lv, c, *[sum(x[i] for x in a) / n for i in range(5)]))
+                print("L%-2d %-9s %5.0f%% %5.0f%% %5.1f %5.1f %5.0f%% %6.0f %6.0f" % (lv, c, *[sum(x[i] for x in a) / n for i in range(7)]))
 
 
 main()

@@ -12,9 +12,9 @@
   ],
   "hp": 644,
   "speed": 5.5,
-  "atk": 64,
+  "atk": 49,
   "range": 7.8,
-  "atk_cd": 0.9,
+  "atk_cd": 1.08,
   "armor": 6,
   "mr": 10,
   "dmg_type": "phys",
@@ -38,7 +38,6 @@
    "hp": 0.3
   },
   "passive": {
-   "hud": {"kind": "stacks", "max": 6, "color": "#ffd070", "label": "普攻"},
    "name": "六发轮盘",
    "type": "nth_attack",
    "n": 6,
@@ -54,7 +53,7 @@
    {
     "key": "Q",
     "name": "破甲魔弹",
-    "desc": "射出一发魔弹，命中造成50点+目标4%最大生命的伤害并标记4秒（受到伤害+10%）；弹头随即炸裂，对周围2.2米的其他敌人造成30点伤害并削减6点护甲持续4秒。",
+    "desc": "射出一发魔弹，命中造成35点+目标4%最大生命的伤害并标记4秒（受到伤害+10%）；弹头随即炸裂，对周围2.2米的其他敌人造成21点伤害并削减6点护甲持续4秒。",
     "cd": 6,
     "action": "projectile",
     "at": "dir",
@@ -64,7 +63,7 @@
      "speed": 28,
      "explode": 2.2,
      "explode_fx": {
-      "damage": 30,
+      "damage": 21,
       "shred": {
        "flat": 6,
        "secs": 4.0
@@ -72,7 +71,7 @@
      }
     },
     "fx": {
-     "damage": 50,
+     "damage": 35,
      "hp_ratio": 0.04,
      "mark": {
       "secs": 4.0,
@@ -87,7 +86,7 @@
    {
     "key": "W",
     "name": "赌命一搏",
-    "desc": "消耗12点理智并押上8%当前生命：4秒内攻击速度+50%、吸血20%，接下来3次普攻额外造成42%攻击力的伤害并标记3秒。",
+    "desc": "消耗12点理智并押上8%当前生命：4秒内攻击速度+50%、吸血20%，接下来3次普攻额外造成28%攻击力的伤害并标记3秒。",
     "cd": 11,
     "sfx": "cast_dark",
     "vfx": "aura",
@@ -107,7 +106,7 @@
      "next_attack": {
       "n": 3,
       "fx": {
-       "atk_ratio": 0.42,
+       "atk_ratio": 0.28,
        "mark": {
         "secs": 3.0,
         "bonus": 0.1
@@ -123,7 +122,7 @@
    {
     "key": "E",
     "name": "赌桌领域",
-    "desc": "在指定位置铺开一张赌桌，持续5秒：敌人每0.5秒受到14点伤害、减速30%并被标记（受到伤害+12%），友方英雄攻击速度+25%。",
+    "desc": "在指定位置铺开一张赌桌，持续5秒：敌人每0.5秒受到9点伤害、减速30%并被标记（受到伤害+12%），友方英雄攻击速度+25%。",
     "cd": 12,
     "sfx": "cast_dark",
     "vfx": "aura",
@@ -136,7 +135,7 @@
      "duration": 5.0,
      "tick": 0.5,
      "fx": {
-      "damage": 14,
+      "damage": 9.8,
       "slow": {
        "pct": 0.3,
        "secs": 0.7
@@ -164,7 +163,7 @@
    {
     "key": "R",
     "name": "终局裁决",
-    "desc": "消耗15点理智，指定一片区域，1秒后降下终局之弹：造成130点+77%攻击力的伤害并眩晕0.6秒；被标记的目标×1.35，生命低于30%再×1.6。",
+    "desc": "消耗15点理智，指定一片区域，1秒后降下终局之弹：造成91点+50%攻击力的伤害并眩晕0.6秒；被标记的目标×1.35，生命低于30%再×1.6。",
     "cd": 50,
     "sfx": "cast_abyss",
     "vfx": "pillar",
@@ -176,8 +175,8 @@
     "delay": 1.0,
     "sanity_cost": 15,
     "fx": {
-     "damage": 130,
-     "atk_ratio": 0.77,
+     "damage": 91,
+     "atk_ratio": 0.5,
      "vs_marked": 1.35,
      "execute": {
       "below": 0.3,
@@ -239,7 +238,6 @@
    "sanity_regen": 0.2
   },
   "passive": {
-   "hud": {"kind": "cooldown", "color": "#ff7070", "label": "濒死触发"},
    "name": "碎镜",
    "type": "low_hp",
    "below": 0.3,
@@ -451,7 +449,6 @@
    "cdr": 0.3
   },
   "passive": {
-   "hud": {"kind": "stacks", "max": 4, "color": "#ffd070", "label": "普攻"},
    "name": "破舱",
    "type": "nth_attack",
    "n": 4,
@@ -670,7 +667,6 @@
    "lifesteal": 0.3
   },
   "passive": {
-   "hud": {"kind": "stacks", "max": 3, "color": "#ffd070", "label": "普攻"},
    "name": "食腐者",
    "type": "nth_attack",
    "n": 3,
@@ -705,7 +701,7 @@
      "next_attack": {
       "n": 2,
       "fx": {
-       "damage": 27,
+       "damage": 38,
        "vs_monster": 1.5,
        "wound": {
         "pct": 0.4,
@@ -733,7 +729,7 @@
      "tick": 0.5,
      "follow": true,
      "fx": {
-      "damage": 9.0,
+      "damage": 13,
       "vs_monster": 2.0,
       "wound": {
        "pct": 0.5,
@@ -763,8 +759,8 @@
     "range": 3.2,
     "radius": 1.2,
     "fx": {
-     "damage": 36,
-     "atk_ratio": 0.45,
+     "damage": 50,
+     "atk_ratio": 0.63,
      "vs_monster": 2.2,
      "execute": {
       "below": 0.35,
@@ -792,8 +788,8 @@
     "radius": 1.2,
     "sanity_cost": 15,
     "fx": {
-     "damage": 108,
-     "atk_ratio": 0.72,
+     "damage": 151,
+     "atk_ratio": 1.01,
      "steal": true,
      "wound": {
       "pct": 0.6,

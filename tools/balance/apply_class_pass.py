@@ -55,6 +55,8 @@ for f in FILES:
         if "mr" in h or c.get("mr"):
             h["mr"] = h.get("mr", 12) + c.get("mr", 0)
         h["atk"] = round(h["atk"] * c.get("atk", 1.0))
+        if "atkcd" in c:
+            h["atk_cd"] = round(h["atk_cd"] * c["atkcd"], 2)
         if "core" in c:
             h["core_items"] = c["core"]
         for s in h["skills"]:
