@@ -46,7 +46,9 @@ def patch_desc(desc, log):
 for f in FILES:
     path = os.path.join(ROOT, "assets/data", f)
     base = json.loads(subprocess.check_output(["git", "show", "%s:assets/data/%s" % (BASE, f)], cwd=ROOT))
+    cur = {x["id"]: x for x in json.load(open(path))}
     for h in base:
+        h["passive"] = cur[h["id"]]["passive"]   # passives (and their hud blocks) belong to other workers; keep the current ones
         c = P.get(h["id"])
         if not c:
             continue

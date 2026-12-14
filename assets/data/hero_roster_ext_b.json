@@ -38,6 +38,12 @@
    "hp": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 6,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "六发轮盘",
    "type": "nth_attack",
    "n": 6,
@@ -238,6 +244,11 @@
    "sanity_regen": 0.2
   },
   "passive": {
+   "hud": {
+    "kind": "cooldown",
+    "color": "#ff7070",
+    "label": "濒死触发"
+   },
    "name": "碎镜",
    "type": "low_hp",
    "below": 0.3,
@@ -449,6 +460,12 @@
    "cdr": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 4,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "破舱",
    "type": "nth_attack",
    "n": 4,
@@ -667,6 +684,12 @@
    "lifesteal": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 3,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "食腐者",
    "type": "nth_attack",
    "n": 3,

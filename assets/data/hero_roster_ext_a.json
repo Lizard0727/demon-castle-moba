@@ -39,6 +39,11 @@
    "jungle_dmg": 0.6
   },
   "passive": {
+   "hud": {
+    "kind": "passive",
+    "color": "#c8c8d8",
+    "label": "被动"
+   },
    "name": "拾骨",
    "type": "on_kill",
    "heal": 45,
@@ -205,6 +210,12 @@
    "mr": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 4,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "锚钩",
    "type": "nth_attack",
    "n": 4,
@@ -417,6 +428,12 @@
    "hp": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 3,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "秒针",
    "type": "nth_attack",
    "n": 3,
@@ -629,6 +646,11 @@
    "mr": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "cooldown",
+    "color": "#ff7070",
+    "label": "濒死触发"
+   },
    "name": "雾中归途",
    "type": "low_hp",
    "below": 0.35,

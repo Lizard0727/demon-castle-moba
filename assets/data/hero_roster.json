@@ -31,6 +31,11 @@
    "sanity_regen": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "passive",
+    "color": "#c8c8d8",
+    "label": "被动"
+   },
    "name": "守夜灯火",
    "type": "aura",
    "radius": 6.0,
@@ -196,6 +201,11 @@
    "atk_speed": 0.4
   },
   "passive": {
+   "hud": {
+    "kind": "passive",
+    "color": "#c8c8d8",
+    "label": "被动"
+   },
    "name": "血誓之躯",
    "type": "sanity_power",
    "per_missing": 0.004,
@@ -373,6 +383,11 @@
    "cdr": 0.5
   },
   "passive": {
+   "hud": {
+    "kind": "passive",
+    "color": "#c8c8d8",
+    "label": "被动"
+   },
    "name": "深潜追猎",
    "type": "on_kill",
    "cd_refund": 10,
@@ -560,6 +575,12 @@
    "hp": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 3,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "耳语侵蚀",
    "type": "nth_attack",
    "n": 3,
@@ -725,6 +746,12 @@
    "hp": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 5,
+    "color": "#ffb060",
+    "label": "层数"
+   },
    "name": "灯塔聚能",
    "type": "stacks",
    "max": 5,
@@ -912,6 +939,11 @@
    "skill_dmg": 0.4
   },
   "passive": {
+   "hud": {
+    "kind": "cooldown",
+    "color": "#ff7070",
+    "label": "濒死触发"
+   },
    "name": "保命针剂",
    "type": "low_hp",
    "below": 0.3,
@@ -1076,6 +1108,12 @@
    "hp": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 3,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "猎魔本能",
    "type": "nth_attack",
    "n": 3,
@@ -1238,6 +1276,11 @@
    "hp": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "passive",
+    "color": "#c8c8d8",
+    "label": "被动"
+   },
    "name": "残页",
    "type": "on_kill",
    "sanity": 15,
@@ -1416,6 +1459,12 @@
    "sanity_regen": 0.5
   },
   "passive": {
+   "hud": {
+    "kind": "state",
+    "when": "low_sanity",
+    "color": "#8fd0ff",
+    "label": "护甲"
+   },
    "name": "缄默誓言",
    "type": "low_sanity_armor",
    "pct": 0.25,
@@ -1584,6 +1633,11 @@
    "hp": 0.4
   },
   "passive": {
+   "hud": {
+    "kind": "passive",
+    "color": "#c8c8d8",
+    "label": "被动"
+   },
    "name": "潮声低鸣",
    "type": "aura",
    "radius": 6.5,
@@ -1737,6 +1791,12 @@
    "hp": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "stacks",
+    "max": 4,
+    "color": "#ffd070",
+    "label": "普攻"
+   },
    "name": "磁化弹",
    "type": "nth_attack",
    "n": 4,
@@ -1914,6 +1974,11 @@
    "armor": 0.3
   },
   "passive": {
+   "hud": {
+    "kind": "cooldown",
+    "color": "#ff7070",
+    "label": "濒死触发"
+   },
    "name": "殉道者",
    "type": "low_hp",
    "below": 0.4,
