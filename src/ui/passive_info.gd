@@ -47,6 +47,7 @@ static func spec(ps: Dictionary) -> Dictionary:
 
 ## Current state of unit `u`'s passive as plain values:
 ## {has, name, desc, kind, label, color, value, max, ratio, text, ready, active, form, cd_left, cd_total, key_wait}
+## + for passives with an active key: key_hint ("T 拟态" / "T 解除"), and while disguised `disguise` = DisguiseView.info().
 static func read(u) -> Dictionary:
 	var ps = u.hero_data.get("passive", null) if u != null else null
 	if ps == null:
@@ -71,12 +72,19 @@ static func read(u) -> Dictionary:
 				out["text"] += " · " + out["form"]
 			var w = SkillExt.passive_wait(u)
 			out["key_wait"] = w
+			var key = Settings.key_name("passive_skill")
 			if u.status.has("disguise"):
+				var dg = DisguiseView.info(u)
 				out["active"] = true
-				out["form"] = "伪装中"
-				out["text"] = "%s %d/%d · 伪装中" % [out["label"], int(m), int(mx)]
+				out["form"] = "拟态中"
+				out["disguise"] = dg
+				out["key_hint"] = "%s 解除" % key
+				out["text"] = "%s %d/%d · 拟态中" % [out["label"], int(m), int(mx)]
 			elif w == 0.0:
-				out["text"] += " · [T]伪装"
+				out["key_hint"] = "%s 拟态" % key
+				out["text"] += " · [%s]拟态" % key
+			elif w > 0.0:
+				out["key_hint"] = "%s 拟态 %ds" % [key, int(ceil(w))]
 		"stacks":
 			var n = int(st.get("stacks", 0)) if str(ps.get("type", "")) == "stacks" else int(st.get("n", 0))
 			var mx2 = int(sp.get("max", 3))

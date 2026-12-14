@@ -740,6 +740,9 @@ static func passive_wait(u) -> float:
 ## Presses the passive's active key (Unit.cast_passive). Disguise: pick an enemy hero that is dead or unseen by our team
 ## (supports / mid laners first, random among the best) and take its look for `secs`.
 static func activate_passive(u) -> bool:
+	if u.status.has("disguise") and str(active_cfg(u).get("kind", "")) == "disguise":
+		break_disguise(u, "manual")   # the key toggles: T again drops the disguise (DisguiseView toast "拟态解除")
+		return true
 	if not passive_ready(u):
 		return false
 	var a = active_cfg(u)
@@ -799,6 +802,8 @@ static func break_disguise(u, why: String) -> void:
 
 static func _disguise_end(u, why: String) -> void:
 	u.passive_state["x_dg_on"] = false
+	u.passive_state["x_dg_n"] = int(u.passive_state.get("x_dg_n", 0)) + 1   # end counter + reason: owner HUD toast (net "dn"/"dw")
+	u.passive_state["x_dg_why"] = why
 	var a = active_cfg(u)
 	u.passive_state["x_dg_cd"] = u.arena.elapsed + float(a.get("cd", 8.0))
 	add_meter(u, float(a.get("break_meter", 0.0)))
@@ -909,6 +914,7 @@ static func visual_tick(u) -> void:
 	var want = -1
 	if u.status.has("disguise") and u.team != u.arena.player_team:
 		want = int(u.status["disguise"].get("as", -1))
+	DisguiseView.sync_marker(u)   # owner / ally-only "拟态" marker (src/ui/disguise_view.gd)
 	if want == int(u.get_meta("x_look", -1)):
 		return
 	u.set_meta("x_look", want)
@@ -967,6 +973,9 @@ static func net_state(h) -> Dictionary:
 	var w = passive_wait(h)
 	if w >= 0.0:
 		d["pw"] = snappedf(w, 0.5)
+	if ps.has("x_dg_n"):
+		d["dn"] = int(ps["x_dg_n"])
+		d["dw"] = str(ps.get("x_dg_why", ""))
 	SkillForm.net_state(h, d)   # v5 dual form + off-form cooldowns
 	return d
 
@@ -991,6 +1000,9 @@ static func apply_net(h, d) -> void:
 		ps.erase("x_pw_net")
 	if d.has("dg") and h.status.has("disguise"):
 		h.status["disguise"]["as"] = int(d["dg"])
+	if d.has("dn"):
+		ps["x_dg_n"] = int(d["dn"])
+		ps["x_dg_why"] = str(d.get("dw", ""))
 	SkillForm.apply_net(h, d)   # v5 dual form
 
 

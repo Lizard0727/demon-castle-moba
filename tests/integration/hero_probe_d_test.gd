@@ -225,6 +225,25 @@ func _case_hastur_N():
 	arena.player_team = saved_team
 	_ok("hastur.N disguise", as_id >= 0 and int(p.status["disguise"]["as"]) == as_id and own_view == null and look != null and look.team != p.team,
 		"pz=%s enemy sees %s, allies see the real hero" % [str(d.get("pz", {})), look.hero_data.get("id", "?") if look != null else "null"])
+	# own-side marker ("◈ 拟态：<name>") for the owner / allies only; the fooled team gets the fake look and no marker
+	SkillExt.visual_tick(p)
+	var mk = p.get_meta("x_dg_marker") if p.has_meta("x_dg_marker") else null
+	var tag_ok = mk != null and mk.visible and (mk.get_node("Tag") as Label3D).text.contains(str(look.hero_data["name"]) if look != null else "?")
+	arena.player_team = 1 - p.team
+	SkillExt.visual_tick(p)
+	var enemy_hidden = mk != null and not mk.visible
+	arena.player_team = p.team
+	SkillExt.visual_tick(p)
+	_ok("hastur.N marker", tag_ok and enemy_hidden, "own side: %s; enemy side marker hidden=%s" % [(mk.get_node("Tag") as Label3D).text if mk != null else "none", enemy_hidden])
+	# leaving: end counter + reason replicate (owner toast "拟态被识破" on a client)
+	SkillExt.break_disguise(p, "absorb")
+	var d2 = _wire_detail(p)
+	p.passive_state.erase("x_dg_n")
+	p.passive_state.erase("x_dg_why")
+	SkillExt.apply_net(p, d2.get("pz", {}))
+	var memo = {"on": true, "n": int(p.passive_state.get("x_dg_n", 0)) - 1}
+	var toast = DisguiseView.toast_for(p, memo)
+	_ok("hastur.N reveal", int(p.passive_state.get("x_dg_n", 0)) >= 1 and toast.contains("识破"), "pz dn=%s dw=%s -> toast '%s'" % [str(d2.get("pz", {}).get("dn", "-")), str(d2.get("pz", {}).get("dw", "-")), toast])
 	# the illusion event only changes the view of the client whose player is the victim
 	SkillExt.on_event(arena, "illusion", {"victim": _foe(0).slot, "caster": p.slot, "secs": 3.0})
 	_ok("hastur.N illusion filter", not arena.has_meta("x_illusion"), "event for another slot ignored")

@@ -59,6 +59,27 @@ func _run() -> void:
 				var i2 = PassiveInfo.read(p)
 				_check(i2["active"] and int(i2["max"]) == 100, "hastur full frenzy lights up")
 				_check(i2["key_wait"] >= -1.0, "hastur reports passive key wait")
+				# disguise (千面剧场): slot reads "拟态中" + impersonated hero, key hint toggles to 解除
+				var foe = null
+				for h in arena.heroes:
+					if h.team != p.team:
+						foe = h
+						break
+				p.add_status("disguise", 15.0, {"as": foe.slot})
+				p.passive_state["x_dg_on"] = true
+				var i7 = PassiveInfo.read(p)
+				_check(i7["form"] == "拟态中" and i7["disguise"].get("as_name", "") == str(foe.hero_data["name"]) and float(i7["disguise"]["left"]) > 14.0,
+					"hastur disguised: slot shows 拟态中 as %s (%s)" % [foe.hero_data["name"], i7["text"]])
+				_check(str(i7.get("key_hint", "")).ends_with("解除"), "hastur key hint toggles to 解除 (%s)" % i7.get("key_hint", ""))
+				_check(DisguiseView.marker_visible(p), "own hero shows the 拟态 marker to its own side")
+				arena.player_team = 1 - p.team
+				_check(not DisguiseView.marker_visible(p) and SkillExt.look_hero(p) == foe, "enemy side: no marker, sees the fake look")
+				arena.player_team = p.team
+				_check(SkillExt.activate_passive(p) and not p.has_status("disguise") and str(p.passive_state.get("x_dg_why", "")) == "manual", "T again drops the disguise (toggle)")
+				p.passive_state["x_dg_cd"] = 0.0
+				p.last_hit_time = -100.0
+				p.passive_state["x_combat_t"] = -100.0
+				_check(str(PassiveInfo.read(p).get("key_hint", "")).contains("拟态"), "hastur key hint back to 拟态")
 			"harold":
 				p.passive_state["stacks"] = 3
 				var i3 = PassiveInfo.read(p)
@@ -80,7 +101,7 @@ func _run() -> void:
 				var i6 = PassiveInfo.read(p)
 				_check(i6["kind"] == "passive" and i6["text"] == "被动", "aldric always-on passive badge")
 		# --- HUD widget
-		if hid in ["tindalos", "aldric"]:
+		if hid in ["tindalos", "aldric", "hastur"]:
 			var hud = load("res://src/ui/hud.gd").new()
 			root.add_child(hud)
 			hud.setup(arena)
@@ -88,12 +109,28 @@ func _run() -> void:
 				await process_frame
 			_check(hud._passive != null and hud._passive.visible, "%s: HUD passive slot visible" % hid)
 			_check(hud._passive.tip_text().contains(str(p.hero_data["passive"]["name"])), "%s: tooltip has passive name" % hid)
-			_check((hud._passive.world != null) == (hid == "tindalos"), "%s: world meter only for stateful passives" % hid)
+			_check((hud._passive.world != null) == (hid != "aldric"), "%s: world meter only for stateful passives" % hid)
 			if hid == "tindalos":
 				SkillExt.set_meter(p, 80.0)
 				await process_frame
 				await process_frame
 				_check(hud._passive.world._label.text.contains("80"), "world meter label shows 80")
+			if hid == "hastur":
+				var foe2 = null
+				for h in arena.heroes:
+					if h.team != p.team:
+						foe2 = h
+						break
+				p.add_status("disguise", 15.0, {"as": foe2.slot})
+				p.passive_state["x_dg_on"] = true
+				await process_frame
+				await process_frame
+				_check(hud._passive.last_toast.contains(str(foe2.hero_data["name"])) and hud._notice_label.text == hud._passive.last_toast, "toast on entering the disguise (%s)" % hud._passive.last_toast)
+				var gave = {"heal": 100.0}
+				SkillExt.absorb(p, gave, 1.0, foe2)
+				await process_frame
+				await process_frame
+				_check(hud._passive.last_toast.contains("识破"), "forced reveal (buff theft) toasts 拟态被识破 (%s)" % hud._passive.last_toast)
 			hud.queue_free()
 		# --- net round trip
 		if hid in ["harold", "viola", "hastur"]:

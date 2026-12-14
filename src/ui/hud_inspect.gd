@@ -54,6 +54,9 @@ func pick_hero(screen_pos = null):
 func show_hero(h, pin = false):
 	if h == null or not is_instance_valid(h):
 		return
+	var look = SkillExt.look_hero(h)   # an enemy in disguise inspects as the hero it impersonates (no identity leak)
+	if look != null:
+		h = look
 	target = h
 	pinned = pin
 	mouse_filter = Control.MOUSE_FILTER_STOP if pin else Control.MOUSE_FILTER_IGNORE

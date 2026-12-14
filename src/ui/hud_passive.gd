@@ -9,6 +9,9 @@ var player = null
 var info: Dictionary = {}
 var _t := 0.0
 var world = null   ## PassiveMeter3D
+var _dg_memo := {}   ## DisguiseView.toast_for state (enter / leave / reveal toasts)
+var _portraits := {}
+var last_toast := ""   ## last disguise toast text (tests)
 
 
 ## `tip` = HudTip; `size_hint` lets touch layout use a more compact tile.
@@ -43,7 +46,24 @@ func _process(delta: float) -> void:
 	info = PassiveInfo.read(player)
 	if world != null:
 		world.update_info(info, player)
+	var t = DisguiseView.toast_for(player, _dg_memo)
+	if t != "":
+		last_toast = t
+		var n = get_parent()
+		while n != null and not n.has_method("notify"):
+			n = n.get_parent()
+		if n != null:
+			n.notify(t, 2.5)
 	queue_redraw()
+
+
+func _portrait(id: String):
+	if id == "":
+		return null
+	if not _portraits.has(id):
+		var path = "res://assets/art/portrait_%s.png" % id
+		_portraits[id] = load(path) if ResourceLoader.exists(path) else null
+	return _portraits[id]
 
 
 func _draw() -> void:
@@ -84,3 +104,45 @@ func _draw() -> void:
 		if kind == "meter" and active:
 			draw_rect(Rect2(x0, by, tw * float(info["ratio"]), 7), Color(1, 1, 1, 0.25 * pulse))
 	draw_string(font, Vector2(x0, h - 3), str(info["text"]), HORIZONTAL_ALIGNMENT_LEFT, tw, 12, Color(0.95, 0.95, 1.0, 0.95))
+	_draw_key_hint(font)
+	if info.has("disguise"):
+		_draw_disguise(font, info["disguise"], pulse)
+
+
+## "T 拟态" / "T 解除" chip on the slot's top-right corner (passives with an active key).
+func _draw_key_hint(font) -> void:
+	var kh = str(info.get("key_hint", ""))
+	if kh == "":
+		return
+	var on = info.has("disguise")
+	var w = 14.0 + 12.0 * kh.length()
+	var r = Rect2(size.x - w - 2.0, -17.0, w, 16.0)
+	draw_rect(r, Color(0.35, 0.2, 0.5, 0.92) if on else Color(0.12, 0.1, 0.16, 0.9))
+	draw_rect(r, Color(0.95, 0.8, 0.3) if on else Color(0.6, 0.55, 0.45), false, 1.0)
+	draw_string(font, Vector2(r.position.x, r.position.y + 13.0), kh, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 12, Color(1, 0.95, 0.8))
+
+
+## Disguise state: violet-gold frame around the slot and a "拟态中" card above it with the impersonated hero's
+## portrait, name and the time left (the frenzy meter stays in the slot below).
+func _draw_disguise(font, dg: Dictionary, pulse: float) -> void:
+	var gold = Color(0.95, 0.8, 0.3)
+	var violet = Color(0.65, 0.45, 1.0)
+	draw_rect(Rect2(-2, -2, size.x + 4, size.y + 4), gold.lerp(Color.WHITE, 0.3 * pulse), false, 2.0)
+	draw_rect(Rect2(-5, -5, size.x + 10, size.y + 10), Color(violet, 0.5 + 0.4 * pulse), false, 2.0)
+	var ch = 44.0
+	var card = Rect2(0, -ch - 22.0, maxf(size.x, 220.0), ch)
+	draw_rect(card, Color(0.1, 0.06, 0.16, 0.92))
+	draw_rect(card, violet, false, 1.5)
+	var pr = Rect2(card.position.x + 3, card.position.y + 3, ch - 6, ch - 6)
+	var tex = _portrait(str(dg.get("as_id", "")))
+	if tex != null:
+		draw_texture_rect(tex, pr, false)
+	else:
+		draw_rect(pr, Color(0.3, 0.2, 0.4))
+	draw_rect(pr, Color(0.9, 0.25, 0.25), false, 1.0)   # red edge: the face the enemy sees
+	var tx = pr.end.x + 6.0
+	var tw = card.end.x - tx - 4.0
+	draw_string(font, Vector2(tx, card.position.y + 15), "拟态中", HORIZONTAL_ALIGNMENT_LEFT, tw, 13, gold.lerp(Color.WHITE, 0.4 * pulse))
+	draw_string(font, Vector2(tx, card.position.y + 29), "敌方看到：%s" % str(dg.get("as_name", "")), HORIZONTAL_ALIGNMENT_LEFT, tw, 11, Color(1, 0.85, 0.85))
+	var left = float(dg.get("left", 0.0))
+	draw_string(font, Vector2(tx, card.position.y + 41), "剩余 %ds · 出手即现形" % int(ceil(left)) if left > 0.0 else "出手即现形", HORIZONTAL_ALIGNMENT_LEFT, tw, 10, Color(0.85, 0.82, 0.95))

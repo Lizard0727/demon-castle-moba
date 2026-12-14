@@ -176,6 +176,11 @@ func _host_play() -> void:
 		ok("anticheat: hero not teleported by bad point", absf(h.global_position.x) < 100.0)
 		ok("ping: host measured client rtt", int(net.roster[_slot_of_client]["ping"]) >= 0, str(net.roster[_slot_of_client]["ping"]))
 		_marks["p0"] = h.global_position
+	if T > 6.0 and once("disguise"):
+		# disguise replication (哈斯塔 千面剧场 state): status + impersonated slot + end counter / reason reach the owner
+		h.add_status("disguise", 1.8, {"as": es})
+		h.passive_state["x_dg_n"] = 1
+		h.passive_state["x_dg_why"] = "absorb"
 	if T > 3.2 and once("p_move0"):
 		_marks["move0"] = h.global_position
 	if T > 6.0 and once("moved"):
@@ -316,6 +321,11 @@ func _client_play() -> void:
 		ok("ping: client measured rtt", net.ping_ms >= 0, "%dms" % net.ping_ms)
 	if T > 5.9 and once("own_moved"):
 		ok("client: own hero moved on the replica", p.global_position.distance_to(_marks["start_pos"]) > 3.0, "d=%.1f" % p.global_position.distance_to(_marks["start_pos"]))
+	if T > 7.0 and once("disguise"):
+		var dg = p.status.get("disguise", {})
+		ok("client: own disguise replicated (slot + marker)", int(dg.get("as", -1)) == _enemy_slot and DisguiseView.marker_visible(p) and SkillExt.look_hero(p) == null,
+			"as=%d marker=%s" % [int(dg.get("as", -1)), DisguiseView.marker_visible(p)])
+		ok("client: disguise end reason replicated", int(p.passive_state.get("x_dg_n", 0)) == 1 and str(p.passive_state.get("x_dg_why", "")) == "absorb")
 	if T > 8.0 and once("learn"):
 		p.learn_skill(0)
 	if T > 8.5 and once("cast"):
