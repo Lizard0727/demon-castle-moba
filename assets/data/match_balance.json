@@ -54,7 +54,10 @@
   "camp_dmg_mult_no_smite": 0.7,
   "boss_dmg_taken_mult_no_smite": 0.6,
   "boss_dmg_dealt_mult": 1.4,
-  "boss_reach_margin": 1.5
+  "boss_reach_margin": 1.5,
+  "kill_heal_pct_camp": 0.25,
+  "kill_heal_pct_buff": 0.10,
+  "kill_heal_pct_boss": 0.0
  },
  "throne": {
   "hp": 6000,

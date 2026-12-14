@@ -165,5 +165,52 @@ func _run():
 	if other != null:
 		_check(is_equal_approx(_lost(other, hero, 100.0), 100.0), "heroes have no reach gate")
 	# the boss itself still hits back x1.4 (no effect from the gate)
+	# --- kill heal: killer alone heals 25 % (camp) / 10 % (buff camp, beast) / 0 (boss) of MAX hp
+	_check(is_equal_approx(float(j["kill_heal_pct_camp"]), 0.25) and is_equal_approx(float(j["kill_heal_pct_buff"]), 0.10), "kill heal pcts")
+	hero.dead = false
+	hero.hp = hero.max_hp * 0.2
+	var h0 = hero.hp
+	var bc = _neutral("camp", "camp_buff")
+	bc.buff_kind = "fury"
+	arena._jungle_kill_heal(camp, hero)
+	_check(is_equal_approx(hero.hp - h0, hero.max_hp * 0.25), "camp kill heals 25%% max (%.0f)" % (hero.hp - h0))
+	hero.hp = h0
+	arena._jungle_kill_heal(bc, hero)
+	_check(is_equal_approx(hero.hp - h0, hero.max_hp * 0.10), "buff camp kill heals 10%%")
+	hero.hp = h0
+	arena._jungle_kill_heal(beast, hero)
+	_check(is_equal_approx(hero.hp - h0, hero.max_hp * 0.10), "beast kill heals 10%%")
+	hero.hp = h0
+	arena._jungle_kill_heal(boss, hero)
+	_check(is_equal_approx(hero.hp, h0), "boss kill heals nothing")
+	arena._jungle_kill_heal(mn, hero)
+	_check(is_equal_approx(hero.hp, h0), "minion kill heals nothing")
+	hero.hp = hero.max_hp * 0.95
+	arena._jungle_kill_heal(camp, hero)
+	_check(is_equal_approx(hero.hp, hero.max_hp), "no heal over max hp")
+	hero.hp = h0
+	hero.dead = true
+	arena._jungle_kill_heal(camp, hero)
+	_check(is_equal_approx(hero.hp, h0), "dead killer no heal")
+	hero.dead = false
+	arena._jungle_kill_heal(camp, null)
+	# real kill path: lethal hit by the hero's summon credits the owner; teammates do not heal
+	var kcamp = _neutral("camp")
+	kcamp.hp = 5.0
+	hero.hp = h0
+	var ally = null
+	for u in arena.units:
+		if u.kind == "hero" and u != hero and u.team == hero.team:
+			ally = u
+	var a_hp = 0.0
+	if ally != null:
+		ally.hp = ally.max_hp * 0.3
+		a_hp = ally.hp
+	var src = summon if summon != null else hero
+	kcamp.take_damage(500.0, src, true, true)
+	_check(kcamp.dead, "camp died")
+	_check(is_equal_approx(hero.hp - h0, hero.max_hp * 0.25), "summon kill credits the owner heal (%.0f)" % (hero.hp - h0))
+	if ally != null:
+		_check(is_equal_approx(ally.hp, a_hp), "teammate (assist) does not heal")
 	print("jungle_test: %d checks, %d fails" % [checks, fails])
 	quit(1 if fails > 0 else 0)

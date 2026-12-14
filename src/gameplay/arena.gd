@@ -830,6 +830,7 @@ func _on_unit_died(unit, killer):
 			kh.stats["monsters"] += 1
 		elif unit.kind == "tower":
 			kh.stats["towers"] += 1
+	_jungle_kill_heal(unit, kh)
 	match unit.kind:
 		"throne":
 			units.erase(unit)
@@ -861,6 +862,46 @@ func _on_unit_died(unit, killer):
 		_collapse(unit)
 
 
+## Jungle kill heal (docs/jungle.md): the killer hero alone heals `kill_heal_pct_camp` (plain camps) / `kill_heal_pct_buff`
+## (buff camps and the 深渊巨兽) of MAX HP; 魔王 and everything else heal 0. A dead killer gets nothing.
+func _jungle_kill_heal(unit, kh):
+	if kh == null or not is_instance_valid(kh) or kh.dead or kh.kind != "hero":
+		return
+	var j = balance.get("jungle", {})
+	var pct = 0.0
+	match unit.kind:
+		"camp":
+			pct = float(j.get("kill_heal_pct_buff", 0.1)) if unit.buff_kind != "" else float(j.get("kill_heal_pct_camp", 0.25))
+		"beast":
+			pct = float(j.get("kill_heal_pct_buff", 0.1))
+		"boss":
+			pct = float(j.get("kill_heal_pct_boss", 0.0))
+	if pct <= 0.0:
+		return
+	var before = kh.hp
+	kh.heal(kh.max_hp * pct)
+	var got = kh.hp - before
+	if got >= 1.0:
+		spawn_popup(kh.global_position + Vector3(0, 2.8, 0), "+%d" % int(round(got)), Color(0.45, 1.0, 0.5))
+		PixelFx.play(self, "soul_rise", kh.global_position, {"scale": 0.5, "minor": true, "tint": Color(0.4, 1.0, 0.5)})
+
+
+## Chinese display name of whatever landed the killing blow (hero, minion, jungle camp, boss, tower ...); "" when unknown.
+func killer_label(k) -> String:
+	if k == null or not is_instance_valid(k):
+		return ""
+	if k.kind == "hero":
+		return k.display_name if k.display_name != "" else k.unit_name
+	if k.kind == "summon" and k.summon_owner != null and is_instance_valid(k.summon_owner):
+		return "%s的召唤物" % killer_label(k.summon_owner)
+	if bool(k.get_meta("shadow_lord", false)):
+		return "暗影领主"
+	var by_kind = {"minion": "小兵", "ranged_minion": "远程小兵", "super_minion": "超级小兵", "cannon": "炮车", "camp": "野怪", "boss": "魔王", "beast": "深渊巨兽", "tower": "防御塔", "throne": "祭坛", "inhibitor": "封印", "fountain": "泉水"}
+	if by_kind.has(k.kind):
+		return by_kind[k.kind] if k.kind in ["minion", "ranged_minion", "super_minion", "cannon", "boss", "beast"] or k.unit_name == "" else k.unit_name
+	return k.unit_name
+
+
 func _on_hero_died(unit, killer, kh):
 	var hc = balance["hero"]
 	var victim_streak = unit.stats["streak"]
@@ -878,7 +919,7 @@ func _on_hero_died(unit, killer, kh):
 	if killer != null and is_instance_valid(killer):
 		killer_team = killer.team
 	var data = {"victim_slot": unit.slot, "victim_team": unit.team, "killer_slot": -1, "killer_team": killer_team, "assists": [],
-		"streak": 0, "multikill": 0, "first_blood": false, "shutdown": false, "ace": false, "killer_kind": killer.kind if killer != null and is_instance_valid(killer) else ""}
+		"streak": 0, "multikill": 0, "first_blood": false, "shutdown": false, "ace": false, "killer_kind": killer.kind if killer != null and is_instance_valid(killer) else "", "killer_name": killer_label(killer)}
 	if killer_team != -2 and killer_team != unit.team:
 		team_kills[killer_team] += 1
 	if kh != null and kh.team != unit.team:

@@ -27,3 +27,10 @@ Otherwise `Unit.take_damage` returns 0 (skills still spend their cooldown) and a
 `last_attacker`, so the boss aggroes and chases (leash 12 m from its pit; displacement skills ignore bosses). 猎杀 (6 m) is
 exempt via `Arena.reach_exempt`. Sourceless / non-hero damage and the shadow lord are unaffected. Bots: `hero_ai` walks into
 boss reach before attacking or casting (`Arena.boss_reach_ok`).
+
+## Kill heal (`kill_heal_pct_camp` 0.25, `kill_heal_pct_buff` 0.10, `kill_heal_pct_boss` 0)
+
+`Arena._jungle_kill_heal` (called from `_on_unit_died`): the hero credited with the final blow (a summon's owner) heals that
+share of its MAX HP: plain camps 25 %, buff camps (清明 / 狂怒) and the 深渊巨兽 10 %, 魔王 and the shadow lord nothing.
+Only the killer heals (assists and teammates do not); a dead killer or a full-hp hero gets nothing extra. A green `+N` popup
+(replicated to online clients) and a small green soul VFX mark it. Bots benefit automatically.
