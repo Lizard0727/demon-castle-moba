@@ -6,6 +6,7 @@ extends Node
 ##    "files": {"windows": "MoWangCheng-windows.zip", "macos": "...", "linux": "...", "android": "...apk"},
 ##    "sizes": {"windows": 123456, ...}, "sha256": {"windows": "<hex>", ...},      (optional: verified after download)
 ##    "history": [ {"version": "0.6.0", "build": 1, "notes": "..."} ],              (optional: older versions' notes, newest first)
+##    "events": [ {id, title, start, end | relative_days, rewards: [{items: [{type, amount}]}], featured, ...} ]   (optional, docs/events.md)
 ##    "mails": [ {id, title, body, sender, expires, min_build, max_build, rewards: [...]} ]}   (optional, docs/mailbox.md)
 ## A file value is either a full URL or a name relative to config.download_base.
 ## Every failure of the *check* is silent (offline = nothing happens). Downloads report `download_failed`.
@@ -13,6 +14,7 @@ extends Node
 
 signal update_found(info: Dictionary)
 signal check_finished(found: bool)
+signal events_received(events: Array)   ## manifest carried an "events" array (docs/events.md); MetaFlow merges it via LiveEvents.merge_remote
 signal mails_received(mails: Array)   ## manifest carried a "mails" array (docs/mailbox.md); MetaFlow merges it via Mailbox.merge_remote
 signal progress(done: int, total: int)
 signal download_done(path: String)
@@ -130,6 +132,16 @@ static func parse_mails(text: String) -> Array:
 	return []
 
 
+## The raw "events" array of manifest JSON text ([] when absent / not an array), docs/events.md.
+static func parse_events(text: String) -> Array:
+	if not text.strip_edges().begins_with("{"):
+		return []
+	var d = JSON.parse_string(text)
+	if d is Dictionary and d.get("events") is Array:
+		return d["events"]
+	return []
+
+
 static func is_newer(manifest: Dictionary, local_build: int) -> bool:
 	return not manifest.is_empty() and int(manifest["build"]) > local_build
 
@@ -229,6 +241,9 @@ func _on_manifest(result: int, code: int, _headers: PackedStringArray, body: Pac
 	var mails = parse_mails(text)
 	if not mails.is_empty():
 		mails_received.emit(mails)
+	var evs = parse_events(text)
+	if not evs.is_empty():
+		events_received.emit(evs)
 	var m = parse_manifest(text)
 	var local = local_version()
 	last_check_unix = int(Time.get_unix_time_from_system())

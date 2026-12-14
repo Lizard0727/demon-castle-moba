@@ -59,6 +59,7 @@ func default_data() -> Dictionary:
 		"ranked": Ranked.default_state(int(Ranked.season_at()["id"])),
 		"last_seen_build": -1,                      # newest build this profile has launched (-1 = never; Mailbox.on_launch)
 		"mailbox": {"mails": [], "delivered": []},  # 信箱 (docs/mailbox.md): mails + every id ever delivered (dedup)
+		"events": {"last_seen": 0, "state": {}, "coupons": [], "remote": []},   # 活动 (docs/events.md, LiveEvents)
 		"created": int(Time.get_unix_time_from_system()),
 	}
 
@@ -237,8 +238,11 @@ func is_free(id: String) -> bool:
 	return MetaData.free_rotation_ids().has(id)
 
 
+## Gold price for this player: shop price minus an unused event coupon (LiveEvents), rounded up.
 func hero_price(id: String) -> int:
-	return MetaData.hero_price(id)
+	var base = MetaData.hero_price(id)
+	var pct = LiveEvents.coupon_pct(self, id)
+	return base if pct <= 0 else int(ceil(base * (100 - pct) / 100.0))
 
 
 func can_afford(id: String) -> bool:
@@ -252,6 +256,7 @@ func buy_hero(id: String) -> bool:
 	var price = hero_price(id)
 	if gold() < price:
 		return false
+	LiveEvents.consume_coupon(self, id)
 	data["gold"] = gold() - price
 	(data["heroes"] as Array).append(id)
 	save()

@@ -100,6 +100,7 @@ func _run() -> void:
 	await _test_manifest()
 	await _test_ui()
 	Mailbox.config_override = {}
+	LiveEvents.config_override = {}
 	_rm(P)
 	_rm(PS)
 	_rm("user://mail_test_ranked.json")
@@ -547,6 +548,7 @@ func _test_ui() -> void:
 	var p = _fresh(PS)
 	_seed_ui(p, now_t)
 	ProfileStore._shared = p
+	LiveEvents.config_override = {"events": []}   # keep the event opening mail out of the badge counts
 	var flow = MetaFlow.new()
 	flow.host = root
 	root.add_child(flow)

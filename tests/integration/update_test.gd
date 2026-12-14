@@ -413,6 +413,8 @@ func _run() -> void:
 	Settings.set_value("auto_update_check", true)
 	flow.queue_free()
 
+	ok("manifest events array parsed (docs/events.md)", Updater.parse_events('{"build":9,"events":[{"id":"a"}]}').size() == 1 and Updater.parse_events("<html>").is_empty())
+
 	# ---- cleanup
 	Settings.set_value("skipped_build", saved_skip)
 	if pid > 0:

@@ -13,6 +13,7 @@ signal open_history
 signal open_profile
 signal open_mailbox     ## 信箱 (Mailbox, docs/mailbox.md)
 signal open_settings
+signal open_events      ## 活动 hub (LiveEvents, docs/events.md)
 signal open_update      ## 更新 screen (src/meta/screens/update_screen.gd)
 signal quit_game
 
@@ -39,6 +40,8 @@ var _mail_btn: MetaButton
 var _mail_badge: PanelContainer
 var _mail_badge_label: Label
 var _update_dot: PanelContainer
+var _event_btn: MetaButton
+var _event_dot: PanelContainer
 
 
 func _build() -> void:
@@ -97,6 +100,7 @@ func refresh() -> void:
 	_essence_label.text = str(profile.essence())
 	_refresh_ranked()
 	_refresh_mail()
+	_refresh_events()
 
 
 func _build_art() -> void:
@@ -193,6 +197,7 @@ func _build_top_bar() -> void:
 	_xp_text = MetaUI.label("", 12, MetaUI.DIM)
 	sub.add_child(_xp_text)
 	row.add_child(MetaUI.spacer())
+	_build_event_button(row)
 	_build_update_button(row)
 	_build_mail_button(row)
 	var g = make_currency("gold", 0)
@@ -229,6 +234,33 @@ func _build_mail_button(row: HBoxContainer) -> void:
 	_mail_badge_label = MetaUI.label("0", 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
 	_mail_badge_label.name = "MailBadgeCount"
 	_mail_badge.add_child(_mail_badge_label)
+
+
+## 活动 button in the top bar with a red dot while an event reward can be claimed; hidden when no event is running.
+func _build_event_button(row: HBoxContainer) -> void:
+	_event_btn = MetaButton.new("活动", MetaButton.Kind.NORMAL, Vector2(88, 40))
+	_event_btn.name = "EventButton"
+	_event_btn.pressed.connect(func(): open_events.emit())
+	row.add_child(_event_btn)
+	_event_dot = MetaUI.panel(Color(0.9, 0.18, 0.22), Color(1, 0.85, 0.8), 1, 7, 0)
+	_event_dot.name = "EventDot"
+	_event_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_event_dot.custom_minimum_size = Vector2(14, 14)
+	_event_dot.anchor_left = 1.0
+	_event_dot.anchor_right = 1.0
+	_event_dot.offset_left = -12
+	_event_dot.offset_top = -4
+	_event_dot.offset_right = 2
+	_event_dot.offset_bottom = 10
+	_event_btn.add_child(_event_dot)
+
+
+func _refresh_events() -> void:
+	if _event_btn == null or profile == null:
+		return
+	_event_btn.visible = not LiveEvents.visible(profile).is_empty()
+	_event_dot.visible = LiveEvents.has_claimable(profile)
+	_event_btn.tooltip_text = "活动：有奖励可领取" if _event_dot.visible else "活动"
 
 
 ## 更新 button in the top bar with a red dot while a newer, not skipped build is known (Updater.has_update).

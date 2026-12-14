@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_test_update_settings()
 	_test_data_driven()
 	_test_ranked_hooks()
+	_test_events_profile()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("meta_test: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -256,3 +257,26 @@ func _test_ranked_hooks() -> void:
 		pl["hero"] = "x"
 	var conf = MatchBuilder.finalize(lobby)
 	check(conf.has("ranked") and conf.has("bans"), "finalize passes the ranked snapshot and bans through")
+
+
+## Event hooks in the profile (full coverage: event_test.gd): default block, save round trip, coupon price + one-time use.
+func _test_events_profile() -> void:
+	var p = _fresh()
+	check(p.data.has("events") and (p.data["events"] as Dictionary).has("coupons"), "profile has an events block")
+	var hid = ""
+	for h in MetaData.hero_ids():
+		if not p.owns(h):
+			hid = h
+			break
+	var base = MetaData.hero_price(hid)
+	check(p.hero_price(hid) == base, "no coupon: shop price unchanged")
+	var cfg = (GameData.load_json(LiveEvents.CONFIG_PATH) as Dictionary).duplicate(true)
+	cfg["events"][0]["featured"][0]["ids"] = [hid]
+	LiveEvents.config_override = cfg
+	(p.data["events"]["coupons"] as Array).append({"event": "ancient_chronicles", "pct": 30, "used": false, "day": 7})
+	check(p.hero_price(hid) == int(ceil(base * 0.7)), "coupon -30% on a featured hero")
+	p.data["gold"] = 100000
+	check(p.buy_hero(hid) and LiveEvents.coupons_left(p) == 0, "buying consumes the coupon")
+	var q = ProfileStore.new(TMP)
+	check((q.data["events"]["coupons"] as Array).size() == 1 and bool(q.data["events"]["coupons"][0]["used"]), "coupon state persists")
+	LiveEvents.config_override = {}

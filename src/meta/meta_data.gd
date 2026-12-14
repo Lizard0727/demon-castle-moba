@@ -145,6 +145,9 @@ static func role_tabs_in_use() -> Array:
 static func hero_price(id: String) -> int:
 	var cfg = config()
 	var over = cfg.get("hero_price_override", {})
+	var ev_price = LiveEvents.price_override(id)   # featured event heroes may carry a limited-time price (events.json)
+	if ev_price >= 0:
+		return ev_price
 	if over.has(id):
 		return int(over[id])
 	var cat = role_category(hero(id))

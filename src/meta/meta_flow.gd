@@ -6,7 +6,7 @@ extends Node
 ## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
 ## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings|mailbox|ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote>`.
 
-enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX, UPDATE }
+enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX, UPDATE, EVENTS }
 
 signal state_changed(state: int)
 
@@ -80,12 +80,14 @@ func _ready() -> void:
 	add_child(_updater)
 	_updater.update_found.connect(_on_update_found)
 	_updater.mails_received.connect(_on_remote_mails)
+	_updater.events_received.connect(_on_remote_events)
 	_updater.check_finished.connect(func(_f): _refresh_update_dot())
 	_settings.open_update.connect(func():
 		_settings.close()
 		if state == State.MAIN_MENU:
 			open_update())
 	Mailbox.on_launch(profile)   # update compensation / welcome mail (docs/mailbox.md)
+	LiveEvents.on_launch(profile)   # event clock + opening mail of running events (docs/events.md)
 	if not _handle_debug_args():
 		goto_menu()
 
@@ -152,6 +154,7 @@ func goto_menu() -> void:
 	m.open_history.connect(open_history)
 	m.open_profile.connect(open_profile)
 	m.open_mailbox.connect(open_mailbox)
+	m.open_events.connect(func(): open_events())
 	m.open_update.connect(func(): open_update())
 	m.open_settings.connect(func(): _settings.open())
 	m.quit_game.connect(func(): get_tree().quit())
@@ -184,8 +187,9 @@ func _refresh_update_dot() -> void:
 		(_screen as MetaMainMenu).refresh_update_dot()
 
 
-func open_heroes() -> void:
+func open_heroes(select_id: String = "") -> void:
 	var s = MetaHeroScreen.new()
+	s.initial_hero = select_id
 	s.back_requested.connect(goto_menu)
 	_show(s)
 	_set_state(State.HEROES)
@@ -213,6 +217,23 @@ func open_mailbox() -> void:
 	s.back_requested.connect(goto_menu)
 	_show(s)
 	_set_state(State.MAILBOX)
+
+
+## 活动 hub (src/meta/screens/event_screen.gd, docs/events.md).
+func open_events(event_id: String = "") -> void:
+	var s = MetaEventScreen.new()
+	s.event_id = event_id
+	s.back_requested.connect(goto_menu)
+	s.open_hero.connect(func(id): open_heroes(id))
+	_show(s)
+	_set_state(State.EVENTS)
+
+
+## Events from the update manifest (Updater.events_received): validated + stored in the profile, then the menu dot refreshes.
+func _on_remote_events(raw: Array) -> void:
+	var r = LiveEvents.merge_remote(profile, raw)
+	if not (r["added"] as Array).is_empty() and _screen is MetaMainMenu:
+		(_screen as MetaMainMenu).refresh()
 
 
 ## Mails from the update manifest (Updater.mails_received): merged through the whitelist, then the badge / list refresh.
@@ -645,6 +666,7 @@ func debug_open(screen_name: String) -> bool:
 		"history": open_history()
 		"profile": open_profile()
 		"mailbox": open_mailbox()
+		"events": open_events()
 		"practice": open_practice()
 		"netmenu": open_net_menu()
 		"queue": start_queue("5v5")
@@ -732,6 +754,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if TouchMode.is_cancel_key(event):
 		if _settings.visible or _screen == null or not _layer.visible:
 			return
-		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY, State.MAILBOX, State.UPDATE]:
+		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY, State.MAILBOX, State.UPDATE, State.EVENTS]:
 			get_viewport().set_input_as_handled()
 			_screen.on_escape()

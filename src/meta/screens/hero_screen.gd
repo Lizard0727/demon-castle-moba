@@ -7,6 +7,7 @@ signal profile_changed
 var _filter: String = "all"
 var _search: String = ""
 var _owned_only: bool = false
+var initial_hero: String = ""   ## preselected hero (e.g. from the event hub)
 var _selected: String = ""
 var _grid: GridContainer
 var _cards: Dictionary = {}
@@ -45,7 +46,9 @@ func _build() -> void:
 	split.add_child(_detail)
 	_rebuild_grid()
 	var ids = MetaData.hero_ids()
-	if not ids.is_empty():
+	if initial_hero != "" and ids.has(initial_hero):
+		select_hero(initial_hero)
+	elif not ids.is_empty():
 		select_hero(ids[0])
 
 
@@ -126,7 +129,7 @@ func _rebuild_grid() -> void:
 			card.sub_text = "本周免费" if (profile != null and profile.is_free(id) and not (profile.data["heroes"] as Array).has(id)) else "已拥有"
 			card.sub_color = MetaUI.GREEN
 		else:
-			card.sub_text = "%d 旧印" % MetaData.hero_price(id)
+			card.sub_text = "%d 旧印" % (profile.hero_price(id) if profile != null else MetaData.hero_price(id))
 			card.sub_color = MetaUI.GOLD_HI
 		if profile != null and profile.is_free(id):
 			card.tag_text = "免费"
@@ -237,8 +240,9 @@ func _build_buy_row(id: String) -> Control:
 		p.add_child(MetaUI.label(txt, 18, MetaUI.GREEN, HORIZONTAL_ALIGNMENT_CENTER))
 		row.add_child(p)
 	else:
-		var price = MetaData.hero_price(id)
-		var b = MetaButton.new("购买   %d 旧印" % price, MetaButton.Kind.PRIMARY, Vector2(0, 48))
+		var price = profile.hero_price(id)
+		var cp = LiveEvents.coupon_pct(profile, id)
+		var b = MetaButton.new("购买   %d 旧印%s" % [price, "（折扣券 -%d%%）" % cp if cp > 0 else ""], MetaButton.Kind.PRIMARY, Vector2(0, 48))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_on_buy.bind(id))
 		row.add_child(b)
@@ -246,7 +250,7 @@ func _build_buy_row(id: String) -> Control:
 
 
 func _on_buy(id: String) -> void:
-	var price = MetaData.hero_price(id)
+	var price = profile.hero_price(id)
 	if not profile.can_afford(id):
 		MetaUI.shake(_gold_box)
 		_gold_label.add_theme_color_override("font_color", MetaUI.RED)

@@ -311,5 +311,17 @@ func _run() -> void:
 	_check(arena.cam_detached() or p.dead == false, "panning works while dead")
 	arena.cam_recenter()
 
+	# meta event hub: Esc / back closes it (MetaFlow routes Esc to on_escape for State.EVENTS)
+	var ev_screen = MetaEventScreen.new()
+	ev_screen.profile = ProfileStore.new("user://overlay_test_event_profile.json")
+	var closed := [false]
+	ev_screen.back_requested.connect(func(): closed[0] = true)
+	root.add_child(ev_screen)
+	await _frames(3)
+	ev_screen.on_escape()
+	_check(closed[0], "event hub: Esc closes the screen")
+	ev_screen.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://overlay_test_event_profile.json"))
+
 	print("overlay_test: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
