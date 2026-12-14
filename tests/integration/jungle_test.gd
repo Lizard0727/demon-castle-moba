@@ -64,6 +64,7 @@ func _run():
 	var beast = _neutral("beast")
 	var boss = _neutral("boss")
 
+	hero.global_position = Vector3(1, 0, 0)   # inside boss reach for the damage-multiplier checks
 	# --- no smite
 	_check(is_equal_approx(_lost(camp, hero, 100.0), 70.0), "no smite: camp x0.7")
 	_check(is_equal_approx(_lost(buff, hero, 100.0), 70.0), "no smite: buff camp x0.7")
@@ -127,5 +128,42 @@ func _run():
 		victim.hp = victim.max_hp
 		_check(is_equal_approx(got / b.get_damage_mult(), 140.0), "%s deals x1.4 (%.1f, ref %.1f)" % [b.kind, got, ref])
 		_check(is_equal_approx(ref / m0, 100.0), "camp deals x1 (%.1f)" % ref)
+	# --- boss reach gate: hero must be within atk_range + radius + boss_reach_margin
+	hero.spells = [{"id": "flash", "cd_left": 0.0}, {"id": "smite", "cd_left": 0.0}]   # smite: isolate the reach rule
+	var margin = float(j["boss_reach_margin"])
+	_check(is_equal_approx(margin, 1.5), "reach margin 1.5")
+	boss.global_position = Vector3(0, 0, 0)
+	beast.global_position = Vector3(40, 0, 40)
+	var edge = boss.atk_range + boss.radius + margin
+	hero.global_position = Vector3(edge - 0.2, 0, 0)
+	_check(is_equal_approx(_lost(boss, hero, 100.0), 100.0), "inside reach (edge - 0.2) = normal damage")
+	hero.global_position = Vector3(edge + 0.3, 0, 0)
+	_check(_lost(boss, hero, 100.0) == 0.0, "outside reach (edge + 0.3) = 0 damage")
+	_check(boss.last_attacker == hero, "blocked hit still aggroes the boss")
+	_check(hero.get_meta("reach_hint_t", -100.0) >= 0.0, "blocked hit raised the hint")
+	var gd = hero.deal_damage(boss, 100.0, false, "magic", true)
+	_check(gd == 0.0, "skill/basic path from outside = 0")
+	# projectile / zone / dot style sources resolve to the owner's position; summon owned by hero far away
+	if summon != null:
+		summon.global_position = boss.global_position + Vector3(1.0, 0, 0)   # summon is close, owner is far: still blocked
+		_check(_lost(boss, summon, 100.0) == 0.0, "summon next to the boss but owner outside = 0")
+	hero.global_position = Vector3(2.0, 0, 0)
+	if summon != null:
+		summon.global_position = Vector3(30, 0, 0)
+		_check(is_equal_approx(_lost(boss, summon, 100.0), 100.0), "owner inside reach: summon hit counts")
+	# smite is exempt (6 m range)
+	hero.global_position = Vector3(5.5, 0, 0)
+	arena.reach_exempt = true
+	_check(is_equal_approx(_lost(boss, hero, 100.0), 100.0), "reach_exempt (smite) bypasses the gate")
+	arena.reach_exempt = false
+	# beast uses the same rule; other targets and non-hero sources unaffected
+	hero.global_position = beast.global_position + Vector3(beast.atk_range + beast.radius + margin + 0.4, 0, 0)
+	_check(_lost(beast, hero, 100.0) == 0.0, "beast: outside reach = 0")
+	_check(is_equal_approx(_lost(beast, null, 100.0), 100.0), "sourceless damage to the boss unaffected")
+	_check(is_equal_approx(_lost(camp, hero, 100.0), 100.0), "camp has no reach gate")
+	hero.global_position = Vector3(80, 0, 0)
+	if other != null:
+		_check(is_equal_approx(_lost(other, hero, 100.0), 100.0), "heroes have no reach gate")
+	# the boss itself still hits back x1.4 (no effect from the gate)
 	print("jungle_test: %d checks, %d fails" % [checks, fails])
 	quit(1 if fails > 0 else 0)

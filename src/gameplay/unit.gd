@@ -741,6 +741,10 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		amount *= arena.tower_hero_dmg_mult(self, source)   # backdoor rule: heroes alone hit towers for 30 %
 	if amount > 0.0 and source != null and (kind == "camp" or kind == "boss" or kind == "beast"):
 		amount *= arena.jungle_dmg_mult(self, source)   # jungle rule: no 猎杀 = camps x0.7, bosses x0.6
+	if amount > 0.0 and source != null and (kind == "boss" or kind == "beast") and not arena.boss_reach_allows(self, source):
+		arena.boss_reach_hint(self, source)   # reach rule: hits from outside the boss's attack range do nothing
+		last_attacker = source                # ...but it still aggroes / chases (within its leash)
+		return 0.0
 	if not true_dmg:
 		var resist = (mr if dmg_type == "magic" else armor + status_val("shred", "flat", 0.0))
 		resist = maxf(resist * (1.0 - clampf(pen, 0.0, 0.8)), -50.0)

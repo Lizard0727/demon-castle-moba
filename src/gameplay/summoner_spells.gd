@@ -153,7 +153,9 @@ static func cast(caster, idx: int, point: Vector3) -> bool:
 					best_d = dd
 			if best != null:
 				var dmg = float(sp["damage"]) + float(sp.get("per_level", 0.0)) * lv
+				arena.reach_exempt = true   # 猎杀 reaches 6 m, beyond the boss reach gate
 				best.take_damage(dmg, caster, true)
+				arena.reach_exempt = false
 				caster.heal(caster.max_hp * float(sp.get("heal_pct", 0.0)))
 				PixelFx.play(arena, "hit_spark", best.global_position, {"scale": 1.2})
 				arena.spawn_popup(best.global_position + Vector3(0, 3.0, 0), "猎杀 %d" % int(dmg), Color(1.0, 0.7, 0.3))

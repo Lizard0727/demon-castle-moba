@@ -53,7 +53,8 @@
  "jungle": {
   "camp_dmg_mult_no_smite": 0.7,
   "boss_dmg_taken_mult_no_smite": 0.6,
-  "boss_dmg_dealt_mult": 1.4
+  "boss_dmg_dealt_mult": 1.4,
+  "boss_reach_margin": 1.5
  },
  "throne": {
   "hp": 6000,

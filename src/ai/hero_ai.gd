@@ -214,11 +214,11 @@ static func _act(u, delta):
 				_goto_goal(u, delta)
 				return
 			var d = u.distance_to(tgt)
-			if u.in_reach(tgt):
+			if u.in_reach(tgt) and (not Arena.is_reach_boss(tgt) or arena.boss_reach_ok(tgt, u)):
 				u.face_point(tgt.global_position)
 				u.try_attack(tgt)
 				# kite: ranged heroes with good control step back from close melee
-				if u.atk_range > 5.0 and d < 2.6 and b["P"]["dodge"] > 0.4:
+				if u.atk_range > 5.0 and d < 2.6 and b["P"]["dodge"] > 0.4 and not Arena.is_reach_boss(tgt):
 					var away = u.global_position - tgt.global_position
 					away.y = 0.0
 					u.move_toward_point(u.global_position + away.normalized() * 2.0, delta)
@@ -248,6 +248,8 @@ static func _auto_attack(u, prefer_last_hit):
 	var t = arena.nearest_enemy(u, u.atk_range + 0.6, AiRoles.role_of(u) == "jungle" or u.brain["mode"] in ["jungle", "objective"] or u.brain.get("neutral_ok", false), "hero")
 	if t == null:
 		return false
+	if Arena.is_reach_boss(t) and not arena.boss_reach_ok(t, u):
+		return false   # boss reach rule: walk in first (the goal logic does)
 	if prefer_last_hit and t.kind in ["minion", "ranged_minion", "cannon", "super_minion"]:
 		var best = t
 		for e in arena.units:
@@ -342,6 +344,9 @@ static func _skills(u):
 	var focus = enemy if enemy != null else tgt
 	if b["mode"] in ["jungle", "objective"] and tgt != null:
 		focus = tgt
+	if focus != null and Arena.is_reach_boss(focus) and not arena.boss_reach_ok(focus, u):
+		_support_skills(u, P)   # outside the boss's reach every hit would be nullified
+		return
 	var hp_r = u.hp / u.max_hp
 	for i in range(u.skills.size()):
 		if not Skills.can_cast(u, i):

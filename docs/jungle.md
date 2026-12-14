@@ -17,3 +17,13 @@ Data: `assets/data/match_balance.json` -> `jungle`. Code: `Arena.has_smite`, `Ar
 * Feedback: a floating `无猎杀 -30%` / `无猎杀 -40%` over the target while the viewed hero attacks it, at most every 4 s
   (host and online clients: only needs replicated `spells` / `attack_target`); also in the buff codex lines of 巨兽 / 魔王 and the news "游戏规则" text.
 * Test: `tests/integration/jungle_test.gd`.
+
+## Boss reach gate (`boss_reach_margin`, default 1.5 m)
+
+A hit on 魔王 or 深渊巨兽 is accepted only while the attacking hero (or the owner of the summon / zone / projectile; the
+owner's position at the moment of damage) stands within `boss.atk_range + boss.radius + boss_reach_margin` (flat distance).
+Otherwise `Unit.take_damage` returns 0 (skills still spend their cooldown) and a throttled (4 s per hero) popup
+`需进入魔王攻击范围` is shown (popups are replicated to online clients; the gate is host-side). A blocked hit still sets
+`last_attacker`, so the boss aggroes and chases (leash 12 m from its pit; displacement skills ignore bosses). 猎杀 (6 m) is
+exempt via `Arena.reach_exempt`. Sourceless / non-hero damage and the shadow lord are unaffected. Bots: `hero_ai` walks into
+boss reach before attacking or casting (`Arena.boss_reach_ok`).
