@@ -77,6 +77,7 @@ func _test_shop_and_rewards() -> void:
 	MetaData.config()["free_rotation"]["count"] = 3
 	var ids = MetaData.hero_ids()
 	check(ids.size() >= 25 and ids.has("tindalos") and ids.has("hastur"), "roster includes batch D heroes (%d)" % ids.size())
+	check(ids.has("jin"), "roster includes the crossover hero 傩面武僧·烬 (jin)")
 	var p = _fresh()
 	check(p.owns(ids[0]) and p.owns(ids[2]), "free rotation heroes are owned")
 	check(not p.owns(ids[3]), "non-rotation hero is locked")

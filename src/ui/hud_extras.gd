@@ -177,6 +177,7 @@ func _process(delta):
 	for i in range(slots.size()):
 		var lvl = player.skill_level(i)
 		slots[i].level = lvl
+		slots[i].innate = bool(player.skills[i]["data"].get("innate", false))
 		slots[i].max_level = HudSkillPanel.max_level(player, i)
 		slots[i].can_learn = player.can_learn(i)
 		_plus[i].visible = player.can_learn(i) and not player.dead

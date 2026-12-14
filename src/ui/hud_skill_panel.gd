@@ -227,7 +227,7 @@ func _build_row(i):
 	pc.add_child(h)
 	var icon = TextureRect.new()
 	var sk = player.skills[i]["data"]
-	icon.texture = load("res://assets/art/skill_%s_%s.png" % [player.hero_data["id"], sk["key"]])
+	icon.texture = load(SkillForm.icon_path(str(player.hero_data["id"]), sk))
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = Vector2(76, 76)

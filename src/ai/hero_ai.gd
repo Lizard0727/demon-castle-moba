@@ -355,7 +355,7 @@ static func _skills(u):
 		var role = Skills.ai_role(sk)
 		if randf() > P["skill_use"]:
 			continue
-		if SkillExt.ai_skip(u, i, sk, focus):   # data hints (ai_roles.json hero_hints): prey leap, puppet swap, curse timing
+		if SkillExt.ai_skip(u, i, sk, focus) or SkillForm.ai_skip(u, i, sk, focus):   # hints + v5 dual-form timing; data hints (ai_roles.json hero_hints): prey leap, puppet swap, curse timing
 			continue
 		var reach = Skills.reach(sk)
 		match role:

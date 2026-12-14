@@ -39,7 +39,7 @@ func _run() -> void:
 	_check(stateful.has("tindalos") and stateful.has("hastur") and stateful.has("harold"), "audit covers tindalos / hastur / harold")
 	print("stateful passives: ", stateful)
 	# --- reading state
-	for hid in ["tindalos", "hastur", "harold", "viola", "lila", "thorne", "aldric"]:
+	for hid in ["tindalos", "hastur", "harold", "viola", "lila", "thorne", "aldric", "jin"]:
 		var arena = load("res://src/gameplay/arena.gd").new()
 		root.add_child(arena)
 		arena.start(hid)
@@ -54,6 +54,13 @@ func _run() -> void:
 				SkillExt.set_meter(p, 20.0)
 				i = PassiveInfo.read(p)
 				_check(not i["active"] and i["form"] == "清醒", "tindalos meter 20 -> lucid form")
+			"jin":   # v5 dual form: the slot shows 业火 + the current form (少年 / 修罗)
+				var j0 = PassiveInfo.read(p)
+				SkillForm.swap(p, "asura")
+				SkillExt.set_meter(p, 60.0)
+				var j1 = PassiveInfo.read(p)
+				_check(j0["form"] == "少年" and not j0["active"] and j1["form"] == "修罗" and j1["active"] and int(j1["value"]) == 60,
+					"jin form indicator 少年 -> 修罗 (%s)" % j1["text"])
 			"hastur":
 				SkillExt.set_meter(p, 100.0)
 				var i2 = PassiveInfo.read(p)

@@ -823,6 +823,7 @@ func _test_spell_rule() -> void:
 			lane_assassin = id
 	check(lane_assassin != "", "roster has a non-jungle assassin")
 	check(Ranked.hero_lane("hastur") == "jungle" and Ranked.hero_lane("tindalos") == "bot", "batch D draft lanes: hastur jungle, tindalos bot")
+	check(Ranked.hero_lane("jin") == "jungle", "crossover draft lane: jin jungle")
 	s._selected = lane_assassin
 	check(s._spell_allowed("smite"), "non-jungle assassin can take 猎杀")
 	s._spells = ["flash", "smite"]

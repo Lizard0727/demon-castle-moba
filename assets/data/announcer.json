@@ -602,6 +602,15 @@
    ],
    "in_roster": false
   },
+  "jin": {
+   "note": "联动英雄 烬：无配音文件，形态切换只播字幕（SkillForm.subtitle）+ 现有音效作为提示音",
+   "switch_asura": [
+    "cast_abyss"
+   ],
+   "switch_youth": [
+    "cast_light"
+   ]
+  },
   "ezra": {
    "note": "沙哑男",
    "pick": [

@@ -9,6 +9,7 @@ var cd_total = 1.0
 var cd_left = 0.0
 var level = 1
 var max_level = 4
+var innate = false   ## castable at level 0 (SkillForm switch key): never greyed out
 var can_learn = false
 var _t = 0.0
 
@@ -24,7 +25,7 @@ func _draw():
 	var top = HudBar.SKILL_TOP if compact else 0.0
 	var c = Vector2(size.x * 0.5, top + d * 0.5)
 	var r = d * 0.5 - 4.0
-	var learned = level > 0
+	var learned = level > 0 or innate
 	draw_circle(c, r + 3.0, Color(0.05, 0.03, 0.07))
 	if icon != null:
 		draw_texture_rect(icon, Rect2(c - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), false, Color.WHITE if learned else Color(0.32, 0.32, 0.36))

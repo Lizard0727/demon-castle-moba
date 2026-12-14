@@ -38,6 +38,7 @@ var op := 0.85                ## opacity
 
 var _font: Font = null
 var _icons := {}              ## skill index -> Texture2D
+var _icon_src := {}           ## skill index -> skill data the icon was loaded for
 var _btn := {}                ## id -> {c: Vector2, r: float, label: String}
 var _fingers := {}            ## index -> state Dictionary of a touch that started on one of our controls
 var _mouse_idx := -1          ## finger Godot emulates the mouse from (first pressed, until released)
@@ -886,7 +887,12 @@ func _draw_swords(c: Vector2, u: float, col: Color) -> void:
 func _draw_skill(i: int, c: Vector2, r: float, gold: Color, down: bool) -> void:
 	var sl = player.skills[i]
 	var lvl = int(sl.get("level", 1))
-	var learned = lvl > 0
+	var learned = lvl > 0 or sl["data"].get("innate", false)
+	if not is_same(_icon_src.get(i, null), sl["data"]):   # dual-form heroes swap the skill data (SkillForm)
+		_icon_src[i] = sl["data"]
+		var ip = SkillForm.icon_path(str(player.hero_data["id"]), sl["data"])
+		if ResourceLoader.exists(ip):
+			_icons[i] = load(ip)
 	var cd_left = float(sl["cd_left"])
 	var cd_total = maxf(Skills.cooldown_of(player, sl), 0.01)
 	var can = Skills.can_cast(player, i) and learned

@@ -149,6 +149,19 @@
    "accent": "#f0d060",
    "runes": 7,
    "magic": "violet"
+  },
+  "jin": {
+   "accent": "#ffb040",
+   "runes": 8,
+   "magic": "violet",
+   "forms": {
+    "youth": {
+     "accent": "#ffd060"
+    },
+    "asura": {
+     "accent": "#ff3a28"
+    }
+   }
   }
  }
 }

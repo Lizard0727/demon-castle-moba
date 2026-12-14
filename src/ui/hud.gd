@@ -37,6 +37,7 @@ var _level_text = null
 var _xp_bar = null
 var _xp_label = null
 var _portrait = null
+var _form_n := 0   ## SkillForm swap counter last shown
 var _screen = null       # full-viewport root (post effect, vignette, touch controls)
 var _frame = null        # 1280x720 design-size frame centred in the viewport (all desktop HUD widgets live here)
 var _touch = null        # TouchControls (phones / tablets, src/ui/touch_controls.gd) or null
@@ -397,7 +398,7 @@ func _build_bottom_desktop(root):
 		var sk = player.skills[i]["data"]
 		slot.key_text = sk["key"]
 		slot.cd_total = sk["cd"]
-		slot.icon = load("res://assets/art/skill_%s_%s.png" % [hero_id, sk["key"]])
+		slot.icon = load(SkillForm.icon_path(hero_id, sk))   # dual-form heroes: per-form icon
 		_bottom.add_child(slot)
 		_slots.append(slot)
 	var gw = n * HudBar.SKILL_W + (n - 1) * HudBar.SKILL_GAP
@@ -940,6 +941,7 @@ func _process(delta):
 	_san_orb.set_value(player.sanity, san_max, 1.0 if player.sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
 	for i in range(_slots.size()):
 		_slots[i].cd_left = player.skills[i]["cd_left"]
+	_sync_form()
 	var low = arena.balance["sanity"]["low_threshold"]
 	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
 	if player.madness_left > 0.0:
@@ -1040,3 +1042,24 @@ class ItemBar extends Control:
 					_cache[id] = load("res://assets/art/item_%s.png" % id)
 				draw_texture_rect(_cache[id], r.grow(-2), false)
 			draw_rect(r, Color(0.65, 0.5, 0.28), false, 2.0)
+
+
+## Dual-form heroes (SkillForm, e.g. 烬): the skill bar swaps icons / cooldown totals and the portrait with the form.
+func _sync_form() -> void:
+	var n = int(player.passive_state.get("x_dual_n", 0))
+	if n == _form_n:
+		return
+	_form_n = n
+	var hid = str(player.hero_data["id"])
+	for i in range(_slots.size()):
+		var sk = player.skills[i]["data"]
+		_slots[i].icon = load(SkillForm.icon_path(hid, sk))
+		_slots[i].cd_total = Skills.cooldown_of(player, player.skills[i])
+		_slots[i].queue_redraw()
+	var pp = SkillForm.portrait_path(player)
+	if _portrait != null and ResourceLoader.exists(pp):
+		if "tex" in _portrait:
+			_portrait.tex = load(pp)
+		elif _portrait is TextureRect:
+			_portrait.texture = load(pp)
+		_portrait.queue_redraw()

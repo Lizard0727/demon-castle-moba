@@ -1,0 +1,50 @@
+{
+ "jin": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.95,
+   "skin": "#e0b890",
+   "cloth": "#8a2a10",
+   "accent": "#ffa630",
+   "eye": "#ffe0a0"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_jin.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "assassin",
+   "pulse": 0.25
+  },
+  "light": {
+   "c": "#ff9030",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.2
+  }
+ },
+ "jin_asura": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.95,
+   "skin": "#806040",
+   "cloth": "#200808",
+   "accent": "#c0141c",
+   "eye": "#ff3020"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_jin_asura.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "assassin",
+   "pulse": 0.35
+  },
+  "light": {
+   "c": "#c01820",
+   "energy": 0.55,
+   "range": 4.5,
+   "y": 1.2
+  }
+ }
+}

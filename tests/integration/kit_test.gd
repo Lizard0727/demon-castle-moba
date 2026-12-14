@@ -11,13 +11,14 @@ const PASSIVES = ["nth_attack", "stacks", "sanity_power", "on_kill", "aura", "lo
 const VFX_STYLES = ["nova", "dome", "trail", "pillar", "vortex", "slash", "beam", "aura", "heal", "prism", "veil"]
 const ENEMY_FX = ["damage", "atk_ratio", "hp_ratio", "true", "low_sanity_bonus", "execute", "vs_marked", "vs_low_hp", "vs_monster", "vs_minion",
 	"stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "sanity_enemy", "reveal", "heal_self",
-	"vs_structure", "cull", "taunt", "tether", "soul_link", "brand", "wound", "steal", "banish", "dmg_type", "missing_hp", "confuse", "curse"]
+	"vs_structure", "cull", "taunt", "tether", "soul_link", "brand", "wound", "steal", "banish", "dmg_type", "missing_hp", "confuse", "curse",
+	"knockup", "suppress"]
 const ALLY_FX = ["heal", "heal_pct", "shield", "sanity", "dmg", "speed", "haste", "reduce", "atk_speed", "lifesteal", "stealth", "invuln", "cleanse",
 	"cd_refund", "hp_cost", "next_attack", "guard", "pull_to", "shield_burst", "reflect", "objective",
-	"meter", "reset_cd", "barrage", "decoys", "ambush", "detonate"]
+	"meter", "reset_cd", "barrage", "decoys", "ambush", "detonate", "form_swap", "brace", "empower", "blade_fan", "altar"]
 const ITEM_STATS = ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "hp_regen", "sanity_regen", "sanity_max", "speed", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
 const CC_KEYS = ["stun", "slow", "root", "silence", "fear", "knock", "pull", "mark", "bleed", "shred", "vulnerable", "taunt", "tether", "soul_link",
-	"brand", "wound", "banish", "confuse", "curse"]
+	"brand", "wound", "banish", "confuse", "curse", "knockup", "suppress"]
 const AT_VALUES = ["self", "point", "dir", "target", "ally", "any"]
 
 var arena = null
@@ -28,6 +29,7 @@ var rows = []
 var vfx_keys = {}
 var sfx_keys = {}
 var only_hero = ""
+var hold_meter = false   ## keep the meter across _setup_case (meter_cost skills)
 
 
 func _initialize():
@@ -233,6 +235,39 @@ func _validate_skill(hid, s, idx):
 				_fail(lab + ": buff without self_fx")
 
 
+## v5 dual-form heroes (SkillForm): passive.dual forms + skills_by_form sets (own icons, keys in the base kit).
+func _validate_forms(hid, h):
+	var dual = h["passive"].get("dual", {})
+	var sets = h.get("skills_by_form", {})
+	if dual.is_empty() and sets.is_empty():
+		return
+	_need(hid + ".passive.dual", dual, ["default", "forms", "switch"])
+	if not dual.get("forms", {}).has(str(dual.get("default", ""))):
+		_fail(hid + ": dual default form missing")
+	var swap = false
+	for s in h["skills"]:
+		if s.get("self_fx", {}).get("form_swap", false):
+			swap = s.get("innate", false)
+	if not swap:
+		_fail(hid + ": dual form hero needs an innate form_swap skill")
+	for f in sets.keys():
+		if not dual.get("forms", {}).has(f):
+			_fail(hid + ": skills_by_form '%s' is not a dual form" % f)
+		for key in sets[f].keys():
+			var idx = "QWER".find(key)
+			if idx < 0:
+				_fail(hid + ": bad form key " + key)
+				continue
+			var fs = sets[f][key]
+			_validate_skill(hid + "." + f, fs, idx)
+			var ip = "res://assets/art/skill_%s_%s.png" % [hid, str(fs.get("icon", key))]
+			if str(fs.get("icon", key)) == key or not FileAccess.file_exists(ip):
+				_fail("%s.%s.%s: needs its own icon file (%s)" % [hid, f, key, ip])
+		var mk = str(dual["forms"].get(f, {}).get("model", ""))
+		if mk != "" and not GameData.models().has(mk):
+			_fail(hid + ": form model %s not in unit_models" % mk)
+
+
 func _validate_recast(lab, rc):
 	_need(lab + ".recast", rc, ["window", "skill"])
 	var r = rc.get("skill", {})
@@ -331,6 +366,7 @@ func _validate_data(roster, items, models):
 					_fail(hid + ": unknown passive active kind")
 		for i in 4:
 			_validate_skill(hid, h["skills"][i], i)
+		_validate_forms(hid, h)
 		# art
 		for p in ["portrait_%s.png", "sprite_%s.png", "concept_%s.png", "skill_%s_Q.png", "skill_%s_W.png", "skill_%s_E.png", "skill_%s_R.png"]:
 			var path = "res://assets/art/" + (p % hid)
@@ -484,7 +520,11 @@ func _setup_case(with_dummies = true):
 	p.speed_buff_left = 0.0
 	p.move_target = null
 	p.attack_target = null
-	p.passive_state = {}
+	var keep = {}
+	for k in ["x_dual", "x_fstash", "x_dual_n"] + (["x_meter"] if hold_meter else []):   # v5: the swapped skill bar stays consistent
+		if p.passive_state.has(k):
+			keep[k] = p.passive_state[k]
+	p.passive_state = keep
 	p.atk_timer = 0.0
 	for s in p.skills:
 		s["cd_left"] = 0.0
@@ -562,6 +602,11 @@ func _fx_sets(s):
 		ally.append(s["ally_fx"])
 	if s.has("self_fx"):
 		self_fx.append(s["self_fx"])
+		for k in ["blade_fan", "altar"]:   # v5 damaging self fx
+			if s["self_fx"].has(k):
+				enemy.append(s["self_fx"][k].get("fx", {}))
+	if s.has("waves"):
+		enemy.append(s["waves"].get("fx", {}))
 	if s.has("zone"):
 		if not s["zone"].get("fx", {}).is_empty():
 			enemy.append(s["zone"]["fx"])
@@ -847,6 +892,8 @@ func _test_passive(h):
 			var dm = []
 			if ps.has("full_attack"):
 				SkillExt.set_meter(p, SkillExt.meter_max(p))
+			if ps.has("dual"):   # v5: the meter fills from black flash (an attack right after a skill hit)
+				p.passive_state["x_bf_until"] = arena.elapsed + 5.0
 			for i in 3:
 				p.atk_timer = 0.0
 				var hp1 = e.hp
@@ -917,8 +964,25 @@ func _run():
 		if arena.player.hero_data["id"] != h["id"]:
 			_fail("arena player is not " + h["id"])
 			continue
+		var dual = h["passive"].get("dual", {})
 		for i in 4:
+			if not dual.is_empty() and SkillForm.cur(arena.player) != str(dual["default"]):
+				SkillForm.swap(arena.player, str(dual["default"]))   # E swapped the bar: test each kit in its own form
 			await _test_skill(h, i)
+		for f in h.get("skills_by_form", {}).keys():
+			SkillForm.swap(arena.player, f)
+			var hf = h.duplicate()
+			hf["id"] = "%s.%s" % [h["id"], f]
+			hf["skills"] = h["skills"].duplicate()
+			for key in h["skills_by_form"][f].keys():
+				hf["skills"]["QWER".find(key)] = h["skills_by_form"][f][key]
+			for key in h["skills_by_form"][f].keys():
+				SkillExt.set_meter(arena.player, 100.0)   # meter_cost skills (asura R)
+				hold_meter = true
+				await _test_skill(hf, "QWER".find(key))
+				hold_meter = false
+		if not dual.is_empty():
+			SkillForm.swap(arena.player, str(dual["default"]))
 		await _test_passive(h)
 		if not arena.running or arena.player.dead:
 			_warn(h["id"] + ": player dead/arena stopped during test")

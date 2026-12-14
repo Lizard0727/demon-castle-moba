@@ -181,6 +181,7 @@ static func swap_data(u, to: String) -> void:
 	u.passive_state["x_dual"] = to
 	u.passive_state["x_dual_n"] = int(u.passive_state.get("x_dual_n", 0)) + 1
 	u.recalc_stats()
+	SkillExt._check_form(u)   # attack range of the new form
 	subtitle(u, to)
 
 
