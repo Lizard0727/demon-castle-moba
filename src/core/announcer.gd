@@ -115,7 +115,7 @@ func _line(key):
 	return _cfg["events"].get(key, null)
 
 
-func _announce(ev, vars = {}, cue_override = ""):
+func _announce(ev, vars = {}, cue_override = "", no_banner = false):
 	if ev == null:
 		return
 	var key = ev.get("_key", "")
@@ -125,7 +125,7 @@ func _announce(ev, vars = {}, cue_override = ""):
 		return
 	_cooldowns[id] = _now()
 	say(ev["cue"], int(ev.get("priority", 2)), ev.get("interrupt_all", false))
-	if ev.get("banner", false):
+	if ev.get("banner", false) and not no_banner:
 		var sub = ev.get("sub", "")
 		for k in vars.keys():
 			sub = sub.replace("{" + k + "}", str(vars[k]))
@@ -257,7 +257,8 @@ func _on_kill(d):
 			picked = ev
 			break
 	if picked != null:
-		_announce(picked, vars)
+		# the KillBanner shows kills / deaths / tags itself; keep only the voice line here
+		_announce(picked, vars, "", bool(Settings.get_value("kill_banner")))
 
 
 # -------------------------------------------------------------- hero voice
