@@ -291,8 +291,8 @@ func _validate_data(roster, items, models):
 		lanes[h.get("lane", "?")] = lanes.get(h.get("lane", "?"), 0) + 1
 		if not (h.get("lane", "") in ["top", "mid", "bot", "jungle", "support"]):
 			_fail(hid + ": bad lane")
-		if h["hp"] < 450 or h["hp"] > 1000:
-			_fail(hid + ": hp out of 450-1000")
+		if h["hp"] < 450 or h["hp"] > 1150:
+			_fail(hid + ": hp out of 450-1150")
 		if h["atk"] < 35 or h["atk"] > 85:
 			_fail(hid + ": atk out of 35-85")
 		if h.get("skills", []).size() != 4:

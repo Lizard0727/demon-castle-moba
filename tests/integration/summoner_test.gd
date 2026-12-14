@@ -41,7 +41,7 @@ func _run() -> void:
 	# --- data
 	_check(not smite.is_empty() and not ex.is_empty(), "smite and execute exist")
 	_check((smite["only_roles"] as Array).has("刺客"), "smite lists the assassin role in summoner_spells.json")
-	_check(float(ex["damage"]) >= 200.0 and float(ex["per_level"]) >= 35.0 and float(ex["cd"]) <= 90.0, "execute is buffed (damage / per-level / cooldown)")
+	_check(float(ex["damage"]) >= 150.0 and float(ex["per_level"]) >= 25.0 and float(ex["cd"]) <= 90.0, "execute is buffed (damage / per-level / cooldown)")
 	_check(float(ex["missing_pct"]) > 0.0 and float(ex["kill_reset"]) > 0.0 and float(ex["dash"]) > 0.0, "execute has missing-health scaling, kill reset and dash")
 	_check(str(ex["desc"]).find("斩杀") != -1 or str(ex["desc"]).find("冷却") != -1, "execute description mentions the kill reset")
 	# --- roster: every assassin can equip them

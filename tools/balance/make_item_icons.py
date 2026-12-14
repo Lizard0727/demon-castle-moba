@@ -18,6 +18,9 @@ ART = os.path.join(ROOT, "assets", "art")
 FONT = os.path.join(ROOT, "assets", "fonts", "ui_font.otf")
 # new item id -> (painted base icon, hue shift in degrees, saturation mult)
 ICONS = {
+    "stasis_hourglass": ("hex_wand", 210, 1.2),
+    "stardust_robe": ("tide_mantle", 260, 1.2),
+    "warden_plate": ("coral_helm", 40, 0.9),
     "thorn_hook": ("needle_shard", 150, 1.1),
     "grief_harpoon": ("deep_one_fang", 200, 1.2),
     "rot_page": ("occult_page", 80, 1.2),

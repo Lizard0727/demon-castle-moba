@@ -10,7 +10,7 @@
    0.5,
    0.25
   ],
-  "hp": 950,
+  "hp": 1045,
   "speed": 5.4,
   "atk": 48,
   "range": 2.5,
@@ -175,7 +175,7 @@
    0.15,
    0.15
   ],
-  "hp": 760,
+  "hp": 851,
   "speed": 5.9,
   "atk": 58,
   "range": 2.2,
@@ -396,7 +396,7 @@
      "pierce": true
     },
     "fx": {
-     "damage": 45,
+     "damage": 30,
      "mark": {
       "secs": 5.0,
       "bonus": 0.15
@@ -429,8 +429,8 @@
      "next_attack": {
       "n": 1,
       "fx": {
-       "atk_ratio": 0.9,
-       "damage": 36,
+       "atk_ratio": 0.59,
+       "damage": 24,
        "vs_marked": 1.4,
        "low_sanity_bonus": 1.3
       }
@@ -458,7 +458,7 @@
      "tick": 0.5,
      "trap": true,
      "fx": {
-      "damage": 54,
+      "damage": 36,
       "slow": {
        "pct": 0.6,
        "secs": 2.0
@@ -494,7 +494,7 @@
      "land": {
       "radius": 2.8,
       "fx": {
-       "damage": 54,
+       "damage": 36,
        "slow": {
         "pct": 0.4,
         "secs": 1.5
@@ -506,12 +506,12 @@
      }
     },
     "fx": {
-     "atk_ratio": 1.53,
-     "damage": 90,
+     "atk_ratio": 1.01,
+     "damage": 59,
      "vs_marked": 1.4,
      "execute": {
       "below": 0.3,
-      "mult": 1.5
+      "mult": 1.25
      }
     },
     "pfx": "claw_orrin",
@@ -539,12 +539,12 @@
    0.25,
    0.65
   ],
-  "hp": 570,
+  "hp": 684,
   "speed": 5.5,
   "atk": 48,
   "range": 8.0,
   "atk_cd": 1.1,
-  "armor": 9,
+  "armor": 12,
   "dmg_type": "magic",
   "lore": "莉拉能听见别人心里的声音，也因此听见了星辰背后的东西。她把那些低语还给敌人，让他们在自己的脑海里迷失。",
   "tags": [
@@ -574,7 +574,7 @@
    {
     "key": "Q",
     "name": "低语",
-    "desc": "发射一道低语弹，命中后造成75点伤害并夺走18点理智，目标处于低理智时伤害×1.35。",
+    "desc": "发射一道低语弹，命中后造成98点伤害并夺走18点理智，目标处于低理智时伤害×1.35。",
     "cd": 5,
     "sfx": "cast_dark",
     "vfx": "beam",
@@ -587,7 +587,7 @@
      "speed": 24
     },
     "fx": {
-     "damage": 75,
+     "damage": 98,
      "sanity_enemy": 18,
      "low_sanity_bonus": 1.35
     },
@@ -599,20 +599,20 @@
    {
     "key": "W",
     "name": "噬语烙印",
-    "desc": "对9米内的目标烙下噬语之印：造成40点伤害并夺走10点理智；6秒内友方英雄（含莉拉自己）每次普攻它都会引爆一次印记（共4次），每次额外造成18点伤害并夺走6点理智。",
+    "desc": "对9米内的目标烙下噬语之印：造成52点伤害并夺走10点理智；6秒内友方英雄（含莉拉自己）每次普攻它都会引爆一次印记（共4次），每次额外造成23点伤害并夺走6点理智。",
     "cd": 10,
     "action": "burst",
     "at": "target",
     "range": 9,
     "radius": 1.2,
     "fx": {
-     "damage": 40,
+     "damage": 52,
      "sanity_enemy": 10,
      "brand": {
       "secs": 6.0,
       "charges": 4,
       "fx": {
-       "damage": 18,
+       "damage": 23,
        "sanity_enemy": 6
       }
      }
@@ -647,7 +647,7 @@
    {
     "key": "R",
     "name": "疯狂降临",
-    "desc": "消耗20点理智，在目标区域撕开黑洞，持续3.5秒：不断牵引范围内敌人，每0.25秒造成11点伤害、夺走5点理智、向中心拖拽1.3米并减速30%。理智归零的敌人将陷入疯狂。",
+    "desc": "消耗20点理智，在目标区域撕开黑洞，持续3.5秒：不断牵引范围内敌人，每0.25秒造成14点伤害、夺走5点理智、向中心拖拽1.3米并减速30%。理智归零的敌人将陷入疯狂。",
     "cd": 55,
     "sfx": "cast_abyss",
     "vfx": "vortex",
@@ -661,7 +661,7 @@
      "duration": 3.5,
      "tick": 0.25,
      "fx": {
-      "damage": 11,
+      "damage": 14,
       "sanity_enemy": 5,
       "pull": 1.3,
       "slow": {
@@ -687,10 +687,11 @@
   "core_items": [
    "abyssal_orb",
    "starfall_staff",
+   "stasis_hourglass",
    "void_gaze",
-   "unsinking_anchor",
    "banshee_shroud"
-  ]
+  ],
+  "mr": 15
  },
  {
   "id": "harold",
@@ -703,7 +704,7 @@
    0.75,
    0.5
   ],
-  "hp": 540,
+  "hp": 621,
   "speed": 5.5,
   "atk": 64,
   "range": 8.5,
@@ -735,7 +736,7 @@
    {
     "key": "Q",
     "name": "聚光射线",
-    "desc": "射出一道聚焦光线贯穿直线上所有敌人，造成90点+30%攻击力的伤害。",
+    "desc": "射出一道聚焦光线贯穿直线上所有敌人，造成90点+26%攻击力的伤害。",
     "cd": 5.5,
     "sfx": "shot",
     "vfx": "beam",
@@ -746,7 +747,7 @@
     "width": 1.0,
     "fx": {
      "damage": 90,
-     "atk_ratio": 0.3
+     "atk_ratio": 0.26
     },
     "pfx": "laser_harold",
     "pfx_mode": "line",
@@ -839,7 +840,7 @@
    {
     "key": "R",
     "name": "灯塔光束",
-    "desc": "释放灯塔的全部光芒，贯穿长达18米的直线：造成200点+80%攻击力的伤害，减速40%持续2秒并使目标现形。",
+    "desc": "释放灯塔的全部光芒，贯穿长达18米的直线：造成200点+68%攻击力的伤害，减速40%持续2秒并使目标现形。",
     "cd": 55,
     "sfx": "beam",
     "vfx": "beam",
@@ -850,7 +851,7 @@
     "width": 2.4,
     "fx": {
      "damage": 200,
-     "atk_ratio": 0.8,
+     "atk_ratio": 0.68,
      "slow": {
       "pct": 0.4,
       "secs": 2.0
@@ -874,7 +875,7 @@
    "tide_repeater",
    "giant_killer",
    "deep_one_fang",
-   "ward_piercer",
+   "warden_plate",
    "quicksilver_relic"
   ]
  },
@@ -889,7 +890,7 @@
    0.6,
    0.35
   ],
-  "hp": 600,
+  "hp": 690,
   "speed": 5.5,
   "atk": 38,
   "range": 7.0,
@@ -1039,7 +1040,7 @@
    "lamplighter_staff",
    "soulbind_chain",
    "dawn_chalice",
-   "keepers_oath"
+   "stardust_robe"
   ]
  },
  {
@@ -1107,7 +1108,7 @@
      "boomerang": true
     },
     "fx": {
-     "damage": 45,
+     "damage": 47,
      "mark": {
       "secs": 4.0,
       "bonus": 0.12
@@ -1161,7 +1162,7 @@
      "speed": 34
     },
     "fx": {
-     "damage": 50,
+     "damage": 52,
      "mark": {
       "secs": 4.0,
       "bonus": 0.12
@@ -1182,8 +1183,8 @@
     "range": 9,
     "radius": 1.6,
     "fx": {
-     "damage": 81,
-     "atk_ratio": 0.9,
+     "damage": 85,
+     "atk_ratio": 0.95,
      "vs_marked": 1.3,
      "cull": 0.15
     },
@@ -1215,12 +1216,12 @@
    0.2,
    0.42
   ],
-  "hp": 570,
+  "hp": 684,
   "speed": 5.5,
   "atk": 45,
   "range": 7.5,
   "atk_cd": 1.1,
-  "armor": 9,
+  "armor": 12,
   "dmg_type": "magic",
   "lore": "玛拉是禁书馆最后的书记官，她写下的东西会变成真的，擦掉的东西则不复存在。她的墨水里混着不知名的触手，从不干涸。",
   "tags": [
@@ -1248,7 +1249,7 @@
    {
     "key": "Q",
     "name": "墨线书写",
-    "desc": "射出一道墨线，命中或到达终点后化作墨洼：直接命中造成70点伤害；墨洼持续3秒，每0.5秒造成10点伤害并减速35%。",
+    "desc": "射出一道墨线，命中或到达终点后化作墨洼：直接命中造成126点伤害；墨洼持续3秒，每0.5秒造成18点伤害并减速35%。",
     "cd": 5.5,
     "sfx": "cast_dark",
     "vfx": "beam",
@@ -1264,7 +1265,7 @@
       "duration": 3.0,
       "tick": 0.5,
       "fx": {
-       "damage": 10,
+       "damage": 18,
        "slow": {
         "pct": 0.35,
         "secs": 0.8
@@ -1274,7 +1275,7 @@
      }
     },
     "fx": {
-     "damage": 70
+     "damage": 126
     },
     "pfx_hit": "hit_spark"
    },
@@ -1311,7 +1312,7 @@
    {
     "key": "E",
     "name": "擦除",
-    "desc": "将目标区域的字迹擦除：造成50点伤害、沉默1.2秒，并削减敌人8点护甲持续4秒。",
+    "desc": "将目标区域的字迹擦除：造成90点伤害、沉默1.2秒，并削减敌人8点护甲持续4秒。",
     "cd": 10,
     "sfx": "cast_abyss",
     "vfx": "nova",
@@ -1321,7 +1322,7 @@
     "range": 7,
     "radius": 3.0,
     "fx": {
-     "damage": 50,
+     "damage": 90,
      "silence": 1.2,
      "shred": {
       "flat": 8,
@@ -1336,7 +1337,7 @@
    {
     "key": "R",
     "name": "终章·墨军",
-    "desc": "消耗15点理智写下终章：目标区域6.5米内的敌人受到120点伤害、沉默1.5秒并减速40%持续2秒；区域内的友方英雄和友方小兵获得120点护盾、造成的伤害提高20%并加速25%，持续6秒。",
+    "desc": "消耗15点理智写下终章：目标区域6.5米内的敌人受到216点伤害、沉默1.5秒并减速40%持续2秒；区域内的友方英雄和友方小兵获得120点护盾、造成的伤害提高20%并加速25%，持续6秒。",
     "cd": 55,
     "action": "burst",
     "at": "point",
@@ -1345,7 +1346,7 @@
     "sanity_cost": 15,
     "ally_minions": true,
     "fx": {
-     "damage": 120,
+     "damage": 216,
      "silence": 1.5,
      "slow": {
       "pct": 0.4,
@@ -1376,10 +1377,11 @@
   "core_items": [
    "starfall_staff",
    "blight_codex",
+   "stasis_hourglass",
    "elder_sign",
-   "void_gaze",
-   "banshee_shroud"
-  ]
+   "void_gaze"
+  ],
+  "mr": 15
  },
  {
   "id": "thorne",
@@ -1392,7 +1394,7 @@
    0.42,
    0.36
   ],
-  "hp": 920,
+  "hp": 1012,
   "speed": 5.2,
   "atk": 44,
   "range": 2.4,
@@ -1560,12 +1562,12 @@
    0.65,
    0.6
   ],
-  "hp": 570,
+  "hp": 684,
   "speed": 5.4,
   "atk": 42,
   "range": 7.5,
   "atk_cd": 1.1,
-  "armor": 9,
+  "armor": 12,
   "dmg_type": "magic",
   "lore": "妮可丝是海岸村落里唯一没被潮水带走的巫女，她用珊瑚与珍珠喂养深海的低语。潮水在她脚下起落，仿佛是她的呼吸。",
   "tags": [
@@ -1592,7 +1594,7 @@
    {
     "key": "Q",
     "name": "潮汐浪涌",
-    "desc": "涌出一道贯穿的潮浪，对路径上的敌人造成55点伤害并减速35%持续1.5秒。",
+    "desc": "涌出一道贯穿的潮浪，对路径上的敌人造成143点伤害并减速35%持续1.5秒。",
     "cd": 6,
     "sfx": "cast_abyss",
     "vfx": "beam",
@@ -1606,7 +1608,7 @@
      "pierce": true
     },
     "fx": {
-     "damage": 55,
+     "damage": 143,
      "slow": {
       "pct": 0.35,
       "secs": 1.5
@@ -1639,7 +1641,7 @@
    {
     "key": "E",
     "name": "退潮牵引",
-    "desc": "召唤退潮之力，将目标区域的敌人向中心拖拽5米，造成40点伤害并定身0.5秒。",
+    "desc": "召唤退潮之力，将目标区域的敌人向中心拖拽5米，造成104点伤害并定身0.5秒。",
     "cd": 10,
     "sfx": "cast_abyss",
     "vfx": "vortex",
@@ -1649,7 +1651,7 @@
     "range": 8,
     "radius": 3.5,
     "fx": {
-     "damage": 40,
+     "damage": 104,
      "pull": 5,
      "root": 0.5
     },
@@ -1661,7 +1663,7 @@
    {
     "key": "R",
     "name": "深海恐惧",
-    "desc": "释放深海的恐惧：0.4秒后范围5.5米内的敌人受到90点伤害、恐惧1.8秒、减速30%并失去30点理智，自身获得70点护盾。",
+    "desc": "释放深海的恐惧：0.4秒后范围5.5米内的敌人受到234点伤害、恐惧1.8秒、减速30%并失去30点理智，自身获得70点护盾。",
     "cd": 55,
     "sfx": "cast_abyss",
     "vfx": "vortex",
@@ -1671,7 +1673,7 @@
     "radius": 5.5,
     "delay": 0.4,
     "fx": {
-     "damage": 90,
+     "damage": 234,
      "fear": 1.8,
      "slow": {
       "pct": 0.3,
@@ -1696,10 +1698,11 @@
   "core_items": [
    "rimetide_scepter",
    "soulbind_chain",
-   "lamp_chime",
+   "stardust_robe",
    "elder_crown",
-   "chainbreak_charm"
-  ]
+   "lamp_chime"
+  ],
+  "mr": 15
  },
  {
   "id": "jasper",
@@ -1712,7 +1715,7 @@
    0.6,
    0.25
   ],
-  "hp": 540,
+  "hp": 621,
   "speed": 5.5,
   "atk": 66,
   "range": 7.5,
@@ -1873,7 +1876,7 @@
    "ward_piercer",
    "deep_one_fang",
    "giant_killer",
-   "reaper_scythe",
+   "warden_plate",
    "quicksilver_relic"
   ]
  },
@@ -1888,7 +1891,7 @@
    0.2,
    0.2
   ],
-  "hp": 800,
+  "hp": 896,
   "speed": 5.7,
   "atk": 55,
   "range": 2.4,

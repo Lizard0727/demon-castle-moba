@@ -1,0 +1,187 @@
+{
+ "orrin": {
+  "hp": 1.0,
+  "dmg": 0.66,
+  "ratio": 0.66,
+  "exec": 0.5
+ },
+ "gideon": {
+  "dmg": 1.05,
+  "ratio": 1.05,
+  "exec": 0.5
+ },
+ "sevrin": {
+  "dmg": 1.0,
+  "ratio": 1.0,
+  "exec": 0.5
+ },
+ "morwen": {
+  "dmg": 1.05,
+  "ratio": 1.05
+ },
+ "hastur": {
+  "dmg": 1.15,
+  "ratio": 1.15
+ },
+ "lila": {
+  "hp": 1.2,
+  "armor": 3,
+  "mr": 3,
+  "dmg": 1.3,
+  "core": [
+   "abyssal_orb",
+   "starfall_staff",
+   "stasis_hourglass",
+   "void_gaze",
+   "banshee_shroud"
+  ]
+ },
+ "mara": {
+  "hp": 1.2,
+  "armor": 3,
+  "mr": 3,
+  "dmg": 1.8,
+  "core": [
+   "starfall_staff",
+   "blight_codex",
+   "stasis_hourglass",
+   "elder_sign",
+   "void_gaze"
+  ]
+ },
+ "nyx": {
+  "hp": 1.2,
+  "armor": 3,
+  "mr": 3,
+  "dmg": 2.6,
+  "core": [
+   "rimetide_scepter",
+   "soulbind_chain",
+   "stardust_robe",
+   "elder_crown",
+   "lamp_chime"
+  ]
+ },
+ "isabeau": {
+  "hp": 1.2,
+  "armor": 3,
+  "mr": 3,
+  "dmg": 1.4,
+  "core": [
+   "elder_sign",
+   "abyssal_orb",
+   "stasis_hourglass",
+   "void_gaze",
+   "banshee_shroud"
+  ]
+ },
+ "maelis": {
+  "hp": 1.2,
+  "armor": 3,
+  "mr": 3,
+  "dmg": 2.1,
+  "core": [
+   "unweaving_staff",
+   "starfall_staff",
+   "stasis_hourglass",
+   "abyssal_orb",
+   "banshee_shroud"
+  ]
+ },
+ "harold": {
+  "hp": 1.15,
+  "dmg": 1.0,
+  "ratio": 0.85,
+  "core": [
+   "tide_repeater",
+   "giant_killer",
+   "deep_one_fang",
+   "warden_plate",
+   "quicksilver_relic"
+  ]
+ },
+ "jasper": {
+  "hp": 1.15,
+  "dmg": 1.0,
+  "ratio": 0.85,
+  "core": [
+   "ward_piercer",
+   "deep_one_fang",
+   "giant_killer",
+   "warden_plate",
+   "quicksilver_relic"
+  ]
+ },
+ "lucan": {
+  "hp": 1.15,
+  "dmg": 1.0,
+  "ratio": 0.85,
+  "core": [
+   "giant_killer",
+   "tide_repeater",
+   "grief_harpoon",
+   "warden_plate",
+   "quicksilver_relic"
+  ]
+ },
+ "tindalos": {
+  "hp": 1.15,
+  "dmg": 2.3,
+  "ratio": 2.3,
+  "core": [
+   "tide_repeater",
+   "giant_killer",
+   "deep_one_fang",
+   "warden_plate",
+   "quicksilver_relic"
+  ]
+ },
+ "viola": {
+  "hp": 1.15,
+  "core": [
+   "lamp_chime",
+   "lamplighter_staff",
+   "soulbind_chain",
+   "dawn_chalice",
+   "stardust_robe"
+  ]
+ },
+ "mirel": {
+  "hp": 1.15,
+  "core": [
+   "lamp_chime",
+   "lantern_aegis",
+   "lamplighter_staff",
+   "soulbind_chain",
+   "stardust_robe"
+  ]
+ },
+ "tamsin": {
+  "hp": 1.12,
+  "dmg": 1.3
+ },
+ "selena": {
+  "hp": 1.12
+ },
+ "ezra": {
+  "hp": 1.12
+ },
+ "bram": {
+  "hp": 1.1
+ },
+ "hollis": {
+  "hp": 1.12
+ },
+ "aldric": {
+  "hp": 1.1
+ },
+ "thorne": {
+  "hp": 1.1
+ },
+ "gregor": {
+  "hp": 1.1
+ },
+ "brannoch": {
+  "hp": 1.1
+ }
+}

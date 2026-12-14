@@ -134,6 +134,15 @@ static func power_of(caster, sk = null, slot = null):
 	return lvl_mult * gear * scale
 
 
+## `power` with the hero-level and gear factors divided out (what is left: the skill-level scale), for atk_ratio damage.
+static func ratio_power(caster, fx, power):
+	var lvl_mult = 1.0 + caster.arena.balance["hero"]["stat_per_level"] * (caster.level - 1)
+	var gear = 1.0 + caster.item_bonus["skill_dmg"]
+	if str(fx.get("dmg_type", caster.default_dmg_type())) == "phys":
+		gear = 1.0 + 0.5 * caster.item_bonus["atk"] / maxf(float(caster.base_stats.get("atk", 40.0)), 30.0)
+	return power / maxf(lvl_mult * gear, 0.01)
+
+
 ## Damage/heal/shield growth per extra skill level (ult grows faster; skill "scale" overrides).
 static func skill_per_level(caster, sk, slot):
 	var cfg = caster.arena.balance["hero"]
@@ -582,10 +591,12 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		cc_scale = 0.3
 	if fx.has("steal"):
 		_steal(caster, t)   # before the hit: the stolen shield does not soak this skill
-	var dmg = fx.get("damage", 0.0) + fx.get("atk_ratio", 0.0) * caster.atk + fx.get("hp_ratio", 0.0) * minf(t.max_hp, 2000.0) \
+	# v0.8.2: `caster.atk` already carries the level multiplier and item attack, so the atk_ratio part only takes the
+	# skill-level scale of `power` (before: ratio x atk x level x gear = quadratic item scaling, one skill one-shot squishies).
+	var dmg = fx.get("damage", 0.0) + fx.get("hp_ratio", 0.0) * minf(t.max_hp, 2000.0) \
 		+ fx.get("missing_hp", 0.0) * minf(t.max_hp - t.hp, 2000.0)
+	dmg = dmg * power + fx.get("atk_ratio", 0.0) * caster.atk * ratio_power(caster, fx, power)
 	if dmg > 0.0:
-		dmg *= power
 		if fx.has("low_sanity_bonus") and t.kind == "hero" and t.sanity < t.arena.balance["sanity"]["low_threshold"]:
 			dmg *= fx["low_sanity_bonus"]
 		if fx.has("execute") and t.hp / t.max_hp < fx["execute"]["below"]:
