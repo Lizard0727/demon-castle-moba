@@ -72,6 +72,8 @@ static func play(arena, style, color, p):
 			_level(arena, color, acc, p["center"], float(p.get("amount", 1.0)))
 		"death":
 			_death(arena, color, acc, p["center"], float(p.get("amount", 1.0)))
+		"form_burst", "lightning", "crescent", "bell", "slam", "wave", "altar", "skyfall":   # v5 styles (SkillForm.vfx)
+			SkillForm.vfx(arena, style, color, acc, p)
 		_:
 			_nova(arena, color, acc, p["center"], p["radius"], 6)
 

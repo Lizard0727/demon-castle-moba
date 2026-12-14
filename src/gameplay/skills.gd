@@ -112,7 +112,9 @@ static func can_cast(caster, idx):
 	if idx < 0 or idx >= caster.skills.size():
 		return false
 	var s = caster.skills[idx]
-	if int(s.get("level", 1)) <= 0:
+	if int(s.get("level", 1)) <= 0 and not s["data"].get("innate", false):   # v5 innate: e.g. the form-switch key
+		return false
+	if not SkillForm.can_cast(caster, s["data"]):   # v5 meter_cost
 		return false
 	if s.get("recast_left", 0.0) > 0.0 and s["data"].has("recast"):
 		return true
@@ -221,6 +223,8 @@ static func cast(caster, idx, point):
 	caster.status.erase("stealth") if sk.get("breaks_stealth", true) and sk.get("action", "") != "buff" else null
 	if sk.get("sanity_cost", 0.0) > 0.0:
 		caster.change_sanity(-sk["sanity_cost"])
+	if sk.has("meter_cost"):   # v5: e.g. 伏魔·血月屠场 needs and burns 50 业火
+		SkillExt.add_meter(caster, -float(sk["meter_cost"]))
 	_run_action(ctx)
 	if sk.get("action", "") in ["dash", "blink"]:
 		SkillExt.on_mobility(caster)   # v4 prey sense
@@ -442,6 +446,8 @@ static func _dash(ctx):
 	var caster = ctx["caster"]
 	var arena = ctx["arena"]
 	var dd = sk["dash"]
+	if SkillForm.dash(ctx):   # v5 charge (first enemy on the path) / grapple (unstoppable slam)
+		return
 	var dist = float(dd["dist"])
 	var dir = ctx["dir"]
 	var from = ctx["origin"]
@@ -512,9 +518,10 @@ static func _blink(ctx):
 		"edge", "behind", "puppet":   # v4 (SkillExt.blink_to)
 			var bt = SkillExt.blink_to(ctx)
 			to = bt if bt != null else from
-	to = arena.clamp_point(to)
+	to = arena.clamp_point(SkillForm.blink_end(ctx, to))   # v5 blink.phase: through thin walls
 	PixelFx.play(arena, sk.get("pfx_out", "poof"), from, {"scale": 0.8})
 	caster.global_position = to
+	SkillForm.waves(ctx, from, to)   # v5 blink.waves: delayed slash waves along the path
 	var args = {"origin": from, "dir": ctx["dir"], "center": to, "radius": maxf(1.0, sk.get("radius", 1.0)), "from": from, "to": to}
 	_vfx(ctx, args)
 	if sk.get("to", "") == "behind" and ctx["target"] != null and Unit.valid(ctx["target"]):
@@ -615,6 +622,7 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			dmg *= fx["vs_structure"]
 		caster.deal_damage(t, dmg, fx.get("true", false), str(fx.get("dmg_type", caster.default_dmg_type())), true)
 		SkillExt.on_fx_hit(caster, t)
+		SkillForm.on_fx_hit(caster, t)   # v5 dual-form rules (black-flash window / asura drain)
 	if t.dead:
 		return
 	if fx.has("cull") and t.kind == "hero" and t.hp / t.max_hp < float(fx["cull"]):
@@ -682,6 +690,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		caster.heal(fx["heal_self"] * power)
 	if fx.has("confuse") or fx.has("curse"):
 		SkillExt.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)
+	if fx.has("knockup") or fx.has("suppress"):
+		SkillForm.apply_enemy(caster, fx, t, cc_ok, cc_scale)
 
 
 ## Applies a beneficial effect block to `t` (the caster itself or an ally hero).
@@ -747,6 +757,8 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 		_arm_shield_burst(t, fx, power * hp_mult, giver)
 	if fx.has("meter") or fx.has("reset_cd") or fx.has("barrage") or fx.has("decoys") or fx.has("ambush") or fx.has("detonate"):
 		SkillExt.apply_self(t, fx, power, giver)
+	if fx.has("form_swap") or fx.has("brace") or fx.has("empower") or fx.has("blade_fan") or fx.has("altar"):
+		SkillForm.apply_self(t, fx, power, giver)
 
 
 # ------------------------------------------------------------ v3 primitives
@@ -829,6 +841,8 @@ static func on_hurt(u, amount, source, silent):
 		return amount
 	if u.status.has("curse"):
 		SkillExt.record_curse(u, amount, source)   # v4: curse records the caster's damage
+	if u.status.has("brace"):
+		SkillForm.brace_hit(u, source)   # v5: an enemy hero hit the bracing hero -> shockwave at the end
 	if u.status.has("guard"):
 		var g = u.status["guard"].get("by", null)
 		if Unit.valid(g) and g != u:

@@ -36,6 +36,9 @@ static func runes(hero_id: String) -> int:
 ## Accent colour of the unit's hero (or `base` lightened for non-heroes).
 static func accent_of(u, base: Color = Color.WHITE) -> Color:
 	if u != null and is_instance_valid(u) and u.kind == "hero":
+		var fa = _data().get("heroes", {}).get(str(u.hero_data.get("id", "")), {}).get("forms", {}).get(SkillForm.cur(u), null)
+		if fa != null:   # v5 dual-form heroes: per-form accent (vfx_style.json heroes.<id>.forms.<form>.accent)
+			return Color.from_string(str(fa.get("accent", "#ffffff")), base.lightened(0.35))
 		return accent(str(u.hero_data.get("id", "")), base)
 	return base.lightened(0.35)
 

@@ -179,6 +179,9 @@ func recalc_stats():
 	speed = base_stats["speed"] + item_bonus["speed"]
 	armor = base_stats.get("armor", 0.0) + item_bonus["armor"] + level * 1.5
 	mr = (hero_data.get("mr", 12.0) if kind == "hero" else base_stats.get("mr", armor * 0.6)) + item_bonus["mr"] + (level * 1.2 if kind == "hero" else 0.0)
+	if kind == "hero":
+		armor += SkillForm.armor_bonus(self)   # v5 dual form (youth: tougher)
+		mr += SkillForm.mr_bonus(self)
 	atk_range = base_stats["range"]
 	atk_cd = base_stats["atk_cd"]
 	hp = min(max_hp, hp + max(0.0, max_hp - old_max))
@@ -690,6 +693,8 @@ func current_speed():
 		sp *= 1.0 - clampf(status["slow"].get("pct", 0.3), 0.0, 0.85)
 	if status.has("root") or status.has("channel_root"):
 		return 0.0
+	if kind == "hero":
+		sp *= SkillForm.speed_mult(self)   # v5 dual form
 	return sp
 
 
@@ -948,6 +953,7 @@ func try_attack(target):
 		Skills.apply_enemy_fx(self, extra, target, 1.0 + arena.balance["hero"]["stat_per_level"] * (level - 1), {"origin": global_position})
 	if kind == "hero":
 		SkillExt.on_attack(self, target)   # meter / form split / ambush / disguise (skill primitives v4)
+		SkillForm.on_attack(self, target)   # dual form: black flash / asura drain (v5)
 	_passive_on_attack(target)
 	if not item_passives.is_empty() and Unit.valid(target):
 		ItemPassives.on_attack(self, target)
@@ -1105,8 +1111,9 @@ func _process(delta):
 		_tick_sanity(delta)
 		_tick_passive(delta)
 		SkillExt.tick(self, delta)
+		SkillForm.tick(self, delta)
 		ItemPassives.tick(self, delta)
-		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0)
+		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0) + SkillForm.regen_bonus(self)
 		if team_buff_left > 0.0:
 			regen += max_hp * arena.balance["boss"]["buff_regen_pct"]
 		if arena.elapsed - last_hit_time > 5.0 or arena.near_base(self):
@@ -1253,6 +1260,7 @@ func _update_visual(delta):
 	elif _bar_root != null and not _bar_root.visible:
 		_bar_root.visible = true
 	SkillExt.visual_tick(self)   # disguise look for the local viewer
+	SkillForm.visual_tick(self)   # dual-form sprite (v5)
 	if stun_left > 0.0 and fmod(_anim_time, 0.9) < delta:
 		PixelFx.play(arena, "stunned", global_position, {"height": _sprite_h + 0.3, "scale": 0.5, "minor": true})
 	if team != arena.player_team and team != -1 and kind in ["hero", "minion", "ranged_minion", "super_minion", "cannon", "summon"] and not dead:

@@ -177,6 +177,9 @@ func _process(delta: float) -> void:
 ## green for heal / shield only skills; gold for utility.
 static func color_of(hero, sk: Dictionary) -> Color:
 	var fx = sk.get("fx", {})
+	for k in ["blade_fan", "altar", "brace"]:   # v5 self-fx skills that deal damage (SkillForm)
+		if fx.is_empty() and sk.get("self_fx", {}).has(k):
+			fx = sk["self_fx"][k].get("fx", {})
 	var dmg = false
 	for k in ["damage", "atk_ratio", "hp_ratio", "true", "missing_hp", "bleed"]:
 		if fx.has(k):
@@ -248,7 +251,9 @@ static func describe(hero, sk0: Dictionary, aim: Vector3) -> Dictionary:
 				_point_shape(spec, o, dir, dist, rng, zr)
 		"channel", "buff":
 			var br = float(sk.get("radius", sk.get("zone", {}).get("radius", 0.0)))
-			if br > 0.0:
+			if sk.has("cone"):   # v5 blade fan: aimed cone
+				spec.merge({"kind": "cone", "length": br, "angle": float(sk["cone"])}, true)
+			elif br > 0.0:
 				spec.merge({"kind": "self", "radius": br, "center": o}, true)
 		"summon":
 			_point_shape(spec, o, dir, dist, rng, 0.8)

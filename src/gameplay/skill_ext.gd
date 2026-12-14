@@ -86,6 +86,8 @@ static func form_at(u, m: float) -> Dictionary:
 	var ps = u.hero_data.get("passive", {})
 	if str(ps.get("type", "")) != "meter":
 		return best
+	if ps.has("dual"):   # v5: switched forms (SkillForm), not meter thresholds
+		return SkillForm.form_cfg(u)
 	for f in ps.get("forms", []):
 		if m >= float(f.get("at", 0.0)) and (best.is_empty() or float(f.get("at", 0.0)) >= float(best.get("at", 0.0))):
 			best = f
@@ -965,6 +967,7 @@ static func net_state(h) -> Dictionary:
 	var w = passive_wait(h)
 	if w >= 0.0:
 		d["pw"] = snappedf(w, 0.5)
+	SkillForm.net_state(h, d)   # v5 dual form + off-form cooldowns
 	return d
 
 
@@ -988,6 +991,7 @@ static func apply_net(h, d) -> void:
 		ps.erase("x_pw_net")
 	if d.has("dg") and h.status.has("disguise"):
 		h.status["disguise"]["as"] = int(d["dg"])
+	SkillForm.apply_net(h, d)   # v5 dual form
 
 
 # =============================================================================================== AI hints
