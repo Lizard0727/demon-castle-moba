@@ -606,9 +606,9 @@ func visible_to(viewer):
 func add_status(sname, secs, data = {}):
 	if dead:
 		return
-	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "brand", "confuse", "curse"]:
+	if has_status("invuln") and sname in ["slow", "root", "silence", "fear", "stun", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "brand", "confuse", "curse", "stasis", "airborne"]:
 		return
-	if has_status("cc_immune") and sname in ["slow", "root", "silence", "fear", "stun", "weaken", "confuse"]:
+	if has_status("cc_immune") and sname in ["slow", "root", "silence", "fear", "stun", "weaken", "confuse", "stasis", "airborne"]:
 		return
 	var st = status.get(sname, null)
 	if st == null:
@@ -637,7 +637,7 @@ func status_val(sname, key, default = 0.0):
 
 func clear_status(names = null):
 	if names == null:
-		names = ["slow", "root", "silence", "fear", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "tether", "brand", "soul_link", "confuse", "curse", "prey"]
+		names = ["slow", "root", "silence", "fear", "bleed", "mark", "shred", "vulnerable", "taunt", "wound", "tether", "brand", "soul_link", "confuse", "curse", "prey", "stasis", "airborne"]
 		stun_left = 0.0
 	for n in names:
 		status.erase(n)
@@ -708,7 +708,7 @@ func attack_interval():
 
 
 func can_act():
-	return stun_left <= 0.0 and not status.has("fear")
+	return stun_left <= 0.0 and not status.has("fear") and not status.has("stasis")
 
 
 ## Default damage type of this unit's skills ("phys" | "magic"); summons use their owner's.
@@ -934,6 +934,8 @@ func try_attack(target):
 	face_point(target.global_position)
 	if status.has("stealth"):
 		status.erase("stealth")
+	if SkillExtE.pre_attack(self, target):   # E: star barrier stops ranged shots; shadow step blink; ink-pool on-hit
+		return true
 	var dmg = arena.tower_shot_damage(self, target) if kind == "tower" else atk
 	var extra = null
 	if not next_attack.is_empty():
@@ -988,6 +990,7 @@ func _passive_on_attack(target):
 ## Called by the arena when this unit scores a kill (passives like cooldown refund / heal).
 ## `assist` true when called for a takedown assist: only passives with "assist": true react to those.
 func on_scored_kill(victim, assist = false):
+	SkillExtE.on_takedown(self, victim, assist)   # E: 墨魂 souls
 	if not item_passives.is_empty():
 		ItemPassives.on_takedown(self, victim)
 	var ps = hero_data.get("passive", null)
@@ -1111,6 +1114,7 @@ func _process(delta):
 		_tick_sanity(delta)
 		_tick_passive(delta)
 		SkillExt.tick(self, delta)
+		SkillExtE.tick(self, delta)   # E: star barrier, ink pools, souls, giants
 		SkillForm.tick(self, delta)
 		ItemPassives.tick(self, delta)
 		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0) + SkillForm.regen_bonus(self)
@@ -1122,7 +1126,7 @@ func _process(delta):
 				regen += max_hp * 0.05
 		hp = min(max_hp, hp + regen * delta)
 	_update_visual(delta)
-	if stun_left > 0.0:
+	if stun_left > 0.0 or status.has("stasis"):   # E stasis: hard lock (summoner cleanse still works)
 		return
 	if status.has("taunt") and Skills.taunt_update(self, delta):
 		return

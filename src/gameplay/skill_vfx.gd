@@ -75,7 +75,8 @@ static func play(arena, style, color, p):
 		"form_burst", "lightning", "crescent", "bell", "slam", "wave", "altar", "skyfall":   # v5 styles (SkillForm.vfx)
 			SkillForm.vfx(arena, style, color, acc, p)
 		_:
-			_nova(arena, color, acc, p["center"], p["radius"], 6)
+			if not VfxExtE.play(arena, str(style), color, acc, p):   # batch-E hero styles (star / ink), docs/heroes_ext_e.md
+				_nova(arena, color, acc, p["center"], p["radius"], 6)
 
 
 ## Small spark burst on a unit that was hit by a skill. `edge` / `core` override the tint (damage type colours, see VfxStyle.impact).

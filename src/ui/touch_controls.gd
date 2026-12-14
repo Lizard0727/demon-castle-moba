@@ -921,6 +921,7 @@ func _draw_skill(i: int, c: Vector2, r: float, gold: Color, down: bool) -> void:
 	draw_rect(kb, Color(0.06, 0.04, 0.08, 0.9))
 	_text(key, kb.get_center(), 12, Color(1, 0.9, 0.7), -1.0, false)
 	var maxl = HudSkillPanel.max_level(player, i)
+	SkillExtE.draw_slot(self, player, i, c, r, _t)   # batch E: fusion lock / lit glow, evolved skill marker
 	var pw = 5.0 * s
 	var x0 = c.x - (maxl * pw + (maxl - 1) * 2.0) * 0.5
 	for k in range(maxl):

@@ -207,7 +207,7 @@ static func cast(caster, idx: int, point: Vector3) -> bool:
 			ok = true
 		"cleanse":
 			caster.stun_left = 0.0
-			for s in ["slow", "root", "silence", "fear", "vulnerable", "shred", "weaken", "bleed"]:
+			for s in ["slow", "root", "silence", "fear", "vulnerable", "shred", "weaken", "bleed", "stasis", "airborne"]:   # E: cleanse breaks 思维停滞
 				caster.status.erase(s)
 			caster.add_status("cc_immune", float(sp["tenacity_secs"]))
 			PixelFx.play(arena, "bloom_viola", caster.global_position, {"scale": 0.6, "minor": true})

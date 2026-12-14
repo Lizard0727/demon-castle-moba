@@ -945,6 +945,7 @@ func _process(delta):
 	var low = arena.balance["sanity"]["low_threshold"]
 	var a = clamp((low - player.sanity) / low, 0.0, 1.0) * 0.9
 	if player.madness_left > 0.0:
+	_sync_ext_e()
 		a = 1.0
 	_vignette.modulate.a = a
 	_time += delta
@@ -1063,3 +1064,28 @@ func _sync_form() -> void:
 		elif _portrait is TextureRect:
 			_portrait.texture = load(pp)
 		_portrait.queue_redraw()
+
+
+## Batch-E heroes (SkillExtE.slot_view): fusion skill locked / lit (司空曜 E glows for its 3 s window), evolved skill icon and
+## its own cooldown (墨渊 R -> 刑天降世).
+func _sync_ext_e() -> void:
+	var hid = str(player.hero_data["id"])
+	for i in range(_slots.size()):
+		var v = SkillExtE.slot_view(player, i)
+		var sl = _slots[i]
+		sl.locked = v.get("locked", false)
+		sl.glow = float(v.get("glow", 0.0))
+		var suf = str(v.get("icon_suffix", ""))
+		if suf != str(sl.get_meta("x_suf", "")):
+			sl.set_meta("x_suf", suf)
+			var path = "res://assets/art/skill_%s_%s%s.png" % [hid, player.skills[i]["data"]["key"], suf]
+			if ResourceLoader.exists(path):
+				sl.icon = load(path)
+		if v.has("cd_left"):
+			if not sl.has_meta("x_cdt0"):
+				sl.set_meta("x_cdt0", sl.cd_total)
+			sl.cd_left = float(v["cd_left"])
+			sl.cd_total = float(v["cd_total"])
+		elif sl.has_meta("x_cdt0"):
+			sl.cd_total = float(sl.get_meta("x_cdt0"))
+			sl.remove_meta("x_cdt0")

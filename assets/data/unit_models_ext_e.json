@@ -1,4 +1,68 @@
 {
+ "sikong_yao": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.9,
+   "skin": "#f0dcc8",
+   "cloth": "#1a1c34",
+   "accent": "#6fd8ff",
+   "eye": "#c0f0ff"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_sikong_yao.png",
+  "height": 2.1,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "caster",
+   "pulse": 0.3
+  },
+  "light": {
+   "c": "#6fd8ff",
+   "energy": 0.5,
+   "range": 4.5,
+   "y": 1.2
+  }
+ },
+ "moyuan": {
+  "h": 1.8,
+  "humanoid": {
+   "b": 0.95,
+   "skin": "#d8d0c8",
+   "cloth": "#16161c",
+   "accent": "#c8c8d4",
+   "eye": "#e8e8f0"
+  },
+  "parts": [],
+  "sprite": "res://assets/art/sprite_moyuan.png",
+  "height": 2.15,
+  "bar_width": 1.7,
+  "anim": {
+   "archetype": "assassin",
+   "pulse": 0.25
+  },
+  "light": {
+   "c": "#b0b0c0",
+   "energy": 0.35,
+   "range": 4.0,
+   "y": 1.2
+  }
+ },
+ "summon_stele": {
+  "sprite": "res://assets/art/sprite_summon_stele.png",
+  "height": 2.8,
+  "bar_width": 0.01,
+  "anim": {
+   "archetype": "turret"
+  }
+ },
+ "summon_xingtian": {
+  "sprite": "res://assets/art/sprite_summon_xingtian.png",
+  "height": 4.2,
+  "bar_width": 2.2,
+  "anim": {
+   "archetype": "colossus"
+  }
+ },
  "jin": {
   "h": 1.8,
   "humanoid": {

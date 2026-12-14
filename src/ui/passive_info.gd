@@ -8,8 +8,8 @@ extends RefCounted
 ##   cooldown - ready / seconds left (low_hp trigger cd)     state    - lit while a condition holds (when: "low_sanity")
 ##   passive  - always-on, shows a plain "被动" badge
 
-const STATEFUL_TYPES := ["meter", "stacks", "nth_attack", "low_hp", "low_sanity_armor"]
-const KINDS := ["meter", "stacks", "cooldown", "state", "passive"]
+const STATEFUL_TYPES := ["meter", "stacks", "nth_attack", "low_hp", "low_sanity_armor", "starsight", "ink"]
+const KINDS := ["meter", "stacks", "cooldown", "state", "passive", "ext"]   # ext: SkillExtE.hud_read (星轨屏障 / 墨魂)
 
 
 ## True when a passive of this data has changing state worth showing (needs a `hud` entry in the data).
@@ -109,6 +109,8 @@ static func read(u) -> Dictionary:
 			out["active"] = on
 			out["ratio"] = 1.0 if on else 0.0
 			out["text"] = "%s 生效中" % out["label"] if on else "%s 待命" % out["label"]
+		"ext":
+			SkillExtE.hud_read(u, sp, out)   # batch E: star barrier state / 墨魂 stacks + ink pool
 		_:
 			out["text"] = "被动"
 			out["ratio"] = 1.0

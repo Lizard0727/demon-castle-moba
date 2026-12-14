@@ -13,6 +13,8 @@ var innate = false   ## castable at level 0 (SkillForm switch key): never greyed
 var can_learn = false
 var _t = 0.0
 
+var locked = false   ## batch-E fusion skill outside its unlock window (dimmed, chain glyph)
+var glow = 0.0       ## batch-E fusion window left 0..1: violet-gold pulsing ring + shrinking arc
 
 func _process(delta):
 	_t += delta
@@ -58,6 +60,16 @@ func _draw():
 		width = 3.0
 	draw_arc(c, r + 1.5, 0.0, TAU, 48, ring, width, true)
 	# diamond studs at the cardinal points
+	if locked and learned:
+		draw_circle(c, r, Color(0.02, 0.0, 0.06, 0.62))
+		for k in [-1.0, 1.0]:   # crossed seal strokes
+			draw_line(c + Vector2(-r * 0.45, -r * 0.45 * k), c + Vector2(r * 0.45, r * 0.45 * k), Color(0.6, 0.5, 0.75, 0.7), 2.0, true)
+	if glow > 0.0:
+		var gp = 0.5 + 0.5 * sin(_t * 12.0)
+		var gc = Color(0.75, 0.45, 1.0).lerp(Color(1.0, 0.85, 0.45), gp)
+		draw_circle(c, r, Color(gc.r, gc.g, gc.b, 0.16 + 0.12 * gp))
+		draw_arc(c, r + 3.5, 0.0, TAU, 48, Color(gc.r, gc.g, gc.b, 0.55), 2.0, true)
+		draw_arc(c, r + 1.5, -PI * 0.5, -PI * 0.5 + TAU * glow, 48, Color(1.0, 0.9, 0.55), 4.0, true)
 	for ang in ([] if compact else [0.0, PI * 0.5, PI, PI * 1.5]):
 		var p = c + Vector2(cos(ang), sin(ang)) * (r + 2.5)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3), p + Vector2(3, 0), p + Vector2(0, 3), p + Vector2(-3, 0)]), ring)

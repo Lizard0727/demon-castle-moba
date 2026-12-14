@@ -49,6 +49,10 @@ static func spawn(p_arena, p_caster, p_origin, p_dir, p_sk, ctx):
 
 
 func _build():
+	if pr.get("ghost", false):   # E: no mesh, the look is a mirrored VfxExtE style travelling the whole path (e.g. 夔牛 charge)
+		SkillVfx.play(arena, str(pr.get("ghost_vfx", "kui_charge")), _color, {"from": origin, "to": origin + dir * max_range, "secs": max_range / maxf(speed, 1.0),
+			"width": width, "center": origin, "radius": 1.0, "dir": dir})
+		return
 	var r = clampf(width * 0.22, 0.12, 0.5)
 	var q = Settings.vfx_quality()
 	var core = MeshInstance3D.new()   # small hot core (not a flat pill: short, thin, tinted) inside a soft glow halo
@@ -103,6 +107,8 @@ func _process(delta):
 	global_position += dir * step
 	look_at(global_position + dir, Vector3.UP)
 	travelled += step
+	if pr.get("shove", false):
+		SkillExtE.shove_tick(self, step)   # E: carried enemies move with it, walls stun them
 	if pr.get("prism", false):
 		SkillExt.prism_check(self)   # v4: bolts refract in their caster's prism zone
 	var pos2 = Vector3(global_position.x, 0, global_position.z)
@@ -116,6 +122,8 @@ func _process(delta):
 			if not u.visible_to(caster) and not sk.get("fx", {}).get("reveal", false):   # sonar-style shots find hidden units
 				continue
 			hit_ids[u.get_instance_id()] = true
+			if SkillExtE.proj_blocked(self, u):   # E: star barrier stops it in front of the target
+				return
 			_hit_enemy(u)
 			if _done:
 				return
@@ -152,6 +160,8 @@ func _hit_enemy(u):
 	var fx = sk.get("fx", {})
 	var o = origin if not returning else global_position
 	Skills.apply_enemy_fx(caster, fx, u, power, {"origin": o if pr.get("pull_to_caster", false) == false else caster.global_position})
+	if pr.get("shove", false):
+		SkillExtE.shove_catch(self, u)
 	_hits_done += 1
 	if pr.get("prism", false) or pr.get("on_hit", false):
 		SkillExt.prism_hit(self, u)

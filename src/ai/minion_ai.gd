@@ -35,6 +35,8 @@ static func update(u, delta):
 
 
 static func update_summon(u, delta):
+	if u.summon_ai == "none":
+		return   # E: walls / steles never act
 	var arena = u.arena
 	var owner_unit = u.summon_owner
 	var b = u.brain

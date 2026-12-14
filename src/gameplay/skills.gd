@@ -116,6 +116,9 @@ static func can_cast(caster, idx):
 		return false
 	if not SkillForm.can_cast(caster, s["data"]):   # v5 meter_cost
 		return false
+	var xe = SkillExtE.can_cast(caster, idx)   # E: fusion unlock window, evolved-variant cooldown, stasis (skill_ext_e.gd)
+	if xe >= 0:
+		return xe == 1
 	if s.get("recast_left", 0.0) > 0.0 and s["data"].has("recast"):
 		return true
 	return s["cd_left"] <= 0.0
@@ -174,7 +177,10 @@ static func cast(caster, idx, point):
 	if slot.get("recast_left", 0.0) > 0.0 and sk.has("recast"):
 		recasting = true
 		sk = normalize(sk["recast"]["skill"])
-	if sk.get("sanity_cost", 0.0) > 0.0 and caster.sanity <= sk["sanity_cost"] + 1.0:
+	else:
+		sk = SkillExtE.variant(caster, slot, sk)   # E: evolved skill at full souls
+	var cost = SkillExtE.cost(caster, sk)   # E: passive cost_mult, free_cast
+	if cost > 0.0 and caster.sanity <= cost + 1.0:
 		return false
 	var origin = caster.global_position
 	origin.y = 0.0
@@ -221,8 +227,8 @@ static func cast(caster, idx, point):
 	arena.audio.play(sk.get("sfx", "cast_dark"), origin)
 	SkillExt.on_cast(caster)   # v4: casting drops a disguise
 	caster.status.erase("stealth") if sk.get("breaks_stealth", true) and sk.get("action", "") != "buff" else null
-	if sk.get("sanity_cost", 0.0) > 0.0:
-		caster.change_sanity(-sk["sanity_cost"])
+	if cost > 0.0:
+		caster.change_sanity(-cost)
 	if sk.has("meter_cost"):   # v5: e.g. 伏魔·血月屠场 needs and burns 50 业火
 		SkillExt.add_meter(caster, -float(sk["meter_cost"]))
 	_run_action(ctx)
@@ -253,6 +259,7 @@ static func cast(caster, idx, point):
 		slot["cd_left"] = 0.3
 	else:
 		slot["cd_left"] = cd
+	SkillExtE.after_cast(caster, slot, sk, ctx)   # E: fusion window, cooldown cuts, evolved cd, ink pool
 	return true
 
 
@@ -380,6 +387,8 @@ static func _burst(ctx):
 	elif at in ["target", "ally", "any"]:
 		center = ctx["target"].global_position
 		center.y = 0.0
+	if sk.get("center", "") == "anchor":   # E: recast burst at the first cast's aim point
+		center = ctx["anchor"]["point"]
 	var radius = sk.get("radius", 3.0)
 	var targets
 	if sk.has("cone"):
@@ -569,6 +578,7 @@ static func _summon(ctx):
 		var off = Vector3(cos(TAU * i / maxf(n, 1.0)), 0, sin(TAU * i / maxf(n, 1.0))) * (1.2 if n > 1 else 0.0)
 		var pos = ctx["origin"] + ctx["dir"] * minf(ctx["dist"], sk.get("range", 3.0)) + off
 		var u = arena.spawn_summon(caster, sm, pos, ctx["power"])
+		SkillExtE.on_summon(caster, u, sm, ctx["power"])   # E: walls, cc immunity, damage share, cleave
 		if sm.has("taunt"):
 			# the summon draws aggro: enemies near it are forced to attack it
 			var tr = float(sm["taunt"].get("radius", 3.0))
@@ -598,6 +608,7 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		cc_scale = 0.3
 	if fx.has("steal"):
 		_steal(caster, t)   # before the hit: the stolen shield does not soak this skill
+	SkillExtE.on_fx(caster, t, fx)   # E: area / beam hits break a star barrier
 	# v0.8.2: `caster.atk` already carries the level multiplier and item attack, so the atk_ratio part only takes the
 	# skill-level scale of `power` (before: ratio x atk x level x gear = quadratic item scaling, one skill one-shot squishies).
 	var dmg = fx.get("damage", 0.0) + fx.get("hp_ratio", 0.0) * minf(t.max_hp, 2000.0) \
@@ -620,7 +631,10 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			dmg *= fx["vs_minion"]
 		if fx.has("vs_structure") and t.kind in STRUCTURE_KINDS:
 			dmg *= fx["vs_structure"]
-		caster.deal_damage(t, dmg, fx.get("true", false), str(fx.get("dmg_type", caster.default_dmg_type())), true)
+		if fx.has("mix"):
+			SkillExtE.mix_damage(caster, t, dmg, fx)   # E: part true, part magic with extra pen
+		else:
+			caster.deal_damage(t, dmg, fx.get("true", false), str(fx.get("dmg_type", caster.default_dmg_type())), true)
 		SkillExt.on_fx_hit(caster, t)
 		SkillForm.on_fx_hit(caster, t)   # v5 dual-form rules (black-flash window / asura drain)
 	if t.dead:
@@ -650,7 +664,9 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			t.add_status("silence", fx["silence"] * cc_scale)
 		if fx.has("fear"):
 			t.add_status("fear", fx["fear"] * cc_scale, {"from": ctx.get("origin", caster.global_position)})
-		if fx.has("knock") and t.kind != "boss" and t.kind != "beast":
+		if fx.has("knock") and fx.has("wall_stun") and t.kind != "boss" and t.kind != "beast":
+			SkillExtE.wall_knock(caster, t, fx, ctx.get("origin", caster.global_position), power, cc_scale)   # E: knockback into walls stuns
+		elif fx.has("knock") and t.kind != "boss" and t.kind != "beast":
 			var o = ctx.get("origin", caster.global_position)
 			var away = t.global_position - o
 			away.y = 0.0
@@ -692,6 +708,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		SkillExt.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)
 	if fx.has("knockup") or fx.has("suppress"):
 		SkillForm.apply_enemy(caster, fx, t, cc_ok, cc_scale)
+	if fx.has("stasis") or fx.has("airborne"):
+		SkillExtE.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)   # E: domain hard lock, giant knock-up
 
 
 ## Applies a beneficial effect block to `t` (the caster itself or an ally hero).
@@ -759,6 +777,8 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 		SkillExt.apply_self(t, fx, power, giver)
 	if fx.has("form_swap") or fx.has("brace") or fx.has("empower") or fx.has("blade_fan") or fx.has("altar"):
 		SkillForm.apply_self(t, fx, power, giver)
+	if fx.has("dive") or fx.has("free_cast") or fx.has("shatter"):
+		SkillExtE.apply_self(t, fx, power)   # E: shadow dive, free casting
 
 
 # ------------------------------------------------------------ v3 primitives

@@ -103,6 +103,42 @@ func _add_obstacle(o: Dictionary) -> void:
 					_near[Vector2i(cx + dx, cz + dz)] = true
 
 
+## Temporary solid obstacle (skill walls, e.g. 墨渊 墨山碑; docs/skill-schema.md "v5"): a circle at `pos` that blocks movement
+## like map obstacles (push_out / steer / nav grid) until `remove_dynamic(id)`. Returns its id (index into `obstacles`).
+func add_dynamic(pos: Vector3, r: float) -> int:
+	var c = Vector2(pos.x, pos.z)
+	_add_obstacle({"k": 0, "a": c, "b": c, "r": r, "dyn": true})
+	var idx = obstacles.size() - 1
+	var solid = []
+	if _nav != null:
+		var infl = margin + _cell * 0.5
+		var c0 = _cell_of(c - Vector2(r + infl, r + infl))
+		var c1 = _cell_of(c + Vector2(r + infl, r + infl))
+		for x in range(c0.x, c1.x + 1):
+			for z in range(c0.y, c1.y + 1):
+				var cc = Vector2i(x, z)
+				if not _nav.is_point_solid(cc) and _center_of(cc).distance_to(c) < r + infl:
+					_nav.set_point_solid(cc, true)
+					solid.append(cc)
+	obstacles[idx]["solid"] = solid
+	_paths.clear()
+	return idx
+
+
+## Removes a temporary obstacle added by add_dynamic (its slot stays, switched off).
+func remove_dynamic(idx: int) -> void:
+	if idx < 0 or idx >= obstacles.size() or not obstacles[idx].get("dyn", false) or obstacles[idx].get("off", false):
+		return
+	var o = obstacles[idx]
+	o["off"] = true
+	for key in _hash.keys():
+		_hash[key].erase(idx)
+	if _nav != null:
+		for cc in o.get("solid", []):
+			_nav.set_point_solid(cc, false)
+	_paths.clear()
+
+
 func _load_obstacles() -> void:
 	for o in map.obstacles():
 		match str(o["shape"]):

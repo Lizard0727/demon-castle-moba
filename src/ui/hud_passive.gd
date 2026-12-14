@@ -90,7 +90,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(x0, h - 6), "被动 · 常驻", HORIZONTAL_ALIGNMENT_LEFT, tw, 11, Color(0.7, 0.7, 0.8))
 		return
 	var by = h - 19.0
-	if kind == "stacks":
+	if kind == "stacks" or info.get("pips", false):   # pips: batch-E 墨魂 (kind "ext")
 		var n = int(info["value"])
 		var mx = maxi(int(info["max"]), 1)
 		var pw = minf(14.0, (tw - (mx - 1) * 2.0) / float(mx))
