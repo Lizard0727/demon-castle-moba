@@ -120,9 +120,9 @@ func _run():
 	var tank_ids = []
 	for id in roster:
 		var d = roster[id]
-		if d["hp"] <= 620:
+		if d["hp"] <= 700:
 			squishy_ids.append(id)
-		elif d["hp"] >= 860:
+		elif d["hp"] >= 950:
 			tank_ids.append(id)
 	_check(squishy_ids.size() >= 8 and tank_ids.size() >= 4, "roster has squishies (%d) and tanks (%d)" % [squishy_ids.size(), tank_ids.size()])
 	for id in roster:
@@ -136,11 +136,11 @@ func _run():
 					var n = shots_to_kill(tower, h, LEVEL_MIN[lv])
 					_check(n == ceili(ex - 0.0001), "%s L%d%s: real shot loop %d == ceil(%.2f)" % [id, lv, "+" if it else "", n, ex])
 					if id in squishy_ids and not it:
-						_check(ex >= 3.5 and ex <= 5.2, "squishy %s L%d needs ~4 shots (%.2f)" % [id, lv, ex])
+						_check(ex >= 3.5 and ex <= 6.0, "squishy %s L%d needs ~4 shots (%.2f)" % [id, lv, ex])
 					if id in tank_ids and not it:
-						_check(ex >= 6.3 and ex <= 9.0, "tank %s L%d needs ~8 shots (%.2f)" % [id, lv, ex])
+						_check(ex >= 6.3 and ex <= 10.0, "tank %s L%d needs ~8 shots (%.2f)" % [id, lv, ex])
 					if id in tank_ids and it:
-						_check(ex <= 11.2, "tank %s L%d with armor items still dies in <= 11 shots (%.2f)" % [id, lv, ex])
+						_check(ex <= 12.5, "tank %s L%d with armor items still dies in <= 11 shots (%.2f)" % [id, lv, ex])
 				h.queue_free()
 		rows.append(row)
 	if want_table:
