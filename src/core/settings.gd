@@ -59,6 +59,7 @@ const DEFAULTS := {
 	"control_scheme": "lol", # "lol": left click = move, right click = attack (red target mark); "classic": right/left click = move or attack (desktop only; touch ignores it)
 	"show_attack_range": "target",  # basic-attack range ring: "target" = while targeting an enemy or holding the attack_range key, "always"
 	"announcer": true,
+	"guide_opacity": 1.0,    # 范围指示透明度: skill / attack-range indicator opacity multiplier 0.5 .. 1.5 (src/ui/ui_style.gd)
 	"tower_range": true,     # show tower attack-range rings and threat colours
 	"auto_learn": false,    # spend skill points automatically (off: the player picks with the + buttons / Ctrl+key)
 	"show_recommend": true, # top-right recommended items strip (press 1/2/3 to buy)

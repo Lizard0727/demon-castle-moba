@@ -5,48 +5,42 @@ extends Node3D
 ## at / range / radius / width / cone / dash / zone / proj fields, see docs/skill-schema.md) so tests and the preview share it.
 ##   kinds: "self" (disc around the hero), "circle" (disc at the cursor, clamped to cast range), "line" (rectangle from
 ##   the hero), "cone" (sector from the hero), "target" (small marker at the cursor for unit-targeted skills), "none".
-## Colour = damage type (phys orange, magic violet, true white, heal / shield green, utility gold); out of range = red-grey.
+## Colour = damage type (phys amber-steel, magic violet, true white, heal / shield green, utility pale gold); out of range =
+## desaturated red-grey + dashed outline. Look = "UI guide": faint fill, thin crisp outline, dashed double ring for the cast range
+## (assets/data/ui_style.json + assets/shaders/ui_guide.gdshader), never additive / glowing like skill VFX.
 
-const COL_PHYS := Color(1.0, 0.55, 0.22)
-const COL_MAGIC := Color(0.62, 0.45, 1.0)
-const COL_TRUE := Color(0.95, 0.95, 1.0)
-const COL_HEAL := Color(0.4, 0.95, 0.55)
-const COL_UTIL := Color(1.0, 0.88, 0.45)
-const COL_OUT := Color(0.85, 0.2, 0.2)
-const Y := 0.07
+static var COL_PHYS: Color = UiStyle.color("phys", Color(0.9, 0.7, 0.42))
+static var COL_MAGIC: Color = UiStyle.color("magic", Color(0.62, 0.55, 0.95))
+static var COL_TRUE: Color = UiStyle.color("true", Color(0.96, 0.96, 0.97))
+static var COL_HEAL: Color = UiStyle.color("heal", Color(0.44, 0.89, 0.6))
+static var COL_UTIL: Color = UiStyle.color("util", Color(0.91, 0.84, 0.63))
+static var COL_OUT: Color = UiStyle.color("out", Color(0.63, 0.47, 0.47))
+const PAD := 0.5
 
 var _range_ring: MeshInstance3D
 var _atk_ring: MeshInstance3D
-var _disc: MeshInstance3D
-var _disc_edge: MeshInstance3D
-var _rect: MeshInstance3D
-var _cone: MeshInstance3D
+var _area: MeshInstance3D
+var _land: MeshInstance3D
 var _label: Label3D
+var _shader: Shader
 var _flash := 0.0
-var _cone_angle := -1.0
 var last_spec: Dictionary = {}   ## the spec drawn last frame (tests)
 
 
 func _init() -> void:
 	visible = false
-	_range_ring = _ring_mesh()
-	_atk_ring = _ring_mesh()
-	_disc_edge = _ring_mesh()
-	var cyl = CylinderMesh.new()
-	cyl.height = 0.02
-	cyl.radial_segments = 40
-	_disc = _mk(cyl)
-	var box = BoxMesh.new()
-	box.size = Vector3(1, 0.02, 1)
-	_rect = _mk(box)
-	_cone = _mk(ArrayMesh.new())
+	_shader = load("res://assets/shaders/ui_guide.gdshader")
+	_atk_ring = _guide(2)
+	_range_ring = _guide(3)
+	_area = _guide(1)
+	_land = _guide(1)
 	_label = Label3D.new()
 	_label.text = "超出范围"
 	_label.font_size = 48
 	_label.pixel_size = 0.012
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
-	_label.modulate = Color(1, 0.5, 0.45)
+	_label.modulate = Color(0.92, 0.62, 0.58, 0.85)
 	_label.outline_size = 12
 	_label.visible = false
 	if ResourceLoader.exists(GameData.FONT_PATH):
@@ -54,26 +48,15 @@ func _init() -> void:
 	add_child(_label)
 
 
-func _ring_mesh() -> MeshInstance3D:
-	var t = TorusMesh.new()
-	t.rings = 48
-	t.ring_segments = 4
-	t.inner_radius = 0.9
-	t.outer_radius = 1.0
-	var mi = _mk(t)
-	mi.scale.y = 0.12
-	return mi
-
-
-func _mk(mesh) -> MeshInstance3D:
+func _guide(prio: int) -> MeshInstance3D:
+	var q = QuadMesh.new()
+	q.size = Vector2(2, 2)
+	q.orientation = PlaneMesh.FACE_Y
 	var mi = MeshInstance3D.new()
-	mi.mesh = mesh
-	var m = StandardMaterial3D.new()
-	m.albedo_color = Color(1, 1, 1, 0.4)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.no_depth_test = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.mesh = q
+	var m = ShaderMaterial.new()
+	m.shader = _shader
+	m.render_priority = prio
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visible = false
@@ -81,25 +64,43 @@ func _mk(mesh) -> MeshInstance3D:
 	return mi
 
 
-func _col(mi: MeshInstance3D, c: Color, a: float) -> void:
-	(mi.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, a)
-
-
-func _set_ring(mi: MeshInstance3D, center: Vector3, r: float, c: Color, a: float) -> void:
-	var t = mi.mesh as TorusMesh
-	var w = 0.07
-	t.outer_radius = maxf(r, 0.2) + w
-	t.inner_radius = maxf(r, 0.2) - w
-	mi.global_position = Vector3(center.x, Y, center.z)
+## Configures one guide quad. shape 0 disc / 1 rect / 2 cone / 3 ring only; style 0 solid / 1 dashed / 2 cast-range double ring.
+func _put(mi: MeshInstance3D, shape: int, pos: Vector3, yaw: float, size: Vector2, c: Color, fill: float, line: float, style := 0, half_angle := 0.0) -> void:
+	var ext = size + Vector2(PAD, PAD)
+	mi.global_position = Vector3(pos.x, UiStyle.g("y", 0.115), pos.z)
+	mi.global_rotation = Vector3(0, yaw, 0)
+	mi.scale = Vector3(ext.x, 1.0, ext.y)
 	mi.visible = true
-	_col(mi, c, a)
+	var m = mi.material_override as ShaderMaterial
+	m.set_shader_parameter("shape", shape)
+	m.set_shader_parameter("ext", ext)
+	m.set_shader_parameter("sz", size)
+	m.set_shader_parameter("half_angle", half_angle)
+	m.set_shader_parameter("col", c)
+	m.set_shader_parameter("halo_col", UiStyle.color("halo", Color(0.04, 0.03, 0.06)))
+	m.set_shader_parameter("fill_a", fill)
+	m.set_shader_parameter("line_a", line)
+	m.set_shader_parameter("halo_a", UiStyle.g("halo_alpha", 0.4))
+	m.set_shader_parameter("line_w", UiStyle.g("line_w", 0.075))
+	m.set_shader_parameter("soft", UiStyle.g("soft", 0.5))
+	m.set_shader_parameter("edge_boost", UiStyle.g("edge_boost", 0.85))
+	m.set_shader_parameter("style", style)
+	m.set_shader_parameter("dash_len", UiStyle.g("range_dash", 0.34))
+	m.set_shader_parameter("dash_gap", UiStyle.g("range_gap", 0.26))
+	m.set_shader_parameter("inner_a", UiStyle.g("range_inner_alpha", 0.22))
+	m.set_shader_parameter("quality", UiStyle.quality())
+	m.set_shader_parameter("opacity", UiStyle.opacity())
+
+
+func _set_ring(mi: MeshInstance3D, center: Vector3, r: float, c: Color, a: float, style := 0) -> void:
+	_put(mi, 3, center, 0.0, Vector2(maxf(r, 0.2), maxf(r, 0.2)), c, 0.0, a, style)
 
 
 ## Hides every part (the node stays alive for reuse).
 func hide_all() -> void:
 	visible = false
 	_flash = 0.0
-	for mi in [_range_ring, _atk_ring, _disc, _disc_edge, _rect, _cone, _label]:
+	for mi in [_range_ring, _atk_ring, _area, _land, _label]:
 		mi.visible = false
 
 
@@ -110,82 +111,46 @@ func show_skill(hero, sk: Dictionary, aim: Vector3, with_attack_ring := true, fl
 	last_spec = spec
 	_flash = flash
 	visible = true
-	for mi in [_range_ring, _atk_ring, _disc, _disc_edge, _rect, _cone, _label]:
+	for mi in [_range_ring, _atk_ring, _area, _land, _label]:
 		mi.visible = false
 	var o = hero.global_position
 	o.y = 0.0
 	var c: Color = spec["color"]
 	var ok: bool = spec["in_range"]
 	var shape_col = c if ok else COL_OUT
+	var fill = UiStyle.g("fill_alpha", 0.11) if ok else UiStyle.g("out_fill_alpha", 0.08)
+	var line = UiStyle.g("outline_alpha", 0.62) if ok else UiStyle.g("out_alpha", 0.7)
+	var sty = 0 if ok else 1   # out of range: dashed outline (shape cue, not only hue)
 	if with_attack_ring and hero.atk_range > 0.5:
-		_set_ring(_atk_ring, o, hero.atk_range, Color(1, 1, 1), 0.28)
+		_set_ring(_atk_ring, o, hero.atk_range, UiStyle.color("attack", Color(0.9, 0.93, 0.96)), UiStyle.g("attack_alpha", 0.3))
 	if float(spec["range"]) > 0.0:
-		_set_ring(_range_ring, o, float(spec["range"]), c, 0.75 if ok else 0.95)
+		_set_ring(_range_ring, o, float(spec["range"]), UiStyle.color("range", Color(0.8, 0.85, 0.9)), UiStyle.g("range_alpha", 0.6), 2)
 	var dir: Vector3 = spec["dir"]
 	var yaw = atan2(dir.x, dir.z)
 	match str(spec["kind"]):
 		"self", "circle", "target":
 			var cen: Vector3 = spec["center"]
 			var r = maxf(float(spec["radius"]), 0.3)
-			var cyl = _disc.mesh as CylinderMesh
-			cyl.top_radius = r
-			cyl.bottom_radius = r
-			_disc.global_position = Vector3(cen.x, Y, cen.z)
-			_disc.visible = true
-			_col(_disc, shape_col, 0.28 if ok else 0.22)
-			_set_ring(_disc_edge, cen, r, shape_col, 0.9)
+			if str(spec["kind"]) == "target":
+				if str(spec.get("at", "")) == "ally":
+					shape_col = COL_HEAL if ok else COL_OUT
+				fill *= 1.3
+			_put(_area, 0, cen, 0.0, Vector2(r, r), shape_col, fill, line, sty)
 		"line":
 			var len = float(spec["length"])
 			var w = float(spec["width"])
-			_rect.mesh.size = Vector3(w, 0.02, len)
-			_rect.global_position = Vector3(o.x, Y, o.z) + dir * len * 0.5
-			_rect.global_rotation = Vector3(0, yaw, 0)
-			_rect.visible = true
-			_col(_rect, shape_col, 0.3)
+			_put(_area, 1, Vector3(o.x, 0, o.z) + dir * len * 0.5, yaw, Vector2(w * 0.5, len * 0.5), shape_col, fill, line, sty)
 			if float(spec["radius"]) > 0.0:   # landing / explosion disc at the end
-				var cyl2 = _disc.mesh as CylinderMesh
-				cyl2.top_radius = float(spec["radius"])
-				cyl2.bottom_radius = float(spec["radius"])
-				_disc.global_position = Vector3(o.x, Y, o.z) + dir * len
-				_disc.visible = true
-				_col(_disc, shape_col, 0.25)
+				var lr = float(spec["radius"])
+				_put(_land, 0, Vector3(o.x, 0, o.z) + dir * len, 0.0, Vector2(lr, lr), shape_col, fill, line, sty)
 		"cone":
-			var ang = float(spec["angle"])
-			if not is_equal_approx(ang, _cone_angle):
-				_cone_angle = ang
-				_build_cone(ang)
 			var len2 = float(spec["length"])
-			_cone.scale = Vector3(len2, 1.0, len2)
-			_cone.global_position = Vector3(o.x, Y, o.z)
-			_cone.global_rotation = Vector3(0, yaw, 0)
-			_cone.visible = true
-			_col(_cone, shape_col, 0.3)
+			_put(_area, 2, o, yaw, Vector2(len2, len2), shape_col, fill, line, sty, deg_to_rad(clampf(float(spec["angle"]), 5.0, 359.0) * 0.5))
 	if not ok:
 		var cen2: Vector3 = spec["center"]
 		_label.global_position = Vector3(cen2.x, 1.6, cen2.z)
+		_label.modulate.a = clampf(0.85 * UiStyle.opacity(), 0.3, 1.0)
 		_label.visible = true
-
-
-func _build_cone(angle_deg: float) -> void:
-	var half = deg_to_rad(clampf(angle_deg, 5.0, 359.0) * 0.5)
-	var n = 24
-	var verts = PackedVector3Array()
-	var idx = PackedInt32Array()
-	verts.append(Vector3.ZERO)
-	for i in range(n + 1):
-		var a = -half + 2.0 * half * float(i) / float(n)
-		verts.append(Vector3(sin(a), 0, cos(a)))   # +z is the facing direction (yaw = atan2(x, z))
-	for i in range(n):
-		idx.append(0)
-		idx.append(i + 1)
-		idx.append(i + 2)
-	var arr = []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_INDEX] = idx
-	var am = ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_cone.mesh = am
 
 
 ## Hero basic-attack range ring only (hold the attack_range key).
@@ -193,10 +158,10 @@ func show_attack_range(hero) -> void:
 	last_spec = {"kind": "attack", "range": hero.atk_range}
 	visible = true
 	_flash = 0.0
-	for mi in [_range_ring, _disc, _disc_edge, _rect, _cone, _label]:
+	for mi in [_range_ring, _area, _land, _label]:
 		mi.visible = false
 	var o = hero.global_position
-	_set_ring(_atk_ring, o, hero.atk_range, Color(1, 1, 1), 0.7)
+	_set_ring(_atk_ring, o, hero.atk_range, UiStyle.color("attack", Color(0.9, 0.93, 0.96)), UiStyle.g("attack_alpha_hold", 0.34))
 
 
 func _process(delta: float) -> void:
@@ -246,7 +211,7 @@ static func describe(hero, sk0: Dictionary, aim: Vector3) -> Dictionary:
 	var dist = d.length()
 	var dir = d / dist if dist > 0.05 else Vector3(0, 0, 1)
 	var at = str(sk.get("at", "self"))
-	var spec = {"kind": "none", "range": 0.0, "radius": 0.0, "width": 0.0, "length": 0.0, "angle": 0.0, "center": o, "dir": dir, "in_range": true, "color": color_of(hero, sk)}
+	var spec = {"kind": "none", "range": 0.0, "radius": 0.0, "width": 0.0, "length": 0.0, "angle": 0.0, "center": o, "dir": dir, "in_range": true, "color": color_of(hero, sk), "at": at}
 	var rng = float(sk.get("range", Skills.reach(sk)))
 	match str(sk.get("action", "burst")):
 		"burst":

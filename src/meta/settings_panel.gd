@@ -290,6 +290,7 @@ func _build_game() -> void:
 	_content.add_child(_corner_row())
 	_content.add_child(_range_row("视角灵敏度（拖动 / 中键移动镜头）", "cam_sensitivity", 0.5, 3.0))
 	_content.add_child(_range_row("界面大小（战局 HUD）", "hud_scale", 0.8, 1.2))
+	_content.add_child(_range_row("范围指示透明度（技能 / 普攻范围）", "guide_opacity", 0.5, 1.5))
 	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
 	_content.add_child(MetaUI.label("触控（手机 / 平板）", 17, MetaUI.GOLD_HI))
 	_content.add_child(_choice_row("触控按键", "touch_controls", [["自动", 0], ["开启", 1], ["关闭", 2]], func(): _touch_changed()))

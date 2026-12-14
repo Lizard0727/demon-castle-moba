@@ -35,8 +35,8 @@ command replaces `player.attack_target` (move, stop, new target).
 `SkillPreview.describe(hero, skill, aim)` returns kind/range/radius/width/length/angle/center/in_range/color:
 point/zone/summon/blink/unit-target = cast-range ring + disc at the cursor clamped to range; line / projectile (dir) = rectangle
 `width x range`; dash = rectangle `dash.dist` + landing disc; burst with `cone` = sector (angle, radius); self burst/zone/channel =
-disc around the hero. A faint white ring shows the basic-attack range while aiming. Colour: physical orange, magic violet, true white,
-heal/shield green, utility gold; **out of range** = red shape + red ring + "超出范围" label.
+disc around the hero. A very faint thin ring (alpha <= 35%) shows the basic-attack range while aiming. Look = "UI guide" (faint fill ~11%, thin crisp outline, dashed double ring for cast range; shader `assets/shaders/ui_guide.gdshader`, palette in `assets/data/ui_style.json`, never additive like skill VFX). Colour: physical amber-steel, magic violet, true white,
+heal/shield green (ally-target marker only), utility pale gold; **out of range** = desaturated red-grey **dashed** outline + "超出范围" label. Setting 范围指示透明度 (`guide_opacity`, 50%-150%) scales every indicator incl. the touch aim guide and target ring; low effects quality drops the soft edge / inner ring.
 
 ## Passive HUD (`passive.hud`, see docs/skill-schema.md v4 section)
 `passive.hud = {kind: meter|stacks|cooldown|state|passive, max?, color?, label?, when?}`; defaults come from the passive type

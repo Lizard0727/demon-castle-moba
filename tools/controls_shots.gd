@@ -5,12 +5,15 @@ extends SceneTree
 
 var shot := ""
 var out := "build/shots"
+var map_id := "classic"
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot = a.get_slice("=", 1)
+		elif a.begins_with("--map="):
+			map_id = a.get_slice("=", 1)
 		elif a.begins_with("--out="):
 			out = a.get_slice("=", 1)
 	seed(7)
@@ -32,14 +35,15 @@ func _run() -> void:
 		hero = "tindalos"
 		TouchMode.force = true
 		TouchMode.apply_window(root)
-	if shot in ["circle", "line", "cone"]:
-		hero = {"circle": "nyx", "line": "harold", "cone": "gideon"}[shot]
+	if shot in ["circle", "line", "cone", "self", "fight", "ring"]:
+		hero = {"circle": "nyx", "line": "harold", "cone": "gideon", "self": "harold", "fight": "nyx", "ring": "harold"}[shot]
 	Settings.set_value("auto_learn", false)
 	var arena = load("res://src/gameplay/arena.gd").new()
 	root.add_child(arena)
 	arena.heroes_data = GameData.heroes()
 	var cfg: Dictionary = arena._default_config(hero)
 	cfg["seed"] = 7
+	cfg["map"] = map_id
 	arena.start(cfg)
 	var hud = load("res://src/ui/hud.gd").new()
 	root.add_child(hud)
@@ -73,16 +77,37 @@ func _run() -> void:
 			arena.click_order(arena.ground_point(arena.camera.unproject_position(enemy.global_position)), MOUSE_BUTTON_RIGHT)
 		"target":
 			arena.click_order(arena.ground_point(arena.camera.unproject_position(enemy.global_position)), MOUSE_BUTTON_RIGHT)
+	if shot == "fight":   # ground effects of every hero all over the floor before the preview is drawn
+		for h in arena.heroes:
+			h.process_mode = Node.PROCESS_MODE_INHERIT
+			h.level = 7
+		var k := 0
+		p.max_hp = 1e7
+		p.hp = 1e7
+		for h in arena.heroes:
+			h.global_position = p.global_position + Vector3(sin(float(k)) * 5.0, 0, cos(float(k)) * 4.0)
+			k += 1
+		await _frames(2)
+		for h in arena.heroes:
+			for i in range(3):
+				h.cast_skill(i, p.global_position + Vector3(2.0 + i, 0, 1.0))
+		await _frames(10)
 	await _frames(20)
-	if shot in ["circle", "line", "cone"]:
+	if shot == "self":
 		arena._ensure_preview()
-		arena._aim_node.show_skill(p, _spec_skill(shot, p, arena), Vector3(9, 0, 4) if shot == "circle" else Vector3(4.5, 0, 3.5))
+		arena._aim_node.show_skill(p, {"key": "E", "action": "burst", "at": "self", "radius": 4.5, "fx": {"damage": 40, "dmg_type": "magic"}}, Vector3(3, 0, 3))
+	if shot == "ring":
+		arena._ensure_preview()
+		arena._aim_node.show_attack_range(p)
+	if shot in ["circle", "line", "cone", "fight"]:
+		arena._ensure_preview()
+		arena._aim_node.show_skill(p, _spec_skill("circle" if shot == "fight" else shot, p, arena), Vector3(6, 0, 3) if shot in ["circle", "fight"] else Vector3(4.5, 0, 3.5))
 	await _frames(3)
 	Engine.time_scale = 0.0
 	await _frames(4)
 	var img: Image = root.get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(out)
-	img.save_png("%s/%s.png" % [out, shot])
+	img.save_png("%s/%s.png" % [out, shot])  # converted to JPEG for the evidence folder
 	print("shot %s saved" % shot)
 	quit(0)
 

@@ -959,17 +959,41 @@ func _draw_aim() -> void:
 		var cam = arena.camera
 		var a = cam.unproject_position(o)
 		var bpt = cam.unproject_position(p)
-		var col = Color(1.0, 0.9, 0.5, 0.95)
+		var tc = UiStyle.color("touch", Color(0.91, 0.84, 0.63))
+		var op = UiStyle.opacity()
+		var col = Color(tc.r, tc.g, tc.b, clampf(0.62 * op, 0.0, 1.0))
+		var halo = Color(0.04, 0.03, 0.06, clampf(0.4 * op, 0.0, 1.0))
+		var fillc = Color(tc.r, tc.g, tc.b, clampf(0.11 * op, 0.0, 1.0))
 		if self_cast:
 			var rr = cam.unproject_position(o + Vector3(_skill_reach(i), 0, 0)).distance_to(a)
-			draw_arc(a, rr, 0.0, TAU, 48, col, 3.0, true)
+			draw_circle(a, rr, fillc)
+			draw_arc(a, rr, 0.0, TAU, 64, halo, 3.5, true)
+			draw_arc(a, rr, 0.0, TAU, 64, col, 1.6, true)
 		else:
-			draw_line(a, bpt, col, 4.0, true)
-			draw_circle(bpt, 14.0, Color(1.0, 0.9, 0.5, 0.35))
-			draw_arc(bpt, 14.0, 0.0, TAU, 24, col, 3.0, true)
+			_dashed_line(a, bpt, halo, 3.5, 0.0)
+			_dashed_line(a, bpt, col, 1.6, 10.0 * s)
+			draw_circle(bpt, 14.0, fillc)
+			draw_arc(bpt, 14.0, 0.0, TAU, 24, halo, 3.5, true)
+			draw_arc(bpt, 14.0, 0.0, TAU, 24, col, 1.6, true)
 		# the drag handle follows the finger
-		draw_circle(st["pos"], 22.0 * s, Color(1, 0.9, 0.5, 0.35))
-		draw_arc(st["pos"], 22.0 * s, 0.0, TAU, 24, col, 3.0, true)
+		draw_circle(st["pos"], 22.0 * s, fillc)
+		draw_arc(st["pos"], 22.0 * s, 0.0, TAU, 24, halo, 3.5, true)
+		draw_arc(st["pos"], 22.0 * s, 0.0, TAU, 24, col, 1.6, true)
+
+
+## Thin dashed guide line (dash 0 = solid): reads as a UI guide, not as a skill effect.
+func _dashed_line(from: Vector2, to: Vector2, c: Color, w: float, dash: float) -> void:
+	if dash <= 0.0:
+		draw_line(from, to, c, w, true)
+		return
+	var len = from.distance_to(to)
+	if len < 1.0:
+		return
+	var dir = (to - from) / len
+	var t = 0.0
+	while t < len:
+		draw_line(from + dir * t, from + dir * minf(t + dash, len), c, w, true)
+		t += dash * 1.7
 
 
 ## Padlock icon (closed = camera locked / following, open = free to drag).
