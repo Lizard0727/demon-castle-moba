@@ -1,4 +1,4 @@
-# 魔王城 下载 (v0.10.0 build 7，仅 Windows 为新版；其余平台文件仍是旧版)
+# 魔王城 下载 (v0.10.1 build 7，仅 Windows 为新版；其余平台文件仍是旧版)
 
 - Windows: 解压 MoWangCheng-windows.zip，双击 MoWangCheng.exe
 - Linux: 解压后 chmod +x MoWangCheng.x86_64 && ./MoWangCheng.x86_64
