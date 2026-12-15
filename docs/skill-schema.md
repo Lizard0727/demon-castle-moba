@@ -144,3 +144,20 @@ heroes first, round-robin; `on_hit` triggers item on-attack passives), `decoys: 
 in different directions, die to any hit), `ambush: {secs, summon?}` (the first hit on an enemy hero within secs lands the passive
 `full_attack` and spawns the summon), `detonate` (the caster's curses explode now).
 New statuses: confuse, curse, prey, phasing, disguise, ambush (confuse/curse count as CC for invuln/cleanse).
+
+## v5 primitives (dual-form hero 烬, docs/heroes_ext_e_jin.md)
+All in `src/gameplay/skill_form.gd` (class `SkillForm`); one-line hooks in skills.gd / unit.gd / skill_ext.gd / hud.gd.
+**Passive `dual: {default, forms: {<form>: {...}}, switch: {shield, secs}, lines: {<form>: [..]}}`** + hero key `skills_by_form.<form>`
+(Q/W/R replacement kits; E is shared). A form may set `armor, mr, regen, at` (> 0 = PassiveInfo active), `range_mult, attack_pen,
+atk_speed, speed_mult` (read through `SkillExt.form_at`), `model` / `portrait` (sprite + HUD swap), `black_flash: {window, crit,
+heal_missing, meter}` (a basic attack within `window` s after one of the hero's skill fx hit crits and heals % missing HP),
+`drain: {attack, attack_missing, skill, skill_missing}` (meter drain per attack / skill hit, plus % missing HP heal).
+Slots keep their level; `data` + `cd_left` swap with a stash (`passive_state.x_fstash`) whose cooldowns keep ticking.
+Net: `pz.fm` (form), `pz.fc` (stashed cds). Icons: `skill_<hero>_<icon or key>.png` (`SkillForm.icon_path`).
+**Skill keys** — `innate: true` (castable at level 0), `meter_cost` (needs and spends passive meter), `hero_refund` (cd share refunded
+on a hero hit, charge dashes).
+**Self fx** — `form_swap: true`, `brace: {secs, reduce, cc_immune, radius, fx}` (shockwave + `empower` when it ends / is first hit),
+`empower: {secs, fx}`, `blade_fan: {secs, tick, fast, radius, cone, fx, on_hit}` (channel; interval shrinks with low HP),
+`altar: {secs, radius, rate, fx, vs_structure}` (enemy heroes inside at cast are leashed; falling slashes round-robin).
+**Dash** `charge: {first_hit}` stops at the first enemy; `grapple: {suppress, fx}` with `target_kind: hero, lockon`.
+**Blink** `waves: {count, delay, gap, width, fx}` (after-image line hits). **Enemy fx** `knockup: secs`, `suppress: secs` (ignores cc_immune).

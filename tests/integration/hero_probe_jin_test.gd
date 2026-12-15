@@ -193,6 +193,7 @@ func _case_E():
 		"range %.2f->%.2f armor %.1f->%.1f speed x%.2f" % [r0, p.atk_range, a0, p.armor, p.current_speed() / p.speed])
 	var line = str(p.passive_state.get("x_last_line", ""))
 	_ok("E voice", line.contains("借用") or line.contains("蝼蚁"), "subtitle '%s'" % line)
+	await _shot("jin_E_switch")
 	await _wait(2.3)
 	_ok("E shield ends", p.shield < 1.0, "switch shield left %.1f after 2.3 s" % p.shield)
 	# off-form cooldown keeps ticking; back in youth form Q shows the remaining time
@@ -510,6 +511,9 @@ func _case_UI():
 		hud._sync_form()
 		ok_icon = hud._slots[0].icon != null and str(hud._slots[0].icon.resource_path).ends_with("skill_jin_AQ.png")
 	_ok("UI icons", ok_icon, "HUD Q icon = %s" % (str(hud._slots[0].icon.resource_path) if hud != null and hud._slots.size() > 0 and hud._slots[0].icon != null else "?"))
+	SkillExt.set_meter(p, 55.0)
+	await _wait(0.4)
+	await _shot("jin_hud_asura")
 	var info = PassiveInfo.read(p)
 	SkillExt.set_meter(p, 55.0)
 	info = PassiveInfo.read(p)
@@ -519,6 +523,9 @@ func _case_UI():
 	_ok("UI youth", str(info["form"]) == "少年" and not bool(info["active"]), "passive text '%s'" % info["text"])
 	hud._sync_form()
 	_ok("UI icons back", str(hud._slots[0].icon.resource_path).ends_with("skill_jin_Q.png") and str(hud._slots[3].icon.resource_path).ends_with("skill_jin_R.png"), "youth icons restored")
+	SkillExt.set_meter(p, 30.0)
+	await _wait(0.4)
+	await _shot("jin_hud_youth")
 	hud.queue_free()
 
 

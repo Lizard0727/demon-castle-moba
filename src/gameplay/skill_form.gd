@@ -369,7 +369,7 @@ static func apply_self(t, fx: Dictionary, power: float, giver) -> void:
 		l.append(al)
 		t.passive_state["x_altars"] = l
 		var col3 = Color.html(str(al.get("color", "#b01020")))
-		SkillVfx.play(t.arena, "altar", col3, {"center": al["center"], "radius": r, "dur": al["left"], "accent": Color(1.0, 0.55, 0.2)})
+		SkillVfx.play(t.arena, "altar", col3, {"center": al["center"], "radius": r, "dur": al["left"], "accent": Color(1.0, 0.22, 0.14)})
 		_log("altar", {"inside": al["inside"].size(), "r": r})
 
 
@@ -729,7 +729,12 @@ static func subtitle(u, to: String) -> void:
 	u.passive_state["x_last_line"] = text
 	if u.arena.has_method("fx_hidden") and u.arena.fx_hidden(u.global_position):
 		return
+	var sub_key = "x_sub_%s_%d" % [str(u.hero_data.get("id", "")), int(u.team)]   # one line per hero at a time: a quick re-switch replaces it
+	var old = u.arena.get_meta(sub_key, null)
+	if old != null and is_instance_valid(old):
+		old.queue_free()
 	var l = Label3D.new()
+	u.arena.set_meta(sub_key, l)
 	l.text = text
 	l.font = u.arena._font
 	l.font_size = 34
