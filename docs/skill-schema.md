@@ -145,6 +145,31 @@ in different directions, die to any hit), `ambush: {secs, summon?}` (the first h
 `full_attack` and spawns the summon), `detonate` (the caster's curses explode now).
 New statuses: confuse, curse, prey, phasing, disguise, ambush (confuse/curse count as CC for invuln/cleanse).
 
+## E primitives (crossover heroes 司空曜 / 墨渊, docs/heroes_ext_e.md)
+All in `src/gameplay/skill_ext_e.gd` (class `SkillExtE`; header lists every hook site) + cosmetic styles in `src/gameplay/vfx_ext_e.gd`.
+Host-only gameplay; `net_state/apply_net`, `slot_view`, `hud_read`, `preview_*` also run on clients. Tests: `hero_probe_e_test.gd`.
+
+**Passive `type: "starsight"`** — `cost_mult` (× sanity cost), `barrier: {ooc, blocks, stall}`: after `ooc` s out of combat the hero gets
+status `star_barrier {blocks}`; enemy projectiles stall `stall` s then vanish, ranged basic attacks (range > 3) and tower shots are
+blocked; melee attacks or any non-projectile skill fx break it. **`type: "ink"`** — `pool: {radius, secs, haste, on_hit}` (every cast
+leaves a pool; inside an own pool: stealth, haste, basic attacks add `on_hit` fx), `souls: {max}` (wall-stun on a hero or takedown +1).
+**Skill keys** — `unlock: {after: [keys], within, lit}`: castable only for `lit` s once every `after` key was cast within `within` s
+(HUD slot sealed / glowing). `evolve: {souls, skill}`: with full souls the slot casts `skill` instead, with its own cooldown
+(`slot.x_cd2`) and icon `skill_<hero>_<key>2.png`; souls reset. Burst `center: "anchor"` — a recast burst lands at the first cast's point.
+**Enemy fx** — `wall_stun: {stun, fx, color}` with `knock` or `proj.shove`: if the pushed unit hits terrain, a tower, a wall summon or
+the rim of the caster's `ink_sea`, it is stunned and takes fx. `mix: {pen, true_ratio}` (part true, rest magic with % magic pen).
+`stasis: secs` (heroes: no move/attack/cast; only cleanse removes it). `airborne: secs` (knock-up = stun + status).
+**Self fx** — `dive: {secs, haste, step: {secs, range, fx}}` (untargetable, then the next attack blinks behind a target up to range),
+`free_cast: secs` (no costs), `shatter: true` (destroys the caster's wall summons), `hp_cost: ratio` (of current hp).
+**Projectile** `proj.shove` (carry hit enemies along), `proj.ghost` + `ghost_vfx` (no mesh; a mirrored SkillVfx sprite travels instead).
+**Zone** `gravity: {pull}` (pull to centre, stronger near the edge), `collapse: {fx}` (fx once at expiry), `domain: {lock, cd_mult}`
+(stasis once per enemy hero entering; caster status `domain` halves non-R cooldowns), `ink_sea: {cd_mult, keys}` (own keys' cd cut
+while inside; rim counts as a wall), `bare: true` (no zone mesh; the VFX style draws it).
+**Summon** `wall: {radius}` (invulnerable solid obstacle via `MapTerrain.add_dynamic/remove_dynamic`, `ai: "none"`), `cc_immune`,
+`share: ratio` (caster status guard: that share of the caster's damage goes to the summon), `threat` (chases the most threatening
+enemy hero), `cleave: {every, first, radius, fx}` (periodic swing around the summon/target).
+**MapTerrain** `add_dynamic(pos, r) -> idx` / `remove_dynamic(idx)`: temporary circular obstacle (blocks `is_blocked`, slides and nav cells).
+
 ## v5 primitives (dual-form hero 烬, docs/heroes_ext_e_jin.md)
 All in `src/gameplay/skill_form.gd` (class `SkillForm`); one-line hooks in skills.gd / unit.gd / skill_ext.gd / hud.gd.
 **Passive `dual: {default, forms: {<form>: {...}}, switch: {shield, secs}, lines: {<form>: [..]}}`** + hero key `skills_by_form.<form>`

@@ -124,7 +124,7 @@ static func _sprite(arena, key: String, pos: Vector3, size: float, life: float, 
 
 ## Ink (dark, alpha-blended) ground disc via the shared ground shader with glow 0.
 static func _ink_disc(arena, c: Vector3, r: float, life: float, alpha: float, mode := 0, runes := 0) -> void:
-	var m = SkillVfx._ground(arena, c, r, INK, Color(0.3, 0.3, 0.34), {"mode": mode, "life": life, "alpha": alpha, "runes": runes, "soft": 0.45, "rim": 0.03, "spin": 0.08, "y": 0.08, "fade": minf(0.6, life * 0.3), "prio": -4})
+	var m = SkillVfx._ground(arena, c, r, INK, Color(0.3, 0.3, 0.34), {"mode": mode, "life": life, "alpha": alpha, "runes": runes, "soft": 0.45, "rim": 0.03, "spin": 0.08, "y": 0.08, "fade": minf(0.6, life * 0.3), "prio": -4, "fill_time": 0.3 if r > 5.0 else 0.0})   # big seas: full-body ink spreading out
 	if m != null:
 		m.material_override.set_shader_parameter("glow", 0.0)
 
@@ -337,7 +337,7 @@ static func _ink_sea(arena, c: Vector3, r: float, dur: float) -> void:
 		var tw = arena.create_tween()
 		tw.tween_interval(0.03 * i)
 		tw.tween_callback(func():
-			var s = _sprite(arena, "rock", Vector3(p.x, 0.1, p.z), randf_range(1.5, 2.1), dur - 0.1, Color(1, 1, 1, 0.92))
+			var s = _sprite(arena, "rock", Vector3(p.x, 0.1, p.z), randf_range(2.2, 2.8), dur - 0.1, Color(0.78, 0.78, 0.82, 0.95))
 			if s != null:
 				s.position.y = -0.6
 				arena.create_tween().tween_property(s, "position:y", 1.0, 0.35).set_ease(Tween.EASE_OUT))

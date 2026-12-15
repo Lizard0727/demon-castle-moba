@@ -351,7 +351,7 @@ func _case_sikong_yao_E():
 	await _wait(0.3)
 	var dmg = hp0 - e.hp
 	var power = Skills.power_of(p, p.skills[2]["data"], p.skills[2])
-	var raw = 190.0 * power
+	var raw = float(p.skills[2]["data"]["fx"]["damage"]) * power
 	var expect = raw * 0.3 + raw * 0.7 * 100.0 / (100.0 + 100.0 * 0.65 * (1.0 - clampf(p.item_bonus.get("magic_pen", 0.0), 0.0, 0.8)))
 	_ok("sikong.E mixed dmg", ok and absf(dmg - expect) < expect * 0.06 and _logs("mix").size() == 1, "dmg %.0f expect %.0f (pure magic would be %.0f)" % [dmg, expect, raw * 0.5])
 	_ok("sikong.E consumed", not Skills.can_cast(p, 2) and SkillExtE.lit_left(p, 2) <= 0.0, "")
@@ -543,6 +543,8 @@ func _case_moyuan_R():
 	_cast("Q", c + Vector3(-5, 0, 0))
 	var full = Skills.cooldown_of(p, p.skills[0])
 	_ok("moyuan.R cd cut", absf(float(p.skills[0]["cd_left"]) - full * 0.5) < 0.1, "Q cd %.2f full %.1f" % [float(p.skills[0]["cd_left"]), full])
+	if shots != "":
+		await _wait(0.8)   # let the rim rocks rise
 	await _shot("moyuan_R")
 	# rim: enemy inside near the edge, shoved outward hits the ink rock wall
 	p.skills[0]["cd_left"] = 0.0
