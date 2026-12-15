@@ -157,7 +157,7 @@ func _run() -> void:
 	var disc = q.hero_price(hero_id)
 	ok("buy with coupon pays discounted price + consumes it", q.buy_hero(hero_id) and q.gold() == 99999 - disc and LiveEvents.coupons_left(q) == 0)
 	var feats = LiveEvents.featured(q, LiveEvents.find(q, E))
-	ok("featured: live + placeholders (未上线)", feats.size() == 3 and feats[0]["live"] and feats[0]["owned"] and not feats[1]["live"])
+	ok("featured: live + placeholders (未上线)", feats.size() == 3 and feats[0]["live"] and feats[0]["owned"] and feats[1]["live"] and feats[2]["live"])
 	LiveEvents.config_override = {}
 	# ---- atomic: failed save rolls back
 	var p5 = _fresh()
