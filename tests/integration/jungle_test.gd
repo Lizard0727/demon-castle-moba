@@ -212,5 +212,119 @@ func _run():
 	_check(is_equal_approx(hero.hp - h0, hero.max_hp * 0.25), "summon kill credits the owner heal (%.0f)" % (hero.hp - h0))
 	if ally != null:
 		_check(is_equal_approx(ally.hp, a_hp), "teammate (assist) does not heal")
+	_assist_tests(hero, ally)
 	print("jungle_test: %d checks, %d fails" % [checks, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## Early-game jungle assist (docs/jungle.md `jungle.assist`): helper kills transfer rewards to the jungler.
+func _set_role(h, role):
+	h.set_meta("ai_role", role)
+	h.brain["role"] = role
+
+
+func _assist_kill(jg, helper, killer, jg_hit, jg_dist, buff = false):
+	var camp = _neutral("camp", "camp_buff" if buff else "camp")
+	if buff:
+		camp.buff_kind = "fury"
+	camp.global_position = Vector3(40, 0, 40)
+	camp.max_hp = 700.0
+	camp.hp = 700.0
+	jg.global_position = camp.global_position + Vector3(jg_dist, 0, 0)
+	helper.global_position = camp.global_position + Vector3(3, 0, 0)
+	if jg_hit:
+		camp.take_damage(1.0, jg, true, true)
+	camp.take_damage(1.0, helper, true, true)
+	camp.hp = 5.0
+	for h in [jg, helper]:
+		h.xp = 0.0   # no level-ups between kills (they would change max hp)
+	jg.hp = jg.max_hp * 0.2
+	helper.hp = helper.max_hp * 0.2
+	var r = {"jg_gold": jg.gold, "h_gold": helper.gold, "jg_xp": jg.xp, "h_xp": helper.xp, "jg_hp": jg.hp, "h_hp": helper.hp,
+		"jg_mon": jg.stats["monsters"], "gold_r": camp.reward_gold, "xp_r": camp.reward_xp}
+	jg.clear_status(["fury"])
+	helper.clear_status(["fury"])
+	camp.take_damage(500.0, killer, true, true)
+	r["jg_gold"] = jg.gold - r["jg_gold"]
+	r["h_gold"] = helper.gold - r["h_gold"]
+	r["jg_xp"] = jg.xp - r["jg_xp"]
+	r["h_xp"] = helper.xp - r["h_xp"]
+	r["jg_heal"] = jg.hp - r["jg_hp"]
+	r["h_heal"] = helper.hp - r["h_hp"]
+	r["jg_buff"] = jg.has_status("fury")
+	r["h_buff"] = helper.has_status("fury")
+	r["jg_mon_d"] = jg.stats["monsters"] - r["jg_mon"]
+	return r
+
+
+func _assist_tests(hero, ally):
+	var a = arena.balance["jungle"]["assist"]
+	_check(is_equal_approx(float(a["early_secs"]), 120.0) and float(a["range"]) >= 10.0, "assist config present")
+	if ally == null:
+		_check(false, "need an ally hero for assist tests")
+		return
+	for h in arena.heroes:
+		h.level = 1
+		h.dead = false
+		h.max_hp = 1000.0
+	_set_role(hero, "jungle")
+	_set_role(ally, "support")
+	var smite = [{"id": "flash", "cd_left": 0.0}, {"id": "smite", "cd_left": 0.0}]
+	var plain = [{"id": "flash", "cd_left": 0.0}, {"id": "heal", "cd_left": 0.0}]
+	hero.spells = smite
+	for helper_smite in [false, true]:
+		ally.spells = smite if helper_smite else plain
+		var tag = "helper %s smite" % ("with" if helper_smite else "without")
+		arena.elapsed = 60.0
+		_check(Arena.is_jungler(hero) and not Arena.is_jungler(ally), "jungler detection (%s)" % tag)
+		# helper last-hit before 2:00: everything goes to the jungler
+		var r = _assist_kill(hero, ally, ally, true, 6.0)
+		_check(is_equal_approx(r["jg_gold"], r["gold_r"]), "early helper last-hit: jungler gets full gold (%s, %.1f/%.1f)" % [tag, r["jg_gold"], r["gold_r"]])
+		_check(is_equal_approx(r["jg_xp"], r["xp_r"]), "early helper last-hit: jungler gets full xp (%s)" % tag)
+		_check(is_equal_approx(r["jg_heal"], hero.max_hp * 0.25), "early helper last-hit: kill-heal to jungler (%s)" % tag)
+		_check(r["jg_mon_d"] == 1, "early helper last-hit: monster count to jungler")
+		_check(is_equal_approx(r["h_gold"], r["gold_r"] * float(a["helper_gold_pct"])), "helper gold bonus 15%% (%s, %.1f)" % [tag, r["h_gold"]])
+		_check(is_equal_approx(r["h_xp"], r["xp_r"] * float(a["helper_xp_pct"])), "helper xp bonus 15%% (%s)" % tag)
+		_check(is_equal_approx(r["h_heal"], 0.0), "helper gets no kill-heal (%s)" % tag)
+		# buff camp: buff to the jungler only
+		var rb = _assist_kill(hero, ally, ally, true, 6.0, true)
+		_check(rb["jg_buff"] and not rb["h_buff"], "buff camp: buff goes to the jungler, not the helper (%s)" % tag)
+		_check(is_equal_approx(rb["jg_heal"], hero.max_hp * 0.10), "buff camp: 10%% heal to the jungler (%s %.1f vs %.1f)" % [tag, rb["jg_heal"], hero.max_hp * 0.10])
+		# jungler last-hit with a helper present: jungler keeps everything, helper only the small bonus
+		var rj = _assist_kill(hero, ally, hero, true, 6.0)
+		_check(is_equal_approx(rj["jg_xp"], rj["xp_r"]) and is_equal_approx(rj["h_xp"], rj["xp_r"] * 0.15), "jungler last-hit: no xp split (%s)" % tag)
+		# jungler out of range (> 12 m) or did not hit the camp: normal rules (helper keeps all)
+		var rf = _assist_kill(hero, ally, ally, true, 20.0)
+		_check(is_equal_approx(rf["h_gold"], rf["gold_r"]) and rf["jg_gold"] == 0.0 and rf["jg_heal"] == 0.0, "jungler far away: normal rules (%s)" % tag)
+		var rn = _assist_kill(hero, ally, ally, false, 6.0)
+		_check(is_equal_approx(rn["h_gold"], rn["gold_r"]) and rn["jg_gold"] == 0.0 and not rn["jg_buff"], "jungler never hit the camp: normal rules (%s)" % tag)
+		_check(is_equal_approx(rn["h_heal"], ally.max_hp * 0.25), "normal rules: helper heals (%s)" % tag)
+		# after 2:00: normal
+		arena.elapsed = 125.0
+		var rl = _assist_kill(hero, ally, ally, true, 6.0, true)
+		_check(is_equal_approx(rl["h_gold"], rl["gold_r"]) and rl["h_buff"] and not rl["jg_buff"] and rl["jg_gold"] == 0.0, "after 2:00 the last hitter gets everything (%s)" % tag)
+	# a jungler without smite is not a jungler: normal rules
+	arena.elapsed = 60.0
+	hero.spells = plain
+	ally.spells = plain
+	var rs = _assist_kill(hero, ally, ally, true, 6.0)
+	_check(not Arena.is_jungler(hero) and is_equal_approx(rs["h_gold"], rs["gold_r"]) and rs["jg_gold"] == 0.0, "jungle-lane hero without smite is no jungler: normal rules")
+	# camp kill log
+	_check(arena.camp_log.size() >= 1, "camp kill log filled")
+	# hint throttle (human helper)
+	hero.spells = smite
+	ally.is_player = true
+	ally.set_meta("assist_hint_t", -100.0)
+	var camp = _neutral("camp")
+	camp.global_position = Vector3(40, 0, 40)
+	hero.global_position = camp.global_position + Vector3(5, 0, 0)
+	ally.global_position = camp.global_position + Vector3(3, 0, 0)
+	camp.take_damage(1.0, hero, true, true)
+	var before = float(ally.get_meta("assist_hint_t"))
+	camp.take_damage(1.0, ally, true, true)
+	var t1 = float(ally.get_meta("assist_hint_t"))
+	_check(t1 > before, "human helper gets the assist hint")
+	arena.elapsed += 1.0
+	camp.take_damage(1.0, ally, true, true)
+	_check(is_equal_approx(float(ally.get_meta("assist_hint_t")), t1), "assist hint throttled")
+	ally.is_player = false

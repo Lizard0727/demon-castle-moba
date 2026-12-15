@@ -34,6 +34,10 @@ static func plan(u, tb) -> Dictionary:
 	var sp = PushAI.plan(u, tb)   # push with the wave: group push / solo siege
 	if not sp.is_empty():
 		return sp
+	if role != "jungle" and role != "support":
+		var ja = _jungle_assist(u, tb, role)   # mid (if enabled in ai_roles.json support.jungle_assist.roles)
+		if not ja.is_empty():
+			return ja
 	match role:
 		"jungle":
 			return _plan_jungle(u, tb, tier)
@@ -380,6 +384,55 @@ static func _pick_gank(u, tb, tier: Dictionary, cfg: Dictionary, js: Dictionary)
 	return best
 
 
+# ------------------------------------------------------------------ jungle assist
+
+## Helper visit to the jungler's camp (docs/jungle.md `jungle.assist`, ai_roles.json `support.jungle_assist`): only while the
+## jungler is fighting a camp within `camp_radius`, at most `max_helpers` per camp, `visit_secs` per visit, then `cooldown`.
+## Returns a jungle plan on the jungler's camp (neutral targets allowed) or {} (the caller follows / lanes instead).
+static func _jungle_assist(u, tb, role: String) -> Dictionary:
+	var cfg: Dictionary = AiRoles.section("support").get("jungle_assist", {})
+	if cfg.is_empty() or not (role in (cfg.get("roles", []) as Array)):
+		return {}
+	var arena = u.arena
+	var b = u.brain
+	var t = arena.elapsed
+	var jg = tb.ally_role("jungle")
+	var camp = null
+	if jg != null and jg != u and not jg.dead and jg.brain.get("mode", "") == "jungle":
+		var jt = jg.brain.get("target", null)
+		if Unit.valid(jt) and jt.kind == "camp" and jg.distance_to(jt) <= float(cfg.get("camp_radius", 9.0)):
+			camp = jt
+	var visit: Dictionary = b.get("assist_visit", {})
+	if camp == null or (not visit.is_empty() and int(visit["camp"]) != camp.get_instance_id()):
+		if not visit.is_empty():   # camp died / jungler moved on
+			b["assist_visit"] = {}
+			b["assist_next"] = t + float(cfg.get("cooldown", 22.0)) * 0.4
+		if camp == null:
+			return {}
+		visit = {}
+	if visit.is_empty():
+		if t < float(b.get("assist_next", 0.0)):
+			return {}
+		if role == "mid" and not bool(tb.leave_ok.get(u.slot, false)):
+			return {}   # the lane still needs the laner
+		var helpers = 0
+		for a in tb.allies():
+			if a != u and not a.dead and int(a.brain.get("assist_visit", {}).get("camp", -1)) == camp.get_instance_id():
+				helpers += 1
+		if helpers >= int(cfg.get("max_helpers", 1)):
+			return {}
+		visit = {"camp": camp.get_instance_id(), "start": t}
+		b["assist_visit"] = visit
+	if t - float(visit["start"]) > float(cfg.get("visit_secs", 16.0)):
+		b["assist_visit"] = {}
+		b["assist_next"] = t + float(cfg.get("cooldown", 22.0))
+		return {}
+	b["neutral_ok"] = true
+	if u.distance_to(camp) < 14.0:
+		return {"mode": "jungle", "target": camp, "goal": camp.global_position, "why": "jungle_assist"}
+	return _follow(u, jg, float(cfg.get("stay_back", 2.6)), "jungle_assist")
+
+
 # ------------------------------------------------------------------ support
 
 static func _plan_support(u, tb, tier: Dictionary) -> Dictionary:
@@ -412,10 +465,9 @@ static func _plan_support(u, tb, tier: Dictionary) -> Dictionary:
 		return {}   # a loose player: plain lane farming instead of sticking to the opener
 	if t < secs:
 		if opener == "jungle_help" and jg != null:
-			u.brain["neutral_ok"] = true
-			var jt = jg.brain.get("target", null)
-			if jt != null and is_instance_valid(jt) and not jt.dead and jt.kind == "camp" and u.distance_to(jt) < 14.0:
-				return {"mode": "jungle", "target": jt, "goal": jt.global_position, "why": "opener_jungle_help"}
+			var ja = _jungle_assist(u, tb, "support")
+			if not ja.is_empty():
+				return ja
 			return _follow(u, jg, follow_d, "opener_jungle_help")
 		if opener == "protect_adc" and adc != null:
 			return _follow(u, adc, follow_d, "opener_protect_adc")

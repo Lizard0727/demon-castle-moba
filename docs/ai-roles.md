@@ -159,3 +159,13 @@ own tower: >= 2 allies rotate). Push / defend time counts as "in zone" for the l
 `lost_fight` (outnumbered allies retreat, <= 3 deaths), `wipe_convert` (4 enemies dead: a group fight call happens and a tower falls within
 45 s). The `--full` report also prints per-team teamfight counts (won / lost), helps, retreats, group fights, conversions, deaths per hero
 and assists per kill. The default run also checks that every bot with level >= 4 has learned E.
+
+## Jungle assist pacing (v0.9.2, `support.jungle_assist`)
+
+Supports (and mids if listed in `roles`) ASSIST the jungler, they no longer free-hit camps. `RoleAI._jungle_assist`: a helper visit starts only
+while the jungler's `jungle` mode target is a camp within `camp_radius` (9 m) of the jungler; at most `max_helpers` (1) helper per camp; a visit ends
+when the camp dies, the jungler moves on, or after `visit_secs` (16 s), then `cooldown` (22 s) before the next one (40 % of it if the camp simply died).
+Outside a visit `neutral_ok` stays false, so the helper never auto-targets camps (never solo-farms, also not before 120 s); it keeps following the
+jungler at the opener distance instead. Mid helpers additionally need `tb.leave_ok` (own wave cleared). The jungler's own camp clearing is untouched.
+Reward side: `jungle.assist` in match_balance (see docs/jungle.md) transfers a helper's last hit to the jungler during the first 120 s.
+Test: `ai_roles_test` prints `camps: ...` and checks non-junglers are credited with <= 1 camp before 120 s and the jungler >= 6.

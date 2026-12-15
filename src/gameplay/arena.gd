@@ -8,6 +8,8 @@ signal match_ended(result)
 signal notice(text)
 signal game_event(type, data)
 
+const AiRoles = preload("res://src/ai/ai_roles.gd")
+
 var balance = {}
 var heroes_data = []
 var items_data = []
@@ -745,6 +747,8 @@ func _tick_events(delta):
 
 ## Hook for Unit.take_damage: attacker is already resolved to a hero for summons.
 func on_damage(attacker, victim, amount):
+	if victim.kind == "camp" and attacker.kind == "hero" and amount > 0.0:
+		_assist_hint(victim, attacker)
 	if victim.kind == "throne" and attacker.team != victim.team:
 		var t = float(victim.get_meta("warn_t", -100.0))
 		if elapsed - t > 25.0:
@@ -822,7 +826,18 @@ func _on_unit_died(unit, killer):
 		units.erase(unit)
 		unit.queue_free()
 		return
-	_reward_for(unit, killer, kh)
+	var helper = null
+	if unit.kind == "camp" and kh != null:
+		var pair = jungle_assist_pair(unit, kh)   # early-game jungle assist (docs/jungle.md): credit goes to the jungler
+		if not pair.is_empty():
+			helper = pair["helper"]
+			_log_camp_kill(unit, kh, pair["jungler"])
+			kh = pair["jungler"]
+		else:
+			_log_camp_kill(unit, kh, kh)
+	elif unit.kind == "camp":
+		_log_camp_kill(unit, null, null)
+	_reward_for(unit, killer, kh, helper)
 	if kh != null:
 		if unit.kind in ["minion", "ranged_minion", "super_minion", "cannon"]:
 			kh.stats["minions"] += 1
@@ -860,6 +875,59 @@ func _on_unit_died(unit, killer):
 		unit.queue_free()
 	else:
 		_collapse(unit)
+
+
+## Camp kill log for tests / balance: [{t, killer (slot), role, credited (slot)}]. Capped.
+var camp_log: Array = []
+
+
+func _log_camp_kill(unit, kh, credited):
+	if camp_log.size() < 400:
+		camp_log.append({"t": elapsed, "killer": kh.slot if kh != null else -1, "role": AiRoles.role_of(kh) if kh != null else "",
+			"credited": credited.slot if credited != null else -1, "buff": unit.buff_kind != ""})
+
+
+## True for a jungler: lane role jungle AND carries 猎杀 (docs/jungle.md `jungle.assist`).
+static func is_jungler(h) -> bool:
+	return h != null and is_instance_valid(h) and h.kind == "hero" and AiRoles.role_of(h) == "jungle" and has_smite(h)
+
+
+## Early-game jungle assist (balance `jungle.assist`): before `early_secs`, a camp killed with the jungler present
+## (alive, within `range` of the camp, hit the camp within `recent_secs`) pays the jungler: {jungler, helper (a non-jungler
+## ally who also hit it, or null)} credited by kill `kh`. {} = normal rules (late game, no jungler nearby, kh not involved).
+func jungle_assist_pair(camp, kh) -> Dictionary:
+	var a = balance.get("jungle", {}).get("assist", {})
+	if a.is_empty() or camp.kind != "camp" or kh == null or not is_instance_valid(kh) or elapsed >= float(a.get("early_secs", 120.0)):
+		return {}
+	var rng = float(a.get("range", 12.0))
+	var recent = elapsed - float(a.get("recent_secs", 8.0))
+	var jg = null
+	var helper = null
+	for h in heroes:
+		if h.dead or h.team != kh.team or h.distance_to(camp) > rng or float(camp._damage_log.get(h.get_instance_id(), -1.0e9)) < recent:
+			continue
+		if Arena.is_jungler(h):
+			jg = h
+		elif helper == null or h == kh:
+			helper = h
+	if jg == null or helper == null:
+		return {}   # nobody to help (or only the jungler fought it): normal rules
+	if kh != jg and kh != helper:
+		helper = kh
+	return {"jungler": jg, "helper": helper}
+
+
+## Floating hint for a human helper (throttled): the camp's rewards go to the jungler. Host side; popups are replicated.
+func _assist_hint(camp, attacker):
+	if attacker.kind != "hero" or not (attacker.is_player or attacker.remote_human) or Arena.is_jungler(attacker):
+		return
+	var a = balance.get("jungle", {}).get("assist", {})
+	if elapsed - float(attacker.get_meta("assist_hint_t", -100.0)) < float(a.get("hint_every", 6.0)):
+		return
+	if jungle_assist_pair(camp, attacker).is_empty():
+		return
+	attacker.set_meta("assist_hint_t", elapsed)
+	spawn_popup(attacker.global_position + Vector3(0, 3.6, 0), str(a.get("hint", "协同打野：收益归打野")), Color(1.0, 0.85, 0.4))
 
 
 ## Jungle kill heal (docs/jungle.md): the killer hero alone heals `kill_heal_pct_camp` (plain camps) / `kill_heal_pct_buff`
@@ -1074,12 +1142,19 @@ func _collapse(unit):
 			c.queue_free()
 
 
-func _reward_for(unit, killer, kh):
+func _reward_for(unit, killer, kh, helper = null):
 	if unit.reward_gold <= 0.0 and unit.reward_xp <= 0.0:
 		return
 	var team = -2
 	if killer != null and is_instance_valid(killer):
 		team = killer.team
+	if helper != null and kh != null and Unit.valid(helper):   # jungle assist: the jungler gets it all, the helper a small bonus
+		var a = balance["jungle"]["assist"]
+		_grant_xp(kh, unit.reward_xp)
+		_grant_xp(helper, unit.reward_xp * float(a.get("helper_xp_pct", 0.15)))
+		give_gold(kh, unit.reward_gold * (1.0 + (kh.item_bonus["camp_gold"] if unit.team == -1 else 0.0)))
+		give_gold(helper, unit.reward_gold * float(a.get("helper_gold_pct", 0.15)))
+		return
 	var near = []
 	for h in heroes:
 		if not h.dead and h.team == team and h.team != unit.team and h.distance_to(unit) <= balance["hero"]["xp_range"]:

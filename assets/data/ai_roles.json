@@ -85,6 +85,15 @@
    "default": {"jungle_help": 0.5, "protect_adc": 0.5}
   },
   "roam": {"peel_hp": 0.55, "follow_dist": 4.2, "swap_secs": 40.0},
+  "jungle_assist": {
+   "_doc": "Jungle assist rule (docs/jungle.md, match_balance jungle.assist): a support / mid helper may only hit a camp while the jungler is fighting it. Visit = start when the jungler is within `camp_radius` of its camp target; ends when the camp dies, the jungler leaves it, or after `visit_secs`; then `cooldown` s before the next visit. At most `max_helpers` helpers per camp. Before `early_secs` (jungle.assist) a helper never farms a camp alone. Roles in `roles` obey the rule (mid: only with its wave cleared).",
+   "roles": ["support"],
+   "camp_radius": 9.0,
+   "visit_secs": 16.0,
+   "cooldown": 22.0,
+   "max_helpers": 1,
+   "stay_back": 2.6
+  },
   "recall_with_adc": true
  },
 

@@ -57,7 +57,16 @@
   "boss_reach_margin": 1.5,
   "kill_heal_pct_camp": 0.25,
   "kill_heal_pct_buff": 0.10,
-  "kill_heal_pct_boss": 0.0
+  "kill_heal_pct_boss": 0.0,
+  "assist": {
+   "early_secs": 120.0,
+   "range": 12.0,
+   "recent_secs": 8.0,
+   "helper_xp_pct": 0.15,
+   "helper_gold_pct": 0.15,
+   "hint": "协同打野：收益归打野",
+   "hint_every": 6.0
+  }
  },
  "throne": {
   "hp": 6000,

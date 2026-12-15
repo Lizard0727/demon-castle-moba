@@ -22,6 +22,7 @@ var level := "normal"
 var opener := ""
 var report := false
 var full := false
+var camp_stats: Dictionary = {}
 var started := false
 var finished := false
 var failures := 0
@@ -283,6 +284,34 @@ func _in_zone(h, role: String, tb) -> bool:
 			return arena.geo.dist_to_lane(h.lane, h.global_position) <= 10.0
 
 
+## Camp kills by role (arena.camp_log): early = before jungle.assist.early_secs. Prints `camps: ...` for the sim table in docs.
+func _camp_report() -> void:
+	var early_secs = float(arena.balance["jungle"].get("assist", {}).get("early_secs", 120.0))
+	var jg_all = 0
+	var jg_early = 0       # camps credited to a jungler before early_secs
+	var sup_early = 0      # camps a support (or other non-jungler) hit last AND was credited with, before early_secs
+	var xfer_early = 0     # helper last-hits transferred to the jungler (jungle.assist)
+	var sup_all = 0
+	for c in arena.camp_log:
+		var early = float(c["t"]) < early_secs
+		var cred = arena.hero_by_slot.get(int(c["credited"]), null)
+		if cred != null and AiRoles.role_of(cred) == "jungle":
+			jg_all += 1
+			jg_early += 1 if early else 0
+		if str(c["role"]) == "support":
+			sup_all += 1
+		if early and int(c["killer"]) >= 0 and str(c["role"]) != "jungle":
+			if int(c["killer"]) == int(c["credited"]):
+				sup_early += 1
+			else:
+				xfer_early += 1
+	print("camps: total=%d jungler=%d (early %d) support_hits=%d early_nonjungler_credited=%d early_transferred=%d" % [arena.camp_log.size(), jg_all, jg_early, sup_all, sup_early, xfer_early])
+	camp_stats = {"jg": jg_all, "jg_early": jg_early, "sup_early": sup_early, "xfer_early": xfer_early}
+	if limit >= 200.0 and not full:
+		check(sup_early <= 1, "non-junglers are credited with <= 1 camp before %ds (%d)" % [int(early_secs), sup_early])
+		check(jg_early >= 6, "the jungler clears camps early (%d credited before %ds)" % [jg_early, int(early_secs)])
+
+
 func _near_camp(h) -> bool:
 	for s in arena.slots:
 		if s["kind"] == "camp" and h.global_position.distance_to(s["pos"]) < 8.0:
@@ -322,6 +351,7 @@ func _finish(result) -> void:
 	var el = arena.elapsed
 	print("== AI roles simulation: level=%s opener=%s simulated=%ds winner=%d" % [level, opener if opener != "" else "auto", int(el), winner])
 	print("events: ", events)
+	_camp_report()
 	# roles
 	for team in [0, 1]:
 		var roles = []

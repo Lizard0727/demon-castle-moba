@@ -34,3 +34,24 @@ boss reach before attacking or casting (`Arena.boss_reach_ok`).
 share of its MAX HP: plain camps 25 %, buff camps (清明 / 狂怒) and the 深渊巨兽 10 %, 魔王 and the shadow lord nothing.
 Only the killer heals (assists and teammates do not); a dead killer or a full-hp hero gets nothing extra. A green `+N` popup
 (replicated to online clients) and a small green soul VFX mark it. Bots benefit automatically.
+
+## Early-game jungle assist (`jungle.assist`)
+
+Root cause of "supports eat the camps" (investigated v0.9.2): camp rewards were all-or-nothing by LAST HIT. `Arena._on_unit_died` paid the
+whole gold, the buff (`kh.add_status`) and the kill-heal to the hero with the final blow; XP was split among everyone in `xp_range`.
+The support opener `jungle_help` (`role_ai._plan_support`, 90 s, weight 0.5-0.6 for tank / default kits) set `neutral_ok` and attacked
+the jungler's camp whenever it was within 14 m, with no limit, cooldown or "is the jungler actually there" check, and with `neutral_ok`
+every camp near the follower was a legal auto-attack target. Any hit that landed last took buff + gold + heal away from the jungler.
+
+Rule (data: `match_balance.json` -> `jungle.assist`): before `early_secs` (120 s), when a camp (kind `camp`, incl. buff camps) dies and the
+team's jungler (lane role jungle AND carries 猎杀; alive, within `range` 12 m of the camp, hit it within `recent_secs` 8 s) took part:
+* the jungler is credited whoever landed the last hit ("协同"): buff, gold (`camp_gold` bonus included), full xp, kill-heal, monster count;
+* the helper (a non-jungler who also hit the camp) gets `helper_xp_pct` / `helper_gold_pct` (15 %) of the camp's xp / gold as a bonus, no buff, no heal;
+* the jungler's own last hit with a helper present: jungler keeps all xp (no split), helper still gets the 15 % bonus;
+* no jungler nearby / jungler never hit the camp / jungler without 猎杀 / after 120 s: normal last-hit rules.
+Beasts, bosses and lane minions are unaffected. `Arena.jungle_assist_pair`, `Arena.is_jungler`, `_reward_for(.., helper)`; `Arena.camp_log` records
+`{t, killer, role, credited, buff}` per camp kill (tests / balance).
+
+Hint: a human helper hitting a camp under the rule gets a floating `协同打野：收益归打野` (host-side popup, replicated to online clients,
+at most every `hint_every` 6 s per helper). Online: everything is host-authoritative; clients only see the popup / normal reward popups.
+Tests: `tests/integration/jungle_test.gd` (transfer, helper bonus, normal after 2:00, no jungler nearby, with / without 猎杀, hint throttle).
