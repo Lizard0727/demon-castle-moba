@@ -29,7 +29,10 @@ static func update(u, delta):
 	if Vector2(u.global_position.x - wp.x, u.global_position.z - wp.z).length() < 2.5 and idx < path.size() - 1:
 		u.wp_index = idx + 1
 		wp = path[u.wp_index]
-	if u.wp_index >= path.size() - 1 and Vector2(u.global_position.x - wp.x, u.global_position.z - wp.z).length() < 3.0:
+	# Latch: once the last waypoint is reached, keep heading for the throne. (Without the latch a minion that stepped
+	# >3 m away from that waypoint on its way to the throne turned back to the waypoint and oscillated forever.)
+	if b.get("to_throne", false) or (u.wp_index >= path.size() - 1 and Vector2(u.global_position.x - wp.x, u.global_position.z - wp.z).length() < 3.0):
+		b["to_throne"] = true
 		wp = arena.throne_point(1 - u.team)
 	u.move_toward_point(wp, delta)
 

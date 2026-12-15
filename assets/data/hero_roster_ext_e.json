@@ -553,7 +553,7 @@
   ],
   "hp": 670,
   "speed": 6.3,
-  "atk": 60,
+  "atk": 64,
   "range": 2.2,
   "atk_cd": 0.85,
   "armor": 11,
@@ -603,7 +603,7 @@
     "secs": 5.0,
     "haste": 0.25,
     "on_hit": {
-     "damage": 36,
+     "damage": 40,
      "dmg_type": "magic"
     }
    },
@@ -636,14 +636,14 @@
      "ghost_vfx": "kui_charge"
     },
     "fx": {
-     "damage": 80,
-     "atk_ratio": 0.8,
+     "damage": 88,
+     "atk_ratio": 0.88,
      "dmg_type": "phys",
      "wall_stun": {
       "stun": 1.25,
       "fx": {
-       "damage": 60,
-       "atk_ratio": 0.6,
+       "damage": 66,
+       "atk_ratio": 0.66,
        "dmg_type": "phys"
       },
       "color": "#e8e8f0"
@@ -688,8 +688,8 @@
       "range": 30.0,
       "radius": 3.2,
       "fx": {
-       "damage": 75,
-       "atk_ratio": 0.7,
+       "damage": 82,
+       "atk_ratio": 0.77,
        "dmg_type": "phys",
        "slow": {
         "pct": 0.4,
@@ -726,8 +726,8 @@
        "secs": 4.0,
        "range": 6.0,
        "fx": {
-        "damage": 70,
-        "atk_ratio": 0.7,
+        "damage": 77,
+        "atk_ratio": 0.77,
         "dmg_type": "phys"
        }
       }
@@ -752,7 +752,7 @@
      "duration": 6.0,
      "tick": 0.5,
      "fx": {
-      "damage": 16,
+      "damage": 18,
       "slow": {
        "pct": 0.55,
        "secs": 0.6
@@ -797,8 +797,8 @@
         "first": 0.8,
         "radius": 3.6,
         "fx": {
-         "damage": 95,
-         "atk_ratio": 0.6,
+         "damage": 105,
+         "atk_ratio": 0.66,
          "true": true,
          "airborne": 0.75
         }
