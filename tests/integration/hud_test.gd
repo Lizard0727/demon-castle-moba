@@ -170,6 +170,13 @@ func _run() -> void:
 	arena.balance["shop"]["anywhere"] = false
 	_check(not arena.can_shop(p) and arena.request_buy(p, cheap) == "far", "with shop.anywhere off the old base-only rule returns 'far'")
 	arena.balance["shop"]["anywhere"] = true
+	# --- recommended strip follows a saved order (partial components included)
+	var strip = HudRecommend.new()
+	var nx = strip.compute_next(["fog_boots", "bone_dagger"], arena.items_data, [])
+	_check(nx.size() == 3 and str(nx[0]["item"]["id"]) == "fog_boots", "strip: first build item first")
+	nx = strip.compute_next(["bone_dagger", "fog_boots"], arena.items_data, [])
+	_check(nx[0]["tag"] == "部件", "strip: components of the first item come first")
+	strip.free()
 	# --- kill banners (team-global, non-hero killers, queueing)
 	var kb = hud._events.kill_banner
 	_check(kb != null, "kill banner exists")

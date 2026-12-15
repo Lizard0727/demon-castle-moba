@@ -5,6 +5,7 @@ extends Control
 var hero_id: String = ""
 var key: String = "Q"
 var selected: bool = false
+var icon_key: String = ""   ## texture suffix when it differs from the key badge (form skills: "AQ", enhanced: "R2")
 
 
 func _init(p_hero: String = "", p_key: String = "Q", p_size: float = 48.0) -> void:
@@ -18,7 +19,7 @@ func _init(p_hero: String = "", p_key: String = "Q", p_size: float = 48.0) -> vo
 func _draw() -> void:
 	var r = Rect2(Vector2.ZERO, size)
 	draw_rect(r, Color(0.05, 0.035, 0.08))
-	var t = MetaUI.skill_icon(hero_id, key)
+	var t = MetaUI.skill_icon(hero_id, icon_key if icon_key != "" else key)
 	if t != null:
 		draw_texture_rect(t, r.grow(-2.0), false)
 	else:

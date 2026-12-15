@@ -24,6 +24,7 @@ var _phase_label: Label
 var _hint_label: Label
 var _status_label: Label
 var _lock_btn: MetaButton
+var _build_btn: MetaButton
 var _grid: GridContainer
 var _cards: Dictionary = {}
 var _filter: String = "all"
@@ -196,10 +197,18 @@ func _build_bottom(root: Control) -> void:
 		sp_row.add_child(b)
 		_spell_buttons[id] = b
 	_sync_spells()
-	_lock_btn = MetaButton.new("锁定英雄", MetaButton.Kind.PRIMARY, Vector2(190, 60))
+	var lock_col = MetaUI.vbox(4)
+	lock_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_child(lock_col)
+	_lock_btn = MetaButton.new("锁定英雄", MetaButton.Kind.PRIMARY, Vector2(190, 54))
 	_lock_btn.disabled = true
 	_lock_btn.pressed.connect(_on_lock)
-	mid.add_child(_lock_btn)
+	lock_col.add_child(_lock_btn)
+	_build_btn = MetaButton.new("出装顺序", MetaButton.Kind.NORMAL, Vector2(190, 42))
+	_build_btn.name = "DraftBuild"
+	_build_btn.disabled = true
+	_build_btn.pressed.connect(open_build_editor)
+	lock_col.add_child(_build_btn)
 	# status
 	var st = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.9), MetaUI.GOLD_DIM, 1, 4, 10)
 	st.custom_minimum_size = Vector2(230, 100)
@@ -305,6 +314,7 @@ func _on_pick_hero(id: String) -> void:
 	if me != null:
 		me.set_hero(id, false)
 	_lock_btn.disabled = false
+	_build_btn.disabled = false
 	_normalize_spells()
 
 
@@ -347,6 +357,13 @@ func _set_preview(id: String) -> void:
 		tv.add_child(d)
 		r.add_child(tv)
 		col.add_child(r)
+
+
+## Opens the 出装顺序 editor for the selected hero (before or after locking).
+func open_build_editor() -> MetaBuildEditor:
+	if _selected == "":
+		return null
+	return MetaBuildEditor.open(self, _selected, profile if profile != null else ProfileStore.shared())
 
 
 # ----------------------------------------------------------------------------- spells

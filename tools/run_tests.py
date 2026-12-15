@@ -60,6 +60,7 @@ TESTS = {
     "hud_layout_test":   dict(timeout=120, needs_result=True),
     "shop_panel_test":   dict(timeout=120, needs_result=True),
     "meta_test":         dict(timeout=120, needs_result=True),
+    "hero_detail_test":  dict(timeout=180, needs_result=True),
     "ranked_test":       dict(timeout=120, needs_result=True),
     "overlay_test":      dict(timeout=180, needs_result=True),
     "net_code_test":     dict(timeout=180, needs_result=True),

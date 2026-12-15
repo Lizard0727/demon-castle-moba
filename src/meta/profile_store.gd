@@ -51,6 +51,8 @@ func default_data() -> Dictionary:
 		"gold": int(acc.get("start_gold", 0)),
 		"essence": int(acc.get("start_essence", 0)),
 		"heroes": [],
+		"builds": {},          # hero id -> item ids of the selected 出装方案 (kept in sync with build_presets)
+		"build_presets": {},   # hero id -> {sel: 1..3, lists: [[ids] x3]}
 		"mastery": {},
 		"history": [],
 		"stats": {"matches": 0, "wins": 0, "kills": 0, "deaths": 0, "assists": 0, "seconds": 0,
@@ -139,18 +141,82 @@ func reset() -> void:
 
 # ----------------------------------------------------------------------------- account
 
-## Player-defined item build for a hero: ordered array of item ids (max 6). Empty when none was saved.
+const BUILD_MAX := 8        ## saved slots (6 inventory slots + spare entries; the editor warns above 6)
+const BUILD_PRESETS := 3
+
+
+## Player-defined item build for a hero: ordered array of item ids of the selected preset. Empty when none was saved
+## (the in-match strip then uses ShopPanel.recommended_build).
 func get_build(hero_id: String) -> Array:
 	var b = data.get("builds", {})
-	var arr = b.get(hero_id, [])
+	var arr = b.get(hero_id, []) if b is Dictionary else []
 	return arr.duplicate() if arr is Array else []
 
 
+## Drops duplicates / unknown item ids and caps at BUILD_MAX.
+static func clean_build(ids: Array) -> Array:
+	var out: Array = []
+	for i in ids:
+		var id = str(i)
+		if not out.has(id) and not MetaData.item(id).is_empty() and out.size() < BUILD_MAX:
+			out.append(id)
+	return out
+
+
+func _preset_block(hero_id: String) -> Dictionary:
+	if not (data.get("build_presets", null) is Dictionary):
+		data["build_presets"] = {}
+	var all: Dictionary = data["build_presets"]
+	var blk = all.get(hero_id, null)
+	if not (blk is Dictionary) or not (blk.get("lists", null) is Array) or (blk["lists"] as Array).size() != BUILD_PRESETS:
+		var lists = []
+		for i in range(BUILD_PRESETS):
+			lists.append([])
+		var legacy = (data.get("builds", {}) as Dictionary).get(hero_id, []) if data.get("builds", {}) is Dictionary else []
+		lists[0] = clean_build(legacy) if legacy is Array else []
+		blk = {"sel": 1, "lists": lists}
+		all[hero_id] = blk
+	return blk
+
+
+## Saves `ids` into the selected preset (empty = back to the system recommendation).
 func set_build(hero_id: String, ids: Array) -> void:
-	if not data.has("builds") or not (data["builds"] is Dictionary):
-		data["builds"] = {}
-	data["builds"][hero_id] = ids.slice(0, 6)
+	var blk = _preset_block(hero_id)
+	var clean = clean_build(ids)
+	blk["lists"][int(blk["sel"]) - 1] = clean
+	_sync_build(hero_id)
 	save()
+
+
+func _sync_build(hero_id: String) -> void:
+	if not (data.get("builds", null) is Dictionary):
+		data["builds"] = {}
+	var blk = _preset_block(hero_id)
+	var cur: Array = blk["lists"][int(blk["sel"]) - 1]
+	if cur.is_empty():
+		(data["builds"] as Dictionary).erase(hero_id)
+	else:
+		data["builds"][hero_id] = cur.duplicate()
+
+
+## Selected preset 1..3 of a hero (default 1).
+func build_preset(hero_id: String) -> int:
+	return clampi(int(_preset_block(hero_id).get("sel", 1)), 1, BUILD_PRESETS)
+
+
+func select_build_preset(hero_id: String, n: int) -> void:
+	var blk = _preset_block(hero_id)
+	blk["sel"] = clampi(n, 1, BUILD_PRESETS)
+	_sync_build(hero_id)
+	save()
+
+
+## The three preset lists of a hero (copies).
+func preset_builds(hero_id: String) -> Array:
+	var out = []
+	for l in _preset_block(hero_id)["lists"]:
+		out.append((l as Array).duplicate())
+	return out
 
 
 ## Map picked last time in the practice / queue screens ("classic" or "canyon", see MapData.MAPS).

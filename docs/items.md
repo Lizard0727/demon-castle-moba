@@ -189,6 +189,13 @@ all items within band
 * “购买下一件”按钮：金币足够则买该装备；不够时改买其最贵且买得起的缺少部件；装备栏满时需先选中要替换的装备栏位。
 * `set_build(hero_id, [])` 表示没有保存的出装（使用系统推荐）；用户在界面里“清空”会发出 `build_changed(hero_id, [])`。
 
+### 赛前出装编辑器 (`MetaBuildEditor`)
+
+* 入口：英雄页“出装顺序”、选人界面“出装顺序”、加载界面“出装顺序”（打开时暂停进入对局）。详见 `docs/hero-screen.md`。
+* 存档：`ProfileStore.set_build/get_build`（`builds`）+ 3 个方案（`build_presets`，`select_build_preset`）。最多存 8 件，超过 6 件只警告（物品栏 6 格）；未知/重复 id 自动丢弃。
+* 局内右上推荐条（`HudRecommend.compute_next`）与商店“我的出装”都读取当前方案：按保存顺序给出接下来 3 件，配方装先拆缺少的部件，部件齐了显示“合成”。
+* “恢复推荐”清空当前方案，回到系统推荐。
+
 ### 系统推荐 (`recommended_build`)
 
 * 英雄数据里有 `core_items`（5 件 T3，v0.7 每个英雄都有）时走**策划出装**：五件核心按顺序，第二位插入鞋；每件带一句理由

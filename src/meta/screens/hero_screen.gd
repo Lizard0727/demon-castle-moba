@@ -13,9 +13,17 @@ var _grid: GridContainer
 var _cards: Dictionary = {}
 var _tab_buttons: Dictionary = {}
 var _detail: PanelContainer
+var _detail_col: VBoxContainer
+var _action_row: Control
 var _gold_label: Label
 var _gold_box: Control
 var _count_label: Label
+var _scroll: ScrollContainer     ## detail scroll (wheel, touch drag, scrollbar, keys)
+var _sets: Array = []            ## HeroSkillSets.sets of the selected hero
+var _set_idx: int = 0
+var _set_box: VBoxContainer      ## entries of the shown skill set
+var _set_tabs: Array = []
+var _entry_nodes: Array = []
 
 
 func _build() -> void:
@@ -44,6 +52,16 @@ func _build() -> void:
 	_detail = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.92), MetaUI.GOLD_DIM, 2, 5, 12)
 	_detail.custom_minimum_size = Vector2(530, 0)
 	split.add_child(_detail)
+	_detail_col = MetaUI.vbox(8)
+	_detail.add_child(_detail_col)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.follow_focus = true
+	_scroll.scroll_deadzone = 10
+	_scroll.focus_mode = Control.FOCUS_NONE
+	_detail_col.add_child(_scroll)
 	_rebuild_grid()
 	var ids = MetaData.hero_ids()
 	if initial_hero != "" and ids.has(initial_hero):
@@ -54,6 +72,8 @@ func _build() -> void:
 
 ## Selects a hero and shows its details.
 func select_hero(id: String) -> void:
+	if id != _selected:
+		_set_idx = 0
 	_selected = id
 	for k in _cards.keys():
 		(_cards[k] as MetaHeroCard).selected = (k == id)
@@ -169,14 +189,20 @@ func _stat_row(label: String, value: float, vmax: float, text: String, color: Co
 
 
 func _rebuild_detail() -> void:
-	for c in _detail.get_children():
+	for c in _scroll.get_children():
+		_scroll.remove_child(c)
 		c.queue_free()
+	if _action_row != null:
+		_detail_col.remove_child(_action_row)
+		_action_row.queue_free()
+		_action_row = null
 	var h = MetaData.hero(_selected)
 	if h.is_empty():
 		return
 	var id = _selected
 	var v = MetaUI.vbox(8)
-	_detail.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(v)
 	var top = MetaUI.hbox(14)
 	v.add_child(top)
 	var art = MetaPortrait.new(id, Vector2(190, 253))
@@ -212,20 +238,138 @@ func _rebuild_detail() -> void:
 		lore.custom_minimum_size = Vector2(470, 0)
 		v.add_child(lore)
 	v.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
-	for sk in h.get("skills", []):
-		var row = MetaUI.hbox(10)
-		row.add_child(MetaSkillIcon.new(id, str(sk.get("key", "Q")), 46))
-		var col = MetaUI.vbox(1)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(MetaUI.label("%s  [%s]" % [sk.get("name", ""), sk.get("key", "")], 16, MetaUI.CREAM))
-		var d = MetaUI.label(MetaData.skill_desc(sk), 13, MetaUI.DIM)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(380, 0)
-		col.add_child(d)
-		row.add_child(col)
-		v.add_child(row)
-	v.add_child(MetaUI.spacer(false))
-	v.add_child(_build_buy_row(id))
+	_sets = HeroSkillSets.sets(h)
+	_set_idx = clampi(_set_idx, 0, maxi(0, _sets.size() - 1))
+	_set_tabs.clear()
+	if _sets.size() > 1:
+		var tr = MetaUI.hbox(6)
+		for i in range(_sets.size()):
+			var tb = MetaButton.new(str(_sets[i]["label"]), MetaButton.Kind.TAB, Vector2(104, 44 if TouchMode.enabled() else 38))
+			tb.button_pressed = i == _set_idx
+			tb.pressed.connect(select_set.bind(i))
+			tr.add_child(tb)
+			_set_tabs.append(tb)
+		v.add_child(tr)
+	_set_box = MetaUI.vbox(8)
+	v.add_child(_set_box)
+	_fill_set()
+	_scroll.scroll_vertical = 0
+	_action_row = _build_action_row(id)
+	_detail_col.add_child(_action_row)
+
+
+## Switches to skill set `i` (form / enhanced / unlock page) of the selected hero.
+func select_set(i: int) -> void:
+	if i < 0 or i >= _sets.size():
+		return
+	_set_idx = i
+	for j in range(_set_tabs.size()):
+		(_set_tabs[j] as Button).button_pressed = j == i
+	_fill_set()
+
+
+func skill_set_ids() -> Array:
+	var out = []
+	for s in _sets:
+		out.append(str(s["id"]))
+	return out
+
+
+## Skill entry panels of the shown set, top to bottom (switch, passive, skills).
+func entry_nodes() -> Array:
+	return _entry_nodes
+
+
+func detail_scroll() -> ScrollContainer:
+	return _scroll
+
+
+func _fill_set() -> void:
+	for c in _set_box.get_children():
+		c.queue_free()
+	_entry_nodes.clear()
+	if _sets.is_empty():
+		return
+	var s: Dictionary = _sets[_set_idx]
+	if str(s.get("note", "")) != "":
+		var n = MetaUI.label(str(s["note"]), 13, MetaUI.ESSENCE)
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		n.custom_minimum_size = Vector2(420, 0)
+		_set_box.add_child(n)
+	var list: Array = []
+	if not (s["switch"] as Dictionary).is_empty():
+		list.append(s["switch"])
+	if not (s["passive"] as Dictionary).is_empty():
+		list.append(s["passive"])
+	list.append_array(s["skills"])
+	for e in list:
+		var row = _entry_row(e)
+		_set_box.add_child(row)
+		_entry_nodes.append(row)
+
+
+func _entry_row(e: Dictionary) -> Control:
+	var box = MetaUI.panel(Color(0.12, 0.08, 0.04, 0.55) if bool(e["accent"]) else Color(0.07, 0.05, 0.1, 0.5),
+		MetaUI.GOLD if bool(e["accent"]) else MetaUI.GOLD_DIM, 1, 4, 6)
+	var row = MetaUI.hbox(10)
+	box.add_child(row)
+	var ic = MetaSkillIcon.new(str(e["hero"]), str(e["key"]), 46)
+	ic.icon_key = str(e["icon_key"])
+	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(ic)
+	var col = MetaUI.vbox(2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head = "%s  [%s]" % [e["name"], e["key"]] if str(e["key"]) != "P" else "%s  [被动]" % e["name"]
+	col.add_child(MetaUI.label(head, 16, MetaUI.GOLD_HI if bool(e["accent"]) else MetaUI.CREAM))
+	var meta = []
+	if int(e["cd"]) > 0:
+		meta.append("冷却 %d 秒" % int(e["cd"]))
+	if str(e["cost"]) != "":
+		meta.append(str(e["cost"]))
+	for t in e["tags"]:
+		meta.append(str(t))
+	if not meta.is_empty():
+		var m = MetaUI.label("  ·  ".join(PackedStringArray(meta)), 12, MetaUI.ESSENCE)
+		m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		m.custom_minimum_size = Vector2(330, 0)
+		col.add_child(m)
+	var d = MetaUI.label(str(e["desc"]), 13, MetaUI.DIM)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(330, 0)
+	col.add_child(d)
+	row.add_child(col)
+	return box
+
+
+## Pinned bottom row: build-order editor button + buy / owned status.
+func _build_action_row(id: String) -> Control:
+	var row = MetaUI.hbox(10)
+	var bb = MetaButton.new("出装顺序", MetaButton.Kind.NORMAL, Vector2(150, 48))
+	bb.pressed.connect(open_build_editor.bind(id))
+	row.add_child(bb)
+	var buy = _build_buy_row(id)
+	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(buy)
+	return row
+
+
+func open_build_editor(id: String = "") -> MetaBuildEditor:
+	return MetaBuildEditor.open(self, id if id != "" else _selected, profile)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _scroll == null or not (event is InputEventKey) or not event.pressed or get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	var step = 60
+	match (event as InputEventKey).keycode:
+		KEY_DOWN: _scroll.scroll_vertical += step
+		KEY_UP: _scroll.scroll_vertical -= step
+		KEY_PAGEDOWN: _scroll.scroll_vertical += int(_scroll.size.y * 0.85)
+		KEY_PAGEUP: _scroll.scroll_vertical -= int(_scroll.size.y * 0.85)
+		KEY_END: _scroll.scroll_vertical = 100000
+		KEY_HOME: _scroll.scroll_vertical = 0
+		_: return
+	get_viewport().set_input_as_handled()
 
 
 func _build_buy_row(id: String) -> Control:

@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_test_data_driven()
 	_test_ranked_hooks()
 	_test_events_profile()
+	_test_build_presets()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("meta_test: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -282,3 +283,24 @@ func _test_events_profile() -> void:
 	var q = ProfileStore.new(TMP)
 	check((q.data["events"]["coupons"] as Array).size() == 1 and bool(q.data["events"]["coupons"][0]["used"]), "coupon state persists")
 	LiveEvents.config_override = {}
+
+
+## 出装顺序: per-hero order, 3 presets, persistence, invalid ids (UI: hero_detail_test.gd).
+func _test_build_presets() -> void:
+	var p = _fresh()
+	var hid = MetaData.hero_ids()[0]
+	check(p.get_build(hid).is_empty() and p.build_preset(hid) == 1, "no saved build by default, preset 1")
+	p.set_build(hid, ["fog_boots", "nope", "fog_boots", "bone_dagger"])
+	check(p.get_build(hid) == ["fog_boots", "bone_dagger"], "invalid / duplicate ids are dropped")
+	p.select_build_preset(hid, 3)
+	check(p.get_build(hid).is_empty(), "preset 3 starts empty")
+	p.set_build(hid, ["bone_dagger"])
+	p.select_build_preset(hid, 1)
+	check(p.get_build(hid) == ["fog_boots", "bone_dagger"], "preset 1 kept its order")
+	var q = ProfileStore.new(TMP)
+	check(q.get_build(hid) == ["fog_boots", "bone_dagger"] and q.preset_builds(hid)[2] == ["bone_dagger"], "builds persist across reload")
+	var many = []
+	for it in MetaData.items():
+		many.append(str(it["id"]))
+	p.set_build(hid, many)
+	check(p.get_build(hid).size() == ProfileStore.BUILD_MAX, "build capped at BUILD_MAX")

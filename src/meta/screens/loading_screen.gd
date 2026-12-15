@@ -15,6 +15,8 @@ var _tip_idx: int = 0
 var _tip_time: float = 0.0
 var _title: Label
 var _rng := RandomNumberGenerator.new()
+var _editing: bool = false   ## build editor open: hold the transition into the match
+var _me_hero: String = ""
 
 
 func _build() -> void:
@@ -83,6 +85,20 @@ func _build() -> void:
 	_tip_label = MetaUI.label("", 17, MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tipbox.add_child(_tip_label)
+	_me_hero = str(me.get("hero", ""))
+	if _me_hero != "":
+		var bb = MetaButton.new("出装顺序", MetaButton.Kind.NORMAL, Vector2(190, 48))
+		bb.name = "LoadingBuild"
+		bb.anchor_left = 1.0
+		bb.anchor_right = 1.0
+		bb.anchor_top = 1.0
+		bb.anchor_bottom = 1.0
+		bb.offset_left = -240
+		bb.offset_right = -50
+		bb.offset_top = -62
+		bb.offset_bottom = -14
+		bb.pressed.connect(open_build_editor)
+		add_child(bb)
 	var tips = MetaData.config().get("tips", [])
 	if not tips.is_empty():
 		_tip_idx = _rng.randi() % tips.size()
@@ -117,8 +133,16 @@ func on_escape() -> void:
 	pass
 
 
+## Opens the 出装顺序 editor for the player's hero; the match start waits until it is closed.
+func open_build_editor() -> MetaBuildEditor:
+	_editing = true
+	var e = MetaBuildEditor.open(self, _me_hero, profile if profile != null else ProfileStore.shared())
+	e.closed.connect(func(): _editing = false)
+	return e
+
+
 func _process(delta: float) -> void:
-	if _bars.is_empty() or _done:
+	if _bars.is_empty() or _done or _editing:
 		return
 	_elapsed += delta
 	var all_full = true
