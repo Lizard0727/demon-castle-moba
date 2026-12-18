@@ -736,7 +736,7 @@ static func subtitle(u, to: String) -> void:
 	if u.arena.has_method("fx_hidden") and u.arena.fx_hidden(u.global_position):
 		return
 	var sub_key = "x_sub_%s_%d" % [str(u.hero_data.get("id", "")), int(u.team)]   # one line per hero at a time: a quick re-switch replaces it
-	var old = u.arena.get_meta(sub_key, null)
+	var old = u.arena.get_meta(sub_key) if u.arena.has_meta(sub_key) else null
 	if old != null and is_instance_valid(old):
 		old.queue_free()
 	var l = Label3D.new()

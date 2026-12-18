@@ -69,7 +69,7 @@ func _build_center() -> Control:
 			DisplayServer.clipboard_set(session.room_code)
 			cp.text = "已复制")
 		cr.add_child(cp)
-		var rh = MetaUI.label("把房间码发给朋友，在“加入房间”里输入即可（无需端口转发）。", 13, MetaUI.DIM)
+		var rh = MetaUI.label("把房间码发给朋友，朋友在“加入房间”里输入就能进来。", 13, MetaUI.DIM)
 		rh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(rh)
 	v.add_child(MetaUI.label("选择你的英雄", 20, MetaUI.GOLD_HI))
@@ -122,6 +122,7 @@ func _build_bottom() -> Control:
 	right.custom_minimum_size = Vector2(300, 0)
 	row.add_child(right)
 	var frow = MetaUI.hbox(6)
+	frow.visible = MetaNetMenuScreen.advanced_ui()   # 邀请好友 / 连接诊断: hidden for players
 	right.add_child(frow)
 	var inv = MetaButton.new("邀请好友", MetaButton.Kind.NORMAL, Vector2(0, 44))
 	inv.name = "InviteFriends"
@@ -216,8 +217,9 @@ func _refresh() -> void:
 			b.tooltip_text = "同队已有人选择" if taken else ""
 	_info.text = "房间 · %s · %d 名玩家" % [MapData.display_name(session.map_id), session.human_count()]
 	if session.is_host():
-		var ips = NetSession.local_ips()
-		_info.text += "   你的 IP：%s" % (ips[0] if not ips.is_empty() else "127.0.0.1")
+		if MetaNetMenuScreen.advanced_ui():
+			var ips = NetSession.local_ips()
+			_info.text += "   你的 IP：%s" % (ips[0] if not ips.is_empty() else "127.0.0.1")
 		var why = session.can_start()
 		_start_btn.disabled = why != ""
 		_hint.text = why if why != "" else "所有玩家已准备，可以开始。未选英雄的玩家会被随机分配。"

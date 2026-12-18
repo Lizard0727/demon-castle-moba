@@ -76,7 +76,7 @@ Ladder tier: win +25 points, loss -20, shown with a pseudo leaderboard place (`l
 - Small-pool fallback: enemy bots (like ally bots) never take the human's last usable owned hero while the human has not
   locked. If bans + enemy picks still leave no owned hero, the ownership check is dropped and the human may pick any free
   hero. The ranked queue shows a warning when the player owns fewer than 4 + 2 x bans heroes.
-- AI bans (`Ranked.ban_ranking`): hero power from roster stats + popularity in the match history + (smartness by tier)
+- AI bans (`Ranked.ban_ranking`): hero power (`Ranked.hero_power`: measured win rate from `power.winrate` when the hero is listed, v0.10.3+; else roster hp / atk) + popularity in the match history + (smartness by tier)
   the human's most mastered heroes and role counters (`role_counters`). Ally AI bans counters to the human's likely pick.
 - AI picks (`Ranked.ai_pick`): lane coverage from `hero.lane`, power, counters to the enemy's picks; careless levels
   (noob, pig) are noisy.
