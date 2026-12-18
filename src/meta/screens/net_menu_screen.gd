@@ -186,6 +186,7 @@ func _build_join() -> Control:
 	_join_room_btn = MetaButton.new("加入", MetaButton.Kind.PRIMARY, Vector2(0, 54))
 	_join_room_btn.pressed.connect(func(): join_room_requested.emit(_name_edit.text, _code_edit.text))
 	_code_edit.text_submitted.connect(func(_t): join_room_requested.emit(_name_edit.text, _code_edit.text))
+	v.add_child(MetaUI.spacer(false))
 	v.add_child(_join_room_btn)
 	var adv = MetaUI.vbox(10)
 	adv.visible = advanced_ui()
@@ -211,7 +212,6 @@ func _build_join() -> Control:
 	_join_btn = MetaButton.new("IP 直连加入", MetaButton.Kind.NORMAL, Vector2(0, 40))
 	_join_btn.pressed.connect(_on_join)
 	adv.add_child(_join_btn)
-	v.add_child(MetaUI.spacer(false))
 	return p
 
 
