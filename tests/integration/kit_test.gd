@@ -24,6 +24,8 @@ const AT_VALUES = ["self", "point", "dir", "target", "ally", "any"]
 const E_FX_KEYS = ["wall_stun", "mix", "stasis", "airborne", "dive", "free_cast", "shatter"]
 const E_VFX = ["star_repulse", "hollow_purple", "ink_veil", "crows", "xingtian_rise", "ink_soul", "star_domain", "ink_sea", "kui_charge"]
 const E_PASSIVES = ["starsight", "ink"]
+## batch F (SkillExtF, docs/heroes_ext_f.md): 达贡 / 奈亚 fx keys.
+const F_FX_KEYS = ["choke", "if_slowed", "devour", "frenzy", "rlyeh", "husk", "shoggoth"]
 
 var arena = null
 var started = false
@@ -81,7 +83,7 @@ func _check_pfx(label, key):
 
 func _check_fx(label, fx, allowed):
 	for k in fx.keys():
-		if not (k in allowed) and not (k in E_FX_KEYS):
+		if not (k in allowed) and not (k in E_FX_KEYS) and not (k in F_FX_KEYS):
 			_fail("%s: unknown fx key '%s'" % [label, k])
 	if fx.has("slow") and (not fx["slow"].has("pct") or not fx["slow"].has("secs")):
 		_fail(label + ": slow needs pct+secs")
@@ -301,7 +303,7 @@ func _validate_recast(lab, rc):
 ## one means a skill is a pure re-skin (docs/hero-audit.md; tools/balance/hero_audit.py computes the finer score).
 func _sig(s):
 	var parts = [str(s.get("action", "")) + "@" + str(s.get("at", "self"))]
-	for m in ["cone", "delay", "echo", "ally_minions", "recast", "to"]:
+	for m in ["cone", "delay", "echo", "ally_minions", "recast", "to", "meter_cost", "to_mark"]:
 		if s.has(m):
 			parts.append("M:" + m + (str(s[m]) if m == "to" else ""))
 	for blk in [["E", s.get("fx", {})], ["A", s.get("ally_fx", {})], ["S", s.get("self_fx", {})], ["P", s.get("proj", {})],
@@ -315,7 +317,7 @@ func _sig(s):
 		if blk[0] == "U":
 			ks.append(str(blk[1].get("style", "")) + "/" + str(blk[1].get("ai", "")))
 		if blk[0] == "Z" and s.has("zone"):
-			for zk in ["trap", "follow", "barrier", "pull"]:
+			for zk in ["trap", "follow", "barrier", "pull", "eject", "puddle"]:
 				if s["zone"].has(zk):
 					ks.append("zone_" + zk)
 		ks.sort()
@@ -378,7 +380,7 @@ func _validate_data(roster, items, models):
 						_check_fx(hid + ".passive.form.split", f["split"].get("fx", {}), ENEMY_FX)
 				if ps.has("full_attack"):
 					_check_fx(hid + ".passive.full_attack", ps["full_attack"].get("fx", {}), ENEMY_FX)
-				if ps.has("active") and not (str(ps["active"].get("kind", "")) in ["disguise"]):
+				if ps.has("active") and not (str(ps["active"].get("kind", "")) in ["disguise", "mark"]):
 					_fail(hid + ": unknown passive active kind")
 		for i in 4:
 			_validate_skill(hid, h["skills"][i], i)
@@ -912,9 +914,11 @@ func _test_passive(h):
 				note = "dead=%s refund=%s" % [e.dead, refunded]
 		"meter":
 			e.position = Vector3(1.5, 0, 0)
+			if ps.has("stability"):   # F: 奈亚 starts full; drain it so the on-attack gain shows
+				SkillExt.set_meter(p, 40.0)
 			var m0 = SkillExt.meter(p)
 			var dm = []
-			if ps.has("full_attack"):
+			if ps.has("full_attack") or ps.has("slam"):   # F: 达贡 full-tide slam
 				SkillExt.set_meter(p, SkillExt.meter_max(p))
 			if ps.has("dual"):   # v5: the meter fills from black flash (an attack right after a skill hit)
 				p.passive_state["x_bf_until"] = arena.elapsed + 5.0
@@ -924,7 +928,7 @@ func _test_passive(h):
 				p.try_attack(e)
 				dm.append(int(hp1 - e.hp))
 			var m1 = SkillExt.meter(p)
-			if ps.has("full_attack"):
+			if ps.has("full_attack") or ps.has("slam"):
 				if dm[0] > dm[1] + 10 and m1 < 1.0:
 					note = "full-meter attack dmgs=%s" % [dm]
 				else:
@@ -1014,7 +1018,11 @@ func _run():
 		for i in 4:
 			if not dual.is_empty() and SkillForm.cur(arena.player) != str(dual["default"]):
 				SkillForm.swap(arena.player, str(dual["default"]))   # E swapped the bar: test each kit in its own form
+			hold_meter = h["skills"][i].has("meter_cost")   # F: 奈亚 skills spend stability
+			if hold_meter:
+				SkillExt.set_meter(arena.player, 100.0)
 			await _test_skill(h, i)
+			hold_meter = false
 		for f in h.get("skills_by_form", {}).keys():
 			SkillForm.swap(arena.player, f)
 			var hf = h.duplicate()

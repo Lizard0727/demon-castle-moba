@@ -28,6 +28,7 @@ var _sk = {}
 var anchor = null      # unit the zone follows (summon aura); the zone ends when it dies
 var _jailed = {}       # barrier "in": instance ids of the enemies caught at spawn
 var _ext = false       # E primitives (gravity / collapse / domain / ink_sea): SkillExtE.zone_tick each frame
+var _xf = false        # F primitives (eject / puddle): SkillExtF.zone_tick each frame
 
 
 static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
@@ -45,6 +46,7 @@ static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
 	zone._trap = p_z.get("trap", false)
 	zone._color = Color.html(p_z.get("color", p_sk.get("vfx_color", "#ffffff")))
 	zone._ext = p_z.has("gravity") or p_z.has("collapse") or p_z.has("domain") or p_z.has("ink_sea")
+	zone._xf = p_z.has("eject") or p_z.has("puddle")
 	p_arena.add_child(zone)
 	if p_z.get("channel", false):
 		zone.add_to_group("channel_zone")
@@ -127,6 +129,8 @@ func _process(delta):
 	age += delta
 	if _ext:
 		SkillExtE.zone_tick(self, delta)   # E: gravity pull, domain lock, ink sea, collapse at expiry
+	if _xf:
+		SkillExtF.zone_tick(self, delta)   # F: vortex eject at expiry, slime puddle absorb
 	if z.get("follow", false) and Unit.valid(caster):
 		global_position = Vector3(caster.global_position.x, 0, caster.global_position.z)
 	if anchor != null:

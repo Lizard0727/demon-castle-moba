@@ -357,7 +357,7 @@ static func _skills(u):
 			continue
 		if SkillExt.ai_skip(u, i, sk, focus) or SkillForm.ai_skip(u, i, sk, focus):   # hints + v5 dual-form timing; data hints (ai_roles.json hero_hints): prey leap, puppet swap, curse timing
 			continue
-		var xe = SkillExtE.ai(u, i, sk, focus)   # batch E combos: fusion Q->W->E, stele then shove, dive / domain range
+		var xe = SkillExtF.ai(u, i, sk, focus) if SkillExtF.owns(u) else SkillExtE.ai(u, i, sk, focus)   # batch F timing (mark W/R, husk, giant); batch E combos: fusion Q->W->E, stele then shove, dive / domain range
 		if xe != 0:
 			if xe > 0:
 				return

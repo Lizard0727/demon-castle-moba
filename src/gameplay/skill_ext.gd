@@ -449,6 +449,7 @@ static func find_status_target(caster, point: Vector3, rng: float, sname: String
 ## Prey sense: called when `mover` dashes / blinks / flashes. Enemy heroes owning a learned skill with `prey_sense`
 ## within its radius mark the mover as their prey ("prey" status, by that hero).
 static func on_mobility(mover) -> void:
+	SkillExtF.on_mobility(mover)   # F: a choked mover bursts the bubble (stun)
 	if mover == null or mover.kind != "hero" or mover.arena == null:
 		return
 	for h in mover.arena.heroes:
@@ -739,7 +740,9 @@ static func passive_wait(u) -> float:
 
 ## Presses the passive's active key (Unit.cast_passive). Disguise: pick an enemy hero that is dead or unseen by our team
 ## (supports / mid laners first, random among the best) and take its look for `secs`.
-static func activate_passive(u) -> bool:
+static func activate_passive(u, point = null) -> bool:
+	if str(active_cfg(u).get("kind", "")) == "mark":   # F: 达贡 moves the abyss mark (SkillExtF)
+		return passive_ready(u) and SkillExtF.activate_mark(u, point)
 	if u.status.has("disguise") and str(active_cfg(u).get("kind", "")) == "disguise":
 		break_disguise(u, "manual")   # the key toggles: T again drops the disguise (DisguiseView toast "拟态解除")
 		return true

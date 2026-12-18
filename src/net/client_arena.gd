@@ -372,6 +372,7 @@ func _apply_hero_detail(h, d: Dictionary) -> void:
 		h.stats[k] = d["stats"][k]
 	SkillExt.apply_net(h, d.get("pz", {}))   # meter + disguise look slot (skill primitives v4)
 	SkillExtE.apply_net(h, d.get("pe", {}))   # fusion lit window, 墨魂, evolved cd, barrier blocks (batch E)
+	SkillExtF.apply_net(h)   # batch F: frenzy / giant body size from the replicated statuses
 
 
 func _client_mark_dead(u) -> void:

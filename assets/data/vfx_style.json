@@ -172,6 +172,16 @@
      "accent": "#ff3a28"
     }
    }
+  },
+  "dagon": {
+   "accent": "#3ac0c8",
+   "runes": 6,
+   "magic": "violet"
+  },
+  "nyar": {
+   "accent": "#9a4ad0",
+   "runes": 7,
+   "magic": "violet"
   }
  }
 }
