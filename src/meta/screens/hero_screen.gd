@@ -221,7 +221,7 @@ func _rebuild_detail() -> void:
 	info.add_child(_stat_row("生命", float(h["hp"]), _stat_max("hp"), str(int(h["hp"])), Color(0.8, 0.25, 0.3)))
 	info.add_child(_stat_row("攻击", float(h["atk"]), _stat_max("atk"), str(int(h["atk"])), Color(0.9, 0.6, 0.25)))
 	info.add_child(_stat_row("射程", float(h["range"]), _stat_max("range"), "%.1f" % float(h["range"]), Color(0.4, 0.65, 0.95)))
-	info.add_child(_stat_row("移速", float(h["speed"]), _stat_max("speed"), "%.1f" % float(h["speed"]), Color(0.45, 0.8, 0.55)))
+	info.add_child(_stat_row("移速", float(h["speed"]), _stat_max("speed"), String.num(float(h["speed"]), 2), Color(0.45, 0.8, 0.55)))
 	if profile != null:
 		var m = profile.hero_mastery(id)
 		var mh = MetaUI.hbox(6)
