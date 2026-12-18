@@ -344,7 +344,7 @@ func _set_preview(id: String) -> void:
 	head.add_child(MetaUI.label("%s · %s" % [h.get("cls", ""), h.get("role", "")], 15, MetaUI.DIM))
 	if profile != null and not profile.owns(id):
 		head.add_child(MetaUI.label("未拥有  %d 旧印" % MetaData.hero_price(id), 15, MetaUI.RED))
-	col.add_child(MetaUI.label("生命 %d    攻击 %d    射程 %.1f    移速 %.1f" % [int(h["hp"]), int(h["atk"]), float(h["range"]), float(h["speed"])], 14, MetaUI.CREAM))
+	col.add_child(MetaUI.label("生命 %d    攻击 %d    射程 %.1f    移速 %s" % [int(h["hp"]), int(h["atk"]), float(h["range"]), String.num(float(h["speed"]), 2)], 14, MetaUI.CREAM))
 	col.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
 	for sk in h.get("skills", []):
 		var r = MetaUI.hbox(8)
