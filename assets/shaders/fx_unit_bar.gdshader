@@ -1,12 +1,16 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled;
 // Gothic health bar drawn entirely in the shader: chamfered frame, segment ticks,
-// lagging damage trail, shield strip and (for heroes) a thin sanity strip underneath.
+// lagging damage trail, shield segment after the hp fill (MOBA style: hp + shield share the bar,
+// squeezed when they add up to more than max hp), tower ward strip and (for heroes) a thin sanity strip underneath.
 
 uniform vec4 team_col : source_color = vec4(0.3, 0.8, 0.4, 1.0);
 uniform float hp = 1.0;
 uniform float trail = 1.0;
-uniform float shield = 0.0;     // shield as fraction of max hp
+uniform float shield = 0.0;     // shield segment width (bar fraction, already squeezed), drawn right after hp
+uniform float shield_trail = 0.0; // lagging shield end (bar fraction): flashes where the shield just soaked damage
+uniform float ward = 0.0;       // towers: 1 = protected (thin strip along the top)
+uniform float seg_scale = 1.0;  // > 1 when the bar is squeezed by a shield: ticks keep their hp size
 uniform float sanity = 1.0;
 uniform float hero = 0.0;       // 1 = hero bar (gold frame + sanity strip)
 uniform float seg = 0.0;        // number of tick segments, 0 = none
@@ -57,12 +61,24 @@ void fragment() {
 	float in_trail = step(hp, fx) * step(fx, trail) * a_in;
 	col = mix(col, vec3(0.95, 0.85, 0.55), in_trail * 0.85);
 	col = mix(col, fill, in_hp);
-	// shield strip
-	float sh = step(fx, min(shield, 1.0)) * step(fy, 0.28) * a_in * step(0.001, shield);
-	col = mix(col, vec3(0.6, 0.9, 1.0), sh * 0.9);
-	// segment ticks
+	// shield: white segment right after the hp fill, plus a fading trail where it just absorbed damage
+	float sh_end = min(hp + shield, 1.0);
+	float sh_tr = min(max(hp + shield_trail, sh_end), 1.0);
+	float in_sh_trail = step(sh_end, fx) * step(fx, sh_tr) * step(0.001, sh_tr - sh_end) * a_in;
+	col = mix(col, vec3(0.75, 0.82, 0.9), in_sh_trail * 0.55);
+	float in_sh = step(hp, fx) * step(fx, sh_end) * step(0.0005, shield) * a_in;
+	vec3 sh_col = vec3(0.94, 0.96, 1.0) * mix(1.05, 0.72, clamp(fy, 0.0, 1.0));
+	sh_col += 0.1 * sin(fx * 40.0 - t * 5.0) * smoothstep(0.6, 0.0, fy);   // slow shimmer
+	float sh_edge = 1.0 - smoothstep(0.0, 0.012, fx - hp);                    // dark seam between hp and shield
+	sh_col = mix(sh_col, team_col.rgb * 0.35, sh_edge * step(0.002, hp) * 0.8);
+	col = mix(col, sh_col, in_sh);
+	// tower ward strip
+	float wd = step(fy, 0.28) * a_in * step(0.5, ward);
+	col = mix(col, vec3(0.6, 0.9, 1.0), wd * 0.9);
+	// segment ticks (each tick = 100 hp for heroes; spacing shrinks with the bar when a shield squeezes it)
 	if (seg > 0.5) {
-		float f = fract(fx * seg);
+		float sg = seg * seg_scale;
+		float f = fract(fx * sg);
 		float tick = (1.0 - smoothstep(0.0, 0.018 * seg * 0.6, min(f, 1.0 - f))) * step(0.02, fx) * step(fx, 0.98);
 		col = mix(col, vec3(0.04, 0.03, 0.05), tick * 0.85 * a_in);
 	}

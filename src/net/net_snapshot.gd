@@ -3,7 +3,7 @@ extends RefCounted
 ## Compact world snapshot (host -> clients, ~15 Hz, unreliable ordered). See docs/netplay.md for the byte layout.
 ##
 ## Layout (before zstd): u32 seq | f32 elapsed | var globals | u16 unit_count | per unit:
-##   u16 net_id | i16 x*100 | i16 z*100 | u8 rot | f32 hp | f32 max_hp | u16 flags
+##   u16 net_id | i16 x*100 | i16 z*100 | u8 rot | f32 hp | f32 max_hp | u16 flags | [f32 shield, only when F_SHIELD]
 ## `globals` is a Dictionary: team scores, neutral timers, buff timers and one detail Dictionary per hero
 ## (level, gold, items, skill levels / cooldowns, statuses, stats).
 
@@ -104,7 +104,10 @@ static func encode(arena, seq: int, team: int = -1) -> PackedByteArray:
 		sb.put_u8(int(fposmod(u.rotation.y, TAU) / TAU * 255.0))
 		sb.put_float(u.hp)
 		sb.put_float(u.max_hp)
-		sb.put_u16(unit_flags(u))
+		var fl = unit_flags(u)
+		sb.put_u16(fl)
+		if fl & F_SHIELD:
+			sb.put_float(u.shield)   # overhead shield segment for minions / towers too (heroes also send it in their detail)
 	var raw = sb.data_array
 	var out = PackedByteArray()
 	out.resize(4)
@@ -113,7 +116,7 @@ static func encode(arena, seq: int, team: int = -1) -> PackedByteArray:
 	return out
 
 
-## Returns {seq, elapsed, g, units: [[id, x, z, rot, hp, max_hp, flags], ...]} or {} for a malformed packet.
+## Returns {seq, elapsed, g, units: [[id, x, z, rot, hp, max_hp, flags, shield], ...]} or {} for a malformed packet.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < 8:
 		return {}
@@ -140,5 +143,6 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		var hp = sb.get_float()
 		var mhp = sb.get_float()
 		var fl = sb.get_u16()
-		units.append([id, x, z, rot, hp, mhp, fl])
+		var sh = sb.get_float() if fl & F_SHIELD else 0.0
+		units.append([id, x, z, rot, hp, mhp, fl, sh])
 	return {"seq": seq, "elapsed": elapsed, "g": g, "units": units}

@@ -111,6 +111,7 @@ var _sprite_h = 2.0
 var _sprite_w = 1.0
 var _sprite_mat = null
 var _bar_mat = null
+var _bar_sh_trail = 0.0   # lagging shield (fraction of max hp) for the overhead bar
 var _bar_trail = 1.0
 var _cast = 0.0
 var _hit = 0.0
@@ -559,9 +560,14 @@ func _update_bar(delta):
 	_bar_root.rotation.y = -rotation.y
 	var ratio = SkillExt.bar_ratio(self, clamp(hp / max_hp, 0.0, 1.0))   # disguise look / curse illusion (cosmetic)
 	_bar_trail = max(ratio, _bar_trail - delta * 0.45)
-	_bar_mat.set_shader_parameter("hp", ratio)
-	_bar_mat.set_shader_parameter("trail", _bar_trail)
-	_bar_mat.set_shader_parameter("shield", maxf(shield / max_hp, 1.0 if ward else 0.0))
+	var sh = shield_bar(ratio, maxf(shield, 0.0) / max_hp, _bar_sh_trail, delta)
+	_bar_sh_trail = sh["trail_raw"]
+	_bar_mat.set_shader_parameter("hp", ratio * sh["k"])
+	_bar_mat.set_shader_parameter("trail", _bar_trail * sh["k"])
+	_bar_mat.set_shader_parameter("shield", sh["shield"])
+	_bar_mat.set_shader_parameter("shield_trail", sh["trail"])
+	_bar_mat.set_shader_parameter("seg_scale", 1.0 / sh["k"])
+	_bar_mat.set_shader_parameter("ward", 1.0 if ward else 0.0)
 	_bar_mat.set_shader_parameter("t", _anim_time)
 	if kind == "hero":
 		var san_max = sanity_cap()
@@ -569,6 +575,15 @@ func _update_bar(delta):
 		_bar_mat.set_shader_parameter("low_sanity", 1.0 if sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
 		if _level_label.text != str(level):
 			_level_label.text = str(level)
+
+
+## MOBA-style hp + shield layout (overhead bars and the HUD gauge). hp / sh are fractions of max hp.
+## When hp + shield > max hp the whole bar is squeezed by k so both still fit (LoL / Dota style).
+## trail_raw: lagging shield amount (fraction of max hp) kept by the caller between frames.
+static func shield_bar(hp_ratio, sh, trail_raw, delta):
+	var k = 1.0 / maxf(1.0, hp_ratio + sh)
+	var tr = maxf(sh, trail_raw - delta * 0.6)
+	return {"k": k, "shield": sh * k, "trail": tr * k, "trail_raw": tr}
 
 
 func is_targetable():
