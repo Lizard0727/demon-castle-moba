@@ -103,7 +103,8 @@ func _run() -> void:
 	ok("signaling stub started", srv.start(ws_port, stun_port))
 	_pids.append(OS.create_process("node", [ProjectSettings.globalize_path("res://tools/relay/server.js"), "--port=%d" % relay_port, "--host=127.0.0.1", "--quiet"]))
 	NetConfig.overrides = {"relay_url": "ws://127.0.0.1:%d/" % relay_port, "signaling_url": "ws://127.0.0.1:%d/peerjs" % ws_port,
-		"stun_servers": ["127.0.0.1:%d" % stun_port], "upnp": false, "natpmp": false}
+		"stun_servers": ["127.0.0.1:%d" % stun_port], "upnp": false, "natpmp": false,
+		"advanced_ui": true}   # the 好友 / 邀请好友 / 中继服务器 controls are hidden for players; this test drives them
 	await _frames(60)
 	# Alice hosts a real room in a child process (same harness as net_relay_test)
 	_pids.append(OS.create_process(OS.get_executable_path(), ["--headless", "--quiet", "--path", ProjectSettings.globalize_path("res://"), "--log-file", DIR + "/host.log",

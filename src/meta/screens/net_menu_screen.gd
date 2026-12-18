@@ -1,8 +1,9 @@
 class_name MetaNetMenuScreen
 extends MetaScreen
-## 联机对战: create / join a room by ROOM CODE (connection ladder: LAN / IPv6 / UPnP / UDP hole punching, then the
-## relay server as fallback) or by IP:port. 连接诊断 shows NetDiag; 好友 opens FriendsPanel; the 中继服务器 row stores a
-## player-set relay URL (NetConfig.set_user_relay_url). See docs/netplay.md.
+## 联机对战: players see only 创建房间 and 输入房间码加入 (connection ladder: LAN / IPv6 / UPnP / UDP hole punching,
+## then the relay server as fallback). The advanced widgets (port, IP 直连, 中继服务器 row, 好友) are still built but
+## hidden unless advanced_ui(), so the flow, tests and power users keep working. 连接诊断 appears only after a failure.
+## See docs/netplay.md.
 ## Emits host_requested(name, port, map) / join_requested(name, ip, port). The flow reports progress with set_status().
 
 signal host_requested(player_name: String, port: int, map_id: String)
@@ -29,13 +30,18 @@ var relay_edit: LineEdit
 var relay_hint: Label
 var diag_btn: MetaButton
 
+## The old advanced controls (port, IP 直连, 中继服务器, 好友) show only when net_config.json room.advanced_ui is true
+## (or NetConfig.overrides["advanced_ui"] in tests). Players never need them.
+static func advanced_ui() -> bool:
+	return bool(NetConfig.room("advanced_ui", false))
+
 
 func _build() -> void:
 	add_background(Color(0.2, 0.1, 0.4), Color(0.06, 0.2, 0.3), 0.4)
 	add_content(true, "联机对战")
 	var v = MetaUI.vbox(10)
 	_content.add_child(v)
-	var intro = MetaUI.label("推荐“房间码”：房主创建房间得到房间码，朋友输入即可加入。依次尝试 局域网 → IPv6 → 端口映射 → UDP 打洞，约 8 秒内直连不成功就自动改走中继服务器（需要配置）。也可用 IP:端口直连（局域网 / 端口转发 / Tailscale）。", 15, MetaUI.DIM)
+	var intro = MetaUI.label("创建房间后，把房间码发给朋友。朋友输入房间码就能加入。", 16, MetaUI.DIM)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(intro)
 	var name_row = MetaUI.hbox(10)
@@ -51,10 +57,18 @@ func _build() -> void:
 	_status = MetaUI.label("", 17, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_status)
-	v.add_child(_build_relay_row())
+	diag_btn = MetaButton.new("连接诊断", MetaButton.Kind.NORMAL, Vector2(160, 44))
+	diag_btn.name = "DiagButton"
+	diag_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	diag_btn.visible = false   # shown by set_status() after a failure
+	diag_btn.pressed.connect(func(): diag_requested.emit())
+	v.add_child(diag_btn)
+	var adv = _build_relay_row()
+	adv.visible = advanced_ui()
+	v.add_child(adv)
 
 
-## 中继服务器 row + 连接诊断 / 好友 buttons.
+## 中继服务器 row + 好友 button (hidden unless advanced_ui()).
 func _build_relay_row() -> Control:
 	var col = MetaUI.vbox(4)
 	var row = MetaUI.hbox(10)
@@ -68,10 +82,6 @@ func _build_relay_row() -> Control:
 	var save = MetaButton.new("保存", MetaButton.Kind.NORMAL, Vector2(80, 44))
 	save.pressed.connect(_on_save_relay)
 	row.add_child(save)
-	diag_btn = MetaButton.new("连接诊断", MetaButton.Kind.NORMAL, Vector2(120, 44))
-	diag_btn.name = "DiagButton"
-	diag_btn.pressed.connect(func(): diag_requested.emit())
-	row.add_child(diag_btn)
 	var fb = MetaButton.new("好友", MetaButton.Kind.NORMAL, Vector2(90, 44))
 	fb.pressed.connect(func(): friends_requested.emit())
 	row.add_child(fb)
@@ -125,6 +135,7 @@ func _build_create() -> Control:
 	v.add_child(MetaUI.label("创建房间", 26, MetaUI.GOLD_HI))
 	v.add_child(MetaUI.hsep(MetaUI.GOLD))
 	var pr = MetaUI.hbox(10)
+	pr.visible = advanced_ui()
 	v.add_child(pr)
 	pr.add_child(_lbl("端口", 90))
 	_port_edit = _edit(str(int(NetConfig.value("default_port", 24680))), 120)
@@ -144,13 +155,15 @@ func _build_create() -> Control:
 	var h = MetaUI.label(hint + "\n外网联机需要在路由器做端口转发（UDP %s），或使用 Tailscale / ZeroTier 等虚拟局域网，把虚拟 IP 发给朋友。" % _port_edit.text, 14, MetaUI.DIM)
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.custom_minimum_size = Vector2(360, 0)
+	h.visible = advanced_ui()
 	v.add_child(h)
 	v.add_child(MetaUI.spacer(false))
-	_create_room_btn = MetaButton.new("创建房间（房间码）", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+	_create_room_btn = MetaButton.new("创建房间", MetaButton.Kind.PRIMARY, Vector2(0, 54))
 	_create_room_btn.pressed.connect(func(): host_room_requested.emit(_name_edit.text, _port_edit.text.to_int(), _map_cycler.current_id()))
 	v.add_child(_create_room_btn)
 	_create_btn = MetaButton.new("创建房间（IP 直连）", MetaButton.Kind.NORMAL, Vector2(0, 40))
 	_create_btn.pressed.connect(_on_create)
+	_create_btn.visible = advanced_ui()
 	v.add_child(_create_btn)
 	return p
 
@@ -170,18 +183,23 @@ func _build_join() -> Control:
 	_code_edit.max_length = 8
 	_code_edit.add_theme_font_size_override("font_size", 24)
 	cr.add_child(_code_edit)
-	_join_room_btn = MetaButton.new("用房间码加入", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+	_join_room_btn = MetaButton.new("加入", MetaButton.Kind.PRIMARY, Vector2(0, 54))
 	_join_room_btn.pressed.connect(func(): join_room_requested.emit(_name_edit.text, _code_edit.text))
+	_code_edit.text_submitted.connect(func(_t): join_room_requested.emit(_name_edit.text, _code_edit.text))
+	v.add_child(MetaUI.spacer(false))
 	v.add_child(_join_room_btn)
-	v.add_child(MetaUI.label("高级：IP:端口直连", 14, MetaUI.DIM))
+	var adv = MetaUI.vbox(10)
+	adv.visible = advanced_ui()
+	v.add_child(adv)
+	adv.add_child(MetaUI.label("高级：IP:端口直连", 14, MetaUI.DIM))
 	var ir = MetaUI.hbox(10)
-	v.add_child(ir)
+	adv.add_child(ir)
 	ir.add_child(_lbl("房主 IP", 90))
 	_ip_edit = _edit(default_ip, 220)
 	_ip_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
 	ir.add_child(_ip_edit)
 	var pr = MetaUI.hbox(10)
-	v.add_child(pr)
+	adv.add_child(pr)
 	pr.add_child(_lbl("端口", 90))
 	var pe = _edit(str(int(NetConfig.value("default_port", 24680))), 120)
 	pe.name = "JoinPort"
@@ -190,11 +208,10 @@ func _build_join() -> Control:
 	var h = MetaUI.label("向房主询问 IP 与端口。连接超时通常意味着 IP 填错、防火墙拦截或房主没有做端口转发。", 14, MetaUI.DIM)
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.custom_minimum_size = Vector2(360, 0)
-	v.add_child(h)
-	v.add_child(MetaUI.spacer(false))
+	adv.add_child(h)
 	_join_btn = MetaButton.new("IP 直连加入", MetaButton.Kind.NORMAL, Vector2(0, 40))
 	_join_btn.pressed.connect(_on_join)
-	v.add_child(_join_btn)
+	adv.add_child(_join_btn)
 	return p
 
 
@@ -219,3 +236,5 @@ func set_status(text: String, color: Color = MetaUI.GOLD_HI) -> void:
 	if _status != null:
 		_status.text = text
 		_status.add_theme_color_override("font_color", color)
+	if diag_btn != null:
+		diag_btn.visible = color == MetaUI.RED   # diagnostics only matter once something failed
