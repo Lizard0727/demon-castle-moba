@@ -1,0 +1,56 @@
+{
+ "texture": "res://assets/art/anim/thorne_sheet.png",
+ "cols": 8,
+ "rows": 11,
+ "cell_px": [
+  181,
+  232
+ ],
+ "atlas_px": [
+  1448,
+  2552
+ ],
+ "cell_uv": [
+  0.125,
+  0.09090909090909091
+ ],
+ "feet": [
+  0.5973,
+  0.0329
+ ],
+ "char_frac": 0.6246,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 16,
+   "impact": 0.52
+  },
+  "cast": {
+   "start": 60,
+   "count": 22,
+   "impact": 0.6
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig",
+  "attack": {
+   "time": 0.55,
+   "rot": 0.0,
+   "reach": 0.0
+  },
+  "cast": {
+   "time": 0.75
+  }
+ }
+}

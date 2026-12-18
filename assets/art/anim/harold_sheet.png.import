@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/harold_sheet.png-b0794081639cc20c474876e9e32f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

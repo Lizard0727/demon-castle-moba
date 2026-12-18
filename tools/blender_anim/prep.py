@@ -41,7 +41,7 @@ def _old_fill(rgb, known, hole, iters=400):
 
 def run(hid, outdir):
     cfg = HEROES[hid]
-    im = np.array(Image.open(ART + cfg["sprite"]).convert("RGBA")).astype(np.float32)
+    im = np.array(Image.open(cfg.get("sprite_path") or (ART + cfg["sprite"])).convert("RGBA")).astype(np.float32)
     H, W = im.shape[:2]
     alpha = im[..., 3] / 255.0
     my = cfg.get("mist_y")

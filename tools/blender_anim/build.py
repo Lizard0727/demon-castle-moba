@@ -233,7 +233,7 @@ def set_pose(pose):
 
 # ---------------------------------------------------------------- camera / render
 style = cfg["style"]
-view = A.VIEW[style]
+view = cfg.get("view") or A.VIEW[style]
 cam_d = bpy.data.cameras.new("cam"); cam_d.type = "ORTHO"
 FW = view["frame_w"]; FH = view["frame_h"]
 cam_d.ortho_scale = max(FW, FH)
@@ -275,7 +275,8 @@ meta = {"hero": hid, "frame_px": [scene.render.resolution_x, scene.render.resolu
 fps = 24
 scene.render.fps = fps
 rig.animation_data_create()
-for an, spec in A.ANIMS[style].items():
+ANIM_SET = cfg.get("anims") or A.ANIMS[style]
+for an, spec in ANIM_SET.items():
     if only and an not in only:
         continue
     n = spec["frames"]
@@ -300,7 +301,7 @@ for an, spec in A.ANIMS[style].items():
 
 set_pose({})
 rig.animation_data.action = bpy.data.actions.get(f"{hid}_idle")  # opens on the idle loop
-scene.frame_start, scene.frame_end = 1, A.ANIMS[style]["idle"]["frames"]
+scene.frame_start, scene.frame_end = 1, ANIM_SET["idle"]["frames"]
 mp = os.path.join(outdir, "meta.json")
 if only and os.path.exists(mp):
     old = json.load(open(mp))

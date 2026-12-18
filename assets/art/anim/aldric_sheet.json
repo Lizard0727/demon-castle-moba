@@ -1,0 +1,56 @@
+{
+ "texture": "res://assets/art/anim/aldric_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  174,
+  194
+ ],
+ "atlas_px": [
+  1392,
+  1940
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.6025,
+  0.0383
+ ],
+ "char_frac": 0.7484,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 16,
+   "impact": 0.5
+  },
+  "cast": {
+   "start": 60,
+   "count": 20,
+   "impact": 0.55
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig",
+  "attack": {
+   "time": 0.55,
+   "rot": 0.0,
+   "reach": 0.0
+  },
+  "cast": {
+   "time": 0.7
+  }
+ }
+}

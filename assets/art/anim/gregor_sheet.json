@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/gregor_sheet.png",
+ "cols": 8,
+ "rows": 11,
+ "cell_px": [
+  206,
+  252
+ ],
+ "atlas_px": [
+  1648,
+  2772
+ ],
+ "cell_uv": [
+  0.125,
+  0.09090909090909091
+ ],
+ "feet": [
+  0.6028,
+  0.055
+ ],
+ "char_frac": 0.5763,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 24,
+   "loop": true
+  },
+  "attack": {
+   "start": 48,
+   "count": 16,
+   "impact": 0.48
+  },
+  "cast": {
+   "start": 64,
+   "count": 20,
+   "impact": 0.52
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

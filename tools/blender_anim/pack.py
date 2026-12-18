@@ -4,7 +4,7 @@ import sys, os, json, glob, math
 import numpy as np
 from PIL import Image
 
-out, dpng, djson = sys.argv[1], sys.argv[2], sys.argv[3]
+out, dpng, djson = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3])
 scale = float(sys.argv[4]) if len(sys.argv) > 4 else 0.8
 meta = json.load(open(os.path.join(out, "meta.json")))
 ORDER = ["idle", "walk", "attack", "cast"]
@@ -53,6 +53,12 @@ wb = cv2.GaussianBlur(al[..., 0], (0, 0), 2.0)[..., None]
 fill = np.where(wb > 1e-3, blur / np.maximum(wb, 1e-3), 0)
 rgb = np.where(mask[..., None] > 0, fill, rgb)
 a[..., :3] = np.clip(rgb, 0, 255)
+# fewer alpha levels: the game imports sheets as lossy WebP, whose alpha plane is stored losslessly;
+# 32 levels look the same on screen and cut the file by about a quarter
+step = 255.0 / 31.0
+qa = np.round(a[..., 3] / step) * step
+qa[a[..., 3] < 10] = 0
+a[..., 3] = np.clip(qa, 0, 255)
 os.makedirs(os.path.dirname(dpng), exist_ok=True)
 Image.fromarray(a.astype(np.uint8)).save(dpng, optimize=True)
 feet_u = (feet_px[0] - x0) / cw
@@ -66,8 +72,17 @@ js = {"texture": "res://" + dpng.split("demon-castle-moba/")[-1], "cols": cols, 
 os.makedirs(os.path.dirname(djson), exist_ok=True)
 if os.path.exists(djson):
     try:
-        js["anim"] = json.load(open(djson)).get("anim", {})
+        js["anim"] = json.load(open(djson)).get("anim") or {}
     except Exception:
         pass
+if not js.get("anim"):
+    js["anim"] = {"archetype": "sheet_rig"}
+js["anim"].setdefault("archetype", "sheet_rig")
 json.dump(js, open(djson, "w"), indent=1)
+# lossy (WebP) import keeps the package small: a lossless sheet is ~1.6 MB, lossy ~0.3 MB
+imp = dpng + ".import"
+if not os.path.exists(imp):
+    open(imp, "w").write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n'
+                         'compress/mode=1\ncompress/lossy_quality=0.7\nmipmaps/generate=false\n'
+                         'process/fix_alpha_border=true\ndetect_3d/compress_to=0\n')
 print(json.dumps(js))

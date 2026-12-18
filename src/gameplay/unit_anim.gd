@@ -173,7 +173,15 @@ static func profile_for(key: String, kind: String, hero_data: Dictionary, spec: 
 	var prof = _merge(c.get("defaults", {}), _archetype_data(arch_name))
 	var units = c.get("units", {})
 	if units.has(key):
-		prof = _merge(prof, units[key])
+		var uo = units[key]
+		if arch_name == "sheet_rig":
+			# rendered frames already carry the pose: keep only facing / death / glow from the puppet tuning
+			var keep = {}
+			for k in ["flip", "death", "shadow_w", "pulse"]:
+				if uo.has(k):
+					keep[k] = uo[k]
+			uo = keep
+		prof = _merge(prof, uo)
 	var anim = spec.get("anim", {}) if spec is Dictionary else {}
 	if anim is Dictionary:
 		for k in anim.keys():

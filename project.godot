@@ -21,6 +21,7 @@ window/handheld/orientation=4
 theme/custom_font="res://assets/fonts/ui_font.otf"
 
 [rendering]
+textures/webp_compression/compression_method=6
 textures/vram_compression/import_etc2_astc=true
 
 renderer/rendering_method="gl_compatibility"

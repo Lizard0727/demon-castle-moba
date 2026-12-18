@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/jasper_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  124,
+  183
+ ],
+ "atlas_px": [
+  992,
+  1830
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.5356,
+  0.0398
+ ],
+ "char_frac": 0.7961,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 14,
+   "impact": 0.36
+  },
+  "cast": {
+   "start": 58,
+   "count": 20,
+   "impact": 0.58
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

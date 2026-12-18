@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/gideon_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  162,
+  170
+ ],
+ "atlas_px": [
+  1296,
+  1700
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.5149,
+  0.0451
+ ],
+ "char_frac": 0.8056,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 14,
+   "impact": 0.42
+  },
+  "cast": {
+   "start": 58,
+   "count": 20,
+   "impact": 0.6
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

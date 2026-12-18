@@ -440,7 +440,11 @@ func _build_visual(color, size, show_name):
 		var spa = sp
 		if not sheet.is_empty():
 			spa = sp.duplicate()
-			spa["anim"] = sheet.get("anim", {"archetype": "sheet_rig"})
+			var sa = sheet.get("anim", null)
+			sa = sa.duplicate() if sa is Dictionary else {}
+			if not sa.has("archetype"):
+				sa["archetype"] = "sheet_rig"  # rendered frames carry the pose; no puppet motion on top
+			spa["anim"] = sa
 		var anim_prof = UnitAnim.profile_for(key, kind, hero_data, spa)
 		var quad = QuadMesh.new()
 		var qsize = Vector2(_sprite_w, _sprite_h)

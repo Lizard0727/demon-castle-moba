@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/hastur_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  111,
+  154
+ ],
+ "atlas_px": [
+  888,
+  1540
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.5396,
+  0.0517
+ ],
+ "char_frac": 0.8891,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 16,
+   "impact": 0.53
+  },
+  "cast": {
+   "start": 60,
+   "count": 20,
+   "impact": 0.55
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}
