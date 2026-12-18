@@ -151,6 +151,9 @@ func goto_menu() -> void:
 	_layer.visible = true
 	_start_menu_music()
 	var m = MetaMainMenu.new()
+	m.presence = presence_client()
+	m.create_room.connect(net_create_room)
+	m.join_room.connect(net_join_room)
 	m.play_5v5.connect(func(): start_queue("5v5"))
 	m.play_practice.connect(open_practice)
 	m.play_online.connect(open_net_menu)
@@ -178,6 +181,21 @@ func open_title() -> void:
 	s.enter_game.connect(goto_menu)
 	_show(s)
 	_set_state(State.TITLE)
+
+
+## Lobby mode picker -> 联机对战 -> 创建房间: opens the 联机 screen and creates a room there with its defaults, so
+## status, errors and the room lobby hand-off stay in one place.
+func net_create_room() -> void:
+	open_net_menu()
+	if _screen is MetaNetMenuScreen:
+		(_screen as MetaNetMenuScreen).create_room_now()
+
+
+## Lobby mode picker -> 联机对战 -> 输入房间码加入: same as typing the code on the 联机 screen.
+func net_join_room(code: String) -> void:
+	open_net_menu()
+	if _screen is MetaNetMenuScreen:
+		(_screen as MetaNetMenuScreen).join_room_now(code)
 
 
 ## The launch check found a newer build: open the 更新 screen on it (same screen as the menu button).

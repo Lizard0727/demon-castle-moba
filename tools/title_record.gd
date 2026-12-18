@@ -1,9 +1,9 @@
 extends SceneTree
-## Records the launch flow (title screen -> 点击开始 -> loading line -> lobby) for review, or grabs stills.
+## Records the launch flow (title screen -> 点击开始 -> loading line -> lobby -> mode picker) for review, or grabs stills.
 ## Recording (Godot movie maker, one frame per 1/30 s whatever the machine speed):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . --resolution 1280x720 \
 ##       --write-movie build/title/flow.avi --fixed-fps 30 --script res://tools/title_record.gd
-## Stills only: add `-- --stills=build/title` (writes title.png, title_flash.png, loading.png, lobby.png).
+## Stills only: add `-- --stills=build/title` (writes title.png, title_flash.png, loading.png, lobby.png, lobby_next.png, modes.png).
 ## Run with an empty XDG_DATA_HOME so the real profile under user:// is not used.
 
 var stills_dir := ""
@@ -58,6 +58,16 @@ func _run() -> void:
 	await _grab("loading")
 	while _flow.state != MetaFlow.State.MAIN_MENU:
 		await process_frame
-	await _secs(2.5)
+	await _secs(3.0)
 	await _grab("lobby")
+	await _secs(4.5)
+	await _grab("lobby_next")
+	# 开始对战 -> mode picker
+	var menu = _flow._screen as MetaMainMenu
+	menu.open_modes()
+	await _secs(1.2)
+	await _grab("modes")
+	await _secs(1.5)
+	menu.close_modes()
+	await _secs(1.0)
 	quit()

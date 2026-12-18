@@ -224,6 +224,17 @@ func _on_join() -> void:
 	join_requested.emit(_name_edit.text, _ip_edit.text, pe.text.to_int() if pe != null else int(NetConfig.value("default_port", 24680)))
 
 
+## Same as pressing 创建房间 (used by the lobby's mode picker).
+func create_room_now() -> void:
+	host_room_requested.emit(_name_edit.text, _port_edit.text.to_int(), _map_cycler.current_id())
+
+
+## Same as typing `code` and pressing 加入 (used by the lobby's mode picker).
+func join_room_now(code: String) -> void:
+	_code_edit.text = code
+	join_room_requested.emit(_name_edit.text, code)
+
+
 func set_busy(on: bool) -> void:
 	if _create_btn != null:
 		_create_btn.disabled = on

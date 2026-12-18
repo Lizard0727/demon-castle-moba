@@ -123,8 +123,8 @@ func _run() -> void:
 	await _frames(4)
 	ok("flow uses the shared presence", flow.presence_client() == bob)
 	bob.set_display_name("Bob")
-	ok("main menu has 好友 button", _button(flow._screen, "好友") != null)
-	_button(flow._screen, "好友").pressed.emit()
+	ok("main menu has 好友 button", _button(flow._screen, "好友与邀请") != null)
+	_button(flow._screen, "好友与邀请").pressed.emit()
 	await _frames(2)
 	var panel = flow._root.get_node_or_null("FriendsPanel") as FriendsPanel
 	ok("好友 opens the friends panel", panel != null)
