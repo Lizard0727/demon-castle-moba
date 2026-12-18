@@ -36,6 +36,11 @@ var fountains = []
 var tower_rings = null   # TowerRings: tower range circles + threat colours
 var atmo = null   # Atmosphere: scenery, particles, blood pools
 var _shake = 0.0
+var _kick = Vector3.ZERO      # directional camera kick (springs back), see kick()
+var _kick_v = Vector3.ZERO
+var _shake_noise: FastNoiseLite = null
+var _shake_t := 0.0
+var _cam_base := Vector3.INF
 var audio = null   # AudioFx
 var announcer = null   # Announcer (voice + banners)
 var combat_left = 0.0   # seconds of 'combat music' remaining
@@ -254,6 +259,11 @@ func shake(amount):
 	_shake = min(_shake + amount * float(Settings.get_value("screen_shake")), 0.8)
 
 
+## Punches the camera along a world vector (springs back).
+func kick(v: Vector3) -> void:
+	_kick_v += v * 14.0 * float(Settings.get_value("screen_shake"))
+
+
 ## Blood/ichor burst and stain for a hit or kill. Neutral monsters bleed dark green.
 func spawn_blood(unit, count, stain):
 	if atmo == null or (unit.team != player_team and not unit.seen and unit.kind not in ["tower", "seal", "throne"]):
@@ -398,11 +408,25 @@ func _update_camera(delta):
 	else:
 		cam_focus = tgt.global_position
 	var target = cam_focus + offset
-	camera.global_position = camera.global_position.lerp(target, clamp(delta * 8.0, 0.0, 1.0))
+	# the follow position is kept apart from the shake / kick offsets, so offsets never accumulate
+	if _cam_base == Vector3.INF:
+		_cam_base = camera.global_position
+	_cam_base = _cam_base.lerp(target, clamp(delta * 8.0, 0.0, 1.0))
+	camera.global_position = _cam_base
 	camera.look_at(camera.global_position - offset)
+	var rd = clampf(delta / maxf(Engine.time_scale, 0.001), 0.0, 0.05)
+	_kick_v += (-_kick * 320.0 - _kick_v * 26.0) * rd
+	_kick += _kick_v * rd
+	var off = _kick
 	if _shake > 0.0:
-		camera.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
-		_shake = max(0.0, _shake - delta * 2.0)
+		if _shake_noise == null:
+			_shake_noise = FastNoiseLite.new()
+			_shake_noise.frequency = 0.08
+		_shake_t += rd * 60.0
+		var k = _shake * _shake * 0.9
+		off += Vector3(_shake_noise.get_noise_2d(_shake_t, 0.0), _shake_noise.get_noise_2d(0.0, _shake_t), _shake_noise.get_noise_2d(_shake_t, 50.0)) * k
+		_shake = max(0.0, _shake - rd * 1.8)
+	camera.global_position += off
 
 
 # ----------------------------------------------------------------- spawning

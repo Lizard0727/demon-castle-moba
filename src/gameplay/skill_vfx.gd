@@ -77,6 +77,7 @@ static func play(arena, style, color, p):
 		_:
 			if not VfxExtE.play(arena, str(style), color, acc, p):   # batch-E hero styles (star / ink), docs/heroes_ext_e.md
 				_nova(arena, color, acc, p["center"], p["radius"], 6)
+	Juice.on_vfx(arena, str(style), color, p)   # extra impact layers (sweep arcs, slams, impact sounds), src/gameplay/juice.gd
 
 
 ## Small spark burst on a unit that was hit by a skill. `edge` / `core` override the tint (damage type colours, see VfxStyle.impact).

@@ -807,6 +807,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		if amount >= 1.0:
 			PixelFx.play(arena, "hit_blunt" if amount >= 100.0 else "hit_spark", global_position, {"height": 1.0, "scale": 0.45 if kind in ["minion", "ranged_minion"] else 0.7, "minor": true, "tint": CombatFx.impact_tint(dmg_type, source)})
 			CombatFx.impact(arena, self, dmg_type, source, amount)
+			Juice.hit(arena, self, source, amount)   # knockback, sparks, camera kick (src/gameplay/juice.gd)
 		if is_player and amount / max_hp >= 0.07:   # only big hits shake the camera
 			arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
 		if amount >= 1.0 and (kind == "hero" or amount >= 60.0):

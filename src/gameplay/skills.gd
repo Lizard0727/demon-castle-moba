@@ -224,7 +224,10 @@ static func cast(caster, idx, point):
 		for fk in ["fx", "explode_fx"]:
 			if sk.has(fk) and sk[fk] is Dictionary and not sk[fk].has("dmg_type"):
 				sk[fk]["dmg_type"] = sk["dmg_type"]
-	arena.audio.play(sk.get("sfx", "cast_dark"), origin)
+	var cue = sk.get("sfx", "cast_dark")
+	if float(sk.get("delay", 0.0)) > 0.0 and cue in ["hit", "hit_heavy", "hit_wet"]:
+		cue = "swing"   # telegraphed skill: the wind-up whooshes now, the impact sound plays when it lands (Juice.on_vfx)
+	arena.audio.play(cue, origin)
 	SkillExt.on_cast(caster)   # v4: casting drops a disguise
 	caster.status.erase("stealth") if sk.get("breaks_stealth", true) and sk.get("action", "") != "buff" else null
 	if cost > 0.0:

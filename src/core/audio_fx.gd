@@ -12,6 +12,7 @@ var _music_cfg = {}
 var _streams = {}
 var _pool = []
 var _last_play = {}
+var _last_take = {}
 var _layers = {}           # name -> {p, level, target, db, in, out}
 var _state = ""            # music state: lobby | prep | battle | result | off
 var _boss_alert = false
@@ -33,10 +34,39 @@ func _ready():
 			_cues[k] = data["voice"][k]
 			_voice_names[k] = true
 	_music_cfg = data["music"]
+	_make_sfx_bus()
 	for i in range(int(_music_cfg["sfx_pool"])):
 		var p = AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
+
+
+## An SFX bus with a short room reverb, a compressor that glues layered hits together and a limiter so stacks never clip.
+func _make_sfx_bus():
+	if AudioServer.get_bus_index("SFX") != -1:
+		return
+	AudioServer.add_bus()
+	var i = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, "SFX")
+	AudioServer.set_bus_send(i, "Master")
+	var rv = AudioEffectReverb.new()
+	rv.room_size = 0.45
+	rv.damping = 0.6
+	rv.wet = 0.12
+	rv.dry = 1.0
+	rv.predelay_msec = 25.0
+	AudioServer.add_bus_effect(i, rv)
+	var cp = AudioEffectCompressor.new()
+	cp.threshold = -16.0
+	cp.ratio = 4.0
+	cp.attack_us = 2000.0
+	cp.release_ms = 120.0
+	cp.gain = 3.0
+	AudioServer.add_bus_effect(i, cp)
+	var lm = AudioEffectHardLimiter.new()
+	lm.ceiling_db = -1.0
+	AudioServer.add_bus_effect(i, lm)
 
 
 func _stream(file):
@@ -50,11 +80,12 @@ const FOG_EXEMPT = ["tower_fall", "tower_hit", "boss_roar", "horn", "victory", "
 
 
 ## Plays cue `cue_name`. `pos` (Vector3) enables distance attenuation; omit for UI sounds.
-func play(cue_name, pos = null):
+## `mirror` false: this machine only (layers, and sounds that online clients already make themselves, e.g. Juice impacts).
+func play(cue_name, pos = null, mirror = true):
 	if not _cues.has(cue_name):
 		return
 	var cue = _cues[cue_name]
-	if net_tap.is_valid() and not _voice_names.has(cue_name):   # host: mirror positional sfx to online clients
+	if mirror and net_tap.is_valid() and not _voice_names.has(cue_name):   # host: mirror positional sfx to online clients
 		net_tap.call("sfx", cue_name, pos)
 	if pos != null and fog_check.is_valid() and not FOG_EXEMPT.has(cue_name) and fog_check.call(pos):
 		return   # happens outside friendly vision: silent
@@ -77,10 +108,17 @@ func play(cue_name, pos = null):
 	if player == null:
 		return
 	var files = cue["files"]
-	player.stream = _stream(files[randi() % files.size()])
+	var pick = randi() % files.size()
+	if files.size() > 1 and pick == int(_last_take.get(cue_name, -1)):   # never the same take twice in a row
+		pick = (pick + 1) % files.size()
+	_last_take[cue_name] = pick
+	player.stream = _stream(files[pick])
 	player.volume_db = vol
 	player.pitch_scale = 1.0 + randf_range(-1.0, 1.0) * cue["pitch_var"]
 	player.play()
+	for l in cue.get("layers", []):   # layered sounds (transient + body + tail); clients expand layers themselves
+		_last_play.erase(l)
+		play(l, pos, false)
 
 
 func _loop_player(file, db):
