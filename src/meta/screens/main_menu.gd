@@ -1,11 +1,18 @@
 class_name MetaMainMenu
 extends MetaScreen
-## Lobby: animated background with rotating concept art, title, main buttons, account bar,
-## 今日轮换英雄 strip and a news / rules / tips panel.
+## Lobby (灯塔守夜, laid out like a MOBA client):
+## - top bar: big 开始对战 button (opens the mode picker), nav (首页 / 英雄 / 战绩 / 个人资料 / 活动 / 信箱),
+##   currencies, 更新 / 设置 / 退出, and the player block (avatar, name, level, rank) above the social column;
+## - home: featured hero banner (rotating concept art), 夜之公告 cards, 今日轮换英雄 strip, 小提示;
+## - right: 好友 column (presence list when a PresenceClient is given, 添加好友 opens the FriendsPanel);
+## - mode picker overlay: 5v5 匹配 / 排位赛 / 练习模式 / 联机对战 (创建房间, 输入房间码加入).
+## Background: the title screen's lighthouse scene, dimmed.
 
 signal play_5v5
 signal play_practice
-signal play_online
+signal play_online      ## kept for callers that open the 联机 screen directly
+signal create_room      ## 联机对战 -> 创建房间 (mode picker)
+signal join_room(code: String)   ## 联机对战 -> 输入房间码加入 (mode picker)
 signal open_friends     ## 好友 (friend list / presence / invites, FriendsPanel)
 signal play_ranked
 signal open_heroes
@@ -17,46 +24,76 @@ signal open_events      ## 活动 hub (LiveEvents, docs/events.md)
 signal open_update      ## 更新 screen (src/meta/screens/update_screen.gd)
 signal quit_game
 
+const TOP_H := 72.0
+const MODE_ART := "res://assets/ui/modes/%s.png"
+const SOCIAL_X := 1040.0
+
+## Optional: live friend list in the social column (MetaFlow passes its PresenceClient).
+var presence: PresenceClient = null
+
 var _name_label: Label
 var _level_label: Label
 var _xp_bar: ProgressBar
 var _xp_text: Label
 var _gold_label: Label
 var _essence_label: Label
+var _avatar_label: Label
 var _art_a: TextureRect
 var _art_b: TextureRect
-var _art_caption: Label
 var _art_ids: Array = []
 var _art_idx: int = 0
 var _art_front_is_a: bool = true
+var _feat_name: Label
+var _feat_cls: Label
+var _feat_lore: Label
+var _feat_dots: HBoxContainer
+var _feat_box: Control
 var _rot_portraits: Array = []
 var _rot_idx: int = 0
 var _tip_label: Label
 var _tip_idx: int = 0
-var _title: Label
 var _rank_chip: MetaRankChip
+var _rank_label: Label
 var _ranked_btn: MetaButton
-var _mail_btn: MetaButton
+var _ranked_title: Label
+var _mail_btn: Button
 var _mail_badge: PanelContainer
 var _mail_badge_label: Label
 var _update_dot: PanelContainer
-var _event_btn: MetaButton
+var _event_btn: Button
 var _event_dot: PanelContainer
+var _friend_list: VBoxContainer
+var _friend_count: Label
+var _modes: Control
+var _code_edit: LineEdit
+var _code_err: Label
+var _home: Control
 
 
 func _build() -> void:
-	add_background()
-	_build_art()
-	_build_top_bar()
-	_build_left()
+	var bg = LighthouseScene.new()
+	bg.dim = 0.42
+	bg.castle_x = 720.0
+	bg.lightning_every = Vector2(14.0, 24.0)
+	add_child(bg)
+	_home = Control.new()
+	_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MetaUI.fill(_home)
+	add_child(_home)
+	_build_featured()
 	_build_news()
 	_build_rotation()
-	_build_ranked()
+	_build_tip()
+	_build_social()
+	_build_top_bar()
+	_build_modes()
 	_build_version()
 	refresh()
 	if profile != null:
 		profile.changed.connect(refresh)   # new mail (remote fetch) updates the 信箱 badge
-	# rotating things
+	if presence != null:
+		presence.changed.connect(_refresh_friends)
+	_refresh_friends()
 	var tw = create_tween().set_loops()
 	tw.tween_interval(7.0)
 	tw.tween_callback(_cycle_art)
@@ -66,32 +103,26 @@ func _build() -> void:
 	var tw3 = create_tween().set_loops()
 	tw3.tween_interval(6.5)
 	tw3.tween_callback(_cycle_tip)
-	var tw4 = create_tween().set_loops()
-	tw4.tween_property(_title, "modulate", Color(1.0, 1.0, 1.0), 2.4).set_trans(Tween.TRANS_SINE)
-	tw4.tween_property(_title, "modulate", Color(0.82, 0.78, 0.8), 2.4).set_trans(Tween.TRANS_SINE)
 	_intro()
+	if profile != null and not profile.ranked_pending_season().is_empty():
+		_show_season_summary.call_deferred(profile.ranked_pending_season())
 
 
 func _intro() -> void:
-	var lefts = []
-	for c in _menu_box.get_children():
-		lefts.append(c)
-	for i in range(lefts.size()):
-		var b: Control = lefts[i]
-		b.modulate.a = 0.0
-		var tw = create_tween()
-		tw.tween_interval(0.05 * i + 0.1)
-		tw.tween_property(b, "modulate:a", 1.0, 0.25)
+	_home.modulate.a = 0.0
+	_home.position.y = 10
+	var tw = create_tween().set_parallel()
+	tw.tween_property(_home, "modulate:a", 1.0, 0.45).set_delay(0.1)
+	tw.tween_property(_home, "position:y", 0.0, 0.5).set_delay(0.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
-var _menu_box: VBoxContainer
-
-
-## Re-reads the profile into the account bar.
+## Re-reads the profile into the player block, ranked, badges.
 func refresh() -> void:
 	if profile == null:
 		return
-	_name_label.text = profile.account_name()
+	var nm = profile.account_name()
+	_name_label.text = nm
+	_avatar_label.text = nm.substr(0, 1) if nm != "" else "魔"
 	var lp = profile.level_progress(profile.xp_total())
 	_level_label.text = "Lv.%d" % int(lp["level"])
 	_xp_bar.value = float(lp["frac"])
@@ -103,41 +134,318 @@ func refresh() -> void:
 	_refresh_events()
 
 
-func _build_art() -> void:
+# ----------------------------------------------------------------------------- panels
+
+func _panel(rect: Rect2, alpha: float = 0.86) -> PanelContainer:
+	var p = MetaUI.panel(Color(0.04, 0.035, 0.07, alpha), Color(0.42, 0.33, 0.21, 0.9), 1, 3, 12)
+	p.position = rect.position
+	p.size = rect.size
+	p.custom_minimum_size = rect.size
+	_home.add_child(p)
+	return p
+
+
+func _heading(text: String, size: int = 18) -> Label:
+	return MetaUI.label(text, size, MetaUI.GOLD_HI)
+
+
+# ----------------------------------------------------------------------------- top bar
+
+func _build_top_bar() -> void:
+	var bar = ColorRect.new()
+	bar.color = Color(0.025, 0.02, 0.045, 0.94)
+	bar.position = Vector2.ZERO
+	bar.size = Vector2(1280, TOP_H)
+	bar.anchor_right = 1.0
+	add_child(bar)
+	var line = ColorRect.new()
+	line.color = Color(0.62, 0.48, 0.27, 0.85)
+	line.anchor_right = 1.0
+	line.offset_top = TOP_H - 1
+	line.offset_bottom = TOP_H
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(line)
+	# 开始对战
+	var play = MetaButton.new("开始对战", MetaButton.Kind.PRIMARY, Vector2(176, 48))
+	play.name = "PlayButton"
+	play.position = Vector2(16, 12)
+	play.size = play.custom_minimum_size
+	play.hover_sound = true
+	play.pressed.connect(toggle_modes)
+	add_child(play)
+	# nav
+	var nav = MetaUI.hbox(2)
+	nav.position = Vector2(208, 0)
+	nav.size = Vector2(450, TOP_H)
+	add_child(nav)
+	nav.add_child(_nav_button("首页", true, func(): close_modes()))
+	nav.add_child(_nav_button("英雄", false, func(): open_heroes.emit()))
+	nav.add_child(_nav_button("战绩", false, func(): open_history.emit()))
+	nav.add_child(_nav_button("个人资料", false, func(): open_profile.emit()))
+	_event_btn = _nav_button("活动", false, func(): open_events.emit())
+	_event_btn.name = "EventButton"
+	nav.add_child(_event_btn)
+	_event_dot = _dot(_event_btn, "EventDot", 12, -10, 18)
+	_mail_btn = _nav_button("信箱", false, func(): open_mailbox.emit())
+	_mail_btn.name = "MailButton"
+	nav.add_child(_mail_btn)
+	_mail_badge = MetaUI.panel(Color(0.85, 0.2, 0.25), Color(1, 0.85, 0.8), 1, 10, 0)
+	_mail_badge.name = "MailBadge"
+	_mail_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mail_badge.custom_minimum_size = Vector2(20, 20)
+	_mail_badge.anchor_left = 1.0
+	_mail_badge.anchor_right = 1.0
+	_mail_badge.offset_left = -16
+	_mail_badge.offset_top = 12
+	_mail_badge.offset_right = 4
+	_mail_badge.offset_bottom = 32
+	_mail_btn.add_child(_mail_badge)
+	_mail_badge_label = MetaUI.label("0", 13, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
+	_mail_badge_label.name = "MailBadgeCount"
+	_mail_badge.add_child(_mail_badge_label)
+	# currencies + small buttons
+	var right = MetaUI.hbox(10)
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.position = Vector2(660, 0)
+	right.size = Vector2(SOCIAL_X - 12 - 660, TOP_H)
+	add_child(right)
+	var g = make_currency("gold", 0)
+	_gold_label = g["label"]
+	(g["box"] as Control).tooltip_text = "旧印：解锁英雄"
+	right.add_child(g["box"])
+	var e = make_currency("essence", 0)
+	_essence_label = e["label"]
+	(e["box"] as Control).tooltip_text = "精粹：装饰与符文"
+	right.add_child(e["box"])
+	right.add_child(_vline(36))
+	var up = _small_button("更新", func(): open_update.emit())
+	up.name = "UpdateButton"
+	right.add_child(up)
+	_update_dot = _dot(up, "UpdateDot", 12, 4, 8)
+	refresh_update_dot()
+	right.add_child(_small_button("设置", func(): open_settings.emit()))
+	if not (TouchMode.is_mobile_os() or OS.has_feature("web")):   # phones / browsers have no "quit"
+		right.add_child(_small_button("退出", func(): quit_game.emit()))
+	_build_player_block()
+
+
+## Text-only nav entry with a gold underline when active or hovered.
+func _nav_button(text: String, active: bool, cb: Callable) -> Button:
+	var b = Button.new()
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(70 if text.length() <= 2 else 92, TOP_H)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_color_override("font_color", MetaUI.CREAM if active else Color(0.72, 0.65, 0.56))
+	b.add_theme_color_override("font_hover_color", Color(1, 0.94, 0.78))
+	b.add_theme_color_override("font_pressed_color", MetaUI.GOLD_HI)
+	b.set_meta("active", active)
+	b.draw.connect(func():
+		var on = bool(b.get_meta("active")) or b.is_hovered()
+		if on:
+			var w = 28.0 if not bool(b.get_meta("active")) else 40.0
+			var y = b.size.y - 10
+			b.draw_line(Vector2((b.size.x - w) * 0.5, y), Vector2((b.size.x + w) * 0.5, y), MetaUI.GOLD_HI, 2.0))
+	b.mouse_entered.connect(b.queue_redraw)
+	b.mouse_exited.connect(b.queue_redraw)
+	b.pressed.connect(func():
+		MetaUI.sfx("click")
+		cb.call())
+	return b
+
+
+func _small_button(text: String, cb: Callable) -> Button:
+	var b = Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(52, 40)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	TouchMode.ensure_target(b, 52.0)   # phones: 48 tall
+	b.add_theme_stylebox_override("normal", MetaUI.box(Color(0.07, 0.055, 0.1, 0.9), Color(0.36, 0.29, 0.2), 1, 3, 6))
+	b.add_theme_stylebox_override("hover", MetaUI.box(Color(0.15, 0.11, 0.2), MetaUI.GOLD_HI, 1, 3, 6))
+	b.add_theme_stylebox_override("pressed", MetaUI.box(Color(0.1, 0.07, 0.14), MetaUI.GOLD, 1, 3, 6))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_color_override("font_color", Color(0.82, 0.75, 0.64))
+	b.add_theme_color_override("font_hover_color", Color(1, 0.94, 0.78))
+	b.pressed.connect(func():
+		MetaUI.sfx("click")
+		cb.call())
+	return b
+
+
+func _dot(host: Control, nm: String, sz: int, top: int, right_in: int) -> PanelContainer:
+	var d = MetaUI.panel(Color(0.9, 0.18, 0.22), Color(1, 0.85, 0.8), 1, int(sz / 2.0), 0)
+	d.name = nm
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d.custom_minimum_size = Vector2(sz, sz)
+	d.anchor_left = 1.0
+	d.anchor_right = 1.0
+	d.offset_left = -right_in - sz * 0.5
+	d.offset_right = -right_in + sz * 0.5
+	d.offset_top = top if top >= 0 else 20
+	d.offset_bottom = d.offset_top + sz
+	host.add_child(d)
+	return d
+
+
+func _vline(h: float) -> Control:
+	var c = ColorRect.new()
+	c.color = Color(0.42, 0.33, 0.21, 0.7)
+	c.custom_minimum_size = Vector2(1, h)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return c
+
+
+## Avatar, name, level + XP and rank, above the social column.
+func _build_player_block() -> void:
+	var blk = Control.new()
+	blk.position = Vector2(SOCIAL_X, 0)
+	blk.size = Vector2(1280 - SOCIAL_X, TOP_H)
+	add_child(blk)
+	var sep = ColorRect.new()
+	sep.color = Color(0.42, 0.33, 0.21, 0.8)
+	sep.position = Vector2(0, 10)
+	sep.size = Vector2(1, TOP_H - 20)
+	blk.add_child(sep)
+	var av = Control.new()
+	av.position = Vector2(14, 10)
+	av.size = Vector2(52, 52)
+	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	av.draw.connect(func():
+		var c = av.size * 0.5
+		av.draw_circle(c, 25, Color(0.16, 0.1, 0.22))
+		av.draw_arc(c, 25, 0, TAU, 48, MetaUI.GOLD, 2.0, true)
+		av.draw_arc(c, 21, 0, TAU, 48, Color(0.42, 0.33, 0.21, 0.8), 1.0, true))
+	blk.add_child(av)
+	_avatar_label = MetaUI.label("魔", 22, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
+	_avatar_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_avatar_label.position = Vector2.ZERO
+	_avatar_label.size = av.size
+	av.add_child(_avatar_label)
+	var col = MetaUI.vbox(2)
+	col.position = Vector2(76, 8)
+	col.size = Vector2(108, 56)
+	blk.add_child(col)
+	_name_label = MetaUI.label("", 16, MetaUI.CREAM)
+	_name_label.clip_text = true
+	_name_label.custom_minimum_size = Vector2(108, 0)
+	col.add_child(_name_label)
+	var sub = MetaUI.hbox(6)
+	col.add_child(sub)
+	_level_label = MetaUI.label("Lv.1", 13, MetaUI.GOLD_HI)
+	sub.add_child(_level_label)
+	_xp_text = MetaUI.label("", 11, MetaUI.DIM)
+	sub.add_child(_xp_text)
+	_xp_bar = MetaUI.bar(MetaUI.GOLD, 4)
+	_xp_bar.custom_minimum_size = Vector2(104, 4)
+	col.add_child(_xp_bar)
+	_rank_label = MetaUI.label("", 12, MetaUI.GOLD)
+	_rank_label.clip_text = true
+	_rank_label.custom_minimum_size = Vector2(108, 0)
+	col.add_child(_rank_label)
+	col.move_child(_rank_label, 1)
+	# badge only: the tier title sits under the name
+	_rank_chip = MetaRankChip.new(40.0, 14)
+	_rank_chip.sub.visible = false
+	_rank_chip.title.visible = false
+	_rank_chip.stars.visible = false
+	_rank_chip.set_state(profile.ranked_state() if profile != null else Ranked.default_state(1))
+	_rank_chip.position = Vector2(190, 14)
+	_rank_chip.tooltip_text = "排位段位"
+	blk.add_child(_rank_chip)
+
+
+# ----------------------------------------------------------------------------- home
+
+## Featured hero: concept art on the right half, name / class / lore on the left, 查看英雄.
+func _build_featured() -> void:
+	var r = Rect2(20, TOP_H + 16, 680, 400)
+	var p = _panel(r, 0.9)
+	p.clip_contents = true
+	_feat_box = p
+	var inner = Control.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(inner)
 	for h in MetaData.heroes():
 		if MetaUI.concept(str(h["id"])) != null:
 			_art_ids.append(str(h["id"]))
 	_art_ids.shuffle()
-	_art_a = _make_art_rect()
-	_art_b = _make_art_rect()
+	_art_a = _make_art_rect(inner)
+	_art_b = _make_art_rect(inner)
 	_art_b.modulate.a = 0.0
-	_art_caption = MetaUI.label("", 16, MetaUI.DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	_art_caption.offset_left = 380
-	_art_caption.offset_right = 850
-	_art_caption.offset_top = 570
-	_art_caption.offset_bottom = 598
-	add_child(_art_caption)
+	# left side shade so the text stays readable over the art edge
+	var shade = TextureRect.new()
+	var grad = Gradient.new()
+	grad.set_color(0, Color(0.03, 0.025, 0.055, 0.95))
+	grad.set_color(1, Color(0.03, 0.025, 0.055, 0.0))
+	var gt = GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill_from = Vector2(0.45, 0)
+	gt.fill_to = Vector2(0.72, 0)
+	shade.texture = gt
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.position = Vector2(-12, -12)
+	shade.size = r.size
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(shade)
+	var v = MetaUI.vbox(8)
+	v.position = Vector2(20, 26)
+	v.size = Vector2(330, 340)
+	inner.add_child(v)
+	v.add_child(MetaUI.label("本周推荐英雄", 15, MetaUI.GOLD))
+	_feat_name = MetaUI.label("", 40, Color(1.0, 0.9, 0.66))
+	_feat_name.add_theme_color_override("font_outline_color", Color(0.12, 0.04, 0.16, 0.95))
+	_feat_name.add_theme_constant_override("outline_size", 8)
+	v.add_child(_feat_name)
+	_feat_cls = MetaUI.label("", 17, Color(0.82, 0.74, 0.62))
+	v.add_child(_feat_cls)
+	var ln = ColorRect.new()
+	ln.color = Color(0.62, 0.48, 0.27, 0.8)
+	ln.custom_minimum_size = Vector2(120, 1)
+	ln.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(ln)
+	_feat_lore = MetaUI.label("", 15, Color(0.86, 0.8, 0.72))
+	_feat_lore.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_feat_lore.custom_minimum_size = Vector2(320, 0)
+	_feat_lore.max_lines_visible = 5
+	v.add_child(_feat_lore)
+	v.add_child(MetaUI.spacer(false))
+	var row = MetaUI.hbox(14)
+	v.add_child(row)
+	var see = MetaButton.new("查看英雄", MetaButton.Kind.NORMAL, Vector2(132, 42))
+	see.name = "FeaturedHeroButton"
+	see.pressed.connect(func(): open_heroes.emit())
+	row.add_child(see)
+	_feat_dots = MetaUI.hbox(6)
+	_feat_dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_feat_dots)
 	if not _art_ids.is_empty():
 		_set_art(_art_a, _art_ids[0])
 		_art_a.modulate.a = 0.0
 		var tw = create_tween()
-		tw.tween_property(_art_a, "modulate:a", 0.8, 1.2)
-		_art_caption.text = _caption_for(_art_ids[0])
+		tw.tween_property(_art_a, "modulate:a", 1.0, 1.2)
+		_set_feature_text(_art_ids[0])
+	_refresh_dots()
 
 
-func _make_art_rect() -> TextureRect:
+func _make_art_rect(host: Control) -> TextureRect:
 	var r = TextureRect.new()
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.offset_left = 405
-	r.offset_right = 825
-	r.offset_top = 36
-	r.offset_bottom = 596
+	r.position = Vector2(338, -12)
+	r.size = Vector2(342, 400)
 	var m = ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/ui_feather.gdshader")
 	r.material = m
-	add_child(r)
+	host.add_child(r)
 	return r
 
 
@@ -145,9 +453,27 @@ func _set_art(rect: TextureRect, id: String) -> void:
 	rect.texture = MetaUI.concept(id)
 
 
-func _caption_for(id: String) -> String:
+func _set_feature_text(id: String) -> void:
 	var h = MetaData.hero(id)
-	return "%s  ·  %s" % [str(h.get("name", "")), str(h.get("cls", ""))]
+	_feat_name.text = str(h.get("name", ""))
+	var bits = [str(h.get("cls", "")), str(h.get("role", ""))].filter(func(s): return s != "")
+	_feat_cls.text = "  ·  ".join(bits)
+	_feat_lore.text = str(h.get("lore", ""))
+
+
+func _refresh_dots() -> void:
+	if _feat_dots == null:
+		return
+	for c in _feat_dots.get_children():
+		c.queue_free()
+	var n = mini(_art_ids.size(), 6)
+	for i in range(n):
+		var d = ColorRect.new()
+		var on = i == _art_idx % maxi(n, 1)
+		d.color = MetaUI.GOLD_HI if on else Color(0.45, 0.37, 0.27, 0.8)
+		d.custom_minimum_size = Vector2(18 if on else 8, 3)
+		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_feat_dots.add_child(d)
 
 
 func _cycle_art() -> void:
@@ -159,328 +485,64 @@ func _cycle_art() -> void:
 	_set_art(back, _art_ids[_art_idx])
 	back.modulate.a = 0.0
 	var tw = create_tween()
-	tw.tween_property(front, "modulate:a", 0.0, 1.4)
-	tw.parallel().tween_property(back, "modulate:a", 0.8, 1.4)
+	tw.tween_property(front, "modulate:a", 0.0, 1.2)
+	tw.parallel().tween_property(back, "modulate:a", 1.0, 1.2)
 	_art_front_is_a = not _art_front_is_a
-	var cap_tw = create_tween()
-	cap_tw.tween_property(_art_caption, "modulate:a", 0.0, 0.5)
-	cap_tw.tween_callback(func(): _art_caption.text = _caption_for(_art_ids[_art_idx]))
-	cap_tw.tween_property(_art_caption, "modulate:a", 1.0, 0.5)
+	var id = _art_ids[_art_idx]
+	var texts: Array[Control] = [_feat_name, _feat_cls, _feat_lore]
+	var tt = create_tween()
+	for t in texts:
+		tt.parallel().tween_property(t, "modulate:a", 0.0, 0.4)
+	tt.tween_callback(func():
+		_set_feature_text(id)
+		_refresh_dots())
+	for t in texts:
+		tt.parallel().tween_property(t, "modulate:a", 1.0, 0.5)
 
 
-func _build_top_bar() -> void:
-	var bar = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.88), MetaUI.GOLD_DIM, 1, 0, 8)
-	bar.anchor_right = 1.0
-	bar.offset_bottom = 56
-	add_child(bar)
-	var row = MetaUI.hbox(14)
-	bar.add_child(row)
-	var av = MetaUI.panel(Color(0.2, 0.12, 0.28), MetaUI.GOLD, 2, 4, 0)
-	av.custom_minimum_size = Vector2(38, 38)
-	row.add_child(av)
-	var av_l = MetaUI.label("魔", 22, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
-	av_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	av.add_child(av_l)
-	var col = MetaUI.vbox(0)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(col)
-	_name_label = MetaUI.label("", 18, MetaUI.CREAM)
-	col.add_child(_name_label)
-	var sub = MetaUI.hbox(8)
-	col.add_child(sub)
-	_level_label = MetaUI.label("Lv.1", 14, MetaUI.GOLD_HI)
-	sub.add_child(_level_label)
-	_xp_bar = MetaUI.bar(MetaUI.GOLD, 10)
-	_xp_bar.custom_minimum_size = Vector2(170, 10)
-	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sub.add_child(_xp_bar)
-	_xp_text = MetaUI.label("", 12, MetaUI.DIM)
-	sub.add_child(_xp_text)
-	row.add_child(MetaUI.spacer())
-	_build_event_button(row)
-	_build_update_button(row)
-	_build_mail_button(row)
-	var g = make_currency("gold", 0)
-	_gold_label = g["label"]
-	var gwrap = MetaUI.hbox(6)
-	gwrap.add_child(MetaUI.label("旧印", 14, MetaUI.DIM))
-	gwrap.add_child(g["box"])
-	row.add_child(gwrap)
-	var e = make_currency("essence", 0)
-	_essence_label = e["label"]
-	var ewrap = MetaUI.hbox(6)
-	ewrap.add_child(MetaUI.label("精粹", 14, MetaUI.DIM))
-	ewrap.add_child(e["box"])
-	row.add_child(ewrap)
-
-
-## 信箱 button in the top bar with a red unread badge (Mailbox.badge_count).
-func _build_mail_button(row: HBoxContainer) -> void:
-	_mail_btn = MetaButton.new("信箱", MetaButton.Kind.NORMAL, Vector2(104, 40))
-	_mail_btn.name = "MailButton"
-	_mail_btn.pressed.connect(func(): open_mailbox.emit())
-	row.add_child(_mail_btn)
-	_mail_badge = MetaUI.panel(Color(0.85, 0.2, 0.25), Color(1, 0.85, 0.8), 1, 10, 0)
-	_mail_badge.name = "MailBadge"
-	_mail_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_mail_badge.custom_minimum_size = Vector2(22, 22)
-	_mail_badge.anchor_left = 1.0
-	_mail_badge.anchor_right = 1.0
-	_mail_badge.offset_left = -18
-	_mail_badge.offset_top = -8
-	_mail_badge.offset_right = 6
-	_mail_badge.offset_bottom = 16
-	_mail_btn.add_child(_mail_badge)
-	_mail_badge_label = MetaUI.label("0", 14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
-	_mail_badge_label.name = "MailBadgeCount"
-	_mail_badge.add_child(_mail_badge_label)
-
-
-## 活动 button in the top bar with a red dot while an event reward can be claimed; hidden when no event is running.
-func _build_event_button(row: HBoxContainer) -> void:
-	_event_btn = MetaButton.new("活动", MetaButton.Kind.NORMAL, Vector2(88, 40))
-	_event_btn.name = "EventButton"
-	_event_btn.pressed.connect(func(): open_events.emit())
-	row.add_child(_event_btn)
-	_event_dot = MetaUI.panel(Color(0.9, 0.18, 0.22), Color(1, 0.85, 0.8), 1, 7, 0)
-	_event_dot.name = "EventDot"
-	_event_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_event_dot.custom_minimum_size = Vector2(14, 14)
-	_event_dot.anchor_left = 1.0
-	_event_dot.anchor_right = 1.0
-	_event_dot.offset_left = -12
-	_event_dot.offset_top = -4
-	_event_dot.offset_right = 2
-	_event_dot.offset_bottom = 10
-	_event_btn.add_child(_event_dot)
-
-
-func _refresh_events() -> void:
-	if _event_btn == null or profile == null:
-		return
-	_event_btn.visible = not LiveEvents.visible(profile).is_empty()
-	_event_dot.visible = LiveEvents.has_claimable(profile)
-	_event_btn.tooltip_text = "活动：有奖励可领取" if _event_dot.visible else "活动"
-
-
-## 更新 button in the top bar with a red dot while a newer, not skipped build is known (Updater.has_update).
-func _build_update_button(row: HBoxContainer) -> void:
-	var b = MetaButton.new("更新", MetaButton.Kind.NORMAL, Vector2(88, 40))
-	b.name = "UpdateButton"
-	b.pressed.connect(func(): open_update.emit())
-	row.add_child(b)
-	_update_dot = MetaUI.panel(Color(0.9, 0.18, 0.22), Color(1, 0.85, 0.8), 1, 7, 0)
-	_update_dot.name = "UpdateDot"
-	_update_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_update_dot.custom_minimum_size = Vector2(14, 14)
-	_update_dot.anchor_left = 1.0
-	_update_dot.anchor_right = 1.0
-	_update_dot.offset_left = -12
-	_update_dot.offset_top = -4
-	_update_dot.offset_right = 2
-	_update_dot.offset_bottom = 10
-	b.add_child(_update_dot)
-	refresh_update_dot()
-
-
-func refresh_update_dot() -> void:
-	if _update_dot != null:
-		_update_dot.visible = Updater.has_update()
-
-
-func _refresh_mail() -> void:
-	if _mail_btn == null or profile == null:
-		return
-	var n = Mailbox.badge_count(profile)
-	_mail_badge.visible = n > 0
-	_mail_badge_label.text = "9+" if n > 9 else str(n)
-	_mail_btn.tooltip_text = "信箱：%d 封未读或未领取" % n if n > 0 else "信箱"
-
-
-## Version text (assets/data/version.json) in the bottom-left corner.
-func _build_version() -> void:
-	var l = MetaUI.label(Updater.version_text(), 13, Color(0.85, 0.8, 0.9, 0.95))
-	l.name = "VersionLabel"
-	l.anchor_top = 1.0
-	l.anchor_bottom = 1.0
-	l.offset_left = 12
-	l.offset_top = -26
-	l.offset_bottom = -6
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(l)
-
-
-func _build_left() -> void:
-	var box = MetaUI.vbox(0)
-	box.offset_left = 48
-	box.offset_top = 70
-	box.offset_right = 340
-	add_child(box)
-	_title = MetaUI.label("魔王城", 64 if TouchMode.enabled() else 84, Color(1.0, 0.88, 0.62))
-	_title.add_theme_color_override("font_outline_color", Color(0.2, 0.04, 0.3, 0.95))
-	_title.add_theme_constant_override("outline_size", 12)
-	box.add_child(_title)
-	var sub = MetaUI.label("D E M O N   C A S T L E", 14, MetaUI.GOLD)
-	box.add_child(sub)
-	box.add_child(MetaUI.spacer(false))
-	(box.get_child(box.get_child_count() - 1) as Control).custom_minimum_size = Vector2(0, 16)
-	_menu_box = MetaUI.vbox(6)
-	box.add_child(_menu_box)
-	var defs = [
-		["开始对战   5v5 匹配", MetaButton.Kind.PRIMARY, play_5v5, 62],
-		["练习模式", MetaButton.Kind.MENU, play_practice, 46],
-		["联机对战", MetaButton.Kind.MENU, play_online, 46, true],
-		["好友", MetaButton.Kind.MENU, open_friends, 46],
-		["英雄", MetaButton.Kind.MENU, open_heroes, 46, true],
-		["战绩", MetaButton.Kind.MENU, open_history, 46],
-		["个人资料", MetaButton.Kind.MENU, open_profile, 46, true],
-		["设置", MetaButton.Kind.MENU, open_settings, 46],
-		["退出", MetaButton.Kind.MENU, quit_game, 46],
-	]
-	if TouchMode.is_mobile_os() or OS.has_feature("web"):
-		defs.pop_back()   # phones / browsers have no "quit" (the OS owns the app lifecycle)
-	var pair_row: HBoxContainer = null   # entries flagged `true` share a row with the next one (keeps the column short)
-	for d in defs:
-		var paired = d.size() > 4 and bool(d[4])
-		var half = pair_row != null or paired
-		var b = MetaButton.new(d[0], d[1], Vector2(143 if half else 292, d[3]))
-		var sig: Signal = d[2]
-		b.pressed.connect(func(): sig.emit())
-		if d[1] == MetaButton.Kind.PRIMARY:
-			b.hover_sound = true
-		if paired:
-			pair_row = MetaUI.hbox(6)
-			_menu_box.add_child(pair_row)
-			pair_row.add_child(b)
-		elif pair_row != null:
-			pair_row.add_child(b)
-			pair_row = null
-		else:
-			_menu_box.add_child(b)
-
-
-## 排位赛: rank chip in the top bar and a button under the main play button (gate message when under 4 heroes).
-func _build_ranked() -> void:
-	_rank_chip = MetaRankChip.new(46.0, 15)
-	_rank_chip.sub.visible = false
-	_rank_chip.set_state(profile.ranked_state() if profile != null else Ranked.default_state(1))
-	var bar_row: HBoxContainer = _name_label.get_parent().get_parent()
-	bar_row.add_child(_rank_chip)
-	bar_row.move_child(_rank_chip, 2)
-	_ranked_btn = MetaButton.new("排位赛", MetaButton.Kind.MENU, Vector2(292, 46))
-	_ranked_btn.accent = Ranked.tier_color(int(profile.ranked_state()["tier"])) if profile != null else MetaUI.GOLD_HI
-	_ranked_btn.pressed.connect(_on_ranked_pressed)
-	_menu_box.add_child(_ranked_btn)
-	_menu_box.move_child(_ranked_btn, 1)
-	_refresh_ranked()
-	if profile != null and not profile.ranked_pending_season().is_empty():
-		_show_season_summary.call_deferred(profile.ranked_pending_season())
-
-
-func _refresh_ranked() -> void:
-	if _ranked_btn == null or profile == null:
-		return
-	var st = profile.ranked_state()
-	_rank_chip.set_state(st)
-	var gate = profile.ranked_gate()
-	if bool(gate["ok"]):
-		_ranked_btn.text = "排位赛   %s" % Ranked.rank_title(st)
-		_ranked_btn.tooltip_text = "5v5 排位赛（对战 AI）：升星晋级，赛季奖励。"
-	else:
-		_ranked_btn.text = "排位赛   需 %d 位英雄" % int(gate["need"])
-		_ranked_btn.tooltip_text = str(gate["message"])
-
-
-func _on_ranked_pressed() -> void:
-	var gate = profile.ranked_gate() if profile != null else {"ok": true}
-	if bool(gate["ok"]):
-		play_ranked.emit()
-		return
-	var d = MetaDialog.ask(self, "暂时无法进入排位赛", "%s\n\n%s" % [gate["message"], gate["hint"]], "前往英雄页", "知道了")
-	d.confirmed.connect(func(): open_heroes.emit())
-
-
-func _show_season_summary(sm: Dictionary) -> void:
-	var rw: Dictionary = sm.get("rewards", {})
-	var best = int(sm.get("best_tier", 0))
-	var text = "「%s」结束。最高段位：%s\n新赛季段位：%s\n赛季奖励：旧印 +%d  精粹 +%d  保星卡 +%d" % [sm.get("season_name", ""), Ranked.tier_name(best),
-		Ranked.rank_title(sm.get("to", {})), int(rw.get("gold", 0)), int(rw.get("essence", 0)), int(rw.get("shields", 0))]
-	var d = MetaDialog.ask(self, "新赛季开始", text, "继续", "")
-	d.confirmed.connect(func():
-		profile.ranked_clear_pending_season()
-		refresh())
-
-
+## 夜之公告: one card per news entry (title + first line), right of the banner.
 func _build_news() -> void:
-	var p = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.86), MetaUI.GOLD_DIM, 2, 5, 14)
-	p.anchor_left = 1.0
-	p.anchor_right = 1.0
-	p.offset_left = -330
-	p.offset_right = -24
-	p.offset_top = 72
-	p.offset_bottom = 560
-	add_child(p)
-	var v = MetaUI.vbox(8)
-	p.add_child(v)
-	v.add_child(MetaUI.label("夜之公告", 24, MetaUI.GOLD_HI))
-	v.add_child(MetaUI.hsep(MetaUI.GOLD))
-	for n in MetaData.config().get("news", []):
-		v.add_child(MetaUI.label("◆ " + str(n["title"]), 17, MetaUI.GOLD))
-		for ln in n["lines"]:
-			var l = MetaUI.label(str(ln), 14, Color(0.88, 0.82, 0.72))
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size = Vector2(270, 0)
-			v.add_child(l)
-	v.add_child(MetaUI.spacer(false))
-	v.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
-	v.add_child(MetaUI.label("小提示", 16, MetaUI.ESSENCE))
-	_tip_label = MetaUI.label("", 14, MetaUI.CREAM)
-	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tip_label.custom_minimum_size = Vector2(270, 62)
-	v.add_child(_tip_label)
-	var tips = MetaData.config().get("tips", [])
-	if not tips.is_empty():
-		_tip_idx = randi() % tips.size()
-		_tip_label.text = str(tips[_tip_idx])
-
-
-func _cycle_tip() -> void:
-	var tips = MetaData.config().get("tips", [])
-	if tips.is_empty():
-		return
-	_tip_idx = (_tip_idx + 1) % tips.size()
-	var tw = create_tween()
-	tw.tween_property(_tip_label, "modulate:a", 0.0, 0.3)
-	tw.tween_callback(func(): _tip_label.text = str(tips[_tip_idx]))
-	tw.tween_property(_tip_label, "modulate:a", 1.0, 0.3)
+	var x = 716.0
+	var y = TOP_H + 16
+	var head = _heading("夜之公告")
+	head.position = Vector2(x + 2, y - 2)
+	_home.add_child(head)
+	y += 32
+	var news: Array = MetaData.config().get("news", [])
+	var n = maxi(news.size(), 1)
+	var h_each = (400.0 - 32.0 - 10.0 * (n - 1)) / float(n)
+	for item in news:
+		var p = _panel(Rect2(x, y, 308, h_each))
+		var v = MetaUI.vbox(6)
+		p.add_child(v)
+		v.add_child(MetaUI.label(str(item.get("title", "")), 17, MetaUI.GOLD))
+		var lines: Array = item.get("lines", [])
+		var body = "\n".join(lines.slice(0, 3))
+		var l = MetaUI.label(body, 13, Color(0.84, 0.78, 0.7))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(282, 0)
+		l.max_lines_visible = int((h_each - 52.0) / 19.0)
+		v.add_child(l)
+		y += h_each + 10.0
 
 
 func _build_rotation() -> void:
-	var p = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.86), MetaUI.GOLD_DIM, 2, 5, 8)
-	p.anchor_top = 1.0
-	p.anchor_bottom = 1.0
-	p.offset_left = 48
-	p.offset_right = 930
-	p.offset_top = -112
-	p.offset_bottom = -14
-	add_child(p)
-	var row = MetaUI.hbox(14)
-	p.add_child(row)
-	var head = MetaUI.vbox(2)
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.custom_minimum_size = Vector2(120, 0)
-	head.add_child(MetaUI.label("今日轮换英雄", 18, MetaUI.GOLD_HI))
-	head.add_child(MetaUI.label("免费试用", 13, MetaUI.DIM))
-	row.add_child(head)
-	row.add_child(MetaUI.hsep(MetaUI.GOLD))
-	(row.get_child(row.get_child_count() - 1) as Control).custom_minimum_size = Vector2(1, 60)
+	var p = _panel(Rect2(20, TOP_H + 432, 680, 200))
+	var v = MetaUI.vbox(10)
+	p.add_child(v)
+	var hr = MetaUI.hbox(10)
+	v.add_child(hr)
+	hr.add_child(_heading("今日轮换英雄"))
+	hr.add_child(MetaUI.label("免费试用", 14, MetaUI.DIM))
+	var row = MetaUI.hbox(16)
+	v.add_child(row)
 	for id in MetaData.free_rotation_ids():
-		var cell = MetaUI.vbox(2)
+		var cell = MetaUI.vbox(4)
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
-		var pt = MetaPortrait.new(str(id), Vector2(60, 60))
+		var pt = MetaPortrait.new(str(id), Vector2(84, 84))
 		cell.add_child(pt)
-		var nm = MetaUI.label(MetaData.hero_short_name(str(id)), 12, MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
-		nm.custom_minimum_size = Vector2(60, 0)
+		var nm = MetaUI.label(MetaData.hero_short_name(str(id)), 13, MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+		nm.custom_minimum_size = Vector2(84, 0)
 		cell.add_child(nm)
 		row.add_child(cell)
 		_rot_portraits.append(pt)
@@ -499,14 +561,356 @@ func _cycle_rotation() -> void:
 	var pt: Control = _rot_portraits[_rot_idx]
 	pt.pivot_offset = pt.size * 0.5
 	var tw = create_tween()
-	tw.tween_property(pt, "scale", Vector2(1.12, 1.12), 0.15)
+	tw.tween_property(pt, "scale", Vector2(1.08, 1.08), 0.15)
 	tw.tween_property(pt, "scale", Vector2.ONE, 0.25)
 
 
+func _build_tip() -> void:
+	var p = _panel(Rect2(716, TOP_H + 432, 308, 200))
+	var v = MetaUI.vbox(8)
+	p.add_child(v)
+	v.add_child(_heading("小提示"))
+	_tip_label = MetaUI.label("", 15, MetaUI.CREAM)
+	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_label.custom_minimum_size = Vector2(282, 0)
+	v.add_child(_tip_label)
+	var tips = MetaData.config().get("tips", [])
+	if not tips.is_empty():
+		_tip_idx = randi() % tips.size()
+		_tip_label.text = str(tips[_tip_idx])
+
+
+func _cycle_tip() -> void:
+	var tips = MetaData.config().get("tips", [])
+	if tips.is_empty():
+		return
+	_tip_idx = (_tip_idx + 1) % tips.size()
+	var tw = create_tween()
+	tw.tween_property(_tip_label, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(func(): _tip_label.text = str(tips[_tip_idx]))
+	tw.tween_property(_tip_label, "modulate:a", 1.0, 0.3)
+
+
+# ----------------------------------------------------------------------------- social column
+
+func _build_social() -> void:
+	var col = ColorRect.new()
+	col.color = Color(0.025, 0.02, 0.045, 0.9)
+	col.position = Vector2(SOCIAL_X, TOP_H)
+	col.size = Vector2(1280 - SOCIAL_X, 720 - TOP_H)
+	col.anchor_bottom = 1.0
+	col.offset_bottom = 0
+	add_child(col)
+	var edge = ColorRect.new()
+	edge.color = Color(0.42, 0.33, 0.21, 0.8)
+	edge.size = Vector2(1, 720 - TOP_H)
+	edge.anchor_bottom = 1.0
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(edge)
+	var v = MetaUI.vbox(10)
+	v.position = Vector2(16, 14)
+	v.size = Vector2(1280 - SOCIAL_X - 32, 720 - TOP_H - 28)
+	col.add_child(v)
+	var head = MetaUI.hbox(8)
+	v.add_child(head)
+	head.add_child(_heading("好友"))
+	_friend_count = MetaUI.label("", 14, MetaUI.DIM)
+	_friend_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_friend_count)
+	head.add_child(MetaUI.spacer())
+	var add = _small_button("添加", func(): open_friends.emit())
+	add.name = "AddFriendButton"
+	head.add_child(add)
+	v.add_child(MetaUI.hsep(Color(0.42, 0.33, 0.21, 0.8)))
+	var sc = ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	_friend_list = MetaUI.vbox(6)
+	_friend_list.name = "LobbyFriendList"
+	_friend_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(_friend_list)
+	var all = MetaButton.new("好友与邀请", MetaButton.Kind.NORMAL, Vector2(0, 42))
+	all.name = "FriendsButton"
+	all.pressed.connect(func(): open_friends.emit())
+	v.add_child(all)
+
+
+func _refresh_friends() -> void:
+	if _friend_list == null:
+		return
+	for c in _friend_list.get_children():
+		_friend_list.remove_child(c)
+		c.queue_free()
+	var friends: Array = presence.store.friends if presence != null and presence.store != null else []
+	var online = 0
+	var rows: Array = []
+	for f in friends:
+		var fc = str(f.get("fc", ""))
+		var st = presence.status_of(fc)
+		var on = bool(st.get("on", false))
+		if on:
+			online += 1
+		rows.append({"name": str(f.get("name", "")) if str(f.get("name", "")) != "" else fc, "on": on, "st": str(st.get("st", "off"))})
+	rows.sort_custom(func(a, b): return int(a["on"]) > int(b["on"]))
+	_friend_count.text = "%d / %d 在线" % [online, friends.size()] if not friends.is_empty() else ""
+	if rows.is_empty():
+		var e = MetaUI.label("还没有好友。点「添加」，输入朋友的好友码。", 14, MetaUI.DIM)
+		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		e.custom_minimum_size = Vector2(200, 0)
+		_friend_list.add_child(e)
+		return
+	var names = {"menu": "在大厅", "room": "组队中", "match": "对战中", "off": "离线"}
+	for r in rows:
+		var row = MetaUI.hbox(10)
+		var dot = Control.new()
+		dot.custom_minimum_size = Vector2(10, 10)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var c = MetaUI.GREEN if bool(r["on"]) else Color(0.4, 0.37, 0.35)
+		dot.draw.connect(func(): dot.draw_circle(Vector2(5, 5), 4, c))
+		row.add_child(dot)
+		var cv = MetaUI.vbox(0)
+		cv.add_child(MetaUI.label(str(r["name"]), 15, MetaUI.CREAM if bool(r["on"]) else MetaUI.DIM))
+		cv.add_child(MetaUI.label(str(names.get(r["st"], "在线")) if bool(r["on"]) else "离线", 12, MetaUI.GREEN if bool(r["on"]) else Color(0.48, 0.44, 0.4)))
+		row.add_child(cv)
+		_friend_list.add_child(row)
+
+
+# ----------------------------------------------------------------------------- mode picker
+
+func _build_modes() -> void:
+	_modes = Control.new()
+	_modes.name = "ModePicker"
+	_modes.position = Vector2(0, TOP_H)
+	_modes.size = Vector2(SOCIAL_X, 720 - TOP_H)
+	_modes.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modes.visible = false
+	add_child(_modes)
+	var dimr = ColorRect.new()
+	dimr.color = Color(0.01, 0.008, 0.02, 0.95)
+	MetaUI.fill(dimr)
+	dimr.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			close_modes())
+	_modes.add_child(dimr)
+	var title = MetaUI.label("选择模式", 28, MetaUI.GOLD_HI)
+	title.position = Vector2(40, 30)
+	_modes.add_child(title)
+	var close = _small_button("关闭", close_modes)
+	close.position = Vector2(SOCIAL_X - 92, 32)
+	_modes.add_child(close)
+	var specs = [
+		{"title": "5v5 匹配", "art": "mode_5v5", "desc": "和 AI 队友一起推塔，打倒对面的王座。", "btn": "开始匹配", "cb": func(): _pick(play_5v5)},
+		{"title": "排位赛", "art": "mode_ranked", "desc": "对战 AI，赢了升星晋级，赛季结束领奖励。", "ranked": true},
+		{"title": "练习模式", "art": "mode_practice", "desc": "自由试英雄和技能，不计战绩。", "btn": "开始练习", "cb": func(): _pick(play_practice)},
+		{"title": "联机对战", "art": "mode_online", "desc": "和朋友一起玩。创建房间后把房间码发给朋友。", "online": true},
+	]
+	var x = 40.0
+	for i in range(specs.size()):
+		var sp: Dictionary = specs[i]
+		var card = _mode_card(sp)
+		card.position = Vector2(x, 90)
+		_modes.add_child(card)
+		x += 240.0
+
+
+func _mode_card(sp: Dictionary) -> Control:
+	var card = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.98), Color(0.55, 0.43, 0.27), 1, 3, 0)
+	card.custom_minimum_size = Vector2(224, 470)
+	card.size = card.custom_minimum_size
+	card.clip_contents = true
+	var v = MetaUI.vbox(10)
+	card.add_child(v)
+	var art = TextureRect.new()
+	art.custom_minimum_size = Vector2(224, 180)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.texture = MetaUI.tex(MODE_ART % str(sp["art"]))   # painted scenes, not hero art
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(art)
+	var body = MarginContainer.new()
+	for side in ["left", "right"]:
+		body.add_theme_constant_override("margin_" + side, 16)
+	body.add_theme_constant_override("margin_bottom", 16)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(body)
+	var bv = MetaUI.vbox(10)
+	body.add_child(bv)
+	bv.add_child(MetaUI.label(str(sp["title"]), 22, Color(1.0, 0.9, 0.66)))
+	var d = MetaUI.label(str(sp["desc"]), 14, Color(0.8, 0.74, 0.66))
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(192, 0)
+	bv.add_child(d)
+	if sp.get("ranked", false):
+		_ranked_title = MetaUI.label("", 15, MetaUI.GOLD)
+		bv.add_child(_ranked_title)
+	bv.add_child(MetaUI.spacer(false))
+	(bv.get_child(bv.get_child_count() - 1) as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if sp.get("ranked", false):
+		_ranked_btn = MetaButton.new("开始排位", MetaButton.Kind.PRIMARY, Vector2(192, 46))
+		_ranked_btn.name = "RankedButton"
+		_ranked_btn.pressed.connect(_on_ranked_pressed)
+		bv.add_child(_ranked_btn)
+	elif sp.get("online", false):
+		var cr = MetaButton.new("创建房间", MetaButton.Kind.PRIMARY, Vector2(192, 46))
+		cr.name = "CreateRoomButton"
+		cr.pressed.connect(func():
+			close_modes()
+			create_room.emit())
+		bv.add_child(cr)
+		_code_edit = LineEdit.new()
+		_code_edit.name = "LobbyRoomCode"
+		_code_edit.placeholder_text = "输入房间码"
+		_code_edit.max_length = int(NetConfig.room("code_length", 5)) + 4
+		_code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_code_edit.custom_minimum_size = Vector2(192, 42)
+		_code_edit.add_theme_font_size_override("font_size", 18)
+		_code_edit.text_submitted.connect(func(_t): _submit_code())
+		bv.add_child(_code_edit)
+		var j = MetaButton.new("加入房间", MetaButton.Kind.NORMAL, Vector2(192, 42))
+		j.name = "JoinRoomButton"
+		j.pressed.connect(_submit_code)
+		bv.add_child(j)
+		_code_err = MetaUI.label("", 13, MetaUI.RED, HORIZONTAL_ALIGNMENT_CENTER)
+		_code_err.custom_minimum_size = Vector2(192, 18)
+		bv.add_child(_code_err)
+	else:
+		var b = MetaButton.new(str(sp["btn"]), MetaButton.Kind.PRIMARY, Vector2(192, 46))
+		b.pressed.connect(sp["cb"])
+		bv.add_child(b)
+	return card
+
+
+func _pick(sig: Signal) -> void:
+	close_modes()
+	sig.emit()
+
+
+func _submit_code() -> void:
+	var n = int(NetConfig.room("code_length", 5))
+	var code = RoomLink.normalize_code(_code_edit.text)
+	if code.length() != n:
+		_code_err.text = "房间码是 %d 位字母或数字" % n
+		MetaUI.shake(_code_edit)
+		return
+	_code_err.text = ""
+	close_modes()
+	join_room.emit(code)
+
+
+func open_modes() -> void:
+	if _modes.visible:
+		return
+	_modes.visible = true
+	_modes.modulate.a = 0.0
+	var tw = create_tween()
+	tw.tween_property(_modes, "modulate:a", 1.0, 0.18)
+
+
+func close_modes() -> void:
+	if _modes != null:
+		_modes.visible = false
+
+
+func toggle_modes() -> void:
+	if _modes.visible:
+		close_modes()
+	else:
+		open_modes()
+
+
+# ----------------------------------------------------------------------------- ranked
+
+func _refresh_ranked() -> void:
+	if _ranked_btn == null or profile == null:
+		return
+	var st = profile.ranked_state()
+	_rank_chip.set_state(st)
+	_rank_label.text = Ranked.rank_title(st)
+	_rank_label.add_theme_color_override("font_color", Ranked.tier_color(int(st["tier"])).lightened(0.25))
+	var gate = profile.ranked_gate()
+	_ranked_btn.accent = Ranked.tier_color(int(st["tier"]))
+	if bool(gate["ok"]):
+		_ranked_title.text = "当前段位：%s" % Ranked.rank_title(st)
+		_ranked_btn.text = "开始排位"
+		_ranked_btn.tooltip_text = "5v5 排位赛（对战 AI）：升星晋级，赛季奖励。"
+	else:
+		_ranked_title.text = "需要 %d 位英雄才能参加" % int(gate["need"])
+		_ranked_btn.text = "暂未开放"
+		_ranked_btn.tooltip_text = str(gate["message"])
+
+
+func _on_ranked_pressed() -> void:
+	var gate = profile.ranked_gate() if profile != null else {"ok": true}
+	if bool(gate["ok"]):
+		close_modes()
+		play_ranked.emit()
+		return
+	var d = MetaDialog.ask(self, "暂时无法进入排位赛", "%s\n\n%s" % [gate["message"], gate["hint"]], "前往英雄页", "知道了")
+	d.confirmed.connect(func(): open_heroes.emit())
+
+
+func _show_season_summary(sm: Dictionary) -> void:
+	var rw: Dictionary = sm.get("rewards", {})
+	var best = int(sm.get("best_tier", 0))
+	var text = "「%s」结束。最高段位：%s\n新赛季段位：%s\n赛季奖励：旧印 +%d  精粹 +%d  保星卡 +%d" % [sm.get("season_name", ""), Ranked.tier_name(best),
+		Ranked.rank_title(sm.get("to", {})), int(rw.get("gold", 0)), int(rw.get("essence", 0)), int(rw.get("shields", 0))]
+	var d = MetaDialog.ask(self, "新赛季开始", text, "继续", "")
+	d.confirmed.connect(func():
+		profile.ranked_clear_pending_season()
+		refresh())
+
+
+# ----------------------------------------------------------------------------- badges
+
+func _refresh_events() -> void:
+	if _event_btn == null or profile == null:
+		return
+	_event_btn.visible = not LiveEvents.visible(profile).is_empty()
+	_event_dot.visible = LiveEvents.has_claimable(profile)
+	_event_btn.tooltip_text = "活动：有奖励可领取" if _event_dot.visible else "活动"
+
+
+func refresh_update_dot() -> void:
+	if _update_dot != null:
+		_update_dot.visible = Updater.has_update()
+
+
+func _refresh_mail() -> void:
+	if _mail_btn == null or profile == null:
+		return
+	var n = Mailbox.badge_count(profile)
+	_mail_badge.visible = n > 0
+	_mail_badge_label.text = "9+" if n > 9 else str(n)
+	_mail_btn.tooltip_text = "信箱：%d 封未读或未领取" % n if n > 0 else "信箱"
+
+
+## Version text (assets/data/version.json) in the bottom-left corner.
+func _build_version() -> void:
+	var l = MetaUI.label(Updater.version_text(), 12, Color(0.7, 0.65, 0.6, 0.9))
+	l.name = "VersionLabel"
+	l.anchor_top = 1.0
+	l.anchor_bottom = 1.0
+	l.offset_left = 22
+	l.offset_top = -20
+	l.offset_bottom = -4
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+
+
 func on_escape() -> void:
-	pass
+	close_modes()
+
+
+## The lobby itself ignores Esc (MetaFlow), but Esc closes the mode picker.
+func _unhandled_input(event: InputEvent) -> void:
+	if _modes != null and _modes.visible and TouchMode.is_cancel_key(event):
+		get_viewport().set_input_as_handled()
+		close_modes()
 
 
 func _exit_tree() -> void:
 	if profile != null and profile.changed.is_connected(refresh):
 		profile.changed.disconnect(refresh)
+	if presence != null and presence.changed.is_connected(_refresh_friends):
+		presence.changed.disconnect(_refresh_friends)
