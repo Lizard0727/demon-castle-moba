@@ -9,6 +9,7 @@ func _ready():
 	TouchMode.apply_window(get_window())   # touch devices / --touch: expanding viewport, 60 fps cap
 	flow = MetaFlow.new()
 	flow.name = "MetaFlow"
+	flow.show_intro = true   # boot (loading) screen -> title screen -> lobby
 	add_child(flow)
 
 
