@@ -682,11 +682,19 @@ static func hero_lane(id: String) -> String:
 	return str(MetaData.hero(id).get("lane", ""))
 
 
-## 0..1 strength estimate from the roster stats (weights in config `power`) plus per-hero bonus.
+## 0..1 strength estimate plus per-hero bonus (config `power`). When `power.winrate` lists the hero (measured win rate from
+## the latest balance sims, 0..1), that drives it: `winrate_mid` + `winrate_scale` * (wr - 0.5); otherwise the roster
+## hp / atk formula (heroes added after the last sim).
 static func hero_power(id: String) -> float:
 	var h = MetaData.hero(id)
 	if h.is_empty():
 		return 0.0
+	var pc0 = cfg().get("power", {})
+	var wr_table = pc0.get("winrate", {})
+	if wr_table.has(id):
+		var wv = float(pc0.get("winrate_mid", 0.75)) + float(pc0.get("winrate_scale", 2.0)) * (float(wr_table[id]) - 0.5)
+		wv += float(pc0.get("bonus", {}).get(id, 0.0))
+		return clampf(wv, 0.0, 1.5)
 	var max_hp = 1.0
 	var max_atk = 1.0
 	for x in MetaData.heroes():
