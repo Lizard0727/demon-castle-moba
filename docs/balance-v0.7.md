@@ -393,3 +393,10 @@ v0.8.2 之后射手模拟胜率 42%（刺客 / 法师 56%）。只改数据：�
 墨渊 14/14（场均 34 杀 1.9 死），烬 10/14，格雷戈尔 3/13；打野金币多的一方赢 43/48，一边倒（击杀 3 倍以上）21/48（v0.10.2 53/100）。
 墨渊专项（每局都有墨渊）：关掉墨池隐身 20 局赢 16（场均死亡 1.9→6.7）；再把撞墙追加减半、眩晕 1.0 秒 20 局赢 14；再关刑天 11 局赢 7。
 结论：墨渊过强主要来自墨池隐身带来的生存，数值削弱不够；按用户决定先发布本版，墨渊在下次维护处理。
+
+## v0.11.0: hero base move speed on a LoL-like scale
+
+- Scale check: canyon fountain to fountain is about 220 m, tower range 9.5 m and basic boots +0.6; against Summoner's Rift (about 19,700 units, tower range 750, boots +45) one metre here is about 80 to 90 LoL units. LoL base speeds 325 to 355 come out at about 3.9 to 4.3.
+- Every hero's base speed maps linearly from the old 5.2 to 6.8 onto 3.9 to 4.3 (`new = 3.9 + (old - 5.2) * 0.25`, two decimals), so the order and the relative gaps stay. 达贡 5.3 → 3.93, 奈亚 5.7 → 4.03. Minions (3.2) and item move speed are unchanged, so boots are now a larger share, as in LoL.
+- Same 48 strong-AI seeds (1001 to 1048, 28 heroes) as the v0.10.3 run: mean game length 868 s → 929 s (median 783 → 835), kills per game 81.7 → 77.2, stomps 21 → 17, jungler gold predicting the winner 43 → 41, same winner in 35 of 48. 墨渊 14/14 → 11/14. Per-hero rates move by about ±20 points, which is within the noise of 13 to 24 games each.
+- minion_base_test now takes the enemy heroes out too; with slower heroes a defender could hold the test minion in a fight for the whole run.

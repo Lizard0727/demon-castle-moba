@@ -30,6 +30,11 @@ func _run():
 			if is_instance_valid(u) and (u.kind in ["minion", "ranged_minion", "super_minion", "cannon"] or (u.team == 1 and u.kind in ["tower", "seal", "inhibitor"])):
 				u.queue_free()
 				arena.units.erase(u)
+		for h in arena.heroes:   # enemy heroes sit this out (dead, no respawn) so a defender can't hold the minion in a fight
+			if h.team == 1:
+				h.dead = true
+				h.respawn_left = 1.0e9
+				h.visible = false
 		var path = arena.geo.path_for(0, 1)
 		var m = Unit.new()
 		m.setup_simple("minion", 0, arena.balance["minion"].duplicate(), arena, Color.WHITE, Vector3(1, 1, 1), false)
