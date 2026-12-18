@@ -26,9 +26,16 @@ func setup(liquid):
 
 
 ## value/max_value drive the liquid level; alarm 0..1 makes it pulse.
-func set_value(value, max_value, alarm):
+## shield (hp orb only): a white layer floating on the liquid; hp + shield over max squeezes both to fit.
+func set_value(value, max_value, alarm, shield = 0.0):
 	_time += get_process_delta_time()
-	_mat.set_shader_parameter("fill", clamp(value / max_value, 0.0, 1.0))
+	var f = clamp(value / max_value, 0.0, 1.0)
+	var sh = maxf(float(shield), 0.0) / max_value
+	var k = 1.0 / maxf(1.0, f + sh)
+	_mat.set_shader_parameter("fill", f * k)
+	_mat.set_shader_parameter("shield_top", minf((f + sh) * k, 1.0) if sh > 0.0 else 0.0)
 	_mat.set_shader_parameter("t", _time)
 	_mat.set_shader_parameter("alarm", alarm)
 	_label.text = "%d" % int(ceil(value))
+	if shield >= 1.0:
+		_label.text += "\n+%d" % int(ceil(shield))

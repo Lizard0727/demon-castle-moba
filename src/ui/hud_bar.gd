@@ -64,34 +64,54 @@ class Gauge extends Control:
 	var value := 1.0
 	var max_value := 1.0
 	var alarm := 0.0
+	var shield := 0.0          # hp gauge only: shield amount, drawn as a white segment after the fill
 	var text := ""
 	var _t := 0.0
+	var _sh_trail := 0.0       # lagging shield (fraction of max) so a soaked hit shows briefly
 
 	func setup(c: Color) -> void:
 		col = c
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func set_value(v, m, a) -> void:
+	func set_value(v, m, a, sh = 0.0) -> void:
 		value = float(v)
 		max_value = maxf(float(m), 1.0)
 		alarm = float(a)
+		shield = maxf(float(sh), 0.0)
 		text = "%d / %d" % [int(ceil(value)), int(max_value)]
+		if shield >= 1.0:
+			text += "  +%d" % int(ceil(shield))
 		queue_redraw()
 
 	func _process(d):
 		_t += d
-		if alarm > 0.0:
+		var prev = _sh_trail
+		_sh_trail = maxf(shield / max_value, _sh_trail - d * 0.6)
+		if alarm > 0.0 or _sh_trail != prev:
 			queue_redraw()
 
 	func _draw():
 		var r = Rect2(Vector2.ZERO, size)
 		draw_rect(r, Color(0.03, 0.02, 0.05, 0.95))
 		var f = clampf(value / max_value, 0.0, 1.0)
+		var sh = shield / max_value
+		var k = 1.0 / maxf(1.0, f + sh)   # hp + shield over max: squeeze both so they fit
+		var w = size.x - 2.0
+		var h = size.y - 2.0
 		var fc = col
 		if alarm > 0.0:
 			fc = col.lerp(Color.WHITE, 0.25 + 0.25 * sin(_t * 8.0))
-		draw_rect(Rect2(1, 1, (size.x - 2.0) * f, size.y - 2.0), fc)
-		draw_rect(Rect2(1, 1, (size.x - 2.0) * f, (size.y - 2.0) * 0.4), Color(1, 1, 1, 0.16))
+		draw_rect(Rect2(1, 1, w * f * k, h), fc)
+		draw_rect(Rect2(1, 1, w * f * k, h * 0.4), Color(1, 1, 1, 0.16))
+		var x0 = 1.0 + w * f * k
+		var tr = minf(f * k + _sh_trail * k, 1.0) * w + 1.0
+		var x1 = minf(f * k + sh * k, 1.0) * w + 1.0
+		if tr > x1 + 0.5:
+			draw_rect(Rect2(x1, 1, tr - x1, h), Color(0.75, 0.82, 0.9, 0.5))
+		if x1 > x0 + 0.5:
+			draw_rect(Rect2(x0, 1, x1 - x0, h), Color(0.93, 0.95, 1.0))
+			draw_rect(Rect2(x0, 1 + h * 0.6, x1 - x0, h * 0.4), Color(0.7, 0.76, 0.85, 0.6))
+			draw_line(Vector2(x0, 1), Vector2(x0, 1 + h), Color(0.1, 0.05, 0.08, 0.8), 1.0)
 		draw_rect(r, Color(0.55, 0.43, 0.25), false, 1.0)
 		var font = get_theme_default_font()
 		var ts = font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 10)

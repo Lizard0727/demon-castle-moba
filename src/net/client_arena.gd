@@ -275,6 +275,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 			u._hit = 1.0
 		u.hp = hp
 		u.max_hp = float(r[5])
+		u.shield = float(r[7])
 		var fl = int(r[6])
 		if u.kind != "hero":
 			u.stun_left = 1.0 if (fl & NetSnapshot.F_STUN) != 0 else 0.0

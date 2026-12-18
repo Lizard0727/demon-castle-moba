@@ -92,7 +92,7 @@ Binary frames: `[0]=0x01, [1..4]=peer id (BE; host->server: destination, 0 = all
 
 * Lobby (reliable): `c_hello`, `h_welcome`, `h_roster`, `c_set_hero`, `c_set_ready`, `c_set_slot`, chat, `h_start(config)`.
   The host builds the MatchConfig (bots get heroes/levels/spells); each client gets its own copy with only its slot `is_player`.
-* Snapshots, 15 Hz (`net_config.json`), unreliable-ordered, zstd: per unit `id, x, z, rot, hp, max_hp, flags`
+* Snapshots, 15 Hz (`net_config.json`), unreliable-ordered, zstd: per unit `id, x, z, rot, hp, max_hp, flags` (+ `shield` when the shield flag is set)
   (dead/stun/slow/root/silence/stealth/fear/madness/frenzy/recall/shield) plus a globals dictionary (scores, neutral timers, buffs) and per-hero detail
   (level, gold, items, skill levels and cooldowns, statuses, stats). Layout is documented in `net_snapshot.gd`.
 * Events (reliable batch before each snapshot): `spawn`, `ev` (game_event), `notice`, `px` (PixelFx), `svfx` (SkillVfx), `popup`, `beam`, `sfx`, `anim`.
