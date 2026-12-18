@@ -128,7 +128,7 @@
   "xp_range": 16.0,
   "assist_gold": 80,
   "streak_gold": 60,
-  "shutdown_gold": 200,
+  "shutdown_gold": 300,
   "tower_team_gold": 90,
   "multikill_window": 10.0,
   "assist_window": 10.0,
