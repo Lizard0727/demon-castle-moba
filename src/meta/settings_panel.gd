@@ -9,6 +9,7 @@ signal closed
 signal open_update   ## 关于 > 检查更新: the host opens the 更新 screen
 
 const TABS := ["声音", "画面", "按键", "游戏", "关于"]
+const CREDIT_SFX := "部分打击音效改编自 \"Oculus Audio Pack 01\"（Oculus VR, LLC），按 CC BY 4.0 授权使用：https://creativecommons.org/licenses/by/4.0/ 。改动：截取击中部分、淡出、转为单声道。"
 const AUDIO_KEYS := [["master", "主音量"], ["music", "音乐"], ["sfx", "音效"], ["voice", "语音播报"]]
 
 var _tab: int = 0
@@ -280,6 +281,13 @@ func _build_about() -> void:
 	b.visible = not get_signal_connection_list("open_update").is_empty()   # the in-match pause menu has no 更新 screen
 	_content.add_child(b)
 	_content.add_child(_toggle_row("启动时自动检查更新", "auto_update_check"))
+	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
+	_content.add_child(MetaUI.label("音效素材", 17, MetaUI.GOLD_HI))
+	var cr = MetaUI.label(CREDIT_SFX, 14, MetaUI.DIM)   # CC BY 4.0 requires this credit (assets/audio/CREDITS.md)
+	cr.name = "AboutCredits"
+	cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_child(cr)
 
 
 func _build_game() -> void:

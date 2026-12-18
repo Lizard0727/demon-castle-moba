@@ -22,4 +22,4 @@ original WAVs). Changes for 魔王城: cut to the hit, faded out, mono, 44.1 kHz
 
 `sfxm_sub_*` (low sub-bass sweep under heavy hits) is synthesized for this project.
 
-The game's in-game credits / about screen must show the CC BY line above when these sounds ship.
+The in-game 设置 > 关于 tab shows this credit (src/meta/settings_panel.gd CREDIT_SFX).
