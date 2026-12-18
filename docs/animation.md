@@ -80,3 +80,13 @@ python3 -I production/qa/evidence/anim/make_sheets.py /tmp/frames production/qa/
 - No victory/defeat pose yet (units stop updating at match end).
 - A unit removed without dying (summon timeout, match cleanup) just vanishes.
 - `Corpse` ghosts are real-time nodes; `capture_anim.gd` steps them by hand for deterministic frames.
+
+## Rendered sprite sheets (Blender trial)
+
+A unit with `assets/art/anim/<id>_sheet.json` plays pre-rendered frames
+instead of the puppet deformation (archetype `sheet_rig` keeps only small
+hit/stun squash). Frames are picked in `UnitAnim._sheet_frame()` from the same
+state detection: idle loop, walk by stride phase, attack/cast by wind-up
+progress with the json's `impact` fraction lined up to the hit moment.
+Pipeline and how to add a hero: `tools/blender_anim/README.md`.
+Trial heroes: bram, harold.

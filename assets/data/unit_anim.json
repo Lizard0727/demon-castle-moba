@@ -218,6 +218,18 @@
   "arm_side": 0
  },
  "archetypes": {
+  "sheet_rig": {
+   "_doc": "Blender frame sheets (assets/art/anim/*_sheet.json): the frames carry the motion, so the puppet rig only keeps flip, hit/stun, spawn and death.",
+   "rigid": 1.0,
+   "mesh": [2, 2],
+   "idle": {"breath": 0.0, "sway": 0.0, "float": 0.0, "wave": 0.0, "slither": 0.0},
+   "walk": {"gait": "biped", "stride": 1.15, "lift": 0.0, "swing": 0.0, "bob": 0.0, "hip": 0.0, "roll": 0.0, "lean": 0.0, "head_lag": 0.0, "stomp": 0.0},
+   "attack": {"style": "melee", "time": 0.5, "wind": 0.24, "peak": 0.06, "lunge": 0.025, "lean": 0.0, "dip": 0.0, "reach": 0.0, "rot": 0.0, "twist": 0.0, "recoil": 0.0, "kick": 0.0, "wind_body": 0.0, "arm_strike": 0.4},
+   "cast": {"time": 0.62, "rise": 0.0, "arm": 0.0, "crouch": 0.0, "glow": 0.25, "amp": 1.0, "keys": {}},
+   "hit": {"recoil": 0.05, "squash": 0.03, "head": 0.0},
+   "stun": {"wobble": 0.03, "slump": 0.02},
+   "flip": {"enabled": true, "native": 1, "rate": 9.0}
+  },
   "humanoid_light": {
    "attack": {
     "rot": 0.5,

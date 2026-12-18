@@ -409,6 +409,9 @@ func _resolve_spec(specs, key):
 	return sp
 
 
+## Use the Blender-rendered frame animations where a hero has one (false = the old single painted cut-out).
+static var use_anim_sheets := true
+
 ## Visual-only size of heroes / minions / monsters (collision radius, skill radii and ranges are untouched).
 const VISUAL_SCALE := 0.82
 ## Health bars and name tags stay legible next to the smaller models and the farther camera.
@@ -432,10 +435,24 @@ func _build_visual(color, size, show_name):
 		var tex = load(sp["sprite"])
 		var aspect = float(tex.get_width()) / float(tex.get_height())
 		_sprite_w = _sprite_h * aspect
-		var anim_prof = UnitAnim.profile_for(key, kind, hero_data, sp)
+		# Blender-rendered frame animation (assets/art/anim/<id>_sheet.json), see docs/animation.md
+		var sheet = AnimSheet.load_for(key) if use_anim_sheets else {}
+		var spa = sp
+		if not sheet.is_empty():
+			spa = sp.duplicate()
+			spa["anim"] = sheet.get("anim", {"archetype": "sheet_rig"})
+		var anim_prof = UnitAnim.profile_for(key, kind, hero_data, spa)
 		var quad = QuadMesh.new()
-		quad.size = Vector2(_sprite_w, _sprite_h)
+		var qsize = Vector2(_sprite_w, _sprite_h)
 		quad.center_offset = Vector3(0, _sprite_h * 0.5, 0)
+		if not sheet.is_empty():
+			tex = load(sheet["texture"])
+			var cell = sheet["cell_px"]
+			qsize.y = _sprite_h / float(sheet["char_frac"])
+			qsize.x = qsize.y * float(cell[0]) / float(cell[1])
+			var feet = sheet["feet"]
+			quad.center_offset = Vector3(qsize.x * (0.5 - float(feet[0])), qsize.y * (0.5 - float(feet[1])), 0)
+		quad.size = qsize
 		quad.subdivide_width = int(anim_prof["mesh"][0])   # subdivided so the shader rig can bend legs / arms / head
 		quad.subdivide_depth = int(anim_prof["mesh"][1])
 		_sprite = MeshInstance3D.new()
@@ -445,11 +462,13 @@ func _build_visual(color, size, show_name):
 		_sprite_mat = ShaderMaterial.new()
 		_sprite_mat.shader = load("res://assets/shaders/fx_sprite_anim.gdshader")
 		_sprite_mat.set_shader_parameter("tex", tex)
-		_sprite_mat.set_shader_parameter("size", Vector2(_sprite_w, _sprite_h))
+		_sprite_mat.set_shader_parameter("size", qsize)
 		_sprite.material_override = _sprite_mat
 		add_child(_sprite)
 		_anim = UnitAnim.new()
 		_anim.setup(self, _sprite_mat, anim_prof, _sprite_w, _sprite_h)
+		if not sheet.is_empty():
+			_anim.set_sheet(sheet, tex)
 		died.connect(_anim_on_died)   # connected before the arena's handler: spawns the death ghost first
 		if sp.has("light"):
 			var lc = sp["light"]

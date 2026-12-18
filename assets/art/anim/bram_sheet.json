@@ -1,0 +1,56 @@
+{
+ "texture": "res://assets/art/anim/bram_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  208,
+  237
+ ],
+ "atlas_px": [
+  1664,
+  2370
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.558,
+  0.0503
+ ],
+ "char_frac": 0.6119,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 16,
+   "impact": 0.48
+  },
+  "cast": {
+   "start": 60,
+   "count": 20,
+   "impact": 0.66
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig",
+  "attack": {
+   "time": 0.55,
+   "rot": 0.0,
+   "reach": 0.0
+  },
+  "death": {
+   "style": "fall_back"
+  }
+ }
+}

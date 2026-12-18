@@ -1,0 +1,57 @@
+{
+ "texture": "res://assets/art/anim/harold_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  136,
+  171
+ ],
+ "atlas_px": [
+  1088,
+  1710
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.4144,
+  0.0436
+ ],
+ "char_frac": 0.9522,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 12,
+   "impact": 0.25
+  },
+  "cast": {
+   "start": 56,
+   "count": 18,
+   "impact": 0.56
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig",
+  "attack": {
+   "style": "shoot",
+   "time": 0.42,
+   "wind": 0.18
+  },
+  "cast": {
+   "time": 0.7,
+   "keys": {}
+  }
+ }
+}

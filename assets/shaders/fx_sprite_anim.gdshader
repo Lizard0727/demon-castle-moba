@@ -22,6 +22,8 @@ render_mode unshaded, cull_disabled, depth_prepass_alpha;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 size = vec2(1.0, 2.0);   // world width/height of the quad
 uniform vec4 tint : source_color = vec4(1.0);
+// Blender frame sheet: (cell_u, cell_v, columns, frame index); cell_u 0 = plain sprite
+uniform vec4 sheet = vec4(0.0);
 
 uniform vec4 u_a = vec4(0.0);
 uniform vec4 u_b = vec4(0.0, 1.0, 0.0, 1.0);
@@ -243,7 +245,14 @@ void vertex() {
 
 void fragment() {
 	float t = u_a.x;
-	vec4 c = texture(tex, UV);
+	vec2 suv = UV;
+	if (sheet.x > 0.0) {
+		float fr = floor(sheet.w + 0.5);
+		float cx = mod(fr, sheet.z);
+		float cy = floor(fr / sheet.z);
+		suv = (vec2(cx, cy) + clamp(UV, vec2(0.002), vec2(0.998))) * sheet.xy;
+	}
+	vec4 c = texture(tex, suv);
 	float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
 	float cast_amt = clamp(u_c.y + abs(u_c.z) * 0.6 + u_d.w * 0.5, 0.0, 1.5);
 	float glow = p_wave.w * (0.5 + 0.5 * sin(t * 3.1)) * lum * lum * 1.6 + cast_amt * p_cast.w * lum + u_g.z * lum;

@@ -30,6 +30,7 @@ const U_D = &"u_d"
 const U_E = &"u_e"
 const U_F = &"u_f"
 const U_G = &"u_g"
+const U_SHEET = &"sheet"
 
 var u = null                   # Unit
 var mat: ShaderMaterial = null
@@ -53,6 +54,13 @@ var _native = 0.0
 var _step_idx = 0
 var _last_dust = -10.0
 var victory = 0.0              # drive from outside for a victory pose (0..1)
+
+# Blender frame sheet (AnimSheet), empty = puppet rig only
+var sheet: Dictionary = {}
+var sheet_tex = null
+var _sheet_cell = Vector2.ZERO
+var _sheet_cols = 1.0
+var _sheet_idle_fps = 10.0
 
 # attack
 var _swing_prev = 0.0
@@ -224,6 +232,35 @@ func setup(unit, material: ShaderMaterial, profile: Dictionary, w: float, h: flo
 	_shadow_x = float(p["shadow"].get("x", 0.0))
 	_push_profile()
 	_make_shadow()
+
+
+func set_sheet(sh_data: Dictionary, tex) -> void:
+	sheet = sh_data
+	sheet_tex = tex
+	_sheet_cell = Vector2(float(sh_data["cell_uv"][0]), float(sh_data["cell_uv"][1]))
+	_sheet_cols = float(sh_data["cols"])
+	_sheet_idle_fps = float(sh_data["anims"]["idle"].get("fps", 10.0))
+	_put(U_SHEET, Vector4(_sheet_cell.x, _sheet_cell.y, _sheet_cols, 0.0))
+
+
+## Which cell of the sheet to show this frame (same state edges as the puppet rig).
+func _sheet_frame(tt: float) -> int:
+	var A = sheet["anims"]
+	if _cast_on and A.has("cast"):
+		var ci = float(A["cast"].get("impact", 0.5))
+		var skip = maxf(ci - 0.32, 0.0)   # the skill fires on the first frame: start just before the big moment
+		return AnimSheet.frame(sheet, "cast", lerpf(skip, 1.0, _cast_t / maxf(_cast_dur, 0.05)))
+	if A.has("attack"):
+		var ai = float(A["attack"].get("impact", 0.4))
+		if _atk_on:
+			return AnimSheet.frame(sheet, "attack", lerpf(ai, 1.0, _atk_t / maxf(_atk_dur, 0.05)))
+		if _pre > 0.03:
+			return AnimSheet.frame(sheet, "attack", ai * _pre)
+	if m_s > 0.12 and A.has("walk"):
+		return AnimSheet.frame(sheet, "walk", ph / TAU)
+	var n = float(A["idle"]["count"])
+	var spd = 0.55 if _stun_w > 0.5 else 1.0
+	return AnimSheet.frame(sheet, "idle", tt * _sheet_idle_fps * spd / n)
 
 
 func _build_skill_styles():
@@ -511,6 +548,12 @@ func update(delta: float):
 	_put(U_D, Vector4(c_shake, _stun_w, rw, victory))
 	_put(U_E, Vector4(0.0, flip, clampf(u._flash / 0.1, 0.0, 1.0) * 0.55, sp))
 	_put(U_G, Vector4(0.0, 0.0, _flash * 0.9 + _charge * 0.22, 0.0))
+	if not sheet.is_empty():
+		# a disguise / form swap replaces the texture: fall back to sampling it whole
+		if mat.get_shader_parameter(&"tex") == sheet_tex:
+			_put(U_SHEET, Vector4(_sheet_cell.x, _sheet_cell.y, _sheet_cols, float(_sheet_frame(tt))))
+		else:
+			_put(U_SHEET, Vector4.ZERO)
 
 	# ---- ground shadow: squashes with the steps, shrinks while lifted, follows the spawn
 	if shadow != null:
