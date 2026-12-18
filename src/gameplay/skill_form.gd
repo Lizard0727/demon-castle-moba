@@ -497,7 +497,13 @@ static func _grapple(ctx: Dictionary) -> void:
 		var hp0 = tgt.hp
 		Skills.apply_enemy_fx(caster, fx, tgt, ctx["power"], {"origin": caster.global_position})
 		var col = Color.html(str(sk.get("vfx_color", "#ff7020")))
-		SkillVfx.play(arena, "slam", col, {"center": tgt.global_position, "radius": 2.6, "accent": Color(1.0, 0.85, 0.4)})
+		var sp = {"center": tgt.global_position, "radius": 2.6, "accent": Color(1.0, 0.85, 0.4)}
+		var lk = Skills.fx_key(caster, sk) + ".land"
+		if FxKit.has_recipe(lk):   # the hero's own slam look
+			sp["fxk"] = lk
+			sp["origin"] = tgt.global_position
+			sp["dir"] = dir
+		SkillVfx.play(arena, "slam", col, sp)
 		PixelFx.play(arena, "ground_slam", tgt.global_position, {"scale": 1.0})
 		arena.audio.play("hit_heavy", tgt.global_position)
 		if caster.is_player:

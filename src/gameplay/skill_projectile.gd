@@ -23,6 +23,7 @@ var _done = false
 var _color = Color.WHITE
 var _accent = Color.WHITE
 var _hits_done = 0
+var _fxk = ""   # FxKit recipe key of this skill ("" for non-heroes): ".proj" flight look, ".hit" impact
 
 
 static func spawn(p_arena, p_caster, p_origin, p_dir, p_sk, ctx):
@@ -48,13 +49,35 @@ static func spawn(p_arena, p_caster, p_origin, p_dir, p_sk, ctx):
 	return p
 
 
+func _kit_hit(pos: Vector3, r: float) -> bool:
+	## "<hero>.<key>.hit" recipe for the impact / explosion (mirrored to clients through SkillVfx.play); false = none
+	if _fxk == "" or not FxKit.has_recipe(_fxk + ".hit"):
+		return false
+	var c = Vector3(pos.x, 0, pos.z)
+	SkillVfx.play(arena, "kit", _color, VfxStyle.decorate({"fxk": _fxk + ".hit", "center": c, "origin": c, "radius": maxf(0.8, r), "dir": dir,
+		"from": c - dir * 1.5, "to": c}, caster, _color))
+	return true
+
+
 func _build():
+	_fxk = Skills.fx_key(caster, sk)
 	if pr.get("ghost", false):   # E: no mesh, the look is a mirrored VfxExtE style travelling the whole path (e.g. 夔牛 charge)
 		SkillVfx.play(arena, str(pr.get("ghost_vfx", "kui_charge")), _color, {"from": origin, "to": origin + dir * max_range, "secs": max_range / maxf(speed, 1.0),
 			"width": width, "center": origin, "radius": 1.0, "dir": dir})
 		return
 	var r = clampf(width * 0.22, 0.12, 0.5)
 	var q = Settings.vfx_quality()
+	if _fxk != "" and FxKit.attach(self, _fxk + ".proj", _color, _accent, width):   # the hero's own flight look
+		if q >= 2 and SkillVfx.live_lights < SkillVfx.MAX_LIGHTS:
+			var gl = OmniLight3D.new()
+			gl.light_color = _color
+			gl.light_energy = 0.5
+			gl.omni_range = 3.5
+			add_child(gl)
+			SkillVfx.live_lights += 1
+			gl.tree_exited.connect(SkillVfx._dec_light)
+		look_at(global_position + dir, Vector3.UP)
+		return
 	var core = MeshInstance3D.new()   # small hot core (not a flat pill: short, thin, tinted) inside a soft glow halo
 	var cap = CapsuleMesh.new()
 	cap.radius = r * 0.5
@@ -154,8 +177,13 @@ func _process(delta):
 
 func _hit_enemy(u):
 	var col = _color
-	SkillVfx.hit_spark(arena, col, u.global_position)
-	if sk.has("pfx_hit"):
+	var own = _kit_hit(u.global_position, float(pr.get("explode", 0.0)))
+	var kit = own
+	if not kit:
+		kit = FxKit.hit(arena, _fxk, col, _accent, u.global_position, global_position - dir)
+	if not kit:
+		SkillVfx.hit_spark(arena, col, u.global_position)
+	if sk.has("pfx_hit") and not kit:
 		PixelFx.play(arena, sk["pfx_hit"], u.global_position, {"height": 1.0, "scale": sk.get("pfx_hit_scale", 0.7)})
 	var fx = sk.get("fx", {})
 	var o = origin if not returning else global_position
@@ -171,7 +199,8 @@ func _hit_enemy(u):
 		for e in Skills.units_in_circle(arena, u.global_position, r):
 			if e != u and e.team != caster.team:
 				Skills.apply_enemy_fx(caster, pr.get("explode_fx", fx), e, power, {"origin": u.global_position})
-		SkillVfx.play(arena, "nova", col, {"center": u.global_position, "radius": r, "origin": u.global_position, "dir": dir})
+		if not own:
+			SkillVfx.play(arena, "nova", col, {"center": u.global_position, "radius": r, "origin": u.global_position, "dir": dir})
 	if not pr.get("pierce", false):
 		_finish(false, u.global_position)
 
@@ -188,9 +217,13 @@ func _finish(at_end = false, pos = null):
 			for e in Skills.units_in_circle(arena, p, r):
 				if e.team != caster.team:
 					Skills.apply_enemy_fx(caster, pr.get("explode_fx", sk.get("fx", {})), e, power, {"origin": p})
-			SkillVfx.play(arena, "nova", _color, {"center": p, "radius": r, "origin": p, "dir": dir})
-			if sk.has("pfx_hit"):
+			if not _kit_hit(p, r):
+				SkillVfx.play(arena, "nova", _color, {"center": p, "radius": r, "origin": p, "dir": dir})
+			if sk.has("pfx_hit") and not FxKit.has_recipe(_fxk + ".hit"):
 				PixelFx.play(arena, sk["pfx_hit"], p, {"scale": sk.get("pfx_hit_scale", 1.0)})
 	if pr.has("end_zone") and (at_end or pr.get("zone_on_hit", true)):
 		SkillZone.spawn(arena, caster, p, pr["end_zone"], sk, power)
+	elif at_end and pr.get("explode_end", 0.0) <= 0.0 and not pr.get("boomerang", false) and _fxk != "" and FxKit.has_recipe(_fxk + ".end"):
+		SkillVfx.play(arena, "kit", _color, VfxStyle.decorate({"fxk": _fxk + ".end", "center": p, "origin": p, "radius": 1.0, "dir": dir}, caster, _color))
+	FxKit.detach(self, arena)
 	queue_free()

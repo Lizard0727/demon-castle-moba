@@ -273,6 +273,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 		if hp < u.hp - 0.5 and not u.dead:
 			u._flash = 0.1
 			u._hit = 1.0
+			Juice.hit(self, u, null, u.hp - hp)   # same hit feel as the host (attacker unknown here)
 		u.hp = hp
 		u.max_hp = float(r[5])
 		u.shield = float(r[7])

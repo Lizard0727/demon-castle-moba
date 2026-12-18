@@ -176,7 +176,11 @@ static func cast(caster, idx, point):
 	var recasting = false
 	if slot.get("recast_left", 0.0) > 0.0 and sk.has("recast"):
 		recasting = true
+		var parent_key = str(sk.get("key", ""))
 		sk = normalize(sk["recast"]["skill"])
+		if not sk.has("key") and not sk.has("fx_key"):   # unnamed recasts get their own effect recipe "<hero>.<key>.再施放"
+			sk = sk.duplicate()
+			sk["fx_key"] = parent_key + ".再施放"
 	else:
 		sk = SkillExtE.variant(caster, slot, sk)   # E: evolved skill at full souls
 	var cost = SkillExtE.cost(caster, sk)   # E: passive cost_mult, free_cast
@@ -224,7 +228,10 @@ static func cast(caster, idx, point):
 		for fk in ["fx", "explode_fx"]:
 			if sk.has(fk) and sk[fk] is Dictionary and not sk[fk].has("dmg_type"):
 				sk[fk]["dmg_type"] = sk["dmg_type"]
-	arena.audio.play(sk.get("sfx", "cast_dark"), origin)
+	var cue = sk.get("sfx", "cast_dark")
+	if float(sk.get("delay", 0.0)) > 0.0 and cue in ["hit", "hit_heavy", "hit_wet"]:
+		cue = "swing"   # telegraphed skill: the wind-up whooshes now, the impact sound plays when it lands (Juice.on_vfx)
+	arena.audio.play(cue, origin)
 	SkillExt.on_cast(caster)   # v4: casting drops a disguise
 	caster.status.erase("stealth") if sk.get("breaks_stealth", true) and sk.get("action", "") != "buff" else null
 	if cost > 0.0:
@@ -284,7 +291,10 @@ static func _run_action(ctx):
 		"summon":
 			_summon(ctx)
 		"buff":
-			pass
+			if FxKit.has_recipe(fx_key(ctx["caster"], ctx["sk"])):   # buffs had no cast effect; heroes with a recipe show one
+				var o = ctx["origin"]
+				_vfx(ctx, {"origin": o, "dir": ctx["dir"], "center": o, "radius": maxf(1.2, float(ctx["sk"].get("radius", 1.2))),
+					"from": o, "to": o + ctx["dir"] * 2.0})
 
 
 ## Hero nearest to `point` within `rng` of the caster: an ally (not the caster) or, with `any`, any hero.
@@ -331,12 +341,25 @@ static func find_target(caster, point, rng):
 	return best
 
 
+## "<hero id>.<skill key>" of a hero's skill (FxKit recipe key), "" for non-heroes.
+static func fx_key(caster, sk) -> String:
+	if caster == null or not is_instance_valid(caster) or caster.kind != "hero":
+		return ""
+	var k = "%s.%s" % [str(caster.hero_data.get("id", "")), str(sk.get("fx_key", sk.get("key", "")))]
+	var named = k + "." + str(sk.get("name", ""))   # recasts and form-swapped skills share a key: "bram.Q.反向回摆"
+	return named if FxKit.has_recipe(named) else k
+
+
 static func _vfx(ctx, args):
 	var sk = ctx["sk"]
 	var col = Color.html(sk.get("vfx_color", "#ffffff"))
-	if sk.get("vfx", "") != "":
-		SkillVfx.play(ctx["arena"], sk["vfx"], col, VfxStyle.decorate(args, ctx["caster"], col))
-	if sk.has("pfx"):
+	var fxk = fx_key(ctx["caster"], sk)
+	var kit = fxk != "" and FxKit.has_recipe(fxk)
+	if kit:
+		args["fxk"] = fxk   # SkillVfx.play draws this skill's own recipe (assets/data/fx_kit.json) instead of the generic style
+	if sk.get("vfx", "") != "" or kit:
+		SkillVfx.play(ctx["arena"], sk.get("vfx", "nova") if sk.get("vfx", "") != "" else "nova", col, VfxStyle.decorate(args, ctx["caster"], col))
+	if sk.has("pfx") and (not kit or FxKit.keeps_pfx(fxk)):
 		var opt = {"scale": sk.get("pfx_scale", 1.0)}
 		match sk.get("pfx_mode", "center"):
 			"center":
@@ -364,8 +387,10 @@ static func _hit_set(ctx, targets, hit_origin):
 				continue   # v4: a disguised enemy soaks the buff meant for "an ally"
 			if fx.is_empty():
 				continue
-			SkillVfx.hit_spark(ctx["arena"], col, t.global_position)
-			if sk.has("pfx_hit"):
+			var khit = FxKit.hit(ctx["arena"], fx_key(caster, sk), col, VfxStyle.accent_of(caster, col), t.global_position, ctx.get("origin", hit_origin))
+			if not khit:
+				SkillVfx.hit_spark(ctx["arena"], col, t.global_position)
+			if sk.has("pfx_hit") and not khit:
 				PixelFx.play(ctx["arena"], sk["pfx_hit"], t.global_position, {"height": 1.0, "scale": sk.get("pfx_hit_scale", 0.7)})
 			if caster.is_player and sk.get("key", "") == "R" and t.kind == "hero":
 				CombatFx.hit_stop(ctx["arena"], 0.05)
@@ -477,7 +502,8 @@ static func _dash(ctx):
 		var hs = dd["phase"].get("haste", {})
 		if not hs.is_empty():
 			caster.add_status("haste", secs + float(hs.get("secs", 1.5)), {"pct": float(hs.get("pct", 0.3))})
-		PixelFx.play(arena, "blinkin_lila", to, {"scale": 0.7})
+		if not FxKit.has_recipe(fx_key(caster, sk)):
+			PixelFx.play(arena, "blinkin_lila", to, {"scale": 0.7})
 	if dd.has("leave"):   # v4: a puppet stays where the dash started
 		SkillExt.spawn_puppet(caster, dd["leave"], from, ctx["power"])
 	caster.displace(to - from, secs)
@@ -498,8 +524,13 @@ static func _dash(ctx):
 				"pfx_hit": land.get("pfx_hit", sk.get("pfx_hit", ""))}, "caster": caster, "arena": arena, "power": ctx["power"]}
 			if not sub["sk"]["pfx_hit"]:
 				sub["sk"].erase("pfx_hit")
-			SkillVfx.play(arena, land.get("vfx", "nova"), Color.html(sk.get("vfx_color", "#ffffff")), {"center": c, "radius": land["radius"], "origin": c, "dir": dir})
-			if land.has("pfx"):
+			var lp = {"center": c, "radius": land["radius"], "origin": c, "dir": dir}
+			var lk = fx_key(caster, sk) + ".land"
+			if FxKit.has_recipe(lk):   # the hero's own landing look
+				lp["fxk"] = lk
+				lp = VfxStyle.decorate(lp, caster, Color.html(sk.get("vfx_color", "#ffffff")))
+			SkillVfx.play(arena, land.get("vfx", "nova"), Color.html(sk.get("vfx_color", "#ffffff")), lp)
+			if land.has("pfx") and not lp.has("fxk"):
 				PixelFx.play(arena, land["pfx"], c, {"scale": land.get("pfx_scale", 1.0)})
 			_hit_set(sub, units_in_circle(arena, c, land["radius"]), c))
 
@@ -509,6 +540,7 @@ static func _blink(ctx):
 	var caster = ctx["caster"]
 	var arena = ctx["arena"]
 	var from = ctx["origin"]
+	var kit = FxKit.has_recipe(fx_key(caster, sk))   # the hero's own recipe draws the blink; skip the old pixel puffs
 	var to = from + ctx["dir"] * minf(ctx["dist"], sk.get("range", 6.0))
 	match sk.get("to", "point"):
 		"origin":
@@ -522,13 +554,15 @@ static func _blink(ctx):
 				to = Vector3(other.global_position.x, 0, other.global_position.z)
 				other.global_position = arena.clamp_point(from)
 				other.move_target = null
-				PixelFx.play(arena, sk.get("pfx_out", "poof"), other.global_position, {"scale": 0.8})
-				arena.spawn_beam(from, to, Color.html(sk.get("vfx_color", "#ffffff")))
+				if not kit:
+					PixelFx.play(arena, sk.get("pfx_out", "poof"), other.global_position, {"scale": 0.8})
+					arena.spawn_beam(from, to, Color.html(sk.get("vfx_color", "#ffffff")))
 		"edge", "behind", "puppet":   # v4 (SkillExt.blink_to)
 			var bt = SkillExt.blink_to(ctx)
 			to = bt if bt != null else from
 	to = arena.clamp_point(SkillForm.blink_end(ctx, to))   # v5 blink.phase: through thin walls
-	PixelFx.play(arena, sk.get("pfx_out", "poof"), from, {"scale": 0.8})
+	if not kit:
+		PixelFx.play(arena, sk.get("pfx_out", "poof"), from, {"scale": 0.8})
 	caster.global_position = to
 	SkillForm.waves(ctx, from, to)   # v5 blink.waves: delayed slash waves along the path
 	var args = {"origin": from, "dir": ctx["dir"], "center": to, "radius": maxf(1.0, sk.get("radius", 1.0)), "from": from, "to": to}
@@ -562,6 +596,8 @@ static func _channel(ctx):
 	z["channel"] = true
 	var zone = SkillZone.spawn(ctx["arena"], caster, ctx["origin"], z, sk, ctx["power"])
 	caster.channel_zone = zone
+	if FxKit.has_recipe(fx_key(caster, sk)):   # opening look of the channel (the zone's ".tick" recipe carries the rest)
+		_vfx(ctx, {"origin": ctx["origin"], "dir": ctx["dir"], "center": ctx["origin"], "radius": float(z.get("radius", 3.0))})
 	if not z.get("movable", false):
 		caster.add_status("channel_root", z["duration"])
 		caster.move_target = null
@@ -849,7 +885,8 @@ static func _banish(caster, t, bd, power):
 	t.add_status("banished", secs)
 	t.move_target = null
 	t.attack_target = null
-	PixelFx.play(arena, "poof", t.global_position, {"scale": 1.0})
+	if not (arena.has_method("_kit_poof") and arena._kit_poof("_unsummon", caster, t.global_position)):
+		PixelFx.play(arena, "poof", t.global_position, {"scale": 1.0})
 	var after_fx = bd.get("fx", {})
 	Skills.after(t, secs + 0.05, func():
 		if Unit.valid(t) and Unit.valid(caster) and arena.running and not after_fx.is_empty():

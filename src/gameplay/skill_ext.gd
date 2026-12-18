@@ -408,7 +408,8 @@ static func blink_to(ctx: Dictionary):
 				return null
 			var to = Vector3(pp.global_position.x, 0, pp.global_position.z)
 			pp.global_position = caster.arena.clamp_point(ctx["origin"])
-			PixelFx.play(caster.arena, "poof", pp.global_position, {"scale": 0.7})
+			if not (caster.arena.has_method("_kit_poof") and caster.arena._kit_poof("_summon", caster, pp.global_position)):
+				PixelFx.play(caster.arena, "poof", pp.global_position, {"scale": 0.7})
 			caster.arena.spawn_beam(ctx["origin"] + Vector3(0, 1, 0), to + Vector3(0, 1, 0), Color.html(sk.get("vfx_color", "#e0c040")))
 			return to
 	return null
