@@ -6,7 +6,7 @@ extends Node
 ## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
 ## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings|mailbox|ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote>`.
 
-enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX, UPDATE, EVENTS, BOOT, TITLE }
+enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX, UPDATE, EVENTS, TITLE }
 
 signal state_changed(state: int)
 
@@ -15,7 +15,7 @@ var _queue_map: String = "classic"   # map chosen on the queue screen
 var state: int = State.MAIN_MENU
 ## Node that receives the Arena and Hud (defaults to this node's parent, like the old main.gd).
 var host: Node = null
-## Launch with the boot screen (loading) and the title screen before the lobby. main.gd turns this on;
+## Launch with the title screen (点击开始, then loading in place) before the lobby. main.gd turns this on;
 ## tests and tools that create MetaFlow directly start on the lobby as before.
 var show_intro: bool = false
 
@@ -93,7 +93,7 @@ func _ready() -> void:
 	LiveEvents.on_launch(profile)   # event clock + opening mail of running events (docs/events.md)
 	if not _handle_debug_args():
 		if show_intro:
-			open_boot()
+			open_title()
 		else:
 			goto_menu()
 
@@ -171,34 +171,13 @@ func goto_menu() -> void:
 		_updater.check()   # at start and on returning to the menu, at most every update_config.check_interval_sec
 
 
-## Boot screen: loads game data and menu textures with a progress ring, then opens the title screen.
-func open_boot() -> void:
-	_layer.visible = true
-	var s = MetaBootScreen.new()
-	s.finished.connect(open_title)
-	_show(s)
-	_set_state(State.BOOT)
-
-
-## Title screen: 进入魔王城 (lobby) / 加入房间 (room code) / 设置 / 退出.
+## Title screen at launch: 点击开始 loads the game data and menu art in place, then opens the lobby.
 func open_title() -> void:
 	_layer.visible = true
 	var s = MetaTitleScreen.new()
 	s.enter_game.connect(goto_menu)
-	s.join_room.connect(join_room_code)
-	s.open_settings.connect(func(): _settings.open())
-	s.quit_game.connect(func(): get_tree().quit())
 	_show(s)
 	_set_state(State.TITLE)
-
-
-## Joins a room by code from outside the 联机 screen (title screen): opens the 联机 screen and starts its
-## 输入房间码加入 path there, so connection status, errors and the lobby hand-off stay in one place.
-func join_room_code(code: String) -> void:
-	open_net_menu()
-	if _screen != null and _screen.has_signal("join_room_requested"):
-		var nm = profile.account_name() if profile != null else "玩家"
-		_screen.emit_signal("join_room_requested", nm, code)
 
 
 ## The launch check found a newer build: open the 更新 screen on it (same screen as the menu button).
@@ -698,7 +677,6 @@ func _handle_debug_args() -> bool:
 func debug_open(screen_name: String) -> bool:
 	match screen_name:
 		"menu": goto_menu()
-		"boot": open_boot()
 		"title": open_title()
 		"heroes": open_heroes()
 		"history": open_history()
