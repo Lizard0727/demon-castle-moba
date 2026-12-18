@@ -25,6 +25,7 @@ signal open_update      ## 更新 screen (src/meta/screens/update_screen.gd)
 signal quit_game
 
 const TOP_H := 72.0
+const MODE_ART := "res://assets/ui/modes/%s.png"
 const SOCIAL_X := 1040.0
 
 ## Optional: live friend list in the social column (MetaFlow passes its PresenceClient).
@@ -698,23 +699,22 @@ func _build_modes() -> void:
 	var close = _small_button("关闭", close_modes)
 	close.position = Vector2(SOCIAL_X - 92, 32)
 	_modes.add_child(close)
-	var ids = _art_ids.duplicate()
 	var specs = [
-		{"title": "5v5 匹配", "desc": "和 AI 队友一起推塔，打倒对面的王座。", "btn": "开始匹配", "cb": func(): _pick(play_5v5)},
-		{"title": "排位赛", "desc": "对战 AI，赢了升星晋级，赛季结束领奖励。", "ranked": true},
-		{"title": "练习模式", "desc": "自由试英雄和技能，不计战绩。", "btn": "开始练习", "cb": func(): _pick(play_practice)},
-		{"title": "联机对战", "desc": "和朋友一起玩。创建房间后把房间码发给朋友。", "online": true},
+		{"title": "5v5 匹配", "art": "mode_5v5", "desc": "和 AI 队友一起推塔，打倒对面的王座。", "btn": "开始匹配", "cb": func(): _pick(play_5v5)},
+		{"title": "排位赛", "art": "mode_ranked", "desc": "对战 AI，赢了升星晋级，赛季结束领奖励。", "ranked": true},
+		{"title": "练习模式", "art": "mode_practice", "desc": "自由试英雄和技能，不计战绩。", "btn": "开始练习", "cb": func(): _pick(play_practice)},
+		{"title": "联机对战", "art": "mode_online", "desc": "和朋友一起玩。创建房间后把房间码发给朋友。", "online": true},
 	]
 	var x = 40.0
 	for i in range(specs.size()):
 		var sp: Dictionary = specs[i]
-		var card = _mode_card(sp, ids[i % ids.size()] if not ids.is_empty() else "")
+		var card = _mode_card(sp)
 		card.position = Vector2(x, 90)
 		_modes.add_child(card)
 		x += 240.0
 
 
-func _mode_card(sp: Dictionary, art_id: String) -> Control:
+func _mode_card(sp: Dictionary) -> Control:
 	var card = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.98), Color(0.55, 0.43, 0.27), 1, 3, 0)
 	card.custom_minimum_size = Vector2(224, 470)
 	card.size = card.custom_minimum_size
@@ -725,8 +725,7 @@ func _mode_card(sp: Dictionary, art_id: String) -> Control:
 	art.custom_minimum_size = Vector2(224, 180)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.texture = MetaUI.concept(art_id) if art_id != "" else null
-	art.modulate = Color(0.85, 0.8, 0.85)
+	art.texture = MetaUI.tex(MODE_ART % str(sp["art"]))   # painted scenes, not hero art
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(art)
 	var body = MarginContainer.new()
