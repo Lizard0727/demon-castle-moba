@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/moyuan_sheet.png",
+ "cols": 8,
+ "rows": 11,
+ "cell_px": [
+  102,
+  168
+ ],
+ "atlas_px": [
+  816,
+  1848
+ ],
+ "cell_uv": [
+  0.125,
+  0.09090909090909091
+ ],
+ "feet": [
+  0.4882,
+  0.0475
+ ],
+ "char_frac": 0.8171,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 24,
+   "loop": true
+  },
+  "attack": {
+   "start": 48,
+   "count": 16,
+   "impact": 0.48
+  },
+  "cast": {
+   "start": 64,
+   "count": 22,
+   "impact": 0.6
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

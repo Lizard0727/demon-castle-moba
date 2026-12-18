@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/viola_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  103,
+  165
+ ],
+ "atlas_px": [
+  824,
+  1650
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.5271,
+  0.0483
+ ],
+ "char_frac": 0.8792,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 14,
+   "impact": 0.42
+  },
+  "cast": {
+   "start": 58,
+   "count": 22,
+   "impact": 0.6
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

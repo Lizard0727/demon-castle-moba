@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/sikong_yao_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  126,
+  146
+ ],
+ "atlas_px": [
+  1008,
+  1460
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.4968,
+  0.052
+ ],
+ "char_frac": 0.9376,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 14,
+   "impact": 0.4
+  },
+  "cast": {
+   "start": 58,
+   "count": 22,
+   "impact": 0.62
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

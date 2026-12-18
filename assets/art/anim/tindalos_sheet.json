@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/tindalos_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  134,
+  158
+ ],
+ "atlas_px": [
+  1072,
+  1580
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.4476,
+  0.0615
+ ],
+ "char_frac": 0.9254,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 14,
+   "impact": 0.32
+  },
+  "cast": {
+   "start": 58,
+   "count": 20,
+   "impact": 0.55
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

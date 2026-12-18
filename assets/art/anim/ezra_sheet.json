@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/ezra_sheet.png",
+ "cols": 8,
+ "rows": 11,
+ "cell_px": [
+  202,
+  222
+ ],
+ "atlas_px": [
+  1616,
+  2442
+ ],
+ "cell_uv": [
+  0.125,
+  0.09090909090909091
+ ],
+ "feet": [
+  0.5498,
+  0.0387
+ ],
+ "char_frac": 0.6501,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 22,
+   "loop": true
+  },
+  "attack": {
+   "start": 46,
+   "count": 16,
+   "impact": 0.5
+  },
+  "cast": {
+   "start": 62,
+   "count": 20,
+   "impact": 0.56
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

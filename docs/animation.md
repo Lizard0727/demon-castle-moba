@@ -81,7 +81,7 @@ python3 -I production/qa/evidence/anim/make_sheets.py /tmp/frames production/qa/
 - A unit removed without dying (summon timeout, match cleanup) just vanishes.
 - `Corpse` ghosts are real-time nodes; `capture_anim.gd` steps them by hand for deterministic frames.
 
-## Rendered sprite sheets (Blender trial)
+## Rendered sprite sheets (Blender)
 
 A unit with `assets/art/anim/<id>_sheet.json` plays pre-rendered frames
 instead of the puppet deformation (archetype `sheet_rig` keeps only small
@@ -89,4 +89,8 @@ hit/stun squash). Frames are picked in `UnitAnim._sheet_frame()` from the same
 state detection: idle loop, walk by stride phase, attack/cast by wind-up
 progress with the json's `impact` fraction lined up to the hit moment.
 Pipeline and how to add a hero: `tools/blender_anim/README.md`.
-Trial heroes: bram, harold.
+All 30 heroes have a sheet. Special walks: selena, orrin, jin, maelis, gregor,
+tindalos, morwen, moyuan, dagon. Sheets import as lossy WebP (`compress/mode=1`,
+alpha stored in 32 levels by `pack.py`, project setting
+`rendering/textures/webp_compression/compression_method=6`): about 0.28 MB each,
+8.3 MB for all 30. `Unit.use_anim_sheets = false` turns them off.

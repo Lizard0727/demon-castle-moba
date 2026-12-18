@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/isabeau_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  127,
+  182
+ ],
+ "atlas_px": [
+  1016,
+  1820
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.5031,
+  0.0436
+ ],
+ "char_frac": 0.7944,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 14,
+   "impact": 0.42
+  },
+  "cast": {
+   "start": 58,
+   "count": 22,
+   "impact": 0.6
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

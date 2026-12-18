@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/nyar_sheet.png",
+ "cols": 8,
+ "rows": 11,
+ "cell_px": [
+  178,
+  171
+ ],
+ "atlas_px": [
+  1424,
+  1881
+ ],
+ "cell_uv": [
+  0.125,
+  0.09090909090909091
+ ],
+ "feet": [
+  0.4743,
+  0.0452
+ ],
+ "char_frac": 0.8479,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 16,
+   "impact": 0.45
+  },
+  "cast": {
+   "start": 60,
+   "count": 22,
+   "impact": 0.55
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

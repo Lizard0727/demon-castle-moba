@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/lucan_sheet.png",
+ "cols": 8,
+ "rows": 10,
+ "cell_px": [
+  166,
+  206
+ ],
+ "atlas_px": [
+  1328,
+  2060
+ ],
+ "cell_uv": [
+  0.125,
+  0.1
+ ],
+ "feet": [
+  0.5592,
+  0.0392
+ ],
+ "char_frac": 0.7066,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 20,
+   "loop": true
+  },
+  "attack": {
+   "start": 44,
+   "count": 14,
+   "impact": 0.28
+  },
+  "cast": {
+   "start": 58,
+   "count": 20,
+   "impact": 0.56
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "texture": "res://assets/art/anim/brannoch_sheet.png",
+ "cols": 8,
+ "rows": 11,
+ "cell_px": [
+  201,
+  265
+ ],
+ "atlas_px": [
+  1608,
+  2915
+ ],
+ "cell_uv": [
+  0.125,
+  0.09090909090909091
+ ],
+ "feet": [
+  0.3213,
+  0.055
+ ],
+ "char_frac": 0.5469,
+ "anims": {
+  "idle": {
+   "start": 0,
+   "count": 24,
+   "loop": true,
+   "fps": 10
+  },
+  "walk": {
+   "start": 24,
+   "count": 22,
+   "loop": true
+  },
+  "attack": {
+   "start": 46,
+   "count": 18,
+   "impact": 0.5
+  },
+  "cast": {
+   "start": 64,
+   "count": 22,
+   "impact": 0.58
+  }
+ },
+ "anim": {
+  "archetype": "sheet_rig"
+ }
+}
