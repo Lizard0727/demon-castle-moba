@@ -11,6 +11,7 @@ extends SceneTree
 ##   no_relay       direct blocked, no relay   -> clear failure that names the missing relay
 ##   bad_pass       wrong room password        -> "密码错误"
 ##   no_room        unknown code               -> "不存在"
+## RELAY_PORT=<n> uses an already running relay on 127.0.0.1:<n> instead (e.g. tools/relay-cf under wrangler dev).
 ## Then friend codes / requests / presence / invites against the same relay (two PresenceClients in-process).
 
 const DIR := "/tmp/net_relay_test"
@@ -240,8 +241,13 @@ func _orchestrate() -> void:
 			proxy_port = ws_port + 6000
 			srv = DevSignaling.new()
 			ok("stub started", srv.start(ws_port, stun_port))
-			var relay_js = ProjectSettings.globalize_path("res://tools/relay/server.js")
-			_bg_pids.append(OS.create_process("node", [relay_js, "--port=%d" % relay_port, "--host=127.0.0.1", "--quiet"]))
+			# RELAY_PORT=<n> runs the same scenarios against a relay that is already up on 127.0.0.1:<n>, e.g. the
+			# Cloudflare version under `npx wrangler dev --port <n>` in tools/relay-cf.
+			if OS.get_environment("RELAY_PORT") != "":
+				relay_port = OS.get_environment("RELAY_PORT").to_int()
+			else:
+				var relay_js = ProjectSettings.globalize_path("res://tools/relay/server.js")
+				_bg_pids.append(OS.create_process("node", [relay_js, "--port=%d" % relay_port, "--host=127.0.0.1", "--quiet"]))
 			_bg_pids.append(OS.create_process("node", [ProjectSettings.globalize_path("res://tools/relay/latency_proxy.js"), "--listen=%d" % proxy_port, "--target=127.0.0.1:%d" % relay_port, "--delay=100"]))
 			_phase = "wait_relay"
 			_t = 0.0

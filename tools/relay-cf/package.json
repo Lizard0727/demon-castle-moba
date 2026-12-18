@@ -1,0 +1,12 @@
+{
+  "name": "demon-castle-relay",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test_remote.cjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}
