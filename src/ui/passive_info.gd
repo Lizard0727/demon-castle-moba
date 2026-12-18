@@ -66,13 +66,14 @@ static func read(u) -> Dictionary:
 			out["ratio"] = clampf(m / maxf(mx, 1.0), 0.0, 1.0)
 			var f = SkillExt.form(u)
 			out["form"] = str(f.get("name", ""))
-			out["active"] = (not f.is_empty() and float(f.get("at", 0.0)) > 0.0) or (ps.has("full_attack") and m >= mx - 0.01)
+			out["active"] = (not f.is_empty() and float(f.get("at", 0.0)) > 0.0) or ((ps.has("full_attack") or ps.has("slam")) and m >= mx - 0.01)
 			out["text"] = "%s %d/%d" % [out["label"], int(m), int(mx)]
 			if out["form"] != "":
 				out["text"] += " · " + out["form"]
 			var w = SkillExt.passive_wait(u)
 			out["key_wait"] = w
 			var key = Settings.key_name("passive_skill")
+			var verb = str(SkillExt.active_cfg(u).get("verb", "拟态"))   # F: 达贡 "印记"
 			if u.status.has("disguise"):
 				var dg = DisguiseView.info(u)
 				out["active"] = true
@@ -81,10 +82,10 @@ static func read(u) -> Dictionary:
 				out["key_hint"] = "%s 解除" % key
 				out["text"] = "%s %d/%d · 拟态中" % [out["label"], int(m), int(mx)]
 			elif w == 0.0:
-				out["key_hint"] = "%s 拟态" % key
-				out["text"] += " · [%s]拟态" % key
+				out["key_hint"] = "%s %s" % [key, verb]
+				out["text"] += " · [%s]%s" % [key, verb]
 			elif w > 0.0:
-				out["key_hint"] = "%s 拟态 %ds" % [key, int(ceil(w))]
+				out["key_hint"] = "%s %s %ds" % [key, verb, int(ceil(w))]
 		"stacks":
 			var n = int(st.get("stacks", 0)) if str(ps.get("type", "")) == "stacks" else int(st.get("n", 0))
 			var mx2 = int(sp.get("max", 3))

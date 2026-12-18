@@ -176,6 +176,7 @@ func recalc_stats():
 	var old_max = max_hp
 	# level growth scales the hero's own stats; item stats are flat (what the shop shows is what you get, v0.7)
 	max_hp = base_stats["hp"] * mult + item_bonus["hp"]
+	max_hp += SkillExtF.hp_bonus(self)   # F: 奈亚 devour stacks (permanent max hp)
 	atk = base_stats["atk"] * mult + item_bonus["atk"]
 	speed = base_stats["speed"] + item_bonus["speed"]
 	armor = base_stats.get("armor", 0.0) + item_bonus["armor"] + level * 1.5
@@ -806,6 +807,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		_damage_log[attacker.get_instance_id()] = arena.elapsed
 		attacker.stats["damage_dealt"] += amount + shield_absorbed
 		arena.on_damage(attacker, self, amount + shield_absorbed)
+	SkillExtF.on_damage(self, source, amount + shield_absorbed)   # F: tide from the abyss mark, husk pop, giant spray
 	stats["damage_taken"] += amount
 	if not silent:
 		_flash = 0.1
@@ -826,6 +828,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 			arena.shake(min(0.4, amount / max_hp * 3.0 + 0.05))
 		if amount >= 1.0 and (kind == "hero" or amount >= 60.0):
 			arena.spawn_popup(global_position + Vector3(0, 2.6, 0), str(int(amount)), Color(1.0, 0.85, 0.5))
+	SkillExtF.pre_death(self)   # F: 拉莱耶的恩赐 keeps the target at 1 hp (records the debt)
 	if hp <= 0.0:
 		hp = 0.0
 		dead = true
@@ -834,7 +837,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 
 
 func heal(amount):
-	if dead:
+	if dead or status.has("choke"):   # F: 窒息 blocks all healing
 		return
 	amount *= 1.0 - clampf(status_val("wound", "pct", 0.0), 0.0, 0.8)   # anti-heal (skill fx `wound`)
 	var before = hp
@@ -971,6 +974,7 @@ func try_attack(target):
 	if kind == "hero":
 		SkillExt.on_attack(self, target)   # meter / form split / ambush / disguise (skill primitives v4)
 		SkillForm.on_attack(self, target)   # dual form: black flash / asura drain (v5)
+		SkillExtF.on_attack(self, target)   # F: full-tide tentacle slam, giant-form cleave
 	_passive_on_attack(target)
 	if not item_passives.is_empty() and Unit.valid(target):
 		ItemPassives.on_attack(self, target)
@@ -1006,6 +1010,7 @@ func _passive_on_attack(target):
 ## `assist` true when called for a takedown assist: only passives with "assist": true react to those.
 func on_scored_kill(victim, assist = false):
 	SkillExtE.on_takedown(self, victim, assist)   # E: 墨魂 souls
+	SkillExtF.on_takedown(self, victim, assist)   # F: a takedown under 拉莱耶的恩赐 cancels the debt
 	if not item_passives.is_empty():
 		ItemPassives.on_takedown(self, victim)
 	var ps = hero_data.get("passive", null)
@@ -1030,7 +1035,7 @@ func cast_passive(point = Vector3.ZERO):
 	if puppet:
 		arena.net_send({"t": "passive", "p": point})
 		return true
-	return SkillExt.activate_passive(self)
+	return SkillExt.activate_passive(self, point)
 
 
 func cast_skill(idx, point):
@@ -1130,6 +1135,7 @@ func _process(delta):
 		_tick_passive(delta)
 		SkillExt.tick(self, delta)
 		SkillExtE.tick(self, delta)   # E: star barrier, ink pools, souls, giants
+		SkillExtF.tick(self, delta)   # F: abyss mark, stability regen, slime drops
 		SkillForm.tick(self, delta)
 		ItemPassives.tick(self, delta)
 		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0) + SkillForm.regen_bonus(self)
@@ -1139,6 +1145,8 @@ func _process(delta):
 			regen += 2.0 + max_hp * 0.004
 			if arena.near_base(self):
 				regen += max_hp * 0.05
+		if status.has("choke"):
+			regen = 0.0   # F: 窒息 blocks regeneration too
 		hp = min(max_hp, hp + regen * delta)
 	_update_visual(delta)
 	if stun_left > 0.0 or status.has("stasis"):   # E stasis: hard lock (summoner cleanse still works)

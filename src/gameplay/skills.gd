@@ -207,7 +207,7 @@ static func cast(caster, idx, point):
 		if target == null:
 			return false
 	elif at == "ally" or at == "any":
-		target = find_hero(caster, point, sk.get("range", 8.0), at == "any")
+		target = SkillExtF.mark_target(caster, sk, point) if sk.has("to_mark") else find_hero(caster, point, sk.get("range", 8.0), at == "any")   # F: marked ally only
 		if target == null:
 			return false
 	if target != null:
@@ -710,6 +710,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		SkillExtE.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)   # E: domain hard lock, giant knock-up
 	if fx.has("knockup") or fx.has("suppress"):
 		SkillForm.apply_enemy(caster, fx, t, cc_ok, cc_scale)
+	if fx.has("choke") or fx.has("if_slowed") or fx.has("devour"):
+		SkillExtF.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)   # F: choke, slowed-target pull, devour
 
 
 ## Applies a beneficial effect block to `t` (the caster itself or an ally hero).
@@ -779,6 +781,8 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 		SkillExtE.apply_self(t, fx, power)   # E: shadow dive, free casting
 	if fx.has("form_swap") or fx.has("brace") or fx.has("empower") or fx.has("blade_fan") or fx.has("altar"):
 		SkillForm.apply_self(t, fx, power, giver)
+	if fx.has("frenzy") or fx.has("rlyeh") or fx.has("husk") or fx.has("shoggoth"):
+		SkillExtF.apply_self(t, fx, power, giver)   # F: deep frenzy, R'lyeh, husk, giant form
 
 
 # ------------------------------------------------------------ v3 primitives

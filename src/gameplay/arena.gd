@@ -2105,7 +2105,8 @@ func _unhandled_input(event):
 				sfx("level_up")
 			return
 		if Settings.is_pressed(event, "passive_skill"):
-			player.cast_passive(player.global_position)   # passive active key (e.g. disguise), SkillExt
+			var pgp = ground_point()
+			player.cast_passive(pgp if pgp != null else player.global_position)   # passive active key (disguise / F abyss mark at the cursor), SkillExt
 		for si in 2:
 			if Settings.is_pressed(event, "spell_%d" % (si + 1)):
 				var gps = ground_point()
