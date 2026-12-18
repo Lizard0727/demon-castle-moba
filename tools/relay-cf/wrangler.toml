@@ -1,4 +1,4 @@
-name = "demon-castle-relay"
+name = "demon-castle-moba"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 

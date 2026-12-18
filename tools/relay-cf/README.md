@@ -8,9 +8,9 @@
 2. 左边菜单点 **Workers 和 Pages**，再点 **创建**。
 3. 选 **导入存储库**，连接 GitHub，选 `demon-castle-moba`。
 4. 分支选 `netplay-simple`（合并后改成 `main`），根目录填 `tools/relay-cf`，其他保持默认。
-5. 点 **部署**。完成后会得到一个网址，例如 `https://demon-castle-relay.你的名字.workers.dev`。
+5. 点 **部署**。完成后会得到一个网址，例如 `https://demon-castle-moba.你的名字.workers.dev`。
 6. 把网址里的 `https://` 换成 `wss://`，填进 `assets/data/net_config.json` 的 `room.relay_url`，例如
-   `"relay_url": "wss://demon-castle-relay.你的名字.workers.dev/"`。
+   `"relay_url": "wss://demon-castle-moba.你的名字.workers.dev/"`。
 
 也可以在电脑上用命令部署：`cd tools/relay-cf && npm install && npx wrangler login && npx wrangler deploy`。
 
