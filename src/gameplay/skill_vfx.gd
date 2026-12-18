@@ -39,6 +39,10 @@ static func play(arena, style, color, p):
 		if fp != null and arena.fx_hidden(fp) and not (p.has("to") and not arena.fx_hidden(p["to"])):
 			return
 	var acc: Color = p["accent"] if p.has("accent") and p["accent"] is Color else color.lightened(0.35)
+	if p.has("fxk") and FxKit.play(arena, str(p["fxk"]), color, acc, p):   # this skill has its own hand-made recipe (src/gameplay/fx_kit.gd)
+		Juice.on_vfx(arena, str(style), color, p)
+		if not FxKit.is_overlay(str(p["fxk"])):   # "overlay" recipes add to a hero's own special style instead of replacing it
+			return
 	match style:
 		"nova":
 			_nova(arena, color, acc, p["center"], p["radius"], int(p.get("runes", 6)))
@@ -412,6 +416,9 @@ static func trail_emitter(color: Color, size: float, amount: int, life: float) -
 
 ## Basic-attack impact sparks on a hero (damage-type tint, see CombatFx.impact).
 static func _spark(arena, edge, center, core, amount):
+	var c0 = Vector3(center.x, 0, center.z)   # hand-made streaks + a four-point glint (FxKit "_impact"); round glow dots bloomed into a white ball
+	if FxKit.play(arena, "_impact_big" if amount > 1.2 else "_impact", edge, core, {"center": c0, "origin": c0, "radius": 1.0, "dir": Vector3.FORWARD, "from": c0, "to": c0}):
+		return
 	var pos = Vector3(center.x, 1.1, center.z)
 	_particles(arena, pos, edge, int(9 * amount), 0.3, {"speed": 4.5 * amount, "size": 0.2, "gravity": Vector3(0, -8, 0)})
 	_particles(arena, pos, core, int(4 * amount), 0.2, {"speed": 2.0, "size": 0.26})

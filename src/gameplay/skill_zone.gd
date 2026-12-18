@@ -17,6 +17,9 @@ var power = 1.0
 var age = 0.0
 var _tick_left = 0.0
 var _pfx_left = 0.0
+var _kit_key = ""      # FxKit recipe replayed while the zone lives ("<hero>.<key>.tick"), "" = none
+var _kit_every = 0.5
+var _kit_left = 0.0
 var _color = Color.WHITE
 var _mat = null
 var _ring_mat = null
@@ -45,6 +48,11 @@ static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
 	zone._trap = p_z.get("trap", false)
 	zone._color = Color.html(p_z.get("color", p_sk.get("vfx_color", "#ffffff")))
 	zone._ext = p_z.has("gravity") or p_z.has("collapse") or p_z.has("domain") or p_z.has("ink_sea")
+	var kk = Skills.fx_key(p_caster, p_sk) + ".tick"
+	var kr = FxKit.recipe(kk)
+	if kr != null:
+		zone._kit_key = kk
+		zone._kit_every = float(kr.get("every", 0.5)) if kr is Dictionary else 0.5
 	p_arena.add_child(zone)
 	if p_z.get("channel", false):
 		zone.add_to_group("channel_zone")
@@ -91,7 +99,11 @@ func _build():
 	if z.get("bare", false):
 		return   # E: the look comes from a mirrored VfxExtE style (ink pools, domain, ink sea)
 	_gmat = SkillVfx.zone_layer(self, radius, _color, VfxStyle.accent_of(caster, _color), duration, _trap, VfxStyle.runes(hid))
-	if not _trap:
+	if _kit_key != "" and _gmat != null:   # the recipe carries the look; keep only a faint edge so the area stays readable
+		_gmat.set_shader_parameter("alpha", float(FxKit.recipe(_kit_key).get("ground_alpha", 0.2)) if FxKit.recipe(_kit_key) is Dictionary else 0.2)
+		_gmat.set_shader_parameter("runes", 0.0)
+		_gmat.set_shader_parameter("body", 0.3)
+	if not _trap and _kit_key == "":   # zones with an FxKit recipe draw their own particles each tick
 		var ps = CPUParticles3D.new()
 		ps.amount = maxi(4, int(clampf(radius * 6.0, 10, 60) * Settings.vfx_scale()))
 		ps.lifetime = 1.4
@@ -143,7 +155,14 @@ func _process(delta):
 		return
 	if _gmat != null:
 		_gmat.set_shader_parameter("age", age)
-	if z.has("pfx"):
+	if _kit_key != "":
+		_kit_left -= delta
+		if _kit_left <= 0.0:
+			_kit_left = _kit_every
+			var pos = global_position
+			SkillVfx.play(arena, "kit", _color, VfxStyle.decorate({"fxk": _kit_key, "center": pos, "origin": pos, "radius": radius,
+				"dir": Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU), "minor": true}, caster, _color))
+	elif z.has("pfx"):
 		_pfx_left -= delta
 		if _pfx_left <= 0.0:
 			_pfx_left = z.get("pfx_every", 1.0)
@@ -200,8 +219,13 @@ func _apply():
 
 
 func _trigger():
-	SkillVfx.play(arena, z.get("trigger_vfx", "nova"), _color, {"center": global_position, "radius": radius, "origin": global_position, "dir": Vector3.FORWARD})
-	if z.has("trigger_pfx"):
+	var tp = {"center": global_position, "radius": radius, "origin": global_position, "dir": Vector3.FORWARD}
+	var tk = Skills.fx_key(caster, _sk) + ".trigger"
+	if FxKit.has_recipe(tk):   # the trap hero's own springing look
+		tp["fxk"] = tk
+		tp = VfxStyle.decorate(tp, caster, _color)
+	SkillVfx.play(arena, z.get("trigger_vfx", "nova"), _color, tp)
+	if z.has("trigger_pfx") and not tp.has("fxk"):
 		PixelFx.play(arena, z["trigger_pfx"], global_position, {"scale": z.get("pfx_scale", 1.0)})
 	arena.audio.play("hit_heavy", global_position)
 	_apply()

@@ -191,15 +191,17 @@ static func on_vfx(arena, style: String, color: Color, p: Dictionary) -> void:
 		var o = p.get("origin", null)
 		own = o is Vector3 and Vector2(o.x - pl.global_position.x, o.z - pl.global_position.z).length() < 1.2
 		near = pl.global_position.distance_to(c) < float(p.get("radius", 3.0)) + 4.0
+	var kit = p.has("fxk")   # the skill has its own FxKit recipe: keep sound and camera kick, skip the generic visuals
 	match style:
 		"slash":
 			if p.get("origin", null) is Vector3 and p.get("dir", null) is Vector3:
-				sweep(arena, p["origin"], p["dir"], float(p.get("radius", 3.0)), color, 1.0, 110.0)
+				if not kit:
+					sweep(arena, p["origin"], p["dir"], float(p.get("radius", 3.0)), color, 1.0, 110.0)
 				_sfx(arena, "slash_hit", c)
 				if own:
 					arena.kick(p["dir"] * 0.18)
 		"pillar", "slam":
-			slam(arena, c, float(p.get("radius", 3.0)), color, own, near)
+			slam(arena, c, float(p.get("radius", 3.0)), color, own, near, kit)
 		"nova", "vortex", "dome", "form_burst", "wave", "skyfall":
 			_sfx(arena, "burst", c)
 			if own or near:
@@ -267,11 +269,13 @@ static func _flash(arena, pos: Vector3, size: float) -> void:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.no_depth_test = true
-	mat.albedo_texture = _spark_mat.albedo_texture
-	mat.albedo_color = Color(1, 1, 1, 1)
+	var star = FxKit._tx("glint")   # a four-point glint reads as a struck blow; a plain glow disc read as a white ball
+	mat.albedo_texture = star if star != null else _spark_mat.albedo_texture
+	mat.albedo_color = Color(1, 0.95, 0.85, 0.9)
 	m.material_override = mat
 	arena.add_child(m)
 	m.global_position = pos
+	size *= 0.8
 	m.scale = Vector3.ONE * size * 0.4
 	var tw = m.create_tween()
 	tw.set_ignore_time_scale(true)
@@ -309,7 +313,7 @@ static func sweep(arena, origin: Vector3, dir: Vector3, radius: float, col: Colo
 
 ## Heavy ground slam (pillar / slam skills): shockwave distortion, debris, dust, glowing ground cracks; the impact frame,
 ## camera punch and hit stop only when it is the local player's own skill (`own`), a lighter shake when the player is `near`.
-static func slam(arena, center: Vector3, radius: float, col: Color, own := false, near := false) -> void:
+static func slam(arena, center: Vector3, radius: float, col: Color, own := false, near := false, sound_only := false) -> void:
 	if not _ok(arena):
 		return
 	_res()
@@ -324,6 +328,8 @@ static func slam(arena, center: Vector3, radius: float, col: Color, own := false
 			CombatFx.hit_stop(arena, 0.12 if heavy else 0.07)
 	elif near:
 		arena.shake(0.2 if heavy else 0.1)
+	if sound_only:
+		return
 	# shockwave (screen-space refraction ring)
 	var w = MeshInstance3D.new()
 	var pm = PlaneMesh.new()

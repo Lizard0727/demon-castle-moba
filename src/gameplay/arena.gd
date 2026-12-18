@@ -665,15 +665,28 @@ func spawn_summon(owner_unit, spec, pos, power):
 	u.setup_simple("summon", owner_unit.team, st, self, Color(0.7, 0.5, 1.0), Vector3(0.8 * hs, 1.2 * hs, 0.8 * hs), false)
 	u.position = clamp_point(pos)
 	_add_unit(u)
-	PixelFx.play(self, "poof", u.position, {"scale": 0.6})
+	if not _kit_poof("_summon", owner_unit, u.position):   # smoke and dust (the pixel poof read as a white ball)
+		PixelFx.play(self, "poof", u.position, {"scale": 0.6})
 	return u
 
 
 func remove_summon(u):
 	units.erase(u)
 	if is_instance_valid(u):
-		PixelFx.play(self, "poof", u.global_position, {"scale": 0.5, "minor": true})
+		if not _kit_poof("_unsummon", u.summon_owner, u.global_position):
+			PixelFx.play(self, "poof", u.global_position, {"scale": 0.5, "minor": true})
 		u.queue_free()
+
+
+func _kit_poof(key: String, owner_unit, pos: Vector3) -> bool:
+	if not FxKit.has_recipe(key):
+		return false
+	var col = Color(0.7, 0.7, 0.8)
+	if owner_unit != null and is_instance_valid(owner_unit) and "_color" in owner_unit:
+		col = owner_unit._color
+	var c = Vector3(pos.x, 0, pos.z)
+	return FxKit.play(self, key, col, VfxStyle.accent_of(owner_unit, col) if owner_unit != null and is_instance_valid(owner_unit) else col,
+		{"center": c, "origin": c, "radius": 1.0, "dir": Vector3.FORWARD, "from": c, "to": c})
 
 
 # ---------------------------------------------------------------- neutrals

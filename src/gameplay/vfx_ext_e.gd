@@ -140,23 +140,23 @@ static func _ink_splash(arena, c: Vector3, r: float, n: int) -> void:
 
 static func _star_core(arena, c: Vector3, r: float, dur: float) -> void:
 	SkillVfx._res()
-	SkillVfx._ground(arena, c, r, CYAN.darkened(0.3), Color(0.75, 0.95, 1.0), {"mode": 0, "life": dur, "alpha": 0.42, "runes": 8, "spin": -0.9, "soft": 0.3, "pulse": 6.0, "y": 0.1})
-	SkillVfx._ground(arena, c, r * 0.45, Color(0.1, 0.25, 0.5), CYAN, {"mode": 0, "life": dur, "alpha": 0.7, "runes": 4, "spin": 1.6, "soft": 0.5, "y": 0.12, "deco": true})
-	var core = SkillVfx._shell(arena, SkillVfx._hemi, Vector3(c.x, 0.9, c.z), Vector3.ONE * 0.2, CYAN, Color(0.9, 1.0, 1.0), {"mode": 0, "life": dur, "alpha": 0.9, "fade": 0.3})
+	SkillVfx._ground(arena, c, r, CYAN.darkened(0.3), Color(0.75, 0.95, 1.0), {"mode": 0, "life": dur, "alpha": 0.3, "runes": 8, "spin": -0.9, "soft": 0.3, "pulse": 6.0, "y": 0.1})
+	SkillVfx._ground(arena, c, r * 0.45, Color(0.1, 0.25, 0.5), CYAN.darkened(0.3), {"mode": 0, "life": dur, "alpha": 0.45, "runes": 4, "spin": 1.6, "soft": 0.5, "y": 0.12, "deco": true})
+	var core = SkillVfx._shell(arena, SkillVfx._hemi, Vector3(c.x, 0.9, c.z), Vector3.ONE * 0.2, Color(0.06, 0.16, 0.36), CYAN.darkened(0.2), {"mode": 0, "life": dur, "alpha": 0.6, "fade": 0.3})
 	if core != null:
 		var tw = arena.create_tween()
 		tw.tween_property(core, "scale", Vector3.ONE * 0.75, 0.25).set_ease(Tween.EASE_OUT)
 		tw.tween_property(core, "scale", Vector3.ONE * 0.45, dur - 0.25).set_ease(Tween.EASE_IN)
-	SkillVfx._particles(arena, Vector3(c.x, 0.7, c.z), CYAN, 44, minf(dur, 1.6), {"emit_radius": r, "speed": 0.4, "radial": -r * 3.2, "orbit": 1.4, "size": 0.16, "explosiveness": 0.1})
-	_sprite(arena, "star", Vector3(c.x, 1.0, c.z), 1.6, dur, Color(0.7, 0.95, 1.0, 0.9))
-	SkillVfx._flash_light(arena, CYAN, c, 2.2, dur)
+	SkillVfx._particles(arena, Vector3(c.x, 0.7, c.z), CYAN.darkened(0.4), 22, minf(dur, 1.6), {"emit_radius": r, "speed": 0.4, "radial": -r * 1.6, "orbit": 1.8, "size": 0.13, "explosiveness": 0.1, "glow": 0.3})
+	_sprite(arena, "star", Vector3(c.x, 1.0, c.z), 1.0, dur, Color(0.5, 0.75, 1.0, 0.5))
+	SkillVfx._flash_light(arena, CYAN, c, 1.2, dur)
 
 
 static func _star_collapse(arena, c: Vector3, r: float) -> void:
-	SkillVfx._ground(arena, c, r * 1.1, CYAN, Color(1, 1, 1), {"mode": 1, "life": 0.45, "alpha": 0.9, "r0": 0.05, "y": 0.15})
-	SkillVfx._flare(arena, Vector3(c.x, 1.0, c.z), Color(0.8, 0.97, 1.0), 3.2, 0.35)
+	SkillVfx._ground(arena, c, r * 1.1, CYAN, Color(1, 1, 1), {"mode": 1, "life": 0.45, "alpha": 0.5, "r0": 0.05, "y": 0.15})
+	SkillVfx._flare(arena, Vector3(c.x, 1.0, c.z), Color(0.35, 0.65, 0.95), 2.2, 0.3)
 	SkillVfx._particles(arena, Vector3(c.x, 1.0, c.z), Color(0.7, 0.95, 1.0), 36, 0.5, {"speed": 7.0, "size": 0.18, "gravity": Vector3(0, -3, 0)})
-	SkillVfx._flash_light(arena, CYAN, c, 3.0, 0.4)
+	SkillVfx._flash_light(arena, CYAN, c, 1.8, 0.4)
 
 
 static func _repulse(arena, a: Vector3, b: Vector3, w: float) -> void:
