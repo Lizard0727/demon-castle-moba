@@ -37,6 +37,7 @@ var _spells: Array = []
 var _chat_box: VBoxContainer
 var _chat_next: float = 5.0
 var _cycle_t: float = 0.0
+var _seats: Array = [[], []]           # per team: players in display (seat) order, see _seat_order()
 
 
 func _build() -> void:
@@ -44,6 +45,12 @@ func _build() -> void:
 	_rng.randomize()
 	_pick_secs = float(_cfg.get("pick_secs", 30.0))
 	_player_slot = int(lobby.get("player_slot", 0))
+	for team in range(2):
+		_seats[team] = _seat_order(team)
+	lobby["seat_order"] = [[], []]
+	for team in range(2):
+		for p in _seats[team]:
+			(lobby["seat_order"][team] as Array).append(int(p["slot"]))
 	add_background(Color(0.25, 0.1, 0.35), Color(0.08, 0.22, 0.3), 0.3)
 	var margin = MarginContainer.new()
 	MetaUI.fill(margin)
@@ -64,6 +71,8 @@ func _build() -> void:
 	_build_bottom(root)
 	_init_slots()
 	_chat_add("系统", "英雄选择开始，请在 %d 秒内锁定英雄。" % int(_pick_secs), MetaUI.DIM)
+	if _conceals_enemy():
+		_chat_add("系统", "只能看到队友的选择，敌方英雄在加载界面公开。", MetaUI.DIM)
 	_refresh_grid()
 	_set_preview(_selected if _selected != "" else (MetaData.hero_ids()[0] if not MetaData.hero_ids().is_empty() else ""))
 
@@ -103,15 +112,41 @@ func _build_top(root: Control) -> void:
 func _build_team_col(team: int) -> Control:
 	var col = MetaUI.vbox(6)
 	col.custom_minimum_size = Vector2(250, 0)
+	var enemy = team != int(_player_dict(_player_slot)["team"])
 	var hl = MetaUI.label("我方 · 守军" if team == 0 else "敌方 · 入侵者", 15, MetaUI.TEAM_COLORS[team], HORIZONTAL_ALIGNMENT_CENTER)
 	col.add_child(hl)
-	for p in lobby["players"]:
-		if int(p["team"]) != team:
-			continue
+	for p in _seats[team]:
 		var card = MetaDraftSlot.new(p)
+		if enemy:
+			card.conceal = _conceals_enemy()
+			card.show_spells = false     # the enemy's summoner spells are shown on the loading screen
 		col.add_child(card)
 		_slot_cards.append(card)
+	if enemy and _conceals_enemy():
+		var note = MetaUI.label("敌方英雄在加载界面公开", 13, MetaUI.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		col.add_child(note)
 	return col
+
+
+## 匹配 (5v5): only teammates' picks are visible; the enemy's heroes appear on the loading screen. Ranked overrides (draft).
+func _conceals_enemy() -> bool:
+	return str(lobby.get("mode", "5v5")) == "5v5"
+
+
+## The team's players in seat order (top to bottom). A new random order every game, so the player's own seat moves too.
+func _seat_order(team: int) -> Array:
+	var out = []
+	for p in lobby["players"]:
+		if int(p["team"]) == team:
+			out.append(p)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(lobby.get("seed", 0)) * 31 + team + 7
+	for i in range(out.size() - 1, 0, -1):
+		var j = rng.randi() % (i + 1)
+		var tmp = out[i]
+		out[i] = out[j]
+		out[j] = tmp
+	return out
 
 
 func _build_center() -> Control:
@@ -552,7 +587,7 @@ func _process(delta: float) -> void:
 		_cycle_t = 0.0
 		var ids = MetaData.hero_ids()
 		for card in _slot_cards:
-			if card.state == "picking" and not bool(card.player.get("is_player", false)) and not ids.is_empty():
+			if card.state == "picking" and not card.conceal and not bool(card.player.get("is_player", false)) and not ids.is_empty():
 				card.set_hero(ids[_rng.randi() % ids.size()], false)
 				card.set_state("picking")
 	# chat
