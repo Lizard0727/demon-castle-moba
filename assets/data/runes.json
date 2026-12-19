@@ -1,0 +1,165 @@
+{
+  "_doc": "铭文徽记 (docs/runes.md). Effect gem `shape`: [poly|star, points, inner mark none|dot|ring|bar|slash], unique across all gems (MetaRuneBadge draws it in the rune color). One rune per lane (role_names.json lanes). A hero uses the rune of the lane it is assigned in the match. Rune level 1..level_cap grows `main` linearly (value at level L = main * L / level_cap). Each rune holds 1 effect gem (an ItemPassives passive, id prefixed rune_) and 2 different stat gems (flat item_bonus stats). Gems unlock at rune level `unlock`. XP: playing a match in a lane gives that lane's rune xp; essence can buy xp. Read by src/meta/runes.gd.",
+  "level_cap": 40,
+  "xp": {"base": 60, "per_level": 10, "match_base": 40, "win_bonus": 30, "per_minute": 3, "cap_minutes": 40, "essence_xp": 20},
+  "bot_levels": {"afk": 1, "noob": 5, "pig": 8, "normal": 15, "good": 22, "strong": 30, "expert": 36, "terrifying": 40, "pro": 40},
+  "stat_names": {"hp": "生命", "atk": "攻击", "speed": "移速", "armor": "物防", "mr": "法防", "atk_speed": "攻速", "skill_dmg": "技能伤害", "cdr": "冷却缩减", "lifesteal": "吸血", "spell_vamp": "法术吸血", "armor_pen": "物理穿透", "magic_pen": "法术穿透", "hp_regen": "生命回复", "sanity_regen": "理智回复", "sanity_max": "理智上限", "heal_power": "治疗护盾效果", "tenacity": "韧性", "thorns": "反伤", "jungle_dmg": "对野怪伤害", "camp_gold": "野怪金币"},
+  "pct_stats": ["atk_speed", "skill_dmg", "cdr", "lifesteal", "spell_vamp", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"],
+  "runes": [
+    {
+      "id": "warrior", "lane": "top", "name": "战士铭文", "icon": "战", "color": "#c8643c",
+      "desc": "主升生命和双抗，适合站在前排单打独斗。",
+      "main": {"hp": 180, "armor": 5, "mr": 5},
+      "effects": [
+        {"id": "rune_unsinking", "name": "不沉之心", "unlock": 1, "shape": ["poly", 3, "dot"], "desc": "生命低于 30% 时获得 220 点护盾，并减伤 15%，持续 2 秒。冷却 75 秒。",
+          "passive": {"type": "low_hp", "below": 0.3, "cd": 75, "text": "不沉", "self_fx": {"shield": 220, "reduce": {"pct": 0.15, "secs": 2.0}}}},
+        {"id": "rune_anchor_drag", "name": "锚链拖拽", "unlock": 5, "shape": ["poly", 4, "bar"], "desc": "普攻命中敌方英雄时减速 25%，持续 1 秒。冷却 6 秒。",
+          "passive": {"type": "on_hit", "cd": 6, "heroes_only": true, "fx": {"slow": {"pct": 0.25, "secs": 1.0}}}},
+        {"id": "rune_surge", "name": "怒涛", "unlock": 10, "shape": ["star", 5, "none"], "desc": "击杀或助攻敌方英雄后回复 10% 最大生命，移速提高 20%，持续 2 秒。",
+          "passive": {"type": "on_takedown", "self_fx": {"heal_pct": 0.1, "haste": {"pct": 0.2, "secs": 2.0}}}},
+        {"id": "rune_breaker", "name": "破浪", "unlock": 20, "shape": ["poly", 6, "ring"], "desc": "每第 3 次普攻额外造成 20 +25% 攻击的物理伤害。",
+          "passive": {"type": "on_hit", "n": 3, "damage": 20, "atk_ratio": 0.25, "dmg_type": "phys"}},
+        {"id": "rune_oath", "name": "坚守誓言", "unlock": 30, "shape": ["star", 4, "dot"], "desc": "被眩晕、禁锢等硬控时减伤 25%，持续 2 秒。冷却 45 秒。",
+          "passive": {"type": "on_cc", "cd": 45, "text": "坚守", "self_fx": {"reduce": {"pct": 0.25, "secs": 2.0}}}},
+        {"id": "rune_shieldcrack", "name": "碎盾", "unlock": 40, "shape": ["poly", 8, "slash"], "desc": "对护盾造成的伤害提高 30%。",
+          "passive": {"type": "shield_break", "pct": 0.3}}
+      ],
+      "stats": [
+        {"id": "w_chain", "name": "锚链石", "unlock": 1, "bonus": {"hp": 110}},
+        {"id": "w_barnacle", "name": "藤壶石", "unlock": 1, "bonus": {"armor": 7}},
+        {"id": "w_salt", "name": "盐晶石", "unlock": 3, "bonus": {"mr": 7}},
+        {"id": "w_tidebone", "name": "潮骨石", "unlock": 6, "bonus": {"atk": 4, "hp": 50}},
+        {"id": "w_backwash", "name": "回涌石", "unlock": 9, "bonus": {"hp_regen": 1.8}},
+        {"id": "w_barb", "name": "倒刺石", "unlock": 12, "bonus": {"thorns": 0.05}},
+        {"id": "w_vow", "name": "铁誓石", "unlock": 16, "bonus": {"tenacity": 0.08}},
+        {"id": "w_rage", "name": "怒涛石", "unlock": 20, "bonus": {"atk_speed": 0.06}},
+        {"id": "w_bloodsalt", "name": "血盐石", "unlock": 25, "bonus": {"lifesteal": 0.03}},
+        {"id": "w_crack", "name": "裂甲石", "unlock": 30, "bonus": {"armor_pen": 0.04}}
+      ]
+    },
+    {
+      "id": "arcane", "lane": "mid", "name": "秘术铭文", "icon": "秘", "color": "#8a6ad8",
+      "desc": "主升技能伤害和冷却缩减，适合法师和刺客。",
+      "main": {"skill_dmg": 0.06, "cdr": 0.03, "sanity_max": 10},
+      "effects": [
+        {"id": "rune_abyss_echo", "name": "渊鸣", "unlock": 1, "shape": ["star", 6, "none"], "desc": "技能命中敌方英雄时，额外造成其最大生命 3% 的法术伤害。冷却 8 秒。",
+          "passive": {"type": "on_spell", "cd": 8, "pct_hp": 0.03, "dmg_type": "magic", "heroes_only": true}},
+        {"id": "rune_frost_hex", "name": "霜咒", "unlock": 5, "shape": ["poly", 5, "dot"], "desc": "技能命中敌方英雄时减速 20%，持续 1 秒。冷却 5 秒。",
+          "passive": {"type": "on_spell", "cd": 5, "fx": {"slow": {"pct": 0.2, "secs": 1.0}}}},
+        {"id": "rune_soul_feast", "name": "噬魂", "unlock": 10, "shape": ["star", 8, "ring"], "desc": "击杀或助攻敌方英雄后，所有技能冷却减少 2 秒。",
+          "passive": {"type": "on_takedown", "self_fx": {"cd_refund": 2.0}}},
+        {"id": "rune_stardust", "name": "星尘护身", "unlock": 20, "shape": ["poly", 4, "ring"], "desc": "生命低于 35% 时获得 180 点护盾。冷却 70 秒。",
+          "passive": {"type": "low_hp", "below": 0.35, "cd": 70, "text": "星尘", "self_fx": {"shield": 180}}},
+        {"id": "rune_rot", "name": "腐蚀", "unlock": 30, "shape": ["poly", 7, "bar"], "desc": "技能命中敌方英雄时使其受到的治疗减少 30%，持续 2.5 秒。冷却 6 秒。",
+          "passive": {"type": "on_spell", "cd": 6, "fx": {"wound": {"pct": 0.3, "secs": 2.5}}}},
+        {"id": "rune_unbind", "name": "断链", "unlock": 40, "shape": ["star", 7, "dot"], "desc": "抵挡下一个会控制你的技能，之后冷却 60 秒。",
+          "passive": {"type": "cc_ward", "cd": 60, "text": "断链"}}
+      ],
+      "stats": [
+        {"id": "a_ink", "name": "墨晶", "unlock": 1, "bonus": {"skill_dmg": 0.04}},
+        {"id": "a_pendulum", "name": "钟摆石", "unlock": 1, "bonus": {"cdr": 0.03}},
+        {"id": "a_stardust", "name": "星砂", "unlock": 3, "bonus": {"magic_pen": 0.04}},
+        {"id": "a_hexdrink", "name": "噬咒石", "unlock": 6, "bonus": {"spell_vamp": 0.04}},
+        {"id": "a_mind", "name": "心智石", "unlock": 9, "bonus": {"sanity_max": 12}},
+        {"id": "a_calm", "name": "静思石", "unlock": 12, "bonus": {"sanity_regen": 0.5}},
+        {"id": "a_mist", "name": "雾纱石", "unlock": 16, "bonus": {"hp": 80}},
+        {"id": "a_mirror", "name": "镜石", "unlock": 20, "bonus": {"mr": 6}},
+        {"id": "a_stride", "name": "疾步石", "unlock": 25, "bonus": {"speed": 0.12}},
+        {"id": "a_shadeblade", "name": "暗刃石", "unlock": 30, "bonus": {"atk": 5}}
+      ]
+    },
+    {
+      "id": "marksman", "lane": "bot", "name": "射手铭文", "icon": "射", "color": "#d8b04a",
+      "desc": "主升攻击和攻速，适合远程射手。",
+      "main": {"atk": 12, "atk_speed": 0.1},
+      "effects": [
+        {"id": "rune_repeater", "name": "连弩", "unlock": 1, "shape": ["star", 4, "none"], "desc": "每第 4 次普攻额外造成 25 +30% 攻击的物理伤害。",
+          "passive": {"type": "on_hit", "n": 4, "damage": 25, "atk_ratio": 0.3, "dmg_type": "phys"}},
+        {"id": "rune_giantfell", "name": "屠巨", "unlock": 5, "shape": ["poly", 5, "slash"], "desc": "攻击最大生命比你高的敌方英雄时，伤害最多提高 8%（相差 1500 生命时达到上限）。",
+          "passive": {"type": "giant_slayer", "max": 0.08, "span": 1500}},
+        {"id": "rune_tailwind", "name": "顺风", "unlock": 10, "shape": ["star", 6, "dot"], "desc": "击杀或助攻敌方英雄后移速提高 30%，持续 2 秒。",
+          "passive": {"type": "on_takedown", "self_fx": {"haste": {"pct": 0.3, "secs": 2.0}}}},
+        {"id": "rune_bloodtide", "name": "血潮", "unlock": 20, "shape": ["poly", 3, "ring"], "desc": "生命低于 35% 时获得 15% 吸血，持续 4 秒。冷却 50 秒。",
+          "passive": {"type": "low_hp", "below": 0.35, "cd": 50, "text": "血潮", "self_fx": {"lifesteal": {"pct": 0.15, "secs": 4.0}}}},
+        {"id": "rune_barbed", "name": "倒钩弹", "unlock": 30, "shape": ["star", 9, "none"], "desc": "普攻命中敌方英雄时使其受到的治疗减少 25%，持续 2 秒。",
+          "passive": {"type": "on_hit", "heroes_only": true, "fx": {"wound": {"pct": 0.25, "secs": 2.0}}}},
+        {"id": "rune_frenzy", "name": "狂热", "unlock": 40, "shape": ["poly", 8, "dot"], "desc": "普攻命中后攻速提高 20%，持续 3 秒。冷却 8 秒。",
+          "passive": {"type": "on_hit", "cd": 8, "self_fx": {"atk_speed": {"pct": 0.2, "secs": 3.0}}}}
+      ],
+      "stats": [
+        {"id": "m_shell", "name": "弹壳石", "unlock": 1, "bonus": {"atk": 6}},
+        {"id": "m_trigger", "name": "扳机石", "unlock": 1, "bonus": {"atk_speed": 0.07}},
+        {"id": "m_bloodshot", "name": "血弹石", "unlock": 3, "bonus": {"lifesteal": 0.03}},
+        {"id": "m_pierce", "name": "穿甲石", "unlock": 6, "bonus": {"armor_pen": 0.04}},
+        {"id": "m_sail", "name": "风帆石", "unlock": 9, "bonus": {"speed": 0.12}},
+        {"id": "m_lampoil", "name": "灯油石", "unlock": 12, "bonus": {"sanity_regen": 0.5}},
+        {"id": "m_lining", "name": "铁衬石", "unlock": 16, "bonus": {"armor": 5, "hp": 40}},
+        {"id": "m_buoy", "name": "浮标石", "unlock": 20, "bonus": {"hp": 90}},
+        {"id": "m_hexlining", "name": "咒衬石", "unlock": 25, "bonus": {"mr": 6}},
+        {"id": "m_sight", "name": "准星石", "unlock": 30, "bonus": {"skill_dmg": 0.03}}
+      ]
+    },
+    {
+      "id": "scavenger", "lane": "jungle", "name": "拾荒铭文", "icon": "荒", "color": "#6a9a4a",
+      "desc": "主升攻击、对野怪伤害和移速，适合刷野和突袭各路。",
+      "main": {"atk": 8, "jungle_dmg": 0.08, "speed": 0.15},
+      "effects": [
+        {"id": "rune_tombsaw", "name": "墓锯", "unlock": 1, "shape": ["poly", 6, "dot"], "desc": "普攻额外造成目标最大生命 2% 的物理伤害（对野怪最多 30）。",
+          "passive": {"type": "on_hit", "pct_hp": 0.02, "monster_cap": 30, "dmg_type": "phys"}},
+        {"id": "rune_hunt", "name": "猎影", "unlock": 5, "shape": ["star", 5, "dot"], "desc": "击杀或助攻敌方英雄后回复 6% 最大生命，移速提高 35%，持续 2.5 秒。",
+          "passive": {"type": "on_takedown", "self_fx": {"heal_pct": 0.06, "haste": {"pct": 0.35, "secs": 2.5}}}},
+        {"id": "rune_undertow", "name": "暗潮", "unlock": 10, "shape": ["poly", 4, "slash"], "desc": "技能命中敌方英雄时额外造成 40 +40% 攻击的物理伤害，并减速 20%，持续 1 秒。冷却 8 秒。",
+          "passive": {"type": "on_spell", "cd": 8, "damage": 40, "atk_ratio": 0.4, "dmg_type": "phys", "fx": {"slow": {"pct": 0.2, "secs": 1.0}}}},
+        {"id": "rune_ironbone", "name": "铁骨", "unlock": 20, "shape": ["star", 8, "none"], "desc": "生命低于 30% 时减伤 25%，持续 2.5 秒。冷却 70 秒。",
+          "passive": {"type": "low_hp", "below": 0.3, "cd": 70, "text": "铁骨", "self_fx": {"reduce": {"pct": 0.25, "secs": 2.5}}}},
+        {"id": "rune_rend", "name": "撕甲", "unlock": 30, "shape": ["poly", 7, "ring"], "desc": "普攻命中敌方英雄时降低其 8 点物防，持续 3 秒。冷却 4 秒。",
+          "passive": {"type": "on_hit", "cd": 4, "heroes_only": true, "fx": {"shred": {"flat": 8, "secs": 3.0}}}},
+        {"id": "rune_pursuit", "name": "追猎", "unlock": 40, "shape": ["star", 4, "bar"], "desc": "技能命中敌方英雄时移速提高 20%，持续 1.5 秒。冷却 6 秒。",
+          "passive": {"type": "on_spell", "cd": 6, "self_fx": {"haste": {"pct": 0.2, "secs": 1.5}}}}
+      ],
+      "stats": [
+        {"id": "s_fang", "name": "獠牙石", "unlock": 1, "bonus": {"atk": 5}},
+        {"id": "s_whistle", "name": "骨哨石", "unlock": 1, "bonus": {"jungle_dmg": 0.07}},
+        {"id": "s_ratpelt", "name": "鼠皮石", "unlock": 3, "bonus": {"camp_gold": 0.06}},
+        {"id": "s_night", "name": "夜行石", "unlock": 6, "bonus": {"speed": 0.15}},
+        {"id": "s_blood", "name": "嗜血石", "unlock": 9, "bonus": {"lifesteal": 0.03}},
+        {"id": "s_gravesoil", "name": "墓土石", "unlock": 12, "bonus": {"hp": 100}},
+        {"id": "s_bonemail", "name": "骨甲石", "unlock": 16, "bonus": {"armor": 6}},
+        {"id": "s_hexbone", "name": "咒骨石", "unlock": 20, "bonus": {"mr": 6}},
+        {"id": "s_claw", "name": "疾爪石", "unlock": 25, "bonus": {"atk_speed": 0.06}},
+        {"id": "s_skull", "name": "破颅石", "unlock": 30, "bonus": {"armor_pen": 0.03, "magic_pen": 0.03}}
+      ]
+    },
+    {
+      "id": "lampkeeper", "lane": "support", "name": "守灯铭文", "icon": "灯", "color": "#7fc4e8",
+      "desc": "主升生命、治疗护盾效果和冷却缩减，适合保护同伴。",
+      "main": {"hp": 180, "heal_power": 0.1, "cdr": 0.03},
+      "effects": [
+        {"id": "rune_lamp_word", "name": "灯语", "unlock": 1, "shape": ["poly", 8, "ring"], "desc": "身边 6 米内的友方英雄受到的伤害减少 4%。",
+          "passive": {"type": "aura", "radius": 6.0, "ally_status": {"reduce": {"pct": 0.04}}}},
+        {"id": "rune_vigil", "name": "守夜", "unlock": 5, "shape": ["star", 6, "ring"], "desc": "身边 7 米内的友方英雄移速提高 5%。",
+          "passive": {"type": "aura", "radius": 7.0, "ally_status": {"haste": {"pct": 0.05}}}},
+        {"id": "rune_soulbind", "name": "缚魂", "unlock": 10, "shape": ["poly", 5, "ring"], "desc": "技能命中敌方英雄时使其受到的伤害提高 8%，持续 3 秒。冷却 8 秒。",
+          "passive": {"type": "on_spell", "cd": 8, "fx": {"vulnerable": {"pct": 0.08, "secs": 3.0}}}},
+        {"id": "rune_chainward", "name": "护身灯符", "unlock": 20, "shape": ["star", 7, "none"], "desc": "抵挡下一个会控制你的技能，之后冷却 55 秒。",
+          "passive": {"type": "cc_ward", "cd": 55, "text": "灯符"}},
+        {"id": "rune_guardian", "name": "守护", "unlock": 30, "shape": ["poly", 6, "bar"], "desc": "生命低于 35% 时获得 250 点护盾，并减伤 15%，持续 2 秒。冷却 70 秒。",
+          "passive": {"type": "low_hp", "below": 0.35, "cd": 70, "text": "守护", "self_fx": {"shield": 250, "reduce": {"pct": 0.15, "secs": 2.0}}}},
+        {"id": "rune_dim", "name": "熄灯", "unlock": 40, "shape": ["poly", 3, "bar"], "desc": "技能命中敌方英雄时减速 25%，持续 1.2 秒。冷却 6 秒。",
+          "passive": {"type": "on_spell", "cd": 6, "fx": {"slow": {"pct": 0.25, "secs": 1.2}}}}
+      ],
+      "stats": [
+        {"id": "l_wick", "name": "灯芯石", "unlock": 1, "bonus": {"heal_power": 0.06}},
+        {"id": "l_holyoil", "name": "圣油石", "unlock": 1, "bonus": {"hp": 100}},
+        {"id": "l_prayer", "name": "祈祷石", "unlock": 3, "bonus": {"cdr": 0.03}},
+        {"id": "l_shade", "name": "灯罩石", "unlock": 6, "bonus": {"armor": 6}},
+        {"id": "l_holysalt", "name": "圣盐石", "unlock": 9, "bonus": {"mr": 6}},
+        {"id": "l_watch", "name": "守望石", "unlock": 12, "bonus": {"sanity_regen": 0.6}},
+        {"id": "l_firm", "name": "坚韧石", "unlock": 16, "bonus": {"tenacity": 0.08}},
+        {"id": "l_farlamp", "name": "远灯石", "unlock": 20, "bonus": {"speed": 0.12}},
+        {"id": "l_whisper", "name": "低语石", "unlock": 25, "bonus": {"skill_dmg": 0.03}},
+        {"id": "l_spring", "name": "回春石", "unlock": 30, "bonus": {"hp_regen": 2.0}}
+      ]
+    }
+  ]
+}

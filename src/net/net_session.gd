@@ -25,6 +25,8 @@ signal room_phase(text: String)          ## room-code mode: connection phase tex
 signal room_ready(code: String)          ## host: room registered, share the code
 signal room_failed(msg: String)          ## room-code mode: could not create / reach the room
 signal party_changed                     ## 组队: party flag / phase / mode changed (party_h_state), see docs/netplay.md "Party"
+signal draft_changed                     ## 组队 hero select: draft_state changed (PartyDraft on the host, party_h_draft on members)
+signal draft_error(text: String)         ## 组队 hero select: our own action was refused (shown as a toast)
 
 const NODE_NAME := "NetSession"
 const TEAM_SIZE := 5
@@ -46,6 +48,12 @@ var host_config: Dictionary = {}
 var party: bool = false
 var party_info: Dictionary = {"phase": "idle", "mode": "5v5", "map": "classic"}
 const PARTY_MAX := 5
+## 组队 hero select (host: the authoritative PartyDraft; everyone: draft_state = what this player may see).
+var draft: PartyDraft = null
+var draft_state: Dictionary = {}
+var draft_time_scale: float = 1.0       ## tests: >1 runs the pick timers faster (host)
+var _draft_sync_t: float = 0.0
+var _draft_rev: int = -1
 
 var room: RoomLink = null           ## room-code rendezvous (STUN + signaling + hole punching), see room_link.gd
 var room_code: String = ""
@@ -356,6 +364,8 @@ func leave() -> void:
 	_bucket.clear()
 	party = false
 	party_info = {"phase": "idle", "mode": "5v5", "map": "classic"}
+	draft = null
+	draft_state = {}
 
 
 func _process(delta: float) -> void:
@@ -388,6 +398,7 @@ func _process(delta: float) -> void:
 		if _ping_t <= 0.0:
 			_ping_t = float(NetConfig.value("ping_interval", 1.0))
 			_update_host_pings()
+		_draft_tick(delta)
 
 
 func _update_host_pings() -> void:
@@ -431,6 +442,7 @@ func _on_peer_disconnected(id: int) -> void:
 		e["hero"] = ""
 		e["ready"] = false
 		e["ping"] = -1
+		e.erase("runes")
 		if party and str(party_info.get("phase", "idle")) == "pick":
 			var rng = RandomNumberGenerator.new()
 			rng.randomize()
@@ -441,6 +453,8 @@ func _on_peer_disconnected(id: int) -> void:
 			e["kind"] = "bot"          # left during hero select: an AI takes the seat
 			e["name"] = BotNames.generate(rng, names)
 			e["ai_level"] = MatchBuilder.weighted_ai_level(rng)
+			if draft != null:
+				draft.make_bot(slot, str(e["ai_level"]))
 	else:
 		e["kind"] = "bot"
 		e["peer"] = 0
@@ -464,6 +478,7 @@ func _on_connected_to_server() -> void:
 		if pp != null:
 			pp.set_timeout(32, 4000, int(NetConfig.value("peer_timeout_ms", 8000)))
 	rpc_id(1, "c_hello", my_name, int(NetConfig.value("protocol_version", 1)), auto_learn)
+	rpc_id(1, "c_set_runes", ProfileStore.shared().rune_loadout())   # 铭文徽记 (src/meta/runes.gd)
 
 
 func _on_connection_failed() -> void:
@@ -572,11 +587,21 @@ func _broadcast_roster() -> void:
 		return
 	for pid in _peer_slot.keys():
 		if int(pid) > 1:
-			rpc_id(int(pid), "h_roster", roster, map_id, int(_peer_slot[pid]))
+			rpc_id(int(pid), "h_roster", roster_for(int(_peer_slot[pid])), map_id, int(_peer_slot[pid]))
+
+
+## 匹配 rule: a player sees only teammates' heroes before the match; enemy picks read "?" (picked) or "" (not yet) and
+## are revealed on the loading screen.
+func roster_for(slot: int) -> Array:
+	var team = int(roster[slot]["team"]) if slot >= 0 and slot < roster.size() else -1
+	return DraftRules.masked_for("5v5", roster, team)
 
 
 ## Pick my hero (host: applies locally; client: asks the host). Same-team duplicates are refused by the host.
 func set_my_hero(hero_id: String) -> void:
+	if drafting():
+		draft_action("select", hero_id)
+		return
 	if role == Role.HOST:
 		_apply_hero(0, hero_id)
 	elif role == Role.CLIENT and _peer != null:
@@ -584,6 +609,10 @@ func set_my_hero(hero_id: String) -> void:
 
 
 func set_my_ready(on: bool) -> void:
+	if drafting():
+		if on:
+			draft_action("lock")      # 组队 hero select: 准备 = lock the selected hero
+		return
 	if role == Role.HOST:
 		roster[0]["ready"] = true
 	elif role == Role.CLIENT and _peer != null:
@@ -631,6 +660,8 @@ func _apply_move(slot: int, target: int) -> void:
 	var dst = roster[target]
 	for k in ["kind", "peer", "name", "hero", "ready", "ping"]:
 		dst[k] = src[k]
+	dst["runes"] = src.get("runes", {})
+	src.erase("runes")
 	if int(dst["team"]) != int(src["team"]) and hero_taken(int(dst["team"]), str(dst["hero"]), target):
 		dst["hero"] = ""
 	src["kind"] = "open"
@@ -652,6 +683,8 @@ func can_start() -> String:
 		return "不是房主"
 	if party and str(party_info.get("phase", "")) != "pick":
 		return "队伍还没有找到对局"
+	if party and draft != null:
+		return "" if draft.done() else "选人还没有结束"
 	if roster[0]["hero"] == "":
 		return "请先选择你的英雄"
 	for e in roster:
@@ -676,9 +709,14 @@ func host_start() -> String:
 		if e["kind"] == "human" or (party and e["kind"] == "bot" and str(e["name"]) != ""):
 			used.append(e["name"])
 	var players = []
+	var dr = draft if party and draft != null and draft.done() else null
+	if dr != null:
+		taken = [dr._team_heroes(0), dr._team_heroes(1)]
 	for e in roster:
 		var t = int(e["team"])
 		var p = {"slot": int(e["slot"]), "team": t, "name": "", "hero": "", "is_player": false, "ai_level": "", "spells": ["flash", "ignite"]}
+		if dr != null and dr.heroes.has(int(e["slot"])):
+			e["hero"] = str(dr.heroes[int(e["slot"])])
 		if e["kind"] == "human":
 			p["name"] = str(e["name"])
 			var h = str(e["hero"])
@@ -686,13 +724,17 @@ func host_start() -> String:
 				h = MatchBuilder.pick_bot_hero(rng, taken[t])
 				taken[t].append(h)
 			p["hero"] = h
+			p["spells"] = SummonerSpells.fix_choice(["flash", "barrier"], MetaData.hero(h), rng)   # rooms have no spell picker yet
 			p["is_player"] = int(e["peer"]) == 1
 			p["remote"] = int(e["peer"]) != 1
 			p["auto_learn"] = bool(e.get("auto_learn", true))
+			if int(e["peer"]) != 1 and e.get("runes", null) is Dictionary and not (e["runes"] as Dictionary).is_empty():
+				p["runes"] = (e["runes"] as Dictionary).duplicate(true)
 		else:
 			e["kind"] = "bot"
-			var h2 = MatchBuilder.pick_bot_hero(rng, taken[t])
-			taken[t].append(h2)
+			var h2 = str(e["hero"]) if dr != null and str(e["hero"]) != "" else MatchBuilder.pick_bot_hero(rng, taken[t])
+			if dr == null:
+				taken[t].append(h2)
 			p["hero"] = h2
 			if party and str(e["name"]) != "":       # 组队: names / levels drawn when the queue found the match
 				p["name"] = str(e["name"])
@@ -702,12 +744,17 @@ func host_start() -> String:
 			var lv = str(e.get("ai_level", ""))
 			p["ai_level"] = lv if party and not MetaData.ai_level(lv).is_empty() else MatchBuilder.weighted_ai_level(rng)
 			p["spells"] = MatchBuilder.random_spells(rng)
+			p["runes"] = MatchBuilder.bot_runes(str(p["ai_level"]), rng.randi(), int(p["slot"]))
+		if dr != null and dr.spells.has(int(e["slot"])):
+			p["spells"] = (dr.spells[int(e["slot"])] as Array).duplicate()
 		players.append(p)
 	var mode = str(party_info.get("mode", "5v5")) if party else "5v5"
 	host_config = {"mode": mode, "player_slot": 0, "players": players, "seed": rng.randi(), "map": map_id, "online": true}
 	if party:
 		host_config["party"] = true
-		host_config["bans"] = [[], []]
+		host_config["bans"] = dr.bans.duplicate(true) if dr != null else [[], []]
+		if dr != null:
+			host_config["seat_order"] = dr.seats.duplicate(true)
 		var info = party_info.duplicate()
 		info["phase"] = "game"
 		_set_party(info)
@@ -762,8 +809,12 @@ func party_pick(levels: Dictionary = {}, seed_value: int = -1) -> void:
 			e["ai_level"] = lv if not MetaData.ai_level(lv).is_empty() else MatchBuilder.weighted_ai_level(rng)
 			e["hero"] = ""
 			e["ready"] = false
+	draft = PartyDraft.new()
+	draft.setup(str(party_info.get("mode", "5v5")), party_top_tier(), rng.randi(), roster)
+	_draft_rev = -1
 	_set_party({"phase": "pick", "mode": str(party_info.get("mode", "5v5")), "map": map_id})
 	_after_roster_edit()
+	_draft_broadcast()
 
 
 ## Host: back to 组队 (queue cancelled, or after the result screen): AI slots open again, humans unready.
@@ -783,8 +834,73 @@ func party_reset() -> void:
 			e["hero"] = ""
 			e["ready"] = false
 			e.erase("ai_level")
+	draft = null
+	draft_state = {}
+	_draft_broadcast()
 	_set_party({"phase": "idle", "mode": str(party_info.get("mode", "5v5")), "map": map_id})
 	_after_roster_edit()
+
+
+# ------------------------------------------------------------------------------------------------ 组队 hero select (draft)
+
+## True while the 组队 hero select runs (PartyDraft on the host, its state on members).
+func drafting() -> bool:
+	return party and not draft_state.is_empty() and str(draft_state.get("phase", "done")) != "done" and state == "lobby"
+
+
+## My action in the party draft: "select" a hero (pre-select) or "lock" it (ranked ban turn: ban it).
+func draft_action(what: String, hero_id: String = "") -> void:
+	if role == Role.HOST:
+		if draft == null:
+			return
+		var err = draft.act(0, what, hero_id)
+		if err != "":
+			draft_error.emit(err)
+		_draft_broadcast()
+	elif role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_draft_act", what, hero_id)
+
+
+## My two summoner spells in the party draft.
+func draft_set_spells(arr: Array) -> void:
+	if role == Role.HOST:
+		if draft == null:
+			return
+		var err = draft.set_spells(0, arr)
+		if err != "":
+			draft_error.emit(err)
+		_draft_broadcast()
+	elif role == Role.CLIENT and _peer != null:
+		rpc_id(1, "c_draft_spells", arr)
+
+
+func _draft_tick(delta: float) -> void:
+	if draft == null or not party or state != "lobby":
+		return
+	var changed = draft.tick(delta * draft_time_scale)
+	_draft_sync_t -= delta
+	if changed or _draft_sync_t <= 0.0:
+		_draft_broadcast()
+	if draft.done():
+		var err = host_start()
+		if err != "":
+			push_warning("party draft finished but the match could not start: " + err)
+			draft = null
+
+
+## Host: sends each member the draft as that member may see it (DraftRules) and updates its own view.
+func _draft_broadcast() -> void:
+	if role != Role.HOST:
+		return
+	_draft_sync_t = 0.5
+	var my_team = int(roster[0]["team"]) if not roster.is_empty() else 0
+	draft_state = draft.state_for(my_team) if draft != null else {}
+	for pid in _peer_slot.keys():
+		if int(pid) > 1:
+			var sl = int(_peer_slot[pid])
+			var st = draft.state_for(int(roster[sl]["team"])) if draft != null else {}
+			rpc_id(int(pid), "party_h_draft", st)
+	draft_changed.emit()
 
 
 func _set_party(info: Dictionary) -> void:
@@ -931,6 +1047,28 @@ func _reject(id: int, reason: String) -> void:
 		(_peer as HybridPeer).kick_later(id)
 
 
+## 铭文徽记 loadout of a remote human (src/meta/runes.gd). Only lanes / levels / gem ids are kept; Runes.resolve
+## clamps levels and replaces unknown or locked gems when the match starts.
+@rpc("any_peer", "call_remote", "reliable")
+func c_set_runes(loadout: Dictionary) -> void:
+	if role != Role.HOST:
+		return
+	var slot = slot_of_peer(multiplayer.get_remote_sender_id())
+	if slot <= 0:
+		return
+	var clean = {}
+	for lane in Runes.LANES:
+		var e = loadout.get(lane, null)
+		if not (e is Dictionary):
+			continue
+		var st = []
+		for sid in (e.get("stats", []) if e.get("stats", []) is Array else []):
+			if st.size() < 2:
+				st.append(str(sid).substr(0, 32))
+		clean[lane] = {"level": clampi(int(e.get("level", 1)), 1, Runes.level_cap()), "effect": str(e.get("effect", "")).substr(0, 32), "stats": st}
+	roster[slot]["runes"] = clean
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func c_set_hero(hero_id: String) -> void:
 	if role != Role.HOST or state != "lobby":
@@ -987,6 +1125,49 @@ func c_match_ready() -> void:
 	if _peer_slot.has(id):
 		match_ready[id] = true
 		match_ready_changed.emit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_draft_act(what: String, hero_id: String) -> void:
+	if role != Role.HOST or draft == null or not what in ["select", "lock"]:
+		return
+	var pid = multiplayer.get_remote_sender_id()
+	if not _take_token(pid):
+		return
+	var slot = slot_of_peer(pid)
+	if slot <= 0 or not draft.is_human(slot):
+		return
+	var err = draft.act(slot, what, str(hero_id).substr(0, 32))
+	if err != "":
+		rpc_id(pid, "h_notice", err)
+	_draft_broadcast()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func c_draft_spells(arr: Array) -> void:
+	if role != Role.HOST or draft == null:
+		return
+	var pid = multiplayer.get_remote_sender_id()
+	if not _take_token(pid):
+		return
+	var slot = slot_of_peer(pid)
+	if slot <= 0 or not draft.is_human(slot):
+		return
+	var clean = []
+	for x in arr.slice(0, 2):
+		clean.append(str(x).substr(0, 16))
+	var err = draft.set_spells(slot, clean)
+	if err != "":
+		rpc_id(pid, "h_notice", err)
+	_draft_broadcast()
+
+
+@rpc("authority", "call_remote", "reliable")
+func party_h_draft(st: Dictionary) -> void:
+	if role != Role.CLIENT:
+		return
+	draft_state = st
+	draft_changed.emit()
 
 
 @rpc("any_peer", "call_remote", "reliable")

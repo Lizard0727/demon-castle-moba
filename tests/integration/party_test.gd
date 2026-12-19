@@ -157,10 +157,11 @@ func _alice() -> void:
 		await _wait(func(): return _flag("go_queue"), 30.0)
 		net.party_queue("ranked", "classic")
 		await _wait(func(): return _flag("go_pick"), 30.0)
+		net.draft_time_scale = 30.0      # hero select timers run fast in the test
 		net.party_pick({}, 777)
-		net.set_my_hero(hero)
-		await _wait(func(): return net.can_start() == "", 30.0)
-		_set_flag("alice_start", net.host_start())
+		net.set_my_hero(hero)            # pre-selection; the ranked draft locks it on Alice's turn (or picks for her)
+		await _wait(func(): return net.state == "match", 60.0)
+		_set_flag("alice_start", "" if net.state == "match" else "draft did not finish")
 		await _wait(func(): return _flag("stop_lead"), 60.0)
 		net.leave()
 		await _frames(30)
@@ -178,7 +179,7 @@ func _alice() -> void:
 		await _wait(func(): return str(net.party_info.get("phase", "")) == "pick", 60.0)
 		net.set_my_hero(hero)
 		await _frames(10)
-		net.set_my_ready(true)
+		net.set_my_ready(true)           # 组队 hero select: 准备 = lock the selected hero
 		var cfg = [{}]
 		net.match_starting.connect(func(c): cfg[0] = c)
 		await _wait(func(): return not (cfg[0] as Dictionary).is_empty(), 60.0)
@@ -275,17 +276,29 @@ func _run() -> void:
 	ok("8 AI seats with player-like names", bots.size() == 8 and bots.all(func(e): return str(e["name"]) != "" and BotNames.fits(str(e["name"]))), str(bots.map(func(e): return e["name"])))
 	var lobby = flow._screen as MetaNetLobbyScreen
 	ok("hero select lists the AI names (no 机器人)", lobby != null and lobby.find_children("*", "Label", true, false).all(func(l): return (l as Label).text != "机器人"))
+	ok("ranked party hero select is a ban/pick draft", str(net.draft_state.get("mode", "")) == "ranked" and str(net.draft_state.get("phase", "")) in ["ban", "pick", "final"], str(net.draft_state.get("phase", "")))
+	ok("party screen shows the first-pick side and timer", lobby != null and (lobby.find_child("FirstPick", true, false) as Label).text.ends_with("先选") and lobby.find_child("DraftTimer", true, false) != null)
 	var my_hero = ""
-	for id in MetaData.hero_ids():
-		if str(id) != "harold":
-			my_hero = str(id)
-			break
-	net.set_my_hero(my_hero)
-	await _frames(20)
-	await _shot("组队选英雄")
-	_button(flow._screen, "准备").pressed.emit()
-	await _frames(6)
-	ok("match starts for the member", await _wait(func(): return flow.state in [MetaFlow.State.LOADING, MetaFlow.State.IN_MATCH], 30.0), _read("alice_start"))
+	var shot_done = [false]
+	var t0 = Time.get_ticks_msec()
+	while flow.state == MetaFlow.State.NET_LOBBY and Time.get_ticks_msec() - t0 < 60000:
+		var tn: Dictionary = net.draft_state.get("turn", {})
+		if not tn.is_empty() and int(tn.get("slot", -1)) == net.my_slot and str(net.draft_state.get("phase", "")) == "pick" and my_hero == "":
+			for id in MetaData.hero_ids():
+				var b = (flow._screen as MetaNetLobbyScreen)._hero_buttons.get(str(id)) as MetaHeroCard
+				if b != null and not b.disabled:
+					net.set_my_hero(str(id))
+					my_hero = str(id)
+					break
+			await _frames(6)
+			if not shot_done[0]:
+				shot_done[0] = true
+				await _shot("组队排位_轮到你选")
+			var lb = flow._screen.find_child("LockButton", true, false) as MetaButton
+			if lb != null:
+				lb.pressed.emit()
+		await process_frame
+	ok("match starts for the member", flow.state in [MetaFlow.State.LOADING, MetaFlow.State.IN_MATCH], _read("alice_start"))
 	await _shot("组队载入")
 	var cfg: Dictionary = flow._config
 	ok("ranked party config", str(cfg.get("mode", "")) == "ranked" and bool(cfg.get("party", false)), str(cfg.get("mode", "")))
@@ -293,7 +306,14 @@ func _run() -> void:
 	ok("I am the player, on team 0", mine.size() == 1 and int(mine[0]["team"]) == 0 and int(mine[0]["slot"]) == net.my_slot)
 	var alice_p = (cfg.get("players", []) as Array).filter(func(p): return str(p["name"]) == "Alice")
 	ok("Alice on my team", alice_p.size() == 1 and int(alice_p[0]["team"]) == 0)
-	ok("config keeps my hero", mine.size() == 1 and str(mine[0]["hero"]) == my_hero)
+	ok("config keeps my hero", mine.size() == 1 and (my_hero == "" or str(mine[0]["hero"]) == my_hero), "%s vs %s" % [str(mine[0]["hero"]) if mine.size() == 1 else "?", my_hero])
+	var bans_cfg: Array = cfg.get("bans", [[], []])
+	ok("ranked party config carries the bans", bans_cfg.size() == 2 and (bans_cfg[0] as Array).size() >= 3 and (bans_cfg[1] as Array).size() == (bans_cfg[0] as Array).size(), str(bans_cfg))
+	var spells_ok = true
+	for pl in cfg.get("players", []):
+		if (pl["spells"] as Array).size() != 2 or (pl["spells"] as Array).any(func(x): return MetaData.spell(str(x)).is_empty()):
+			spells_ok = false
+	ok("every player has two real summoner spells", spells_ok)
 	ok("my own rank snapshot", int((cfg.get("ranked", {}) as Dictionary).get("tier", -1)) == int(flow.profile.ranked_state()["tier"]))
 	ok("bot names unique / fit / clean", _bot_names_ok(cfg.get("players", [])) == "", _bot_names_ok(cfg.get("players", [])))
 	_set_flag("stop_lead")
@@ -325,10 +345,15 @@ func _run() -> void:
 	menu._play5_btn.pressed.emit()
 	ok("leader's queue (finds the match itself)", await _wait(func(): return flow.state == MetaFlow.State.QUEUE and (flow._screen as MetaQueueScreen).auto_find, 5.0), str(flow.state))
 	ok("queue -> hero select for everyone", await _wait(func(): return flow.state == MetaFlow.State.NET_LOBBY, 20.0), str(flow.state))
+	net.draft_time_scale = 30.0
+	if my_hero == "" or my_hero == "harold":
+		my_hero = "bram"
 	net.set_my_hero(my_hero)
-	ok("start possible once Alice is ready", await _wait(func(): return net.can_start() == "", 20.0), net.can_start())
-	_button(flow._screen, "开始游戏").pressed.emit()
-	ok("leader's match starts", await _wait(func(): return flow.state in [MetaFlow.State.LOADING, MetaFlow.State.IN_MATCH], 10.0))
+	await _frames(4)
+	(flow._screen.find_child("LockButton", true, false) as MetaButton).pressed.emit()
+	ok("5v5 party: spell phase after everyone locked", await _wait(func(): return str(net.draft_state.get("phase", "")) == "spells", 20.0), str(net.draft_state.get("phase", "")))
+	await _shot("组队匹配_换召唤师技能")
+	ok("leader's match starts", await _wait(func(): return flow.state in [MetaFlow.State.LOADING, MetaFlow.State.IN_MATCH], 20.0))
 	cfg = flow._config
 	ok("5v5 party config", str(cfg.get("mode", "")) == "5v5" and bool(cfg.get("party", false)))
 	ok("Alice got the config on team 0", await _wait(func(): return _flag("alice_cfg"), 15.0))

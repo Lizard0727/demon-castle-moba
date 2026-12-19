@@ -547,6 +547,8 @@ func _on_map_clicked(pos, button):
 # --------------------------------------------------------------- scoreboard
 
 const SB_W = [140, 124, 40, 120, 50, 60, 80, 183]
+const SB_SPELL_W = 70     ## summoner spells column (both teams), between AI 等级 and 装备
+const SB_RUNE_W = 34      ## 铭文徽记 badge column (MetaRuneBadge: effect gem shape, hover for the three gems)
 
 signal inspect_requested(hero)
 var force_scoreboard = false   ## tests / screenshots: keep the scoreboard open
@@ -602,6 +604,9 @@ func _score_rebuild():
 	head.add_theme_constant_override("separation", 8)
 	var heads = ["英雄", "玩家", "等级", "击杀/死亡/助攻", "补刀", "金币", "AI 等级", "装备"]
 	for i in range(heads.size()):
+		if i == 7:
+			head.add_child(_sb_cell("召唤师技能", Color(0.95, 0.8, 0.45), SB_SPELL_W, 13))
+			head.add_child(_sb_cell("铭文", Color(0.95, 0.8, 0.45), SB_RUNE_W, 13))
 		head.add_child(_sb_cell(heads[i], Color(0.95, 0.8, 0.45), SB_W[i]))
 	_score_box.add_child(head)
 	for team in [arena.player_team, 1 - arena.player_team]:
@@ -644,6 +649,11 @@ func _score_rebuild():
 				var l = _sb_cell("", Color.WHITE, SB_W[i])
 				hb.add_child(l)
 				labels.append(l)
+			hb.add_child(_sb_spells(h))
+			var rb = MetaRuneBadge.from_unit(h, 28)
+			rb.name = "RuneBadge"
+			rb.custom_minimum_size = Vector2(SB_RUNE_W, 28)
+			hb.add_child(rb)
 			var items_row = HudItems.make_row(28, tip, arena.items_data)
 			items_row.custom_minimum_size = Vector2(SB_W[7], 28)
 			hb.add_child(items_row)
@@ -658,6 +668,40 @@ func _score_rebuild():
 	hint.add_theme_color_override("font_color", Color(0.7, 0.66, 0.74))
 	_score_box.add_child(hint)
 	_score_update()
+
+
+## Two small chips (icon in the spell's colour) with a tooltip naming both spells.
+func _sb_spells(h):
+	var box = HBoxContainer.new()
+	box.name = "Spells"
+	box.add_theme_constant_override("separation", 3)
+	box.custom_minimum_size = Vector2(SB_SPELL_W, 28)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	var names = []
+	for sp in h.spells:
+		var def = SummonerSpells.get_spell(sp["id"])
+		names.append(str(def.get("name", "?")))
+		var chip = PanelContainer.new()
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = Color(0.04, 0.03, 0.07, 0.95)
+		var c = Color.from_string(str(def.get("color", "#cccccc")), Color(0.8, 0.8, 0.8))
+		sb.border_color = c.darkened(0.2)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(3)
+		chip.add_theme_stylebox_override("panel", sb)
+		chip.custom_minimum_size = Vector2(26, 26)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l = Label.new()
+		l.text = str(def.get("icon", "?"))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 15)
+		l.add_theme_color_override("font_color", c)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(l)
+		box.add_child(chip)
+	box.tooltip_text = "召唤师技能：" + "、".join(names)
+	return box
 
 
 func _score_update():

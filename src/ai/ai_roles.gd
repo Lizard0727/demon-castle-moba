@@ -175,6 +175,8 @@ static func apply_team(arena, team: int) -> void:
 		h.set_meta("spawn_index", idx[r])
 		if arena.elapsed < 5.0:
 			h.position = arena.spawn_point(team, idx[r])
+		if arena.has_method("apply_rune"):
+			arena.apply_rune(h)   # 铭文徽记 follow the lane (src/meta/runes.gd)
 
 
 # ------------------------------------------------------------------ fight strength

@@ -133,6 +133,12 @@ func _run() -> void:
 	await _frames(3)
 	_check(hud._events._score_rows.size() == arena.heroes.size(), "scoreboard has a row per hero")
 	_check(hud._events._score_rows[0]["items"].get_child_count() == 6, "scoreboard rows have six item cells")
+	var spells_ok = true
+	for r in hud._events._score_rows:
+		var sp = (r["items"].get_parent() as Node).get_node_or_null("Spells")
+		if sp == null or sp.get_child_count() != (r["hero"].spells as Array).size() or sp.get_child_count() != 2 or not str(sp.tooltip_text).begins_with("召唤师技能"):
+			spells_ok = false
+	_check(spells_ok, "scoreboard shows both summoner spells of every hero, allies and enemies")
 	var got = [false]
 	hud._events.inspect_requested.connect(func(_h): got[0] = true)
 	hud._events._score_rows[1]["items"].get_parent().get_parent().gui_input.emit(_click())

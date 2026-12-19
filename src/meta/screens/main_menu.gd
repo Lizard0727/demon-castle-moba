@@ -1,7 +1,7 @@
 class_name MetaMainMenu
 extends MetaScreen
 ## Lobby (灯塔守夜, laid out like a MOBA client):
-## - top bar: big 开始对战 button (opens the mode picker), nav (首页 / 英雄 / 战绩 / 个人资料 / 活动 / 信箱),
+## - top bar: big 开始对战 button (opens the mode picker), nav (首页 / 英雄 / 铭文 / 战绩 / 个人资料 / 活动 / 信箱),
 ##   currencies, 更新 / 设置 / 退出, and the player block (avatar, name, level, rank) above the social column;
 ## - home: featured hero banner (rotating concept art), 夜之公告 cards, 今日轮换英雄 strip, 小提示;
 ## - right: 好友 column (presence list when a PresenceClient is given, 添加好友 opens the FriendsPanel), my friend code,
@@ -21,6 +21,7 @@ signal play_ranked
 signal open_heroes
 signal open_history
 signal open_profile
+signal open_runes       ## 铭文徽记 (src/meta/screens/rune_screen.gd)
 signal open_mailbox     ## 信箱 (Mailbox, docs/mailbox.md)
 signal open_settings
 signal open_events      ## 活动 hub (LiveEvents, docs/events.md)
@@ -197,6 +198,7 @@ func _build_top_bar() -> void:
 	add_child(nav)
 	nav.add_child(_nav_button("首页", true, func(): close_modes()))
 	nav.add_child(_nav_button("英雄", false, func(): open_heroes.emit()))
+	nav.add_child(_nav_button("铭文", false, func(): open_runes.emit()))
 	nav.add_child(_nav_button("战绩", false, func(): open_history.emit()))
 	nav.add_child(_nav_button("个人资料", false, func(): open_profile.emit()))
 	_event_btn = _nav_button("活动", false, func(): open_events.emit())
@@ -232,7 +234,7 @@ func _build_top_bar() -> void:
 	right.add_child(g["box"])
 	var e = make_currency("essence", 0)
 	_essence_label = e["label"]
-	(e["box"] as Control).tooltip_text = "精粹：装饰与符文"
+	(e["box"] as Control).tooltip_text = "精粹：换铭文经验"
 	right.add_child(e["box"])
 	right.add_child(_vline(36))
 	var up = _small_button("更新", func(): open_update.emit())
@@ -253,7 +255,7 @@ func _nav_button(text: String, active: bool, cb: Callable) -> Button:
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(70 if text.length() <= 2 else 92, TOP_H)
+	b.custom_minimum_size = Vector2(60 if text.length() <= 2 else 92, TOP_H)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	b.add_theme_font_size_override("font_size", 18)

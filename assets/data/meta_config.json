@@ -24,7 +24,7 @@
   },
   "grades": [ [9.0, "S+"], [8.0, "S"], [6.5, "A"], [5.0, "B"], [3.5, "C"], [0.0, "D"] ],
   "queue": { "min_wait": 4.0, "max_wait": 8.0, "estimated": "约 0:20", "accept_secs": 10.0, "bot_accept_min": 0.5, "bot_accept_max": 7.0 },
-  "draft": { "pick_secs": 30.0, "bot_pick_min": 3.0, "bot_pick_max": 20.0, "preset_pick_max": 2.0, "chat_min": 4.0, "chat_max": 10.0, "finish_delay": 1.2 },
+  "draft": { "pick_secs": 30.0, "spell_secs": 15.0, "bot_pick_min": 3.0, "bot_pick_max": 20.0, "preset_pick_max": 2.0, "chat_min": 4.0, "chat_max": 10.0, "finish_delay": 1.2 },
   "loading": { "min_secs": 4.5, "speed_min": 0.18, "speed_max": 0.45 },
   "result": { "delay_after_match": 2.5 },
   "spells": [
@@ -68,7 +68,7 @@
     ] },
     { "title": "新手提示", "lines": [
       "先在练习模式熟悉技能，再去匹配对局。",
-      "旧印可在英雄页解锁新英雄，精粹用于后续的装饰与符文。"
+      "旧印可在英雄页解锁新英雄，精粹可在铭文页换铭文经验。"
     ] }
   ]
 }

@@ -180,3 +180,17 @@ match start, movement, buy/move/learn/cast/attack/recall/chat, rejected malforme
 Manual 2-player test: run the game twice, 联机对战 -> 创建房间 in one, 加入房间 `127.0.0.1` in the other, pick heroes, 准备, 开始游戏.
 Screenshots: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . --script res://tests/integration/net_test.gd -- --shots=<dir>`
 (evidence in `production/qa/evidence/net/`).
+
+## Party hero select (组队选人)
+
+When a party's queue finds a match (`NetSession.party_pick`), the host creates a `PartyDraft` (src/net/party_draft.gd) and
+ticks it in `_process`; members see `NetSession.draft_state` (sent by `party_h_draft`, masked per team by `DraftRules`).
+Members act with `draft_action("select"|"lock", hero)` and `draft_set_spells([a, b])` (RPCs `c_draft_act`, `c_draft_spells`,
+rate-limited). `set_my_hero` = select and `set_my_ready(true)` = lock while the draft runs. When the draft is done the host
+calls `host_start()` itself (heroes, spells, bans and seat order come from the draft).
+- 匹配: everyone picks at once, first to lock gets the hero inside a team (`draft.pick_secs` 30 s); when all 10 have locked,
+  `draft.spell_secs` (15 s) to change summoner spells, also after locking; the opponents' heroes and spells stay hidden.
+- 排位: MLBB style. Bans first (`Ranked.ban_count`, alternating, the first-pick team first; the k-th ban of a team goes to
+  its k-th seat), then picks 1-2-2-2-2-1 (`Ranked.draft_plan`). Humans act on their own turns; AI seats and timed-out
+  humans act by themselves. Spells can change until the own pick is locked; the opponents' spells stay hidden.
+- A member who leaves during hero select becomes an AI seat (`PartyDraft.make_bot`). Tests: `draft_time_scale`.

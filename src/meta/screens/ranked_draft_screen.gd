@@ -28,6 +28,8 @@ var _likely: Array = []
 var _pick_order: Dictionary = {}     # slot -> pick number (1-based)
 var _done: bool = false
 var _rc: Dictionary = {}
+var _first_team: int = 0             # team that makes the first pick (shown in the top bar)
+var _first_label: Label
 
 
 func _build() -> void:
@@ -50,6 +52,7 @@ func _build() -> void:
 	if plan.is_empty():
 		plan = Ranked.draft_plan(_tier, int(lobby.get("seed", 1)), lobby["players"], _player_slot)
 	_turns = plan["turns"]
+	_first_team = int(plan.get("first_team", 0))
 	var n = 0
 	for t in _turns:
 		if t["kind"] == "pick":
@@ -64,6 +67,7 @@ func _build() -> void:
 	for c in _chat_box.get_children():   # drop the base "请在 30 秒内锁定英雄" line
 		c.free()
 	_chat_add("系统", "排位赛开始：%s。" % ("先进行禁用阶段，每队禁用 %d 个英雄" % Ranked.ban_count(_tier) if Ranked.ban_count(_tier) > 0 else "本段位没有禁用阶段，直接选人"), MetaUI.GOLD_HI)
+	_chat_add("系统", "本局%s先选英雄，选人顺序 1-2-2-2-2-1。" % _first_text(), MetaUI.TEAM_COLORS[_first_team].lerp(Color.WHITE, 0.3))
 	_start_turn()
 
 
@@ -73,6 +77,18 @@ func _build_top(root: Control) -> void:
 	super._build_top(root)
 	var top: Control = root.get_child(root.get_child_count() - 1)
 	var n = Ranked.ban_count(_tier)
+	# mode text + which side picks first, one under the other
+	var ml: Label = top.get_child(1)
+	top.remove_child(ml)
+	var mode_box = MetaUI.vbox(0)
+	mode_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_box.add_child(ml)
+	_first_label = MetaUI.label(_first_text() + "先选", 16, MetaUI.TEAM_COLORS[_first_team].lerp(Color.WHITE, 0.25))
+	_first_label.name = "FirstPick"
+	mode_box.add_child(_first_label)
+	top.add_child(mode_box)
+	top.move_child(mode_box, 1)
+	var slot_px = 44.0 if n <= 3 else 36.0     # 5 bans per team (top tiers) still fit 1280 px
 	for team in range(2):
 		var holder = MetaUI.hbox(5)
 		holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -81,7 +97,7 @@ func _build_top(root: Control) -> void:
 		if n > 0:
 			holder.add_child(tag)
 		for _i in range(n):
-			var s = BanSlot.new(team)
+			var s = BanSlot.new(team, slot_px)
 			holder.add_child(s)
 			(_ban_slots[team] as Array).append(s)
 		if team == 0:
@@ -103,6 +119,31 @@ func _build_top(root: Control) -> void:
 	chip.sub.visible = false
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(chip)
+
+
+func _first_text() -> String:
+	var my_team = int(_player_dict(_player_slot)["team"]) if lobby.has("players") else 0
+	return DraftRules.first_pick_text(_first_team, my_team).trim_suffix("先选")
+
+
+## Ranked: summoner spells are locked together with the hero.
+func _late_spells() -> bool:
+	return false
+
+
+## Ranked shows the enemy's picks (it is a draft); only their summoner spells wait for the loading screen.
+func _conceals_enemy() -> bool:
+	return false
+
+
+## Seats follow the pick order of this game (first pick at the top), which the draft plan shuffles every game.
+func _seat_order(team: int) -> Array:
+	var out = []
+	for p in lobby["players"]:
+		if int(p["team"]) == team:
+			out.append(p)
+	out.sort_custom(func(a, b): return int(_pick_order.get(int(a["slot"]), 99)) < int(_pick_order.get(int(b["slot"]), 99)))
+	return out
 
 
 func _init_slots() -> void:
@@ -537,11 +578,14 @@ class BanSlot extends Control:
 	var _cross: Control
 	var _flash: float = 0.0
 
-	func _init(p_team: int = 0) -> void:
+	var px: float = 44.0
+
+	func _init(p_team: int = 0, p_px: float = 44.0) -> void:
 		team = p_team
-		custom_minimum_size = Vector2(44, 44)
+		px = p_px
+		custom_minimum_size = Vector2(px, px)
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		_portrait = MetaPortrait.new("", Vector2(38, 38))
+		_portrait = MetaPortrait.new("", Vector2(px - 6, px - 6))
 		_portrait.position = Vector2(3, 3)
 		_portrait.visible = false
 		add_child(_portrait)
@@ -574,7 +618,8 @@ class BanSlot extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), col.darkened(0.15) if hero_id != "" else col.darkened(0.55), false, 2.0)
 		if hero_id == "":
 			var f = MetaUI.font()
-			draw_string(f, Vector2(14, 29), "禁", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(col.r, col.g, col.b, 0.35))
+			var fs = int(px * 0.45)
+			draw_string(f, Vector2((px - fs) * 0.5, px * 0.5 + fs * 0.4), "禁", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, 0.35))
 		if _flash > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.3, 0.3, 0.5 * _flash))
 
@@ -582,5 +627,5 @@ class BanSlot extends Control:
 		if hero_id == "":
 			return
 		var red = Color(0.95, 0.2, 0.25)
-		_cross.draw_line(Vector2(6, 6), Vector2(38, 38), red, 3.0, true)
-		_cross.draw_line(Vector2(38, 6), Vector2(6, 38), red, 3.0, true)
+		_cross.draw_line(Vector2(6, 6), Vector2(px - 6, px - 6), red, 3.0, true)
+		_cross.draw_line(Vector2(px - 6, 6), Vector2(6, px - 6), red, 3.0, true)

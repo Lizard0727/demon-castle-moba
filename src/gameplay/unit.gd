@@ -81,6 +81,9 @@ var next_attack = {}       # empowered basic attacks: {n, fx, secs}
 var passive_state = {}
 var item_passives = []     # passives of owned items (ItemPassives.collect, one per passive id)
 var item_state = {}        # item passive cooldowns / counters (ItemPassives)
+var rune_bonus = {}        # 铭文徽记 flat stats for this match (Runes.resolve, set by Arena._apply_runes)
+var rune_passive = {}      # 铭文效果宝石: one ItemPassives passive (id rune_*), appended to item_passives
+var rune_info = {}         # {rune, level, effect, stats} for HUD / results
 var _damage_log = {}       # attacker instance id -> elapsed time of last damage (assists)
 var _disp_vel = Vector3.ZERO
 var _disp_left = 0.0
@@ -270,8 +273,13 @@ func rebuild_item_bonus():
 		for k in item_bonus.keys():
 			if it.has(k):
 				item_bonus[k] += float(it[k])
+	for k in rune_bonus.keys():   # 铭文徽记 stats count like item stats (src/meta/runes.gd)
+		if item_bonus.has(k):
+			item_bonus[k] += float(rune_bonus[k])
 	item_bonus["cdr"] = minf(item_bonus["cdr"], float(arena.balance["hero"].get("cdr_cap", 0.4)))
 	item_passives = ItemPassives.collect(items)
+	if not rune_passive.is_empty():
+		item_passives.append(rune_passive)
 	recalc_stats()
 
 

@@ -6,7 +6,7 @@ extends Node
 ## Match nodes (Arena + Hud) are created exactly like the legacy main.gd did and parented to `host`.
 ## Debug launch: pass `-- --result-demo[=lose]` or `-- --meta-demo=<menu|heroes|queue|found|draft|loading|practice|history|profile|settings|mailbox|ranked_queue|ranked_draft|ranked_result|ranked_promo|ranked_lose|ranked_demote>`.
 
-enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX, UPDATE, EVENTS, TITLE }
+enum State { MAIN_MENU, PRACTICE_SETUP, HEROES, HISTORY, PROFILE, QUEUE, MATCH_FOUND, DRAFT, LOADING, IN_MATCH, RESULT, NET_MENU, NET_LOBBY, MAILBOX, UPDATE, EVENTS, TITLE, RUNES }
 
 signal state_changed(state: int)
 
@@ -171,6 +171,7 @@ func goto_menu() -> void:
 	m.open_heroes.connect(open_heroes)
 	m.open_history.connect(open_history)
 	m.open_profile.connect(open_profile)
+	m.open_runes.connect(func(): open_runes())
 	m.open_mailbox.connect(open_mailbox)
 	m.open_events.connect(func(): open_events())
 	m.open_update.connect(func(): open_update())
@@ -288,6 +289,16 @@ func _on_remote_mails(raw: Array) -> void:
 		return
 	if _screen is MetaMainMenu:
 		MetaUI.toast(_root, "收到 %d 封新邮件（信箱）" % (r["added"] as Array).size(), MetaUI.GOLD_HI)
+
+
+## 铭文徽记 (src/meta/screens/rune_screen.gd, src/meta/runes.gd).
+func open_runes(lane: String = "") -> void:
+	var s = MetaRuneScreen.new()
+	if lane != "":
+		s.lane = lane
+	s.back_requested.connect(goto_menu)
+	_show(s)
+	_set_state(State.RUNES)
 
 
 func open_profile() -> void:
@@ -839,8 +850,18 @@ func start_draft(mode: String, overrides: Dictionary = {}) -> void:
 
 
 ## Shows the loading screen for a finished MatchConfig, then starts the match.
+## 铭文徽记: the local human brings the profile's runes (src/meta/runes.gd). Online clients get everyone's from the host.
+func _add_player_runes(config: Dictionary) -> void:
+	if profile == null or (_online and _net != null and _net.is_client()):
+		return
+	for p in config.get("players", []):
+		if bool(p.get("is_player", false)) and not (p.get("runes", null) is Dictionary):
+			p["runes"] = profile.rune_loadout()
+
+
 func start_loading(config: Dictionary) -> void:
 	_config = config
+	_add_player_runes(config)
 	if _presence != null:
 		_presence.set_status("game")
 	var l = MetaLoadingScreen.new()
@@ -862,6 +883,8 @@ func start_match(config: Dictionary) -> void:
 		_screen = null
 	_layer.visible = false
 	var as_client = _online and _net != null and _net.is_client()
+	if not as_client:
+		_add_player_runes(config)
 	_arena = ClientArena.new() if as_client else load("res://src/gameplay/arena.gd").new()
 	host.add_child(_arena)
 	_arena.start(config)
@@ -985,6 +1008,7 @@ func debug_open(screen_name: String) -> bool:
 		"heroes": open_heroes()
 		"history": open_history()
 		"profile": open_profile()
+		"runes": open_runes()
 		"mailbox": open_mailbox()
 		"events": open_events()
 		"practice": open_practice()
@@ -1074,6 +1098,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if TouchMode.is_cancel_key(event):
 		if _settings.visible or _screen == null or not _layer.visible:
 			return
-		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY, State.MAILBOX, State.UPDATE, State.EVENTS, State.TITLE]:
+		if state in [State.HEROES, State.HISTORY, State.PROFILE, State.PRACTICE_SETUP, State.QUEUE, State.DRAFT, State.NET_MENU, State.NET_LOBBY, State.MAILBOX, State.UPDATE, State.EVENTS, State.TITLE, State.RUNES]:
 			get_viewport().set_input_as_handled()
 			_screen.on_escape()
