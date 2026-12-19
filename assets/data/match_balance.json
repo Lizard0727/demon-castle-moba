@@ -511,5 +511,22 @@
   "hit_min": 350.0,
   "hit_interval": 0.8,
   "warn_range": 9.0
+ },
+ "controls": {
+  "_doc": "docs/controls.md: attack-move (A + click / Shift + right click), hold-to-move, edge pan",
+  "amove_cursor_radius": 2.2,
+  "amove_acquire_extra": 0.5,
+  "hold_move_interval": 0.1,
+  "hold_move_min_step": 0.3,
+  "hold_keep_radius": 2.4,
+  "edge_pan_margin": 0.025,
+  "edge_pan_speed": 16.0
+ },
+ "hero_separation": {
+  "_doc": "soft push between overlapping living heroes (host only), docs/controls.md",
+  "enabled": true,
+  "dist_mult": 1.0,
+  "stiffness": 5.0,
+  "max_speed": 1.6
  }
 }

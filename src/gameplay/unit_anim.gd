@@ -358,6 +358,13 @@ func resync():
 	_first = true
 
 
+## End of a hit-stop hold (Unit.vis_hold): the unit kept moving while the pose was held, so the next frame must not
+## read that distance as one frame of motion.
+func hold_end():
+	if u != null:
+		_last = u.global_position
+
+
 # ====================================================================== per-frame update
 
 func _put(name: StringName, v: Vector4):

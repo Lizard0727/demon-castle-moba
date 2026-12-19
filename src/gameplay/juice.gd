@@ -6,7 +6,8 @@ extends RefCounted
 ## debris and glowing ground cracks.
 ## Online: hits are called from Unit.take_damage on the host and from ClientArena when a puppet's hp drops; skill extras run
 ## inside SkillVfx.play, which the host already mirrors, so every machine draws them itself (no extra net traffic).
-## Camera kick / shake / impact frame only follow what concerns the local player; hit stop stays offline only (CombatFx.hit_stop).
+## Camera kick / shake / impact frame only follow what concerns the local player; hit stop is visual only (CombatFx.hit_stop:
+## holds the player's and the target's sprite poses and the camera kick, never slows the game).
 ## Off on low effect quality (Settings.vfx_quality() == 0). Camera parts follow the screen-shake setting.
 
 static var _spark_mat: StandardMaterial3D = null
@@ -160,9 +161,13 @@ static func hit(arena, target, source, amount: float) -> void:
 	var by_player = src != null and src == arena.player
 	var heroish = target.kind == "hero" or (src != null and src.kind == "hero") or target.kind in ["camp", "boss", "beast"]
 	var building = target.kind in ["tower", "throne", "seal"]
+	# hit stop (visual only) for the player's own hits on non-minions: the knockback also pauses at its peak
+	var stop = 0.0
+	if by_player and target.kind != "minion" and target.kind != "ranged_minion" and bool(Settings.get_value("hit_stop")):
+		stop = 0.085 if big else 0.045
 	# 1. cosmetic knockback of the painted sprite (snaps out, eases back); buildings do not move
 	if not building:
-		_knock(target, dir, (0.42 if big else 0.2) * (1.0 if heroish else 0.6))
+		_knock(target, dir, (0.42 if big else 0.2) * (1.0 if heroish else 0.6), stop)
 	# 2. sparks flying away from the attacker + 3. a short bright flash on the contact point (skipped for minion-only scuffles)
 	if heroish or building or by_player:
 		_sparks(arena, target.global_position + Vector3(0, 1.0, 0), dir, 22 if big else 10, Color(1.0, 0.85, 0.55))
@@ -172,9 +177,9 @@ static func hit(arena, target, source, amount: float) -> void:
 		arena.kick(dir * (0.32 if big else 0.14))
 		if big:
 			arena.shake(0.18)
-		# 5. hit stop, longer for bigger hits (offline only, rule inside CombatFx.hit_stop)
-		if not arena.is_client and target.kind != "minion" and target.kind != "ranged_minion":
-			CombatFx.hit_stop(arena, 0.085 if big else 0.045)
+		# 5. hit stop, longer for bigger hits (visual only, see CombatFx.hit_stop)
+		if stop > 0.0:
+			CombatFx.hit_stop(arena, stop, target)
 
 
 ## Called at the end of SkillVfx.play (host, offline and online clients alike): extra layers for some skill styles.
@@ -213,7 +218,7 @@ static func _sfx(arena, cue: String, pos: Vector3) -> void:
 		arena.audio.play(cue, pos, false)   # every machine runs on_vfx itself, so no mirroring
 
 
-static func _knock(u, dir: Vector3, dist: float) -> void:
+static func _knock(u, dir: Vector3, dist: float, hold := 0.0) -> void:
 	var s = u._sprite if "_sprite" in u else null
 	if s == null or not is_instance_valid(s):
 		return
@@ -225,6 +230,8 @@ static func _knock(u, dir: Vector3, dist: float) -> void:
 	var tw = s.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.tween_property(s, "position", base + dir * dist, 0.04).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if hold > 0.0:
+		tw.tween_interval(hold)   # hit stop: the struck sprite stays at the peak of the knock
 	tw.tween_property(s, "position", base, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -324,8 +331,7 @@ static func slam(arena, center: Vector3, radius: float, col: Color, own := false
 			impact_frame(arena)
 		arena.kick(Vector3(0, -0.9 if heavy else -0.5, 0))
 		arena.shake(0.45 if heavy else 0.25)
-		if not arena.is_client:
-			CombatFx.hit_stop(arena, 0.12 if heavy else 0.07)
+		CombatFx.hit_stop(arena, 0.12 if heavy else 0.07)   # visual only (player pose + camera kick)
 	elif near:
 		arena.shake(0.2 if heavy else 0.1)
 	if sound_only:

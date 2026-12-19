@@ -5,7 +5,6 @@ extends RefCounted
 ## melee_swing from their own "anim" handler, so nothing here taps by itself.
 
 static var _last_swing := {}   # unit instance id -> arena.elapsed of the last arc (throttle)
-static var _stop_active := false
 
 
 ## Small sweeping arc in front of a melee attacker, tinted with the hero accent (steel white for non-heroes).
@@ -59,18 +58,19 @@ static func impact_tint(dmg_type: String, source) -> Color:
 	return c["edge"].lerp(Color.WHITE, 0.45)
 
 
-## Micro-pause on a big skill hit (offline only: a host with clients must not slow the simulation). Skipped on low effect quality.
-static func hit_stop(arena, secs: float) -> void:
-	if _stop_active or Settings.vfx_quality() == 0 or arena.net_tap.is_valid() or arena.finished or Engine.time_scale != 1.0:
+## Hit stop for the local player's own hits (setting 命中停顿 `hit_stop`, on by default; off on low effect quality).
+## Visual only: the simulation never slows (Engine.time_scale is not touched, so bots, towers, cooldowns and online
+## clients run on). For `secs` the player's sprite pose and the struck `target`'s pose + hit flash are held
+## (Unit.hold_visual) and the camera kick is held at its peak (Arena.hold_kick).
+static func hit_stop(arena, secs: float, target = null) -> void:
+	if arena == null or not is_instance_valid(arena) or arena.finished or secs <= 0.0:
 		return
-	if arena.get_tree() == null:
+	if Settings.vfx_quality() == 0 or not bool(Settings.get_value("hit_stop")):
 		return
-	_stop_active = true
-	Engine.time_scale = 0.06
-	var t = arena.get_tree().create_timer(secs, true, false, true)   # ignores time scale
-	t.timeout.connect(_end_stop)
-
-
-static func _end_stop() -> void:
-	Engine.time_scale = 1.0
-	_stop_active = false
+	var pl = arena.player
+	if pl != null and is_instance_valid(pl) and pl.has_method("hold_visual"):
+		pl.hold_visual(secs, false)
+	if target != null and is_instance_valid(target) and target != pl and target.has_method("hold_visual"):
+		target.hold_visual(secs, true)
+	if arena.has_method("hold_kick"):
+		arena.hold_kick(secs)

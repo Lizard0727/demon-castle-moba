@@ -393,7 +393,7 @@ static func _hit_set(ctx, targets, hit_origin):
 			if sk.has("pfx_hit") and not khit:
 				PixelFx.play(ctx["arena"], sk["pfx_hit"], t.global_position, {"height": 1.0, "scale": sk.get("pfx_hit_scale", 0.7)})
 			if caster.is_player and sk.get("key", "") == "R" and t.kind == "hero":
-				CombatFx.hit_stop(ctx["arena"], 0.05)
+				CombatFx.hit_stop(ctx["arena"], 0.05, t)
 			apply_enemy_fx(caster, fx, t, ctx["power"], {"origin": hit_origin})
 		elif not afx.is_empty() and (t.kind == "hero" or (sk.get("ally_minions", false) and t.kind in MINION_KINDS)):
 			apply_self_fx(t, afx, ctx["power"], caster)

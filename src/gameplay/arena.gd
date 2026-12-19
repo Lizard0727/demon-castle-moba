@@ -11,6 +11,7 @@ signal game_event(type, data)
 const AiRoles = preload("res://src/ai/ai_roles.gd")
 const StructureRules = preload("res://src/gameplay/structure_rules.gd")
 const StructureShieldFx = preload("res://src/gameplay/structure_shield_fx.gd")
+const AttackMove = preload("res://src/gameplay/attack_move.gd")
 
 var balance = {}
 var heroes_data = []
@@ -40,6 +41,7 @@ var atmo = null   # Atmosphere: scenery, particles, blood pools
 var _shake = 0.0
 var _kick = Vector3.ZERO      # directional camera kick (springs back), see kick()
 var _kick_v = Vector3.ZERO
+var _kick_hold := 0.0         # hit stop: seconds the camera kick stays at its peak (hold_kick)
 var _shake_noise: FastNoiseLite = null
 var _shake_t := 0.0
 var _cam_base := Vector3.INF
@@ -78,6 +80,12 @@ var hold_idx = -1              ## hold-to-aim: the skill key (0-3) that is curre
 var _hold_t0 = 0.0             ## ticks (ms) when the held skill key went down
 var _aim_node = null          ## SkillPreview (pooled desktop skill / attack-range indicator)
 var focus_target = null       ## enemy locked by a right click (red ring + marker while it stays the attack target)
+var amove_pending := false    ## attack-move: A was pressed, the next left click on the ground is an attack-move order
+var _amove_hint = null        ## pooled AttackMove.Hint (red ring under the cursor while amove_pending)
+var _hold_btn := 0            ## hold-to-move: the mouse button that issued the last walk order while it stays held, else 0
+var _hold_move_t := 0.0       ## seconds until the held walk order is re-issued toward the cursor
+var cursor_override = null    ## tests: a fixed cursor position (screen px) used instead of the real mouse position
+var _mouse_in_window := true  ## edge pan: false after the OS reports that the mouse left the window
 var _focus_mark = null        ## pooled red target marker node (FocusMark)
 var orders = {0: [], 1: []}   # player commands for AI teammates, see issue_command()
 var ping_list = []          # recent pings: {pos, type, team, slot, time}
@@ -192,6 +200,7 @@ func _process(delta):
 	_tick_neutrals(delta)
 	_tick_respawns(delta)
 	_tick_events(delta)
+	_tick_separation(delta)
 	_vision_t -= delta
 	if _vision_t <= 0.0:
 		_vision_t = 0.2
@@ -285,6 +294,15 @@ func shake(amount):
 ## Punches the camera along a world vector (springs back).
 func kick(v: Vector3) -> void:
 	_kick_v += v * 14.0 * float(Settings.get_value("screen_shake"))
+
+
+## Hit stop (CombatFx.hit_stop, visual only): the pending camera kick jumps to about its peak and stays there for `secs`,
+## then springs back. Nothing else is slowed.
+func hold_kick(secs: float) -> void:
+	if _kick_hold <= 0.0:
+		_kick += _kick_v * 0.03
+		_kick_v = Vector3.ZERO
+	_kick_hold = maxf(_kick_hold, secs)
 
 
 ## Blood/ichor burst and stain for a hit or kill. Neutral monsters bleed dark green.
@@ -423,6 +441,7 @@ func _update_camera(delta):
 	var offset = Vector3(0, balance["map"]["camera_height"], balance["map"]["camera_back"]) * cam_zoom
 	_tick_aim()
 	_tick_focus()
+	_tick_controls(delta)
 	if cam_free and (cam_locked or tgt != _cam_tgt):
 		cam_free = false   # locked, or the followed unit changed (spectate / respawn): snap back
 	_cam_tgt = tgt
@@ -438,8 +457,11 @@ func _update_camera(delta):
 	camera.global_position = _cam_base
 	camera.look_at(camera.global_position - offset)
 	var rd = clampf(delta / maxf(Engine.time_scale, 0.001), 0.0, 0.05)
-	_kick_v += (-_kick * 320.0 - _kick_v * 26.0) * rd
-	_kick += _kick_v * rd
+	if _kick_hold > 0.0:
+		_kick_hold -= rd   # hit stop: the kick stays where it is
+	else:
+		_kick_v += (-_kick * 320.0 - _kick_v * 26.0) * rd
+		_kick += _kick_v * rd
 	var off = _kick
 	if _shake > 0.0:
 		if _shake_noise == null:
@@ -1882,8 +1904,15 @@ func spawn_ring(center, radius, color):
 
 # -------------------------------------------------------------------- input
 
+## Cursor position in viewport pixels (tests can pin it with `cursor_override`).
+func cursor_screen() -> Vector2:
+	if cursor_override != null:
+		return cursor_override
+	return get_viewport().get_mouse_position()
+
+
 func ground_point(screen_pos = null):
-	var mp = get_viewport().get_mouse_position()
+	var mp = cursor_screen()
 	if screen_pos != null:
 		mp = screen_pos
 	var origin = camera.project_ray_origin(mp)
@@ -1899,6 +1928,7 @@ func ground_point(screen_pos = null):
 func order_ground(p, ring = true):
 	if player == null or player.dead or player.madness_left > 0.0:
 		return
+	player.amove_point = null
 	var target = pick_enemy(player, p)
 	if target != null:
 		player.attack_target = target
@@ -1929,14 +1959,33 @@ func click_order(p, button: int) -> void:
 func order_move(p):
 	if player == null or player.dead or player.madness_left > 0.0:
 		return
+	player.amove_point = null
 	player.attack_target = null
 	player.move_target = clamp_point(p)
+
+
+## Attack-move order (A + left click, Shift + right click): an enemy within `controls.amove_cursor_radius` of `p` is
+## attacked at once (the one nearest to the cursor); otherwise the hero walks to `p` and attacks the first enemy that
+## comes into attack range on the way (Unit._player_update, AttackMove.acquire). Online clients send an "amove" command.
+func order_attack_move(p):
+	if player == null or player.dead or player.madness_left > 0.0 or p == null:
+		return
+	var t = AttackMove.pick_near_cursor(self, player, p)
+	if t != null:
+		order_attack(t)
+		return
+	clear_focus()
+	player.attack_target = null
+	player.move_target = null
+	player.amove_point = clamp_point(p)
+	spawn_ring(p, 0.6, Color(1.0, 0.35, 0.28))
 
 
 ## Attack order on a specific unit (attack button, auto target).
 func order_attack(target):
 	if player == null or player.dead or player.madness_left > 0.0 or target == null:
 		return
+	player.amove_point = null
 	player.attack_target = target
 	player.move_target = null
 	if is_enemy(player, target):
@@ -1949,6 +1998,7 @@ func order_stop():
 		return
 	player.attack_target = null
 	player.move_target = null
+	player.amove_point = null
 
 
 ## Camera input (works while dead / spectating, offline and online): Space recentres, Y locks, middle mouse or
@@ -2180,6 +2230,17 @@ func _unhandled_input(event):
 		if Settings.is_pressed(event, "spectate_next"):
 			cycle_spectate(1)
 		return
+	if amove_pending and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and get_viewport().gui_get_hovered_control() == null:
+			var amp = ground_point(event.position)
+			cancel_attack_move()
+			_hold_btn = 0
+			if amp != null:
+				order_attack_move(amp)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			cancel_attack_move()   # LoL: a right click drops the pending A and is then an ordinary right click
 	if (aim_idx >= 0 or hold_idx >= 0) and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT and aim_idx >= 0 and get_viewport().gui_get_hovered_control() == null:
 			var ap = ground_point(event.position)
@@ -2199,19 +2260,38 @@ func _unhandled_input(event):
 		var p = ground_point(event.position)
 		if p == null:
 			return
+		if event.button_index == MOUSE_BUTTON_RIGHT and event.shift_pressed and not TouchMode.enabled():
+			_hold_btn = 0
+			order_attack_move(p)   # Shift + right click: attack-move at once
+			return
 		click_order(p, event.button_index)
+		# hold-to-move: a walk order keeps following the cursor while this button stays held (_tick_hold_move)
+		if player.attack_target == null and player.move_target != null and not TouchMode.enabled():
+			_hold_btn = event.button_index
+			_hold_move_t = _ctl("hold_move_interval", 0.1)
+		else:
+			_hold_btn = 0
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var idx = -1
 		for i in 4:
 			if Settings.is_pressed(event, "skill_%d" % (i + 1)):
 				idx = i
+		if Settings.is_pressed(event, "attack_move") and not event.ctrl_pressed and not TouchMode.enabled():
+			cancel_aim()
+			start_attack_move()
+			return
 		if Settings.is_pressed(event, "cancel_cast"):
+			if cancel_attack_move():
+				return
 			if not cancel_aim():
 				player.cancel_cast()
 			return
 		if Settings.is_pressed(event, "stop"):
 			player.attack_target = null
 			player.move_target = null
+			player.amove_point = null
+			cancel_attack_move()
+			_hold_btn = 0
 			cancel_aim()
 			if player.is_channeling():
 				player.cancel_cast()
@@ -2250,6 +2330,196 @@ func _unhandled_input(event):
 				if not TouchMode.enabled():
 					flash_preview(idx, gp)
 				player.cast_skill(idx, gp)
+
+
+## Esc while an attack-move waits for its click cancels it (before the pause menu sees the key).
+func _input(event):
+	if amove_pending and TouchMode.is_cancel_key(event):
+		cancel_attack_move()
+		get_viewport().set_input_as_handled()
+
+
+## A pressed: the next left click on the ground is an attack-move order (red ring + cross cursor until then).
+func start_attack_move() -> void:
+	if player == null or player.dead or TouchMode.enabled():
+		return
+	amove_pending = true
+	_hold_btn = 0
+	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+	_tick_amove_hint()
+
+
+## Drops a pending attack-move (Esc, X, S, right click, death). Returns true when one was pending.
+func cancel_attack_move() -> bool:
+	var was = amove_pending
+	amove_pending = false
+	if _amove_hint != null:
+		_amove_hint.visible = false
+	if was:
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	return was
+
+
+func _ctl(key: String, def: float) -> float:
+	return float(balance.get("controls", {}).get(key, def))
+
+
+## Per-frame desktop control helpers (called from _update_camera, so offline and online clients both run them).
+func _tick_controls(delta: float) -> void:
+	if not running or finished:
+		if amove_pending:
+			cancel_attack_move()
+		_hold_btn = 0
+		return
+	_tick_amove_hint()
+	_tick_hold_move(delta)
+	tick_edge_pan(delta, cursor_screen())
+
+
+func _tick_amove_hint() -> void:
+	if not amove_pending:
+		return
+	if player == null or player.dead or player.madness_left > 0.0:
+		cancel_attack_move()
+		return
+	if _amove_hint == null:
+		_amove_hint = AttackMove.Hint.new()
+		add_child(_amove_hint)
+	var gp = ground_point()
+	if gp == null:
+		_amove_hint.visible = false
+		return
+	_amove_hint.show_at(gp, _ctl("amove_cursor_radius", 2.2))
+
+
+## Hold-to-move: while the button that issued a walk stays held, the walk order is re-issued toward the cursor every
+## `controls.hold_move_interval` s (online: at most that many move commands). Nothing is re-issued while the cursor sits
+## on the hero's spot, within `hold_move_min_step` of the current goal, over a HUD control, or (for a button that can
+## attack) while the cursor stays near the enemy being attacked; over a new enemy that button switches to attacking it once.
+func _tick_hold_move(delta: float) -> void:
+	if _hold_btn == 0:
+		return
+	if not Input.is_mouse_button_pressed(_hold_btn) or player == null or player.dead or player.madness_left > 0.0 \
+			or aim_idx >= 0 or hold_idx >= 0 or amove_pending or TouchMode.enabled() or _cam_drag:
+		_hold_btn = 0
+		return
+	_hold_move_t -= delta
+	if _hold_move_t > 0.0:
+		return
+	_hold_move_t = _ctl("hold_move_interval", 0.1)
+	if get_viewport().gui_get_hovered_control() != null:
+		return
+	var p = ground_point()
+	if p == null:
+		return
+	var can_attack = not (Settings.lol_controls() and _hold_btn == MOUSE_BUTTON_LEFT)
+	if can_attack:
+		var at = player.attack_target
+		if at != null and Unit.valid(at) and is_enemy(player, at) \
+				and Vector2(at.global_position.x - p.x, at.global_position.z - p.z).length() < _ctl("hold_keep_radius", 2.4):
+			return   # keep attacking: no move order that would cancel the attack
+		var e = pick_enemy(player, p)
+		if e != null:
+			if player.attack_target != e:
+				order_attack(e)
+			return
+	if player.move_target == null and player.attack_target == null and player.distance_to_point(p) < 0.6:
+		return   # standing on the cursor
+	if player.move_target != null and player.attack_target == null \
+			and Vector2(player.move_target.x - p.x, player.move_target.z - p.z).length() < _ctl("hold_move_min_step", 0.3):
+		return
+	order_move(p)
+
+
+## Edge pan (setting 镜头贴边滚动 `cam_edge_pan`, default off; desktop only): the mouse within `controls.edge_pan_margin`
+## (fraction of the window's short side) of an edge pans the camera at `edge_pan_speed` x 视角灵敏度 (world units / s),
+## detaching it from the hero until Space. Never while the camera is locked (Y), the mouse is over a HUD control,
+## outside the window or the window is not focused. Returns the pan direction used (zero = none).
+func tick_edge_pan(delta: float, mp: Vector2) -> Vector2:
+	if not bool(Settings.get_value("cam_edge_pan")) or TouchMode.enabled() or cam_locked or camera == null or _cam_drag:
+		return Vector2.ZERO
+	if not _mouse_in_window or not DisplayServer.window_is_focused():
+		return Vector2.ZERO
+	var rect = get_viewport().get_visible_rect()
+	if not rect.has_point(mp):
+		return Vector2.ZERO
+	if cursor_override == null and get_viewport().gui_get_hovered_control() != null:
+		return Vector2.ZERO
+	var m = maxf(2.0, minf(rect.size.x, rect.size.y) * _ctl("edge_pan_margin", 0.025))
+	var dir = Vector2.ZERO
+	if mp.x <= rect.position.x + m:
+		dir.x = -1.0
+	elif mp.x >= rect.end.x - m:
+		dir.x = 1.0
+	if mp.y <= rect.position.y + m:
+		dir.y = -1.0
+	elif mp.y >= rect.end.y - m:
+		dir.y = 1.0
+	if dir == Vector2.ZERO:
+		return dir
+	var b = camera.global_transform.basis
+	var right = Vector3(b.x.x, 0.0, b.x.z).normalized()
+	var down = Vector3(b.z.x, 0.0, b.z.z).normalized()   # screen-down on the ground (the camera looks along -z)
+	var speed = _ctl("edge_pan_speed", 16.0) * cam_gain() * delta
+	cam_pan_world((right * dir.x + down * dir.y).normalized() * speed)
+	return dir
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_mouse_in_window = false
+	elif what == NOTIFICATION_WM_MOUSE_ENTER:
+		_mouse_in_window = true
+	elif what == NOTIFICATION_EXIT_TREE and amove_pending:
+		cancel_attack_move()   # leaving the match: put the normal cursor back
+
+
+## Soft hero separation (host / offline only; match_balance.json `hero_separation`): overlapping living heroes, allies and
+## enemies alike, are pushed apart along the line between them at `stiffness` x overlap per second, capped at
+## `max_speed` world units / s per hero (lighter than LoL's unit collision: a walking hero still slides through slowly).
+## A hero that is dashing / displaced, airborne, in stasis or channel-rooted is not moved (the other one takes the whole
+## push). Every move goes through clamp_point, so terrain push-out keeps heroes out of walls. Puppets never run it.
+func _tick_separation(delta: float) -> void:
+	if is_client or delta <= 0.0:
+		return
+	var cfg = balance.get("hero_separation", {})
+	if not bool(cfg.get("enabled", true)):
+		return
+	var mult = float(cfg.get("dist_mult", 1.0))
+	var k = float(cfg.get("stiffness", 5.0))
+	var vmax = float(cfg.get("max_speed", 1.6))
+	var list = []
+	var fixed = []
+	for h in heroes:
+		if h == null or not is_instance_valid(h) or h.dead or h.puppet or not h.is_inside_tree():
+			continue
+		list.append(h)
+		fixed.append(h._disp_left > 0.0 or h.status.has("channel_root") or h.status.has("airborne") or h.status.has("stasis"))
+	var n = list.size()
+	for i in n:
+		for j in range(i + 1, n):
+			if fixed[i] and fixed[j]:
+				continue
+			var a = list[i]
+			var b = list[j]
+			var d = Vector2(b.global_position.x - a.global_position.x, b.global_position.z - a.global_position.z)
+			var md = (float(a.radius) + float(b.radius)) * mult
+			var dl = d.length()
+			if dl >= md:
+				continue
+			var dir: Vector2
+			if dl > 0.001:
+				dir = d / dl
+			else:   # exactly on top of each other: a fixed direction per pair, so both machines agree and they part at once
+				dir = Vector2.from_angle(float((int(a.net_id) * 7 + int(b.net_id) * 13) % 360) * PI / 180.0)
+			# each hero moves at most max_speed; alone (the other is fixed) it covers the whole overlap
+			var share = 1.0 if (fixed[i] or fixed[j]) else 0.5
+			var step = minf((md - dl) * share * k, vmax) * delta
+			var off = Vector3(dir.x, 0.0, dir.y) * step
+			if not fixed[i]:
+				a.global_position = clamp_point(a.global_position - off)
+			if not fixed[j]:
+				b.global_position = clamp_point(b.global_position + off)
 
 
 ## Red target highlight for the enemy the player locked with a right click: a red ring on the ground under it plus a small

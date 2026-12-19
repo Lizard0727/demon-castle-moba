@@ -288,10 +288,20 @@ func _on_command(slot: int, cmd) -> void:
 				_reject(slot)
 			elif not h.dead:
 				h.attack_target = null
+				h.amove_point = null
 				h.move_target = arena.clamp_point(p)
+		"amove":   # attack-move to a ground point (docs/controls.md): Unit._player_update picks targets on the way
+			var pa = _point(cmd, "p")
+			if pa == null:
+				_reject(slot)
+			elif not h.dead and h.madness_left <= 0.0:
+				h.attack_target = null
+				h.move_target = null
+				h.amove_point = arena.clamp_point(pa)
 		"stop":
 			h.attack_target = null
 			h.move_target = null
+			h.amove_point = null
 		"attack":
 			var id = _int_in(cmd, "id", 0, 65535)
 			if id < 0:
@@ -301,6 +311,7 @@ func _on_command(slot: int, cmd) -> void:
 			if not h.dead and Unit.valid(u) and arena.is_enemy(h, u) and u.is_targetable() and u.visible_to(h):
 				h.attack_target = u
 				h.move_target = null
+				h.amove_point = null
 		"cast", "spell":
 			var i = _int_in(cmd, "i", 0, 3 if t == "cast" else 1)
 			var p2 = _point(cmd, "p")

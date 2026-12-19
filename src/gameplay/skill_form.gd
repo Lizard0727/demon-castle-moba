@@ -288,7 +288,7 @@ static func _black_flash(u, target, bf: Dictionary) -> void:
 	PixelFx.play(u.arena, "crit", target.global_position, {"height": 1.2, "scale": 0.8})
 	u.arena.spawn_popup(target.global_position + Vector3(0, 3.4, 0), "破邪黑闪", col)
 	if u.is_player:
-		CombatFx.hit_stop(u.arena, 0.06)
+		CombatFx.hit_stop(u.arena, 0.06, target)
 	_log("black_flash", {"dmg": hp0 - target.hp, "heal": heal, "meter": SkillExt.meter(u)})
 
 
@@ -507,7 +507,7 @@ static func _grapple(ctx: Dictionary) -> void:
 		PixelFx.play(arena, "ground_slam", tgt.global_position, {"scale": 1.0})
 		arena.audio.play("hit_heavy", tgt.global_position)
 		if caster.is_player:
-			CombatFx.hit_stop(arena, 0.08)
+			CombatFx.hit_stop(arena, 0.08, tgt)
 		_log("grapple", {"dmg": hp0 - tgt.hp, "stun": tgt.stun_left}))
 
 

@@ -33,6 +33,7 @@ const ACTIONS := {
 	"chat": ["聊天输入", KEY_ENTER],
 	"ping": ["信号标记", KEY_G],
 	"stop": ["停止行动", KEY_S],
+	"attack_move": ["攻击移动（按 A 再左键点地面；Shift + 右键直接走 A）", KEY_A],
 	"center_cam": ["视角回到英雄", KEY_SPACE],
 	"cam_drag": ["视角拖动（按住 + 左键拖动；中键直接拖动）", KEY_ALT],
 	"cam_lock": ["锁定 / 解锁视角", KEY_Y],
@@ -58,6 +59,8 @@ const DEFAULTS := {
 	"cam_sensitivity": 1.8, # 视角灵敏度: drag-pan multiplier 0.5 .. 3 (mouse + touch)
 	"hud_scale": 1.0,       # desktop HUD size 0.8 .. 1.2
 	"smart_cast": true,      # true: skill keys cast instantly at the cursor; false: key = aim, left click confirms, right click / Esc / same key cancels
+	"hit_stop": true,        # 命中停顿: own hits briefly hold your / the target's sprite + camera kick (game never slows)
+	"cam_edge_pan": false,   # 镜头贴边滚动: mouse at the window edge pans an unlocked camera (not the old `camera_edge_pan`)
 	"hold_aim": true,        # 长按瞄准: hold a skill key to see its range / shape at the cursor, release to cast, Esc / X / S / right click cancels (a tap keeps the smart_cast behaviour)
 	"control_scheme": "lol", # "lol": left click = move, right click = attack (red target mark); "classic": right/left click = move or attack (desktop only; touch ignores it)
 	"show_attack_range": "target",  # basic-attack range ring: "target" = while targeting an enemy or holding the attack_range key, "always"

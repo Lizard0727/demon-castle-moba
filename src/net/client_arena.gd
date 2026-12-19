@@ -20,6 +20,7 @@ var ended_by_host: bool = false
 var _spawn_id: int = -1
 var _sent_move = null
 var _sent_attack = null
+var _sent_amove = null
 var _interp: float = 0.12
 var _tp_dist: float = 8.0
 var _player_dead_prev: bool = false
@@ -183,8 +184,10 @@ func puppet_tick(u, delta):
 		_player_intent(u)
 
 
-## Turns edits of player.move_target / attack_target (made by the unchanged Arena input code and the HUD minimap)
-## into move / attack / stop commands.
+## Turns edits of player.move_target / attack_target / amove_point (made by the unchanged Arena input code and the HUD
+## minimap) into move / attack / amove / stop commands. An attack-move whose click was near an enemy is a plain "attack"
+## (Arena.order_attack_move); a ground attack-move sends {"t": "amove", "p"} and the host picks the targets on the way,
+## so the local amove_point is only a marker of what was sent.
 func _player_intent(u) -> void:
 	if u.attack_target != null and not Unit.valid(u.attack_target):
 		u.attack_target = null
@@ -192,14 +195,20 @@ func _player_intent(u) -> void:
 	if u.move_target != null and u.attack_target == null and u.distance_to_point(u.move_target) < 0.6:
 		u.move_target = null
 		_sent_move = null
-	if u.move_target == _sent_move and u.attack_target == _sent_attack:
+	if u.amove_point != null and u.move_target == null and u.attack_target == null and u.distance_to_point(u.amove_point) < 0.6:
+		u.amove_point = null
+		_sent_amove = null
+	if u.move_target == _sent_move and u.attack_target == _sent_attack and u.amove_point == _sent_amove:
 		return
 	_sent_move = u.move_target
 	_sent_attack = u.attack_target
+	_sent_amove = u.amove_point
 	if u.attack_target != null:
 		net_send({"t": "attack", "id": int(u.attack_target.net_id)})
 	elif u.move_target != null:
 		net_send({"t": "move", "p": Vector3(u.move_target.x, 0.0, u.move_target.z)})
+	elif u.amove_point != null:
+		net_send({"t": "amove", "p": Vector3(u.amove_point.x, 0.0, u.amove_point.z)})
 	else:
 		net_send({"t": "stop"})
 

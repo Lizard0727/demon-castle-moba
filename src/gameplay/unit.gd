@@ -5,6 +5,8 @@ extends Node3D
 
 signal died(unit, killer)
 
+const AttackMove = preload("res://src/gameplay/attack_move.gd")
+
 var kind = "minion"   # hero, minion, ranged_minion, tower, throne, camp, boss
 var team = 0          # 0 defenders (left), 1 invaders (right), -1 neutral
 var is_player = false
@@ -48,6 +50,7 @@ var frenzy_left = 0.0
 var respawn_left = 0.0
 var move_target = null
 var attack_target = null
+var amove_point = null   # attack-move (A + click): walk here and attack the first enemy that comes into range (AttackMove)
 var kills = 0
 var base_stats = {}
 var item_bonus = {"hp": 0.0, "atk": 0.0, "speed": 0.0, "sanity_regen": 0.0, "skill_dmg": 0.0, "lifesteal": 0.0,
@@ -102,6 +105,7 @@ var _color = Color.WHITE
 var _mat = null
 var _fg_mesh = null
 var _flash = 0.0
+var vis_hold := 0.0      # hit stop: seconds the sprite pose is held (visual only, CombatFx.hit_stop)
 var _madness_dir = Vector3.ZERO
 var _madness_timer = 0.0
 var _bar_width = 1.6
@@ -892,6 +896,7 @@ func _enter_madness():
 	madness_left = arena.balance["sanity"]["madness_secs"]
 	move_target = null
 	attack_target = null
+	amove_point = null
 	arena.spawn_popup(global_position + Vector3(0, 3.2, 0), "疯狂!", Color(0.85, 0.2, 0.9))
 	if is_player:
 		arena.audio.play("madness")
@@ -910,6 +915,7 @@ func revive(pos):
 	_disp_left = 0.0
 	move_target = null
 	attack_target = null
+	amove_point = null
 	next_attack = {}
 	global_position = pos
 	brain = {}
@@ -1343,8 +1349,20 @@ func _update_visual(delta):
 func _animate_sprite(delta):
 	## Puppet-rig animation: UnitAnim polls velocity / _swing / _cast / _hit / stun / recall and drives the shader.
 	_anim_time += delta
+	if vis_hold > 0.0:   # hit stop: the pose (rig + sheet frame) stays put, the game itself runs on
+		vis_hold -= delta
+		if vis_hold <= 0.0 and _anim != null:
+			_anim.hold_end()
+		return
 	if _anim != null:
 		_anim.update(delta)
+
+
+## Hit stop (visual only): holds the sprite pose for `secs`; `flash` also keeps the hit flash on that long.
+func hold_visual(secs: float, flash := false) -> void:
+	vis_hold = maxf(vis_hold, secs)
+	if flash:
+		_flash = maxf(_flash, secs)
 
 
 ## Death hook (visual only): hands the sprite over to a detached death ghost before the arena hides / frees us.
@@ -1396,6 +1414,8 @@ func _player_update(delta):
 		attack_target = null
 	if attack_target != null and not attack_target.visible_to(self):
 		attack_target = null
+	if attack_target == null and amove_point != null:
+		attack_target = AttackMove.acquire(self)   # attack-move: the first enemy in range on the way
 	if attack_target != null:
 		if in_reach(attack_target):
 			face_point(attack_target.global_position)
@@ -1405,6 +1425,9 @@ func _player_update(delta):
 	elif move_target != null:
 		if move_toward_point(move_target, delta):
 			move_target = null
+	elif amove_point != null:
+		if move_toward_point(amove_point, delta):
+			amove_point = null
 
 
 func _tower_update():

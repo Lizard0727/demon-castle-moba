@@ -300,7 +300,9 @@ func _build_game() -> void:
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
 	_content.add_child(_toggle_row("快速购买提示（钱够时在推荐栏下弹出装备名称与简介，点击即买）", "quick_buy"))
 	_content.add_child(_corner_row())
-	_content.add_child(_range_row("视角灵敏度（拖动 / 中键移动镜头）", "cam_sensitivity", 0.5, 3.0))
+	_content.add_child(_toggle_row("命中停顿（自己命中时，只让自己和目标的画面顿一下，游戏不会变慢）", "hit_stop"))
+	_content.add_child(_toggle_row("镜头贴边滚动（鼠标移到窗口边缘时移动镜头；空格回到英雄，锁定视角时不滚动）", "cam_edge_pan"))
+	_content.add_child(_range_row("视角灵敏度（拖动 / 中键 / 贴边移动镜头）", "cam_sensitivity", 0.5, 3.0))
 	_content.add_child(_range_row("界面大小（战局 HUD）", "hud_scale", 0.8, 1.2))
 	_content.add_child(_range_row("范围指示透明度（技能 / 普攻范围）", "guide_opacity", 0.5, 1.5))
 	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
@@ -333,7 +335,7 @@ func _build_keys() -> void:
 		_content.add_child(row)
 	_content.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
 	_content.add_child(MetaUI.label("固定的鼠标操作（不可修改）", 17, MetaUI.GOLD_HI))
-	for m in [["鼠标左键 / 右键 点击地面", "移动"], ["鼠标左键 / 右键 点击敌人", "攻击目标"], ["技能键 (Q W E R)", "向鼠标指向位置释放"]]:
+	for m in [["鼠标左键 / 右键 点击地面", "移动（按住持续向鼠标移动）"], ["鼠标左键 / 右键 点击敌人", "攻击目标"], ["Shift + 右键 点击地面", "攻击移动（走 A）"], ["技能键 (Q W E R)", "向鼠标指向位置释放"]]:
 		var row = MetaUI.hbox(12)
 		row.add_child(_row_label(m[0], 340))
 		var p = MetaUI.panel(Color(0.08, 0.06, 0.11), MetaUI.GOLD_DIM, 1, 3, 6)
@@ -403,7 +405,7 @@ func _reset_tab() -> void:
 		4:
 			Settings.set_value("auto_update_check", true)
 		3:
-			for k in ["announcer", "auto_learn", "show_recommend", "quick_buy", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "hold_aim", "control_scheme", "show_attack_range", "cam_sensitivity", "hud_scale"]:
+			for k in ["announcer", "auto_learn", "show_recommend", "quick_buy", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "hold_aim", "hit_stop", "cam_edge_pan", "control_scheme", "show_attack_range", "cam_sensitivity", "hud_scale"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"
