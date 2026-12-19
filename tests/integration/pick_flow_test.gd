@@ -73,8 +73,32 @@ func _test_match_draft() -> void:
 	check(conceal_ok, "enemy cards are concealed and hide spells; ally cards show both")
 	var leaked = false
 	var guard = 0
+	var spell_phase_seen = false
+	var late_change = false
+	var phase_started_at = -1
+	var phase_len_ok = true
 	while not done[0] and guard < 400:
 		s._process(0.25)
+		if s._spell_phase and not spell_phase_seen:
+			spell_phase_seen = true
+			phase_started_at = guard
+			var all_locked_now = true
+			for c in s._slot_cards:
+				if c.state != "locked":
+					all_locked_now = false
+			check(all_locked_now and s._player_locked, "spell phase starts only once all 10 players (both teams) have locked")
+			check(absf(s._spell_left - 15.0) < 0.01 and s._ring.text == "15", "spell phase lasts 15 seconds (ring %s)" % s._ring.text)
+			var free_btn = ""
+			for id in s._spell_buttons.keys():
+				if not s._spells.has(id) and not (s._spell_buttons[id] as Button).disabled:
+					free_btn = id
+			check(free_btn != "", "spell buttons stay enabled after the hero is locked")
+			if free_btn != "":
+				s._on_spell(free_btn)
+				late_change = s._spells.has(free_btn) and (s._player_dict(s._player_slot)["spells"] as Array).has(free_btn)
+		if done[0] and phase_started_at >= 0:
+			var secs = (guard - phase_started_at + 1) * 0.25
+			phase_len_ok = secs >= 14.9 and secs <= 15.6
 		for c in enemy_cards:
 			if c.hero_id != "" or (c._status.text != "选择中…" and c._status.text != "已锁定" and c._status.text != "等待中"):
 				leaked = true
@@ -82,6 +106,9 @@ func _test_match_draft() -> void:
 			await process_frame
 		guard += 1
 	check(done[0], "匹配 draft finishes (%d steps)" % guard)
+	check(spell_phase_seen, "匹配 has the 15-second spell phase before loading")
+	check(late_change, "a summoner spell changed after locking is kept")
+	check(phase_len_ok, "loading starts when the 15 seconds are over")
 	check(not leaked, "no enemy hero name or portrait shown during champion select")
 	var all_locked = true
 	for c in enemy_cards:
@@ -96,6 +123,11 @@ func _test_match_draft() -> void:
 	if done[0]:
 		var cfg: Dictionary = done[1]
 		check(MatchBuilder.validate(cfg).is_empty(), "MatchConfig valid")
+		var me_sp = []
+		for p in cfg["players"]:
+			if bool(p["is_player"]):
+				me_sp = p["spells"]
+		check(me_sp == s._spells, "the late spell change reaches the MatchConfig")
 		check(cfg.has("seat_order") and (cfg["seat_order"] as Array).size() == 2, "config carries the seat order")
 		var enemy_heroes = true
 		for p in cfg["players"]:
@@ -185,6 +217,9 @@ func _test_ranked_screen() -> void:
 			if int(c.player["team"]) == 1 and (c.conceal or c.show_spells):
 				enemy_ok = false
 		check(enemy_ok, "seed %d: ranked shows enemy picks but not their spells" % sd)
+		s._player_locked = true
+		check(s._spells_frozen(), "seed %d: ranked keeps spells locked with the hero" % sd)
+		s._player_locked = false
 		host.queue_free()
 		await _frames(2)
 
