@@ -596,6 +596,7 @@ func _spawn_heroes():
 			player = u
 	for team in [0, 1]:
 		_assign_lanes(by_team[team])
+	_apply_runes()
 
 
 ## Lane assignment for a team: heroes' preferred lane (roster key "lane": top/mid/bot/jungle/support).
@@ -614,6 +615,30 @@ func _assign_lanes(list):
 		u.position = spawn_point(u.team, idx)
 
 
+## 铭文徽记: every hero gets the rune of the lane it was assigned (brain.role) from its player's loadout
+## (MatchConfig player "runes", src/meta/runes.gd). Players without a loadout (old configs / tests) get none.
+func _apply_runes():
+	for u in heroes:
+		apply_rune(u)
+
+
+## (Re)applies `u`'s rune for its current role; AiRoles.apply_team calls it again after re-assigning AI roles.
+func apply_rune(u):
+	if bool(match_config.get("no_runes", false)):
+		return
+	var loadout = u.get_meta("rune_loadout", {})
+	if not (loadout is Dictionary) or loadout.is_empty():
+		return
+	var lane = str(u.brain.get("role", u.hero_data.get("lane", "mid")))
+	var res = Runes.resolve(lane, loadout.get(lane, {}))
+	var hp_ratio = u.hp / maxf(u.max_hp, 1.0)
+	u.rune_bonus = res["bonus"]
+	u.rune_passive = res["passive"]
+	u.rune_info = {"rune": res["rune"], "level": res["level"], "effect": res["effect"], "stats": res["stats"], "lane": lane} if str(res["rune"]) != "" else {}
+	u.rebuild_item_bonus()
+	u.hp = u.max_hp * hp_ratio
+
+
 func _make_hero(data, pl):
 	var u = Unit.new()
 	u.slot = int(pl["slot"])
@@ -627,6 +652,8 @@ func _make_hero(data, pl):
 	rng_sp.seed = int(pl["slot"]) * 7919 + 13
 	for sid in SummonerSpells.fix_choice(pl.get("spells", []), data, rng_sp, not bool(pl.get("is_player", false)) and not bool(pl.get("remote", false))):
 		u.spells.append({"id": sid, "cd_left": 0.0})
+	if pl.get("runes", null) is Dictionary:
+		u.set_meta("rune_loadout", pl["runes"])
 	u.set_meta("spawn_index", int(pl["slot"]) % 5)
 	u.position = spawn_point(u.team, int(pl["slot"]) % 5)
 	_add_unit(u)
@@ -1391,7 +1418,8 @@ func _build_result(winner):
 			"ai_level": h.ai_level, "level": h.level, "kills": h.stats["kills"], "deaths": h.stats["deaths"], "assists": h.stats["assists"],
 			"gold_earned": int(h.stats["gold_earned"]), "damage_dealt": int(h.stats["damage_dealt"]), "damage_taken": int(h.stats["damage_taken"]),
 			"healing": int(h.stats["healing"]), "minions": h.stats["minions"], "monsters": h.stats["monsters"], "towers": h.stats["towers"],
-			"items": item_ids, "score": snappedf(sc, 0.1), "best_streak": h.stats["best_streak"]})
+			"items": item_ids, "score": snappedf(sc, 0.1), "best_streak": h.stats["best_streak"],
+			"role": str(h.brain.get("role", "")), "rune": h.rune_info.duplicate()})
 		if sc > best_score[h.team]:
 			best_score[h.team] = sc
 			best[h.team] = h.slot

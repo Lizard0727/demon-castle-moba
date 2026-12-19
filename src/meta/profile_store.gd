@@ -62,6 +62,7 @@ func default_data() -> Dictionary:
 		"last_seen_build": -1,                      # newest build this profile has launched (-1 = never; Mailbox.on_launch)
 		"mailbox": {"mails": [], "delivered": []},  # 信箱 (docs/mailbox.md): mails + every id ever delivered (dedup)
 		"events": {"last_seen": 0, "state": {}, "coupons": [], "remote": []},   # 活动 (docs/events.md, LiveEvents)
+		"runes": {},          # 铭文徽记: lane -> {xp, effect, stats: [id, id]} (src/meta/runes.gd)
 		"created": int(Time.get_unix_time_from_system()),
 	}
 
@@ -441,10 +442,88 @@ func add_rewards(result: Dictionary) -> Dictionary:
 	rw["mastery_after"] = hero_mastery(rw["hero"]) if rw["hero"] != "" else {}
 	if rw["mode"] == "ranked":
 		rw["ranked"] = _apply_ranked(result, rw)
+	rw["rune"] = _apply_rune_xp(result, rw)
 	_push_history(result, rw)
 	save()
 	changed.emit()
 	return rw
+
+
+# ----------------------------------------------------------------------------- 铭文徽记 (src/meta/runes.gd)
+
+## Stored entry of one lane's rune ({xp, effect, stats}); a legal default when nothing is saved.
+func rune_entry(lane: String) -> Dictionary:
+	var all_r = data.get("runes", {})
+	var e: Dictionary = (all_r.get(lane, {}) if all_r is Dictionary else {}) as Dictionary
+	var xp := maxi(0, int(e.get("xp", 0)))
+	var lvl := Runes.level_for_xp(xp)
+	var fixed := Runes.fix_choice(lane, lvl, str(e.get("effect", "")), e.get("stats", []) if e.get("stats", []) is Array else [])
+	return {"xp": xp, "level": lvl, "effect": fixed["effect"], "stats": fixed["stats"]}
+
+
+func _store_rune(lane: String, e: Dictionary) -> void:
+	if not (data.get("runes", null) is Dictionary):
+		data["runes"] = {}
+	data["runes"][lane] = {"xp": int(e["xp"]), "effect": str(e["effect"]), "stats": (e["stats"] as Array).duplicate()}
+
+
+## Loadout for a match (MatchConfig player "runes"): every lane at its saved level and gems.
+func rune_loadout() -> Dictionary:
+	var out := {}
+	for r in Runes.all():
+		var lane := str(r["lane"])
+		var e := rune_entry(lane)
+		out[lane] = {"level": e["level"], "effect": e["effect"], "stats": e["stats"]}
+	return out
+
+
+## Equips gems on a lane's rune (locked / unknown ones are replaced by legal defaults). Returns the saved entry.
+func set_rune_gems(lane: String, effect: String, stats: Array) -> Dictionary:
+	var e := rune_entry(lane)
+	var fixed := Runes.fix_choice(lane, int(e["level"]), effect, stats)
+	e["effect"] = fixed["effect"]
+	e["stats"] = fixed["stats"]
+	_store_rune(lane, e)
+	save()
+	changed.emit()
+	return rune_entry(lane)
+
+
+## Adds rune xp to a lane. Returns {lane, xp, before, after} progress dictionaries.
+func add_rune_xp(lane: String, amount: int) -> Dictionary:
+	var e := rune_entry(lane)
+	var before := Runes.progress(int(e["xp"]))
+	var cap_xp := Runes.xp_for_level(Runes.level_cap())
+	e["xp"] = mini(int(e["xp"]) + maxi(0, amount), cap_xp)
+	_store_rune(lane, e)
+	return {"lane": lane, "xp": amount, "before": before, "after": Runes.progress(int(e["xp"]))}
+
+
+## Spends essence on rune xp (Runes.essence_xp per essence; never past the level cap). Returns essence spent.
+func buy_rune_xp(lane: String, essence_amount: int) -> int:
+	if Runes.for_lane(lane).is_empty():
+		return 0
+	var e := rune_entry(lane)
+	var room := Runes.xp_for_level(Runes.level_cap()) - int(e["xp"])
+	var per := maxi(1, Runes.essence_xp())
+	var spend := mini(mini(essence_amount, essence()), int(ceil(float(room) / float(per))))
+	if spend <= 0:
+		return 0
+	data["essence"] = essence() - spend
+	add_rune_xp(lane, spend * per)
+	save()
+	changed.emit()
+	return spend
+
+
+## Match rune xp goes to the lane the player was assigned (result player "role"). {} when unknown.
+func _apply_rune_xp(result: Dictionary, rw: Dictionary) -> Dictionary:
+	var p = player_entry(result)
+	var lane = str(p.get("role", ""))
+	if lane == "" or Runes.for_lane(lane).is_empty():
+		return {}
+	var mult = float(cfg().get("rewards", {}).get("mode_mult", {}).get(str(rw["mode"]), 1.0))
+	return add_rune_xp(lane, Runes.match_xp(bool(rw["win"]), float(result.get("duration", 0.0)), mult))
 
 
 func _push_history(result: Dictionary, rw: Dictionary) -> void:
