@@ -73,7 +73,7 @@
   }
  },
  "throne": {
-  "hp": 6000,
+  "hp": 4800,
   "armor": 50,
   "range": 9.5,
   "atk_cd": 2.0,
@@ -446,15 +446,15 @@
  },
  "guard_minion": {
   "name": "保塔兵",
-  "per_lane": 2,
-  "hp": 850,
-  "atk": 55,
+  "per_lane": 1,
+  "hp": 650,
+  "atk": 42,
   "range": 2.2,
   "atk_cd": 1.2,
   "speed": 3.4,
   "gold": 30,
   "xp": 40,
-  "armor": 30
+  "armor": 20
  },
  "nexus_tower": {
   "hp": 3600,
