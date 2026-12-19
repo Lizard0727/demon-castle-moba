@@ -9,7 +9,7 @@
     {
       "id": "warrior", "lane": "top", "name": "战士铭文", "icon": "战", "color": "#c8643c",
       "desc": "主升生命和双抗，适合站在前排单打独斗。",
-      "main": {"hp": 240, "armor": 6, "mr": 6},
+      "main": {"hp": 180, "armor": 5, "mr": 5},
       "effects": [
         {"id": "rune_unsinking", "name": "不沉之心", "unlock": 1, "shape": ["poly", 3, "dot"], "desc": "生命低于 30% 时获得 220 点护盾，并减伤 15%，持续 2 秒。冷却 75 秒。",
           "passive": {"type": "low_hp", "below": 0.3, "cd": 75, "text": "不沉", "self_fx": {"shield": 220, "reduce": {"pct": 0.15, "secs": 2.0}}}},
@@ -40,7 +40,7 @@
     {
       "id": "arcane", "lane": "mid", "name": "秘术铭文", "icon": "秘", "color": "#8a6ad8",
       "desc": "主升技能伤害和冷却缩减，适合法师和刺客。",
-      "main": {"skill_dmg": 0.08, "cdr": 0.04, "sanity_max": 10},
+      "main": {"skill_dmg": 0.06, "cdr": 0.03, "sanity_max": 10},
       "effects": [
         {"id": "rune_abyss_echo", "name": "渊鸣", "unlock": 1, "shape": ["star", 6, "none"], "desc": "技能命中敌方英雄时，额外造成其最大生命 3% 的法术伤害。冷却 8 秒。",
           "passive": {"type": "on_spell", "cd": 8, "pct_hp": 0.03, "dmg_type": "magic", "heroes_only": true}},
@@ -71,7 +71,7 @@
     {
       "id": "marksman", "lane": "bot", "name": "射手铭文", "icon": "射", "color": "#d8b04a",
       "desc": "主升攻击和攻速，适合远程射手。",
-      "main": {"atk": 10, "atk_speed": 0.08},
+      "main": {"atk": 12, "atk_speed": 0.1},
       "effects": [
         {"id": "rune_repeater", "name": "连弩", "unlock": 1, "shape": ["star", 4, "none"], "desc": "每第 4 次普攻额外造成 25 +30% 攻击的物理伤害。",
           "passive": {"type": "on_hit", "n": 4, "damage": 25, "atk_ratio": 0.3, "dmg_type": "phys"}},
@@ -133,7 +133,7 @@
     {
       "id": "lampkeeper", "lane": "support", "name": "守灯铭文", "icon": "灯", "color": "#7fc4e8",
       "desc": "主升生命、治疗护盾效果和冷却缩减，适合保护同伴。",
-      "main": {"hp": 150, "heal_power": 0.08, "cdr": 0.03},
+      "main": {"hp": 180, "heal_power": 0.1, "cdr": 0.03},
       "effects": [
         {"id": "rune_lamp_word", "name": "灯语", "unlock": 1, "shape": ["poly", 8, "ring"], "desc": "身边 6 米内的友方英雄受到的伤害减少 4%。",
           "passive": {"type": "aura", "radius": 6.0, "ally_status": {"reduce": {"pct": 0.04}}}},
