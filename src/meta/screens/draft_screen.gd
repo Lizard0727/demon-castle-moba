@@ -131,22 +131,17 @@ func _build_team_col(team: int) -> Control:
 
 ## 匹配 (5v5): only teammates' picks are visible; the enemy's heroes appear on the loading screen. Ranked overrides (draft).
 func _conceals_enemy() -> bool:
-	return str(lobby.get("mode", "5v5")) == "5v5"
+	return not DraftRules.hero_visible(str(lobby.get("mode", "5v5")), 0, 1)
 
 
 ## The team's players in seat order (top to bottom). A new random order every game, so the player's own seat moves too.
 func _seat_order(team: int) -> Array:
-	var out = []
+	var by_slot = {}
 	for p in lobby["players"]:
-		if int(p["team"]) == team:
-			out.append(p)
-	var rng = RandomNumberGenerator.new()
-	rng.seed = int(lobby.get("seed", 0)) * 31 + team + 7
-	for i in range(out.size() - 1, 0, -1):
-		var j = rng.randi() % (i + 1)
-		var tmp = out[i]
-		out[i] = out[j]
-		out[j] = tmp
+		by_slot[int(p["slot"])] = p
+	var out = []
+	for sl in DraftRules.seat_order(lobby["players"], team, int(lobby.get("seed", 0))):
+		out.append(by_slot[sl])
 	return out
 
 

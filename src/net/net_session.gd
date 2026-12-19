@@ -531,11 +531,7 @@ func _broadcast_roster() -> void:
 ## are revealed on the loading screen.
 func roster_for(slot: int) -> Array:
 	var team = int(roster[slot]["team"]) if slot >= 0 and slot < roster.size() else -1
-	var out = roster.duplicate(true)
-	for e in out:
-		if int(e["team"]) != team and str(e["hero"]) != "":
-			e["hero"] = "?"
-	return out
+	return DraftRules.masked_for("5v5", roster, team)
 
 
 ## Pick my hero (host: applies locally; client: asks the host). Same-team duplicates are refused by the host.
