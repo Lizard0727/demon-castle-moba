@@ -85,7 +85,7 @@ func _build_banner(parent: Control) -> void:
 	_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_banner.add_child(_banner_label)
 	var info = MetaUI.label("%s  ·  用时 %s" % [{"practice": "练习模式", "ranked": "排位赛"}.get(str(result.get("mode", "5v5")), "5v5 对战"), MetaData.fmt_time(float(result.get("duration", 0.0)))], 15, MetaUI.DIM)
-	info.position = Vector2(8, 6)
+	info.position = Vector2(8, 14)   # under the banner's top gold line (cy - 36), not through it
 	_banner.add_child(info)
 	_banner.resized.connect(func(): _banner_label.pivot_offset = _banner.size * 0.5)
 

@@ -13,7 +13,7 @@ func _init(info: Dictionary) -> void:
 	var row = MetaUI.hbox(10)
 	add_child(row)
 	var live = bool(info["live"])
-	var pt = MetaPortrait.new(str(info["id"]), Vector2(80, 80))
+	var pt = MetaPortrait.new(str(info["id"]), Vector2(64, 64))
 	pt.locked = live and not bool(info["owned"])
 	pt.dim = 0.0 if live else 0.5
 	pt.border = MetaUI.GOLD
@@ -22,8 +22,8 @@ func _init(info: Dictionary) -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(col)
-	col.add_child(MetaUI.label(str(info["name"]), 18, MetaUI.CREAM))
-	col.add_child(MetaUI.label(str(info["cls"]), 13, MetaUI.DIM))
+	col.add_child(_fit(MetaUI.label(str(info["name"]), 18, MetaUI.CREAM)))
+	col.add_child(_fit(MetaUI.label(str(info["cls"]), 13, MetaUI.DIM)))
 	var sub = ""
 	var sc = MetaUI.GOLD_HI
 	if not live:
@@ -36,9 +36,17 @@ func _init(info: Dictionary) -> void:
 		sub = "%d 旧印（券 -%d%%）" % [int(info["price"]), int(info["coupon_pct"])]
 	else:
 		sub = "%d 旧印" % int(info["price"])
-	col.add_child(MetaUI.label(sub, 15, sc))
-	var b = MetaButton.new("查看" if live else "敬请期待", MetaButton.Kind.NORMAL, Vector2(88, 44))
+	col.add_child(_fit(MetaUI.label(sub, 15, sc)))
+	var b = MetaButton.new("查看" if live else "敬请期待", MetaButton.Kind.NORMAL, Vector2(72 if live else 88, 44))
 	b.disabled = not live
 	b.name = "View_%s" % str(info["id"])
 	b.pressed.connect(func(): view_hero.emit(str(info["id"])))
 	row.add_child(b)
+
+
+## Long names / prices end in "…" instead of widening the card (three cards share the row; the tooltip has the text).
+static func _fit(l: Label) -> Label:
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.tooltip_text = l.text
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	return l

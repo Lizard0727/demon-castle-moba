@@ -238,7 +238,8 @@ void vertex() {
 		p.y = max(p.y, -0.02 * H);
 	}
 
-	VERTEX.xy = p;
+	// the billboard drops the node's basis, so carry its scale over by hand (giant / frenzy forms tween Unit.scale)
+	VERTEX.xy = p * length(MODEL_MATRIX[1].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }

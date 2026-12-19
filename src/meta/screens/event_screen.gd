@@ -156,7 +156,7 @@ func _build_bottom(ev: Dictionary) -> void:
 	_scroll_box.add_child(row)
 	var left = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.88), MetaUI.GOLD_DIM, 2, 6, 10)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.15
+	left.size_flags_stretch_ratio = 2.6   # three hero cards; the info text wraps in the narrower right panel
 	row.add_child(left)
 	var lv = MetaUI.vbox(6)
 	left.add_child(lv)
@@ -178,7 +178,7 @@ func _build_bottom(ev: Dictionary) -> void:
 	var info = MetaUI.label(str(ev.get("info", "")), 14, Color(0.88, 0.82, 0.72))
 	info.name = "InfoText"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.custom_minimum_size = Vector2(300, 0)
+	info.custom_minimum_size = Vector2(230, 0)   # 300 + the cards pushed the row past the screen's right edge
 	rv.add_child(info)
 
 

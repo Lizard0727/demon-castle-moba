@@ -19,6 +19,7 @@ var _queue = []
 var _active = []          ## [{node, left}]
 var _big = null           ## currently showing big ribbon: {node, left}
 var shown_log = []        ## every presented model (for tests)
+var push := 0.0           ## px the column is moved down (HudEvents keeps it under a multi-line notice)
 
 
 func setup(p_arena) -> void:
@@ -44,8 +45,20 @@ func _apply_pos() -> void:
 	var f = clampf(float(Settings.get_value("kill_banner_pos")), 0.05, 0.14)
 	_box.anchor_top = f
 	_box.anchor_bottom = f
-	_box.offset_top = 0
-	_box.offset_bottom = 0
+	_box.offset_top = push
+	_box.offset_bottom = push
+
+
+## Top of the banner column in this control's coordinates (before `push`).
+func base_top() -> float:
+	return _box.anchor_top * size.y if _box != null else 0.0
+
+
+## Bottom of the shown banners in this control's coordinates, or -1 when none is showing.
+func shown_bottom() -> float:
+	if _box == null or _active.is_empty():
+		return -1.0
+	return _box.position.y + _box.get_combined_minimum_size().y
 
 
 func _on_game_event(type, d) -> void:

@@ -45,7 +45,11 @@ func _quad(c: Color) -> MeshInstance3D:
 ## Refreshes the bar from a PassiveInfo.read() dict.
 func update_info(info: Dictionary, hero) -> void:
 	visible = not hero.dead and bool(info.get("has", false))
-	position = Vector3(0, maxf(float(hero._sprite_h), 1.8) + 0.55, 0)
+	# right above the hp bar (the name tag moves over it, see OverheadLayout), on the camera's up axis like the sprite
+	var above = OverheadLayout.meter_above()
+	var cam = hero.arena.camera if hero.arena != null else null
+	var cb: Basis = cam.global_transform.basis.orthonormalized() if cam != null else Basis.IDENTITY
+	global_transform = Transform3D(cb, OverheadLayout.head_point(hero, above))
 	var r = clampf(float(info.get("ratio", 0.0)), 0.0, 1.0)
 	_fill.mesh.size = Vector2(maxf(W * r, 0.001), 0.14)
 	_fill.position = Vector3(-W * 0.5 * (1.0 - r), 0, 0.001)

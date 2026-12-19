@@ -216,7 +216,10 @@ func _rebuild_detail() -> void:
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nm.custom_minimum_size = Vector2(240, 0)
 	info.add_child(nm)
-	info.add_child(MetaUI.label("%s  ·  %s" % [h.get("cls", ""), h.get("role", "")], 15, MetaUI.DIM))
+	var cls = MetaUI.label("%s  ·  %s" % [h.get("cls", ""), h.get("role", "")], 15, MetaUI.DIM)
+	cls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # two-form heroes have long class names: wrap, never widen the panel
+	cls.custom_minimum_size = Vector2(240, 0)
+	info.add_child(cls)
 	info.add_child(MetaUI.hsep(MetaUI.GOLD))
 	info.add_child(_stat_row("生命", float(h["hp"]), _stat_max("hp"), str(int(h["hp"])), Color(0.8, 0.25, 0.3)))
 	info.add_child(_stat_row("攻击", float(h["atk"]), _stat_max("atk"), str(int(h["atk"])), Color(0.9, 0.6, 0.25)))

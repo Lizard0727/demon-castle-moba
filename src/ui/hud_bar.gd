@@ -197,14 +197,15 @@ class StatPanel extends Control:
 
 	func _draw():
 		var font = get_theme_default_font()
-		var colw = size.x * 0.5
+		var colw = (size.x - 6.0) * 0.5
 		for i in rows.size():
 			var col = i % 2
 			var row = i / 2
-			var x = 7.0 + col * (colw - 2.0)
+			var x = 5.0 + col * colw
 			var y = 19.0 + row * 17.0
 			draw_string(font, Vector2(x, y), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.78, 0.66, 0.42))
-			draw_string(font, Vector2(x + 24.0, y), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, colw - 30.0, 12, Color(0.96, 0.95, 0.9))
+			# 22 px after the label: four characters ("0.92", "3.95") fit whole at 11 px (at 12 px they were cut to "0.9")
+			draw_string(font, Vector2(x + 23.0, y), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, colw - 24.0, 11, Color(0.96, 0.95, 0.9))
 
 
 ## One owned-item cell (3 x 2 grid). STOP so clicks never reach the world; the tooltip comes from the HudTip region.

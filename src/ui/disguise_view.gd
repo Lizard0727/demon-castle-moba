@@ -50,7 +50,8 @@ static func sync_marker(u) -> void:
 	var d = info(u)
 	var tag: Label3D = m.get_node("Tag")
 	tag.text = "◈ 拟态：%s" % d.get("as_name", "")
-	tag.position = Vector3(0, maxf(float(u._sprite_h), 1.8) + 1.75, 0)
+	# above the bar and name tag (and the player's passive meter), on the camera's up axis like the sprite
+	tag.global_position = OverheadLayout.head_point(u, 2.2 if u.is_player else 1.45)
 	var pulse = 0.5 + 0.5 * sin(float(u.arena.elapsed) * 4.0)
 	(m.get_node("Gold").material_override as StandardMaterial3D).albedo_color = Color(RING_GOLD, RING_GOLD.a * (0.6 + 0.4 * pulse))
 	(m.get_node("Violet").material_override as StandardMaterial3D).albedo_color = Color(RING_VIOLET, RING_VIOLET.a * (1.0 - 0.4 * pulse))

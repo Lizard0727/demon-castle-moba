@@ -1615,6 +1615,9 @@ func latest_order(team, secs = 25.0):
 
 # ---------------------------------------------------------------------- vfx
 
+var _popup_recent: Array = []   ## [[pos, ticks_msec]] popups of the last 0.6 s (spawn_popup stacks them)
+
+
 func spawn_popup(pos, text, color):
 	if net_tap.is_valid():
 		net_tap.call("popup", pos, text, color)
@@ -1632,9 +1635,26 @@ func spawn_popup(pos, text, color):
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	add_child(l)
-	l.position = pos
+	# Callers give a height over the unit's feet. Sprites are billboards, so measure it on the camera's up axis (plus room
+	# for the bar and name tag), and stack popups that come at once on one spot instead of printing them on each other.
+	var cb: Basis = camera.global_transform.basis.orthonormalized() if camera != null else Basis.IDENTITY
+	var up = cb.y
+	var now = Time.get_ticks_msec()
+	_popup_recent = _popup_recent.filter(func(q): return now - int(q[1]) < 600)
+	var n = 0
+	for q in _popup_recent:
+		if Vector2(q[0].x - pos.x, q[0].z - pos.z).length_squared() < 1.44:
+			n += 1
+	_popup_recent.append([pos, now])
+	var lift = 0.0   # over the staggered bars of a pile of heroes (OverheadLayout)
+	for h in heroes:
+		if Vector2(h.global_position.x - pos.x, h.global_position.z - pos.z).length_squared() < 1.44:
+			lift = maxf(lift, float(h.bar_lift))
+	# 2nd / 3rd popup at once go to the right / left, then a row higher
+	var start = Vector3(pos.x, 0.0, pos.z) + up * (pos.y + 0.6 + lift + 0.5 * mini(n / 3, 4)) + cb.x * [0.0, 0.8, -0.8][n % 3]
+	l.position = start
 	var tw = create_tween()
-	tw.tween_property(l, "position:y", pos.y + 1.5, 0.8)
+	tw.tween_property(l, "position", start + up * 1.2, 0.8)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(l.queue_free)
 
@@ -2222,5 +2242,5 @@ class FocusMark extends Node3D:
 		var p = u.global_position
 		ring.global_position = Vector3(p.x, 0.12, p.z)
 		_t += 0.05
-		arrow.global_position = Vector3(p.x, maxf(float(u._sprite_h), 1.8) + 1.0 + sin(_t * 6.0) * 0.15, p.z)
+		arrow.global_position = OverheadLayout.head_point(u, (1.55 if u.kind == "hero" else 0.95) + sin(_t * 6.0) * 0.12)   # above bar + name
 		arrow.rotation.x = PI

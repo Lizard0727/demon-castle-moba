@@ -105,7 +105,9 @@ var _flash = 0.0
 var _madness_dir = Vector3.ZERO
 var _madness_timer = 0.0
 var _bar_width = 1.6
-var _bar_root = null     # bars/labels counter-rotated so they ignore the unit's facing
+var _bar_root = null     # bars/labels, turned to the camera each frame (offsets run along the screen's up axis)
+var _name_label = null
+var bar_lift := 0.0       ## extra screen-up offset of the overhead bar (OverheadLayout staggers stacked heroes)
 var _sprite = null       # Sprite3D painted character (preferred over the primitive model)
 var _sprite_h = 2.0
 var _sprite_w = 1.0
@@ -548,7 +550,7 @@ func _build_visual(color, size, show_name):
 		_level_label.no_depth_test = true
 		_level_label.outline_size = 8
 		_level_label.modulate = Color(1.0, 0.9, 0.6)
-		_level_label.position = Vector3(-_bar_width * 0.5 - 0.22, top, 0)
+		_level_label.position = Vector3(-(_bar_width * 0.5 + 0.2) / BAR_BOOST, top, 0)   # the bar quad ignores BAR_BOOST
 		_level_label.render_priority = 6
 		_bar_root.add_child(_level_label)
 	if is_player:
@@ -578,10 +580,19 @@ func _build_visual(color, size, show_name):
 		label.no_depth_test = true
 		label.position = Vector3(0, top + 0.5, 0)
 		_bar_root.add_child(label)
+		_name_label = label
 
 
 func _update_bar(delta):
-	_bar_root.rotation.y = -rotation.y
+	# The sprite is a camera-facing billboard, so its head sits _sprite_h along the camera's up axis. Lay the bar out on
+	# that same axis (a world-vertical offset shows only cos(pitch) ~ 0.54 of its length and put the bar on the head).
+	var cam = arena.camera
+	if cam != null:
+		var cb: Basis = cam.global_transform.basis.orthonormalized()
+		var grow = absf(scale.y)   # giant / frenzy forms tween Unit.scale
+		_bar_root.global_transform = Transform3D(cb * Basis.from_scale(Vector3.ONE * BAR_BOOST), global_position + cb.y * (_sprite_h * (grow - 1.0) + bar_lift))
+	else:
+		_bar_root.rotation.y = -rotation.y
 	var ratio = SkillExt.bar_ratio(self, clamp(hp / max_hp, 0.0, 1.0))   # disguise look / curse illusion (cosmetic)
 	_bar_trail = max(ratio, _bar_trail - delta * 0.45)
 	var sh = shield_bar(ratio, maxf(shield, 0.0) / max_hp, _bar_sh_trail, delta)

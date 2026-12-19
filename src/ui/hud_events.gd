@@ -33,6 +33,8 @@ var _score_panel = null
 var _score_t = 0.0
 var _fps_label = null
 var kill_banner = null
+var notice_label: Label = null   ## Hud's toast line at the top centre; the banners below make room for it
+var covered := false             ## Hud: a full panel (the shop) is open, hide the banners over it
 
 const COMMANDS = [["attack", "进攻"], ["retreat", "撤退"], ["gather", "集合"], ["defend", "防守"], ["push", "推塔"], ["objective", "打龙/魔王"], ["farm", "发育"], ["danger", "小心"]]
 
@@ -110,15 +112,40 @@ func _show_banner(text, sub, color, prio):
 	tw.tween_property(_banner_box, "modulate:a", 1.0, 0.12)
 
 
+const BANNER_MAX_Y := 216.0   ## lowest top for the announcement banner (30% of 720)
+
+
+## Top centre holds three things that can show at once: Hud's notice line (it can wrap to several lines), the kill
+## banners and the big announcement banner. Lay them out as one column so they never print over each other.
+func _stack_top() -> bool:
+	kill_banner.visible = not covered
+	var y = 0.0
+	if notice_label != null and notice_label.text != "" and notice_label.is_visible_in_tree():
+		y = notice_label.get_rect().end.y - position.y + 4.0   # both live in the HUD's 1280x720 frame
+	kill_banner.push = maxf(0.0, y - kill_banner.base_top())
+	var kb = kill_banner.shown_bottom()
+	if kb >= 0.0:
+		y = maxf(y, kb + 6.0)
+	# the banner never comes down into the fight (centre band from 30% of the height): it waits for the kill rows
+	var hold = y > BANNER_MAX_Y
+	_banner_box.offset_top = maxf(y, 96.0) if not hold else 96.0
+	_banner_box.visible = not covered and not hold
+	return hold
+
+
 # ---------------------------------------------------------------- kill feed
+
+const FEED_W := 290.0       ## feed column width (right edge of the 1280 frame, clear of the kill banner ribbon)
+const FEED_MAX_H := 232.0   ## oldest rows drop before the column reaches the recommended-items strip (y 290)
 
 func _build_feed():
 	_feed_box = VBoxContainer.new()
 	_feed_box.set_anchors_preset(Control.PRESET_TOP_RIGHT, true)
 	_feed_box.anchor_left = 1.0
 	_feed_box.anchor_right = 1.0
-	_feed_box.offset_left = -430
+	_feed_box.offset_left = -14 - FEED_W   # stays right of the kill banner ribbon (centre +-330)
 	_feed_box.offset_right = -14
+	_feed_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_feed_box.offset_top = 104 if TouchMode.enabled() else 46
 	_feed_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,15 +168,29 @@ func _on_feed(text, color):
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.add_theme_font_size_override("font_size", 16)
 	l.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.35))
+	# long lines (assists, long names) wrap inside the column instead of running off the screen edge
+	var inner = FEED_W - 13.0
+	var text_w = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x if _font != null else 0.0
+	if text_w > inner:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = inner
+	pc.set_meta("feed_h", ceilf(maxf(text_w, 1.0) / inner) * 19.0 + 13.0)   # rows of ~19 px + margins + separation
 	pc.add_child(l)
 	_feed_box.add_child(pc)
-	while _feed_box.get_child_count() > 6:
+	while _feed_box.get_child_count() > 6 or (_feed_box.get_child_count() > 1 and _feed_height() > FEED_MAX_H):
 		_feed_box.get_child(0).queue_free()
 		_feed_box.remove_child(_feed_box.get_child(0))
 	var tw = create_tween()
 	tw.tween_interval(6.0)
 	tw.tween_property(pc, "modulate:a", 0.0, 1.0)
 	tw.tween_callback(pc.queue_free)
+
+
+func _feed_height() -> float:
+	var h = 0.0
+	for c in _feed_box.get_children():
+		h += float(c.get_meta("feed_h", 32.0))
+	return h
 
 
 # ------------------------------------------------------------ death overlay
@@ -585,7 +626,8 @@ func _process(delta):
 	var want = pc.size if pc != null else get_viewport_rect().size
 	if size != want:
 		size = want
-	if _banner_left > 0.0:
+	var held = _stack_top()
+	if _banner_left > 0.0 and not held:
 		_banner_left -= delta
 		if _banner_left <= 0.0:
 			var tw = create_tween()

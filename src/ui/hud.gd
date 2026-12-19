@@ -103,11 +103,15 @@ func setup(p_arena):
 	root.add_child(_events)
 	_events.setup(arena, _theme)
 	_events.tip = _tip
+	_events.notice_label = _notice_label
 	_events.inspect_requested.connect(func(h): _inspect.show_hero(h, true))
 	_inspect.blocked_fn = _events.is_chat_open
 	_minimap.clicked.connect(_on_minimap_click)
 	arena.match_ended.connect(_on_match_ended)
 	arena.notice.connect(_show_notice)
+	var overhead = OverheadLayout.new()   # staggers piled-up hero bars, hides their name tags
+	add_child(overhead)
+	overhead.setup(arena)
 	if _touch_mode:
 		_enter_touch_mode()
 
@@ -144,15 +148,15 @@ func _enter_touch_mode() -> void:
 	_xp_bar.position = Vector2(640.0 - 114.0, 720.0 - 8.0)
 	_xp_bar.size = Vector2(228, 6)
 	_xp_label.visible = false
-	_info_label.position = Vector2(-190, -128)
+	_info_label.position = Vector2(640.0 - 190.0, 720.0 - 128.0)   # frame coordinates (the label is already laid out)
 	_deco.touch = true
 	_deco.portrait_rect = Rect2(640.0 - 28.0, 720.0 - 102.0, 56, 56)
 	_deco.badge_pos = Vector2(640.0 + 27.0, 720.0 - 47.0)
 	_tip.touch = true
 	_buffs.position = Vector2(292, 720 - 190)   # clear of the joystick
 	_passive.position = Vector2(292, 720 - 50)
-	_passive.size = Vector2(156, 46)
-	_passive.custom_minimum_size = _passive.size
+	_passive.custom_minimum_size = Vector2(156, 46)   # minimum first: the 190 px one would keep it wide, under the hp orb
+	_passive.size = _passive.custom_minimum_size
 	_touch = TouchControls.new()
 	_screen.add_child(_touch)
 	_touch.setup(self, arena)
@@ -322,8 +326,8 @@ func _build_top_desktop(root):
 	root.add_child(_obj_label)
 	_notice_label = Label.new()
 	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice_label.position = Vector2(-260, 52)
-	_notice_label.size = Vector2(520, 28)
+	_notice_label.position = Vector2(-330, 52)   # wide enough that long tips take two lines, clear of the kill feed
+	_notice_label.size = Vector2(660, 28)
 	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice_label.modulate = Color(1, 0.9, 0.6)
@@ -420,7 +424,7 @@ func _build_bottom_desktop(root):
 		_tip.add_region(c, func():
 			return HudItems.tip_bb(player.items[i], arena.items_data) if i < player.items.size() else "")
 	_info_label = Label.new()
-	_info_label.position = Vector2(HudBar.ITEM_X, HudBar.H - 13.0)
+	_info_label.position = Vector2(HudBar.ITEM_X, HudBar.H - 16.0)   # glyphs end ~2 px above the screen edge
 	_info_label.size = Vector2(108, 14)
 	_info_label.add_theme_font_size_override("font_size", 12)
 	_info_label.add_theme_color_override("font_color", Color(1, 0.88, 0.45))
@@ -933,6 +937,7 @@ func _process(delta):
 		_xp_bar.value = need if maxed else player.xp
 		_xp_label.text = "满级" if maxed else "经验 %d/%d" % [int(player.xp), int(need)]
 		_item_bar.items = player.items
+	_events.covered = _shop_panel.is_open()
 	if _shop_panel.is_open():
 		_shop_panel.refresh(player, arena.items_data)
 	var san_max = arena.balance["sanity"]["max"]
