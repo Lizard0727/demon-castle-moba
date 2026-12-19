@@ -1684,7 +1684,7 @@ func latest_order(team, secs = 25.0):
 
 # ---------------------------------------------------------------------- vfx
 
-var _popup_recent: Array = []   ## [[pos, ticks_msec]] popups of the last 0.6 s (spawn_popup stacks them)
+var _popup_recent: Array = []   ## [[pos, game msec]] popups of the last 0.8 s (spawn_popup stacks them)
 
 
 func spawn_popup(pos, text, color):
@@ -1708,8 +1708,9 @@ func spawn_popup(pos, text, color):
 	# for the bar and name tag), and stack popups that come at once on one spot instead of printing them on each other.
 	var cb: Basis = camera.global_transform.basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var up = cb.y
-	var now = Time.get_ticks_msec()
-	_popup_recent = _popup_recent.filter(func(q): return now - int(q[1]) < 600)
+	# game time (popups live 0.8 s of game time; a slow frame rate or time_scale must not shorten the stacking window)
+	var now = int(elapsed * 1000.0) if running else Time.get_ticks_msec()
+	_popup_recent = _popup_recent.filter(func(q): return now - int(q[1]) < 800 and now >= int(q[1]))
 	var n = 0
 	for q in _popup_recent:
 		if Vector2(q[0].x - pos.x, q[0].z - pos.z).length_squared() < 1.44:
@@ -1720,7 +1721,9 @@ func spawn_popup(pos, text, color):
 		if Vector2(h.global_position.x - pos.x, h.global_position.z - pos.z).length_squared() < 1.44:
 			lift = maxf(lift, float(h.bar_lift))
 	# 2nd / 3rd popup at once go to the right / left, then a row higher
-	var start = Vector3(pos.x, 0.0, pos.z) + up * (pos.y + 0.6 + lift + 0.5 * mini(n / 3, 4)) + cb.x * [0.0, 0.8, -0.8][n % 3]
+	# side step wide enough for a 3-4 digit number (about 0.33 m per glyph at this size)
+	var side = maxf(0.9, 0.36 * text.length() + 0.25)
+	var start = Vector3(pos.x, 0.0, pos.z) + up * (pos.y + 0.6 + lift + 0.6 * mini(n / 3, 4)) + cb.x * [0.0, side, -side][n % 3]
 	l.position = start
 	var tw = create_tween()
 	tw.tween_property(l, "position", start + up * 1.2, 0.8)
