@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_test_ranked_plan()
 	await _test_ranked_screen()
 	await _test_loading()
+	_test_room_roster()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROF))
 	print("pick_flow_test: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -215,6 +216,22 @@ func _test_loading() -> void:
 	check(order == [3, 0, 4, 1, 2, 9, 5, 8, 6, 7], "cards follow the champion-select seat order")
 	host.queue_free()
 	await _frames(2)
+
+
+## 联机房间: the roster a client receives hides the other team's picks.
+func _test_room_roster() -> void:
+	print("联机房间: enemy picks hidden in the roster")
+	var ns = NetSession.new()
+	ns.roster = []
+	for slot in range(10):
+		ns.roster.append({"slot": slot, "team": slot / 5, "kind": "human" if slot in [0, 1, 6] else "bot", "peer": slot + 1, "name": "p%d" % slot,
+			"hero": ["harold", "bram", "", "", "", "", "mara", "", "", ""][slot], "ready": false, "ping": -1})
+	var r1 = ns.roster_for(1)
+	check(str(r1[0]["hero"]) == "harold" and str(r1[6]["hero"]) == "?", "team 0 player sees teammate's hero, enemy's pick as ?")
+	var r6 = ns.roster_for(6)
+	check(str(r6[0]["hero"]) == "?" and str(r6[1]["hero"]) == "?" and str(r6[6]["hero"]) == "mara" and str(r6[7]["hero"]) == "", "team 1 player: enemy picks ?, unpicked stay empty, own pick visible")
+	check(str(ns.roster[0]["hero"]) == "harold", "host keeps the full roster")
+	ns.free()
 
 
 ## Control root with the meta theme (stands in for MetaFlow's root when a screen is shown on its own).
