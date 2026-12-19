@@ -180,7 +180,7 @@
   },
   "inhibitor_ally_destroyed": {
    "cue": "voice_ally_inhibitor_destroyed",
-   "text": "我方封印被破坏",
+   "text": "我方祭坛被破坏",
    "color": "#ff4040",
    "priority": 4,
    "cooldown": 4,
@@ -188,7 +188,7 @@
   },
   "inhibitor_enemy_destroyed": {
    "cue": "voice_enemy_inhibitor_destroyed",
-   "text": "敌方封印被破坏",
+   "text": "敌方祭坛被破坏",
    "color": "#ffcc66",
    "priority": 4,
    "cooldown": 4,
@@ -196,12 +196,12 @@
   },
   "throne_attack": {
    "cue": "voice_throne_attack",
-   "text": "王座正在遭受攻击",
+   "text": "水晶正在遭受攻击",
    "color": "#ff4040",
    "priority": 4,
    "cooldown": 15,
    "banner": true,
-   "sub": "守住王座"
+   "sub": "守住水晶"
   },
   "beast_spawn_soon": {
    "cue": "voice_beast_spawn_soon",
@@ -382,7 +382,7 @@
   },
   "ace": "{team} 被团灭",
   "tower_destroyed": "{team}的{lane}路 {tier} 防御塔被摧毁",
-  "inhibitor_destroyed": "{team}的{lane}路封印被破坏",
+  "inhibitor_destroyed": "{team}的{lane}路祭坛被破坏",
   "dragon_slain": "{team} 击杀了深渊巨兽",
   "boss_slain": "{team} 击杀了魔王",
   "player_died": "你被 {killer} 击杀了",

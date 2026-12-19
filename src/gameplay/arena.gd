@@ -9,6 +9,8 @@ signal notice(text)
 signal game_event(type, data)
 
 const AiRoles = preload("res://src/ai/ai_roles.gd")
+const StructureRules = preload("res://src/gameplay/structure_rules.gd")
+const StructureShieldFx = preload("res://src/gameplay/structure_shield_fx.gd")
 
 var balance = {}
 var heroes_data = []
@@ -49,6 +51,7 @@ var wave_count = 0
 var _spawn_queue = []
 var beast_stacks = {0: 0, 1: 0}
 var empower_left = {0: 0.0, 1: 0.0}   # boss buff: empowered minions for this team
+var empower_lords = {0: [], 1: []}    # shadow lords that keep empower_left up (balance boss.empower_until_lord_dies)
 var dark_tide_left = 0.0
 var _dark_tide_next = 0.0
 var _dark_tide_warned = false
@@ -118,6 +121,7 @@ func start(config_or_hero):
 	for sk in ["tower", "seal", "nexus_tower", "throne"]:
 		if balance.has(sk):
 			balance[sk]["hp"] = float(balance[sk]["hp"]) * shp
+	StructureRules.prepare_balance(balance)   # crystal shot numbers derived from the nexus tower (docs/towers.md)
 	geo = map.geo
 	terrain = MapTerrain.new(map)
 	audio = AudioFx.new()
@@ -194,8 +198,8 @@ func _process(delta):
 		update_vision()
 	_update_camera(delta)
 	combat_left = max(0.0, combat_left - delta)
-	for t in empower_left.keys():
-		empower_left[t] = max(0.0, empower_left[t] - delta)
+	_tick_empower(delta)
+	StructureRules.tick(self, delta)
 	if audio != null:
 		var low = balance["sanity"]["low_threshold"]
 		var heart = 0.0
@@ -218,6 +222,25 @@ func _boss_alert_active() -> bool:
 			live.append(e)
 	boss_alerts = live
 	return not live.is_empty()
+
+
+## Boss minion buff: with boss.empower_until_lord_dies it lasts while a shadow lord of that team is alive and ends the
+## moment the last one dies; a team without a lord (none spawned) falls back to the buff_secs timer.
+func _tick_empower(delta):
+	var until_lord = bool(balance.get("boss", {}).get("empower_until_lord_dies", false))
+	for t in empower_left.keys():
+		var live = []
+		for l in empower_lords.get(t, []):
+			if is_instance_valid(l) and not l.dead:
+				live.append(l)
+		var had = not empower_lords.get(t, []).is_empty()
+		empower_lords[t] = live
+		if until_lord and not live.is_empty():
+			empower_left[t] = maxf(empower_left[t], 1.0)
+		elif until_lord and had:
+			empower_left[t] = 0.0
+		else:
+			empower_left[t] = max(0.0, empower_left[t] - delta)
 
 
 # ---------------------------------------------------------------- world build
@@ -456,16 +479,17 @@ func _spawn_structures():
 	for team in [0, 1]:
 		var side = -1.0 if team == 0 else 1.0
 		var throne = Unit.new()
-		throne.unit_name = "祭坛"
+		throne.unit_name = "水晶"
 		throne.setup_simple("throne", team, balance["throne"], self, Color(0.35, 0.3, 0.45), Vector3(3.0, 3.0, 3.0), true)
 		throne.position = map.throne_pos(team)
 		_add_unit(throne)
+		_add_shield_fx(throne, 3.4, 3.4)
 		thrones[team] = throne
 		_light(throne, Color(0.6, 0.4, 0.9), 1.6, 12.0, 3.5)
 		var nexus = []
 		for np in map.nexus_positions(team):
 			var nt = Unit.new()
-			nt.unit_name = "祭坛卫塔"
+			nt.unit_name = "水晶卫塔"
 			nt.setup_simple("tower", team, balance["nexus_tower"], self, Color(0.45, 0.4, 0.3), Vector3(1.4, 5.0, 1.4), false)
 			nt.tier = 3
 			nt.position = np
@@ -483,8 +507,9 @@ func _spawn_structures():
 				var pos = map.structure_pos(team, lane, s_list[ti])
 				var u = Unit.new()
 				if ti == 0:
-					u.unit_name = "封印"
+					u.unit_name = "祭坛"
 					u.setup_simple("seal", team, balance["seal"], self, Color(0.5, 0.3, 0.6), Vector3(1.6, 3.4, 1.6), false)
+					_add_shield_fx(u, 2.3, 3.4)
 					u.set_meta("lane", lane)
 					seals[team][lane] = u
 					lane_seal = u
@@ -520,6 +545,14 @@ func _spawn_structures():
 		var seal_list = seals[team].values()
 		for nt in nexus:
 			nt.req_any = seal_list
+
+
+## Shield dome (StructureShieldFx) on a lane altar / the crystal; shows while its Unit.shield > 0.
+func _add_shield_fx(u, r, h):
+	var fx = StructureShieldFx.new()
+	fx.name = "ShieldFx"
+	u.add_child(fx)
+	fx.setup(u, r, h)
 
 
 func spawn_point(team, index):
@@ -619,6 +652,9 @@ func _queue_wave():
 				kinds.append("super_minion")
 			if empower_left[team] > 0.0:
 				kinds.append("super_minion")
+			if StructureRules.guards_active(self, team):   # all lane altars down: 保塔兵 in every lane
+				for i in int(balance["guard_minion"].get("per_lane", 2)):
+					kinds.append("guard_minion")
 			var d = 0.0
 			for k in kinds:
 				_spawn_queue.append({"team": team, "lane": lane, "kind": k, "delay": d})
@@ -629,6 +665,11 @@ func _queue_wave():
 func _spawn_minion(team, lane, kind):
 	var u = Unit.new()
 	var st = balance[kind].duplicate()
+	var guard = kind == "guard_minion"
+	if guard:   # 保塔兵: a super minion body with its own stats and name
+		kind = "super_minion"
+		u.unit_name = str(st.get("name", "保塔兵"))
+		u.set_meta("guard", true)
 	var scale_w = 1.0 + 0.04 * wave_count
 	st["hp"] *= scale_w
 	st["atk"] *= 1.0 + 0.03 * wave_count
@@ -640,7 +681,7 @@ func _spawn_minion(team, lane, kind):
 	if kind == "ranged_minion":
 		size = Vector3(0.5, 1.2, 0.5)
 	elif kind == "super_minion":
-		size = Vector3(1.1, 1.6, 1.1)
+		size = Vector3(1.1, 1.6, 1.1) if not guard else Vector3(1.2, 1.7, 1.2)
 	elif kind == "cannon":
 		size = Vector3(0.9, 1.3, 0.9)
 	u.setup_simple(kind, team, st, self, shade, size, false)
@@ -890,6 +931,8 @@ func _on_unit_died(unit, killer):
 			return
 		"tower", "seal":
 			_on_structure_died(unit, killer, kh)
+			if unit.kind == "tower" and int(unit.tier) == 2:   # inner tower down: the lane altar behind it gets its shield
+				StructureRules.on_front_tower_down(self, seals[unit.team].get(int(unit.get_meta("lane", -1)), null))
 		"beast":
 			_on_beast_died(unit, killer, kh)
 		"boss":
@@ -1001,7 +1044,9 @@ func killer_label(k) -> String:
 		return "%s的召唤物" % killer_label(k.summon_owner)
 	if bool(k.get_meta("shadow_lord", false)):
 		return "暗影领主"
-	var by_kind = {"minion": "小兵", "ranged_minion": "远程小兵", "super_minion": "超级小兵", "cannon": "炮车", "camp": "野怪", "boss": "魔王", "beast": "深渊巨兽", "tower": "防御塔", "throne": "祭坛", "inhibitor": "封印", "fountain": "泉水"}
+	if bool(k.get_meta("guard", false)):
+		return "保塔兵"
+	var by_kind = {"minion": "小兵", "ranged_minion": "远程小兵", "super_minion": "超级小兵", "cannon": "炮车", "camp": "野怪", "boss": "魔王", "beast": "深渊巨兽", "tower": "防御塔", "throne": "水晶", "seal": "祭坛", "inhibitor": "祭坛", "fountain": "泉水"}
 	if by_kind.has(k.kind):
 		return by_kind[k.kind] if k.kind in ["minion", "ranged_minion", "super_minion", "cannon", "boss", "beast"] or k.unit_name == "" else k.unit_name
 	return k.unit_name
@@ -1083,7 +1128,7 @@ func _on_structure_died(unit, killer, kh):
 		game_event.emit("tower_destroyed", {"team": unit.team, "lane": lane, "tier": unit.tier, "killer_slot": kh.slot if kh != null else -1})
 	else:
 		game_event.emit("inhibitor_destroyed", {"team": unit.team, "lane": lane})
-		notice.emit("%s封印被破坏，敌方超级小兵出击" % ("我方" if unit.team == player_team else "敌方"))
+		notice.emit("%s祭坛被破坏，%s超级小兵出击" % ["我方" if unit.team == player_team else "敌方", "敌方" if unit.team == player_team else "我方"])
 		seals[unit.team].erase(lane)
 
 
@@ -1115,6 +1160,8 @@ func _on_boss_died(unit, killer, kh):
 	empower_left[team] = balance["boss"]["buff_secs"]
 	var lord = _spawn_shadow_lord(team, unit.global_position)
 	boss_alerts.append({"team": team, "lord": lord})
+	if lord != null:
+		empower_lords[team].append(lord)
 	notice.emit("%s击败魔王：%s，魔王之影为他们推线！" % ["我方" if team == player_team else "敌方", balance["boss"]["buff_name"]])
 	game_event.emit("boss_slain", {"team": team})
 
@@ -1677,6 +1724,17 @@ func tower_threat(tower, target):
 ## Raw (pre-armor) damage of one shot from `tower` at `target`. Heroes take flat damage scaling with game time plus a
 ## small percent of max hp (config `tower.hero_dmg`, tier multiplier or `nexus_tower.hero_dmg_mult`); everything else
 ## (minions, summons, super minions, ...) takes the tower's `atk` x `minion_dmg_mult`, so waves still push at the old pace.
+## One real shot of a tower / the crystal at `target`: tower_shot_damage x the consecutive-hit ramp on heroes
+## (StructureRules.ramp_mult, updates the ramp state, so call it once per shot).
+func structure_shot_damage(s, target):
+	return tower_shot_damage(s, target) * StructureRules.ramp_mult(self, s, target)
+
+
+## Seconds between shots of a tower / the crystal at `target` (heroes: hero_atk_cd, else atk_cd).
+func structure_shot_interval(s, target):
+	return StructureRules.shot_interval(self, s, target)
+
+
 func tower_shot_damage(tower, target):
 	var st = tower.net_setup.get("st", balance["tower"])
 	if target.kind != "hero":

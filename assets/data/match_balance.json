@@ -48,7 +48,11 @@
    "tier_mult": [1.0, 1.1]
   },
   "no_minion_hero_dmg_mult": 0.3,
-  "minion_kinds": ["minion", "ranged_minion", "cannon", "super_minion"]
+  "minion_kinds": ["minion", "ranged_minion", "cannon", "super_minion"],
+  "hero_atk_cd": 0.9,
+  "hero_ramp_pct": 0.03,
+  "hero_ramp_reset": 1.5,
+  "hero_ramp_max": 0
  },
  "jungle": {
   "camp_dmg_mult_no_smite": 0.7,
@@ -70,7 +74,17 @@
  },
  "throne": {
   "hp": 6000,
-  "armor": 50
+  "armor": 50,
+  "range": 9.5,
+  "atk_cd": 2.0,
+  "hero_atk_cd": 2.0,
+  "minion_dmg_mult": 1.0,
+  "dmg_vs_tower": 1.3,
+  "shield": {
+   "pct": 0.2,
+   "every": 120.0,
+   "lasts": 60.0
+  }
  },
  "camp": {
   "hp": 700,
@@ -96,10 +110,11 @@
   "first_spawn": 600.0,
   "warn_secs": 30.0,
   "empower_minions": true,
+  "empower_until_lord_dies": true,
   "buff_regen_pct": 0.012,
   "buff_respawn_mult": 0.7,
   "buff_name": "魔王祝福",
-  "buff_desc": "全队伤害 +12%，每秒回复 1.2% 最大生命，复活时间 -30%，兵线强化 +30%；并召唤魔王之影为你们推线。",
+  "buff_desc": "全队伤害 +12%，每秒回复 1.2% 最大生命，复活时间 -30%，兵线强化 +30%（持续到魔王之影阵亡）；并召唤魔王之影为你们推线。",
   "shadow": {
    "name": "魔王之影",
    "hp": 6500,
@@ -419,7 +434,24 @@
  },
  "seal": {
   "hp": 3600,
-  "armor": 50
+  "armor": 50,
+  "front_down": {
+   "shield_pct": 1.2,
+   "secs": 120.0,
+   "hp_bonus_pct": 0.2
+  }
+ },
+ "guard_minion": {
+  "name": "保塔兵",
+  "per_lane": 2,
+  "hp": 850,
+  "atk": 55,
+  "range": 2.2,
+  "atk_cd": 1.2,
+  "speed": 3.4,
+  "gold": 30,
+  "xp": 40,
+  "armor": 30
  },
  "nexus_tower": {
   "hp": 3600,

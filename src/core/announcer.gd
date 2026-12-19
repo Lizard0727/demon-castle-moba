@@ -161,13 +161,13 @@ func _on_event(type, d):
 			var ally = d["team"] == arena.player_team
 			_announce(_line("tower_ally_destroyed" if ally else "tower_enemy_destroyed"))
 			var lane = arena.geo.lane_names[d["lane"]] if d["lane"] >= 0 else ""
-			var tier = ["", "外塔", "内塔", "祭坛卫塔"][clampi(d["tier"], 0, 3)]
+			var tier = ["", "外塔", "内塔", "水晶卫塔"][clampi(d["tier"], 0, 3)]
 			feed.emit("%s的%s%s被摧毁" % [_team_word(d["team"]), lane, tier], _col(1 - d["team"]))
 		"inhibitor_destroyed":
 			var ally2 = d["team"] == arena.player_team
 			_announce(_line("inhibitor_ally_destroyed" if ally2 else "inhibitor_enemy_destroyed"))
 			var lane2 = arena.geo.lane_names[d["lane"]] if d["lane"] >= 0 else ""
-			feed.emit("%s的%s封印被破坏" % [_team_word(d["team"]), lane2], _col(1 - d["team"]))
+			feed.emit("%s的%s祭坛被破坏" % [_team_word(d["team"]), lane2], _col(1 - d["team"]))
 		"dragon_spawn_soon":
 			_announce(_line("beast_spawn_soon"))
 		"dragon_spawned":

@@ -201,6 +201,7 @@ func _process(delta):
 	_warn.visible = warn
 	if warn:
 		_warn.modulate.a = 0.65 + 0.35 * sin(_t * 8.0)
+		_warn.text = "⚠ 水晶锁定你！" if str(arena.tower_rings.get("warn_by")) == "throne" else "⚠ 防御塔锁定你！"
 
 
 ## Summoner spell button: coloured disc with the icon character, key badge, cooldown sweep with seconds.

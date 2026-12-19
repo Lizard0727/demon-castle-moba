@@ -78,9 +78,9 @@ ANNOUNCER = {
     # structures
     "ally_tower_destroyed":  ("我方防御塔被摧毁", "big", 0.90),
     "enemy_tower_destroyed": ("敌方防御塔被摧毁", "big", 0.90),
-    "ally_inhibitor_destroyed":  ("我方封印被破坏", "big", 0.88),
-    "enemy_inhibitor_destroyed": ("敌方封印被破坏", "big", 0.88),
-    "throne_attack":      ("王座正在遭受攻击", "big", 0.90),
+    "ally_inhibitor_destroyed":  ("我方祭坛被破坏", "big", 0.88),
+    "enemy_inhibitor_destroyed": ("敌方祭坛被破坏", "big", 0.88),
+    "throne_attack":      ("水晶正在遭受攻击", "big", 0.90),
     # objectives
     "beast_spawn_soon":   ("深渊巨兽即将现身", "normal", 0.90),
     "beast_spawned":      ("深渊巨兽已经降临", "big", 0.85),
