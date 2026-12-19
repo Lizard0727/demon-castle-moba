@@ -106,7 +106,11 @@ func _test_config() -> void:
 			ban_mono = false
 		prev_ban = Ranked.ban_count(t)
 	check(ban_mono, "ban count never drops with tier")
-	check(Ranked.ban_count(0) == 0 and Ranked.ban_count(Ranked.top_tier()) >= 3, "no bans at the bottom, 3 at the top")
+	var all_ban = true
+	for t in range(Ranked.tier_count()):
+		if Ranked.ban_count(t) < 3 or Ranked.player_ban_count(t) < 1:
+			all_ban = false
+	check(all_ban and Ranked.ban_count(Ranked.top_tier()) == 5, "every tier has a ban phase (3 per team, the human bans one), 5 per team at the top")
 	check(Ranked.ladder_rank(0) > Ranked.ladder_rank(500) and Ranked.ladder_rank(5000) == 1, "ladder placement improves with points")
 
 

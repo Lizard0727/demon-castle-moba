@@ -68,9 +68,8 @@ func _build() -> void:
 		var row = MetaUI.hbox(12)
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		rows.add_child(row)
-		for p in config["players"]:
-			if int(p["team"]) == team:
-				row.add_child(_make_card(p))
+		for p in _team_in_seat_order(team):
+			row.add_child(_make_card(p))
 	# tips
 	var tipbox = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.85), MetaUI.GOLD_DIM, 1, 4, 10)
 	tipbox.anchor_left = 0.5
@@ -105,6 +104,43 @@ func _build() -> void:
 		_tip_label.text = "提示：" + str(tips[_tip_idx])
 
 
+## The team's players in the seat order of champion select (config.seat_order), else by slot.
+func _team_in_seat_order(team: int) -> Array:
+	var by_slot = {}
+	var out = []
+	for p in config["players"]:
+		if int(p["team"]) == team:
+			by_slot[int(p["slot"])] = p
+			out.append(p)
+	var order = config.get("seat_order", [])
+	if order is Array and order.size() == 2 and (order[team] as Array).size() == out.size():
+		var seated = []
+		for sl in order[team]:
+			if by_slot.has(int(sl)):
+				seated.append(by_slot[int(sl)])
+		if seated.size() == out.size():
+			return seated
+	return out
+
+
+## Two chips with each summoner spell's icon and name (both teams: the enemy's spells are first shown here).
+static func spell_row(spells: Array, font_size: int = 13) -> Control:
+	var row = MetaUI.hbox(4)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.name = "Spells"
+	for sp in spells:
+		var def = MetaData.spell(str(sp))
+		var col = MetaData.spell_color(str(sp))
+		var chip = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.95), col.darkened(0.2), 1, 3, 2)
+		var l = MetaUI.label("%s %s" % [def.get("icon", "?"), def.get("name", sp)], font_size, col)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chip.add_child(l)
+		chip.tooltip_text = "%s\n%s" % [def.get("name", sp), def.get("desc", "")]
+		chip.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(chip)
+	return row
+
+
 func _make_card(p: Dictionary) -> Control:
 	var is_you = bool(p.get("is_player", false))
 	var team_col: Color = MetaUI.TEAM_COLORS[int(p["team"])]
@@ -112,9 +148,9 @@ func _make_card(p: Dictionary) -> Control:
 	card.custom_minimum_size = Vector2(216, 0)
 	var v = MetaUI.vbox(3)
 	card.add_child(v)
-	var pt = MetaPortrait.new(str(p["hero"]), Vector2(204, 150))
+	var pt = MetaPortrait.new(str(p["hero"]), Vector2(204, 132))
 	pt.border = team_col
-	pt.custom_minimum_size = Vector2(204, 150)
+	pt.custom_minimum_size = Vector2(204, 132)
 	v.add_child(pt)
 	v.add_child(MetaUI.label(MetaData.hero_short_name(str(p["hero"])), 17, MetaUI.GOLD_HI if is_you else MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER))
 	var nm = MetaUI.label(str(p["name"]), 14, MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
@@ -123,6 +159,7 @@ func _make_card(p: Dictionary) -> Control:
 	var lvl_txt = "玩家（你）" if is_you else MetaData.bot_tag()
 	var lvl_col = MetaUI.GOLD_HI if is_you else MetaUI.DIM
 	v.add_child(MetaUI.label(lvl_txt, 13, lvl_col, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(spell_row(p.get("spells", [])))
 	var bar = MetaUI.bar(team_col, 10)
 	v.add_child(bar)
 	_bars.append({"bar": bar, "speed": _rng.randf_range(float(MetaData.config().get("loading", {}).get("speed_min", 0.18)), float(MetaData.config().get("loading", {}).get("speed_max", 0.45))), "value": 0.0})

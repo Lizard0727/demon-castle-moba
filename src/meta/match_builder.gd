@@ -120,7 +120,7 @@ static func finalize(lobby: Dictionary) -> Dictionary:
 	var map_id = str(lobby.get("map", "classic"))
 	var config = {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0)),
 		"map": map_id if MapData.MAPS.has(map_id) else "classic"}
-	for k in ["ranked", "bans"]:   # ranked draft extras (src/meta/ranked.gd): rank snapshot at queue time, banned heroes per team
+	for k in ["ranked", "bans", "seat_order"]:   # ranked draft extras (src/meta/ranked.gd): rank snapshot, bans per team; seat order of champion select
 		if lobby.has(k):
 			config[k] = lobby[k]
 	return config

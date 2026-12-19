@@ -7,6 +7,10 @@ var player: Dictionary = {}
 var state: String = "waiting"     # waiting | picking | locked
 var hero_id: String = ""
 var is_you: bool = false
+## 匹配: the enemy's pick stays hidden until the loading screen (portrait '?', no hero name, no spells).
+var conceal: bool = false
+## Summoner spell chips (off for the enemy team in champion select: they are revealed on the loading screen).
+var show_spells: bool = true
 var _portrait: MetaPortrait
 var _name: Label
 var _level: Label
@@ -20,7 +24,7 @@ func _init(p_player: Dictionary = {}) -> void:
 	is_you = bool(player.get("is_player", false))
 	custom_minimum_size = Vector2(250, 96)
 	size = custom_minimum_size
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_PASS   # hover shows the summoner spells (tooltip)
 	_portrait = MetaPortrait.new("", Vector2(80, 80))
 	_portrait.position = Vector2(8, 8)
 	add_child(_portrait)
@@ -44,6 +48,9 @@ func _init(p_player: Dictionary = {}) -> void:
 
 ## Sets the displayed hero. `locked` true = final pick.
 func set_hero(id: String, locked: bool) -> void:
+	if conceal:
+		_set_concealed(id, locked)
+		return
 	hero_id = id
 	_portrait.set_hero(id)
 	_portrait.dim = 0.0 if locked else 0.45
@@ -54,6 +61,22 @@ func set_hero(id: String, locked: bool) -> void:
 		_status.add_theme_color_override("font_color", MetaUI.CREAM)
 	elif id != "":
 		_status.text = "选择中…" + (("  " + MetaData.hero_short_name(id)) if is_you else "")
+		_status.add_theme_color_override("font_color", MetaUI.DIM)
+	_portrait.queue_redraw()
+
+
+## Hidden enemy pick: keeps the '?' portrait and only says whether the player has locked in.
+func _set_concealed(id: String, locked: bool) -> void:
+	hero_id = ""
+	_portrait.set_hero("")
+	_portrait.dim = 0.0 if locked else 0.45
+	if locked:
+		state = "locked"
+		_lock_flash = 1.0
+		_status.text = "已锁定"
+		_status.add_theme_color_override("font_color", MetaUI.CREAM)
+	elif id != "":
+		_status.text = "选择中…"
 		_status.add_theme_color_override("font_color", MetaUI.DIM)
 	_portrait.queue_redraw()
 
@@ -102,7 +125,11 @@ func _draw() -> void:
 	if _lock_flash > 0.0:
 		draw_rect(r, Color(1, 0.9, 0.6, 0.35 * _lock_flash))
 	# spells
+	if not show_spells:
+		tooltip_text = ""
+		return
 	var spells: Array = player.get("spells", [])
+	tooltip_text = spell_tip(spells)
 	var f = MetaUI.font()
 	for i in range(mini(2, spells.size())):
 		var sp = str(spells[i])
@@ -112,3 +139,11 @@ func _draw() -> void:
 		var ic = str(MetaData.spell(sp).get("icon", "?"))
 		var sz = f.get_string_size(ic, HORIZONTAL_ALIGNMENT_CENTER, -1, 15)
 		draw_string(f, Vector2(chip.position.x + (24.0 - sz.x) * 0.5, chip.position.y + 18.0), ic, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MetaData.spell_color(sp))
+
+
+## "召唤师技能：闪现、点燃" for a tooltip ("" without spells).
+static func spell_tip(spells: Array) -> String:
+	var names = []
+	for sp in spells:
+		names.append(str(MetaData.spell(str(sp)).get("name", sp)))
+	return "召唤师技能：" + "、".join(names) if not names.is_empty() else ""
