@@ -25,6 +25,8 @@ func _initialize() -> void:
 	await _test_ranked_screen()
 	await _test_loading()
 	_test_room_roster()
+	_test_party_draft_match()
+	_test_party_draft_ranked()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROF))
 	print("pick_flow_test: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -267,6 +269,116 @@ func _test_room_roster() -> void:
 	check(str(r6[0]["hero"]) == "?" and str(r6[1]["hero"]) == "?" and str(r6[6]["hero"]) == "mara" and str(r6[7]["hero"]) == "", "team 1 player: enemy picks ?, unpicked stay empty, own pick visible")
 	check(str(ns.roster[0]["hero"]) == "harold", "host keeps the full roster")
 	ns.free()
+
+
+func _party_roster(humans: Array) -> Array:
+	var r = []
+	for slot in range(10):
+		r.append({"slot": slot, "team": slot / 5, "kind": "human" if humans.has(slot) else "bot", "ai_level": "normal", "name": "p%d" % slot, "hero": ""})
+	return r
+
+
+func _run_draft(d: PartyDraft, step: float, on_step: Callable = Callable()) -> int:
+	var n = 0
+	while not d.done() and n < 4000:
+		if on_step.is_valid():
+			on_step.call(d)
+		d.tick(step)
+		n += 1
+	return n
+
+
+## 组队 匹配: simultaneous picks, first to lock wins per team, all locked -> 15 s spells (changeable after lock) -> done.
+func _test_party_draft_match() -> void:
+	print("组队匹配 draft")
+	var d = PartyDraft.new()
+	d.setup("5v5", 0, 99, _party_roster([0, 1]))
+	check(d.phase == "pick" and absf(d.t - 30.0) < 0.01, "starts with a 30-second pick for everyone")
+	check(d.act(0, "select", "harold") == "" and d.act(1, "select", "harold") == "", "two teammates may both select the same hero")
+	check(d.act(1, "lock") == "", "the first to lock gets it")
+	check(d.act(0, "lock") != "", "the other one is refused (先锁先得)")
+	check(d.act(0, "select", "bram") == "" and d.act(0, "lock") == "", "picking another hero works")
+	var view = d.state_for(0)
+	var hidden = true
+	for slot in range(5, 10):
+		if d.heroes.has(slot) and str((view["heroes"] as Dictionary).get(slot, "")) != "?":
+			hidden = false
+		if (view["spells"] as Dictionary).has(slot):
+			hidden = false
+	check(hidden, "team 0's view hides the opponents' heroes and spells")
+	var spell_seen = [false, false]
+	_run_draft(d, 0.25, func(dd: PartyDraft):
+		if dd.phase == "spells" and not spell_seen[0]:
+			spell_seen[0] = true
+			spell_seen[1] = dd.set_spells(0, ["heal", "ghost"]) == "" and (dd.spells[0] as Array) == ["heal", "ghost"])
+	check(spell_seen[0], "after all 10 lock, a spell phase follows")
+	check(spell_seen[1], "spells can be changed after locking")
+	check(d.done() and d.locked.size() == 10, "draft ends with everyone locked")
+	var dup = false
+	for team in range(2):
+		var hs = d._team_heroes(team)
+		for h in hs:
+			if hs.count(h) > 1:
+				dup = true
+	check(not dup, "no duplicate hero inside a team")
+
+
+## 组队 排位: bans first, 1-2-2-2-2-1 picks, humans act on their own turns, the rest by AI / timeout.
+func _test_party_draft_ranked() -> void:
+	print("组队排位 draft")
+	var d = PartyDraft.new()
+	d.setup("ranked", 4, 1234, _party_roster([0, 2]))
+	check(d.phase == "ban" and d.first_team in [0, 1], "starts with the ban phase; first-pick side chosen")
+	var kinds = []
+	var pick_teams = []
+	for tn in d.turns:
+		kinds.append(str(tn["kind"]))
+		if str(tn["kind"]) == "pick":
+			pick_teams.append(int(tn["team"]))
+	var f = d.first_team
+	var o = 1 - f
+	check(kinds.count("ban") == 2 * Ranked.ban_count(4) and kinds.find("pick") == kinds.count("ban"), "all bans (%d) come before the picks" % kinds.count("ban"))
+	check(pick_teams == [f, o, o, f, f, o, o, f, f, o], "picks go first 1 → other 2 → first 2 → other 2 → first 2 → other 1")
+	var human_acted = [false, false]
+	var early_refused = [false]
+	var n = _run_draft(d, 0.5, func(dd: PartyDraft):
+		var tn = dd.current_turn()
+		if tn.is_empty():
+			return
+		for hs in [0, 2]:
+			if int(tn["slot"]) != hs:
+				if dd.phase == "pick" and not dd.locked.has(hs) and dd.act(hs, "lock") != "":
+					early_refused[0] = true
+				continue
+			if dd.phase == "ban":
+				for id in MetaData.hero_ids():
+					if dd.act(hs, "select", str(id)) == "":
+						dd.act(hs, "lock")
+						human_acted[0] = true
+						break
+			elif dd.phase == "pick":
+				for id in MetaData.hero_ids():
+					if dd.act(hs, "select", str(id)) == "" and dd.act(hs, "lock") == "":
+						human_acted[1] = true
+						break)
+	check(d.done(), "ranked party draft finishes (%d steps)" % n)
+	check(human_acted[1] and early_refused[0], "humans lock on their own turn only")
+	var all_bans = (d.bans[0] as Array) + (d.bans[1] as Array)
+	var clash = false
+	var seen = {}
+	for slot in d.heroes.keys():
+		var h = str(d.heroes[slot])
+		if all_bans.has(h) or seen.has(h):
+			clash = true
+		seen[h] = true
+	check(not clash and d.locked.size() == 10, "no banned or duplicate hero (shared pool), all 10 locked")
+	var view = d.state_for(0)
+	var enemy_heroes_visible = true
+	for slot in range(5, 10):
+		if str((view["heroes"] as Dictionary).get(slot, "?")) == "?":
+			enemy_heroes_visible = false
+	check(enemy_heroes_visible and not (view["spells"] as Dictionary).has(7), "ranked view shows enemy heroes, not enemy spells")
+	check(d.set_spells(0, ["heal", "ghost"]) != "", "ranked: spells are fixed after the draft")
 
 
 ## Control root with the meta theme (stands in for MetaFlow's root when a screen is shown on its own).

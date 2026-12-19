@@ -24,6 +24,15 @@ var _chat_edit: LineEdit
 var _hint: Label
 var _my_hero_label: Label
 var _rebuilding: bool = false
+# 组队 hero select (NetSession.draft_state, see src/net/party_draft.gd)
+var _phase_label: Label
+var _timer_label: Label
+var _first_label: Label
+var _ban_rows: Array = []
+var _spell_row: HBoxContainer
+var _spell_buttons: Dictionary = {}
+var _lock_btn: MetaButton
+var _draft_t: float = 0.0
 
 
 func _party() -> bool:
@@ -58,6 +67,11 @@ func _build() -> void:
 	v.add_child(_build_bottom())
 	session.roster_changed.connect(_refresh)
 	session.lobby_chat.connect(_on_chat)
+	if _party():
+		session.draft_changed.connect(_on_draft_changed)
+		session.draft_error.connect(func(t: String): MetaUI.toast(self, t, MetaUI.RED))
+		session.notice_received.connect(func(t: String): if is_inside_tree(): MetaUI.toast(self, t, MetaUI.RED))
+		_draft_t = float(session.draft_state.get("t", 0.0))
 	_refresh()
 
 
@@ -79,7 +93,35 @@ func _build_center() -> Control:
 		var rh = MetaUI.label("把房间码发给朋友，朋友在“加入房间”里输入就能进来。", 13, MetaUI.DIM)
 		rh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(rh)
-	v.add_child(MetaUI.label("选择你的英雄", 20, MetaUI.GOLD_HI))
+	if _party():
+		var top = MetaUI.hbox(10)
+		v.add_child(top)
+		_phase_label = MetaUI.label("选择你的英雄", 20, MetaUI.GOLD_HI)
+		_phase_label.name = "DraftPhase"
+		top.add_child(_phase_label)
+		top.add_child(MetaUI.spacer())
+		_first_label = MetaUI.label("", 15, MetaUI.CREAM)
+		_first_label.name = "FirstPick"
+		top.add_child(_first_label)
+		_timer_label = MetaUI.label("", 22, MetaUI.GOLD_HI)
+		_timer_label.name = "DraftTimer"
+		top.add_child(_timer_label)
+		if str(session.party_info.get("mode", "")) == "ranked":
+			var br = MetaUI.vbox(0)
+			br.name = "BanRow"
+			v.add_child(br)
+			for team in [0, 1]:
+				var line = MetaUI.hbox(4)
+				br.add_child(line)
+				line.add_child(MetaUI.label("我方禁用" if team == 0 else "对手禁用", 13, MetaUI.TEAM_COLORS[team]))
+				var row = MetaUI.hbox(4)
+				row.clip_contents = true
+				row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.custom_minimum_size = Vector2(10, 0)
+				line.add_child(row)
+				_ban_rows.append(row)
+	else:
+		v.add_child(MetaUI.label("选择你的英雄", 20, MetaUI.GOLD_HI))
 	_my_hero_label = MetaUI.label("", 15, MetaUI.CREAM)
 	v.add_child(_my_hero_label)
 	var scroll = ScrollContainer.new()
@@ -99,6 +141,22 @@ func _build_center() -> Control:
 		b.pressed.connect(_on_pick.bind(str(id)))
 		grid.add_child(b)
 		_hero_buttons[str(id)] = b
+	if _party():
+		v.add_child(MetaUI.label("召唤师技能（选择 2 个）", 13, MetaUI.DIM))
+		_spell_row = MetaUI.hbox(3)
+		_spell_row.name = "DraftSpells"
+		v.add_child(_spell_row)
+		for sp in MetaData.spells():
+			var id = str(sp["id"])
+			var b = MetaButton.new(str(sp["icon"]), MetaButton.Kind.TAB, Vector2(36, 36))
+			b.add_theme_font_size_override("font_size", 18)
+			var c = Color.from_string(str(sp["color"]), MetaUI.CREAM)
+			for k in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+				b.add_theme_color_override(k, c)
+			b.tooltip_text = "%s\n%s" % [sp["name"], sp["desc"]]
+			b.pressed.connect(_on_spell.bind(id))
+			_spell_row.add_child(b)
+			_spell_buttons[id] = b
 	_hint = MetaUI.label("", 14, MetaUI.DIM)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_hint)
@@ -159,6 +217,7 @@ func _build_bottom() -> Control:
 		_start_btn = MetaButton.new("开始游戏", MetaButton.Kind.PRIMARY, Vector2(0, 50))
 		_start_btn.name = "StartButton"
 		_start_btn.pressed.connect(_on_start)
+		_start_btn.visible = not _party()     # 组队: the match starts by itself when hero select ends
 		right.add_child(_start_btn)
 	else:
 		_map_label = MetaUI.label("", 15, MetaUI.CREAM)
@@ -166,7 +225,13 @@ func _build_bottom() -> Control:
 		_ready_btn = MetaButton.new("准备", MetaButton.Kind.PRIMARY, Vector2(0, 54))
 		_ready_btn.name = "ReadyButton"
 		_ready_btn.pressed.connect(_on_ready)
+		_ready_btn.visible = not _party()
 		right.add_child(_ready_btn)
+	if _party():
+		_lock_btn = MetaButton.new("锁定英雄", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+		_lock_btn.name = "LockButton"
+		_lock_btn.pressed.connect(func(): session.draft_action("lock"))
+		right.add_child(_lock_btn)
 	return row
 
 
@@ -213,10 +278,14 @@ func _refresh() -> void:
 			col.remove_child(c)
 			c.queue_free()
 		var head = ("守军（左）" if team == 0 else "入侵者（右）") if not _party() else ("我方 · 队伍" if team == 0 else "对手")
+		if _party() and team == 1 and _dmode() == "5v5":
+			head += " · 加载时公开"
 		col.add_child(MetaUI.label(head, 18, MetaUI.TEAM_COLORS[team], HORIZONTAL_ALIGNMENT_CENTER))
-		for e in session.roster:
-			if int(e["team"]) == team:
-				col.add_child(_slot_row(e))
+		for e in _seated(team):
+			col.add_child(_slot_row(e))
+	if _party() and not session.draft_state.is_empty():
+		_refresh_draft()
+		return
 	var me = _me()
 	if me != null:
 		var hid = str(me["hero"])
@@ -280,11 +349,18 @@ func _slot_row(e: Dictionary) -> Control:
 			hero_txt = MetaData.hero_name(str(e["hero"]))
 	elif kind == "bot" and _party():
 		hero_txt = "选择中…"
+	var note = ""
+	var spells_txt = ""
+	if _party() and not session.draft_state.is_empty():
+		var d = _draft_info(int(e["slot"]))
+		hero_txt = d["hero"]
+		note = d["note"]
+		spells_txt = d["spells"]
 	var hl = MetaUI.label(hero_txt, 15, MetaUI.GOLD)
 	hl.custom_minimum_size = Vector2(96, 0)
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	r.add_child(hl)
-	if kind == "human":
+	if kind == "human" and not (_party() and not session.draft_state.is_empty()):     # 组队 hero select: the lock replaces 准备
 		var st = "已准备" if bool(e["ready"]) else "未准备"
 		var sl = MetaUI.label(st, 14, MetaUI.GREEN if bool(e["ready"]) else MetaUI.DIM)
 		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -293,7 +369,18 @@ func _slot_row(e: Dictionary) -> Control:
 			var pl = MetaUI.label("%dms" % int(e["ping"]), 13, MetaUI.DIM)
 			pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			r.add_child(pl)
+	if note != "":
+		var nl2 = MetaUI.label(note, 13, MetaUI.GOLD_HI if note.ends_with("中…") else MetaUI.DIM)
+		nl2.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.add_child(nl2)
 	r.add_child(MetaUI.spacer())
+	if spells_txt != "":
+		var spl = MetaUI.label(spells_txt, 15, MetaUI.CREAM)
+		spl.name = "SlotSpells"
+		spl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		spl.tooltip_text = "召唤师技能"
+		spl.mouse_filter = Control.MOUSE_FILTER_PASS
+		r.add_child(spl)
 	if _party():
 		return p
 	if session.is_host():
@@ -313,3 +400,175 @@ func _slot_row(e: Dictionary) -> Control:
 		mv.pressed.connect(func(): session.request_slot(int(e["slot"])))
 		r.add_child(mv)
 	return p
+
+
+# ----------------------------------------------------------------------------- 组队 hero select (draft)
+
+func _dmode() -> String:
+	return str(session.draft_state.get("mode", session.party_info.get("mode", "5v5")))
+
+
+## Roster entries of a team in seat order (组队 draft: the draft's seats, ranked = pick order), else by slot.
+func _seated(team: int) -> Array:
+	var out = []
+	for e in session.roster:
+		if int(e["team"]) == team:
+			out.append(e)
+	var seats = session.draft_state.get("seats", [])
+	if _party() and seats is Array and seats.size() == 2:
+		var order: Array = seats[team]
+		out.sort_custom(func(a, b): return order.find(int(a["slot"])) < order.find(int(b["slot"])))
+	return out
+
+
+func _dget(key: String, slot: int, default = null):
+	var d: Dictionary = session.draft_state.get(key, {})
+	return d.get(slot, d.get(str(slot), default))
+
+
+## Hero text, turn note and spell icons of one seat as this player may see them.
+func _draft_info(slot: int) -> Dictionary:
+	var hid = str(_dget("heroes", slot, ""))
+	var is_locked = bool(_dget("locked", slot, false))
+	var hero = "选择中…"
+	if hid == "?":
+		hero = "已锁定" if is_locked else "选择中…"
+	elif hid != "":
+		hero = MetaData.hero_short_name(hid) if is_locked else "%s…" % MetaData.hero_short_name(hid)
+	var note = ""
+	var tn: Dictionary = session.draft_state.get("turn", {})
+	if _dmode() == "ranked":
+		var no = int(_dget("pick_no", slot, 0))
+		if not tn.is_empty() and int(tn.get("slot", -2)) == slot:
+			note = "禁用中…" if str(tn.get("kind", "")) == "ban" else "选择中…"
+		elif not is_locked and no > 0:
+			note = "第%d手" % no
+		if hid == "" and not is_locked:
+			hero = "等待"
+	elif is_locked and hid != "?":
+		note = "已锁定"
+	var sp = _dget("spells", slot, [])
+	var st = ""
+	for x in (sp if sp is Array else []):
+		st += str(MetaData.spell(str(x)).get("icon", "?"))
+	return {"hero": hero, "note": note, "spells": st}
+
+
+func _on_draft_changed() -> void:
+	_draft_t = float(session.draft_state.get("t", 0.0))
+	_refresh()
+
+
+func _on_spell(id: String) -> void:
+	var cur: Array = (_dget("spells", session.my_slot, []) as Array).duplicate() if _dget("spells", session.my_slot, []) is Array else []
+	if cur.has(id):
+		_refresh_draft()
+		return
+	if not cur.is_empty():
+		cur.pop_front()
+	cur.append(id)
+	session.draft_set_spells(cur)
+
+
+func _refresh_draft() -> void:
+	var st = session.draft_state
+	var ph = str(st.get("phase", ""))
+	var my = session.my_slot
+	var my_team = int(session.roster[my]["team"]) if my >= 0 and my < session.roster.size() else 0
+	var tn: Dictionary = st.get("turn", {})
+	var my_turn = not tn.is_empty() and int(tn.get("slot", -2)) == my
+	var mine_locked = bool(_dget("locked", my, false))
+	var my_hero = str(_dget("heroes", my, ""))
+	var ranked = _dmode() == "ranked"
+	# top line
+	match ph:
+		"ban":
+			_phase_label.text = "轮到你禁用英雄" if my_turn else "禁用阶段"
+		"pick":
+			if ranked:
+				_phase_label.text = "轮到你选择英雄" if my_turn else ("已锁定" if mine_locked else "等待轮到你选择")
+			else:
+				_phase_label.text = "已锁定，等待其他玩家" if mine_locked else "选择你的英雄（先锁定先得）"
+		"spells":
+			_phase_label.text = "全员已锁定 · 调整召唤师技能"
+		_:
+			_phase_label.text = "对局即将开始"
+	if ranked and int(st.get("first_team", -1)) >= 0:
+		_first_label.text = "我方先选" if int(st.get("first_team", 0)) == my_team else "敌方先选"
+		_first_label.add_theme_color_override("font_color", MetaUI.TEAM_COLORS[0 if int(st.get("first_team", 0)) == my_team else 1].lerp(Color.WHITE, 0.3))
+	_timer_label.text = str(int(ceil(maxf(_draft_t, 0.0))))
+	# bans
+	var bans = st.get("bans", [[], []])
+	for team in range(_ban_rows.size()):
+		var row: HBoxContainer = _ban_rows[team]
+		for c in row.get_children():
+			c.queue_free()
+		var ids: Array = bans[team] if bans is Array and bans.size() == 2 else []
+		var side = team if my_team == 0 else 1 - team
+		ids = bans[side] if bans is Array and bans.size() == 2 else []
+		for id in ids:
+			var l = MetaUI.label(MetaData.hero_short_name(str(id)), 13, MetaUI.RED)
+			l.tooltip_text = "已禁用：" + MetaData.hero_name(str(id))
+			l.mouse_filter = Control.MOUSE_FILTER_PASS
+			row.add_child(l)
+	# hero grid
+	var banned = []
+	if bans is Array:
+		for b in bans:
+			banned.append_array(b)
+	var mates = []
+	var foes = []
+	for e in session.roster:
+		var hid = str(_dget("heroes", int(e["slot"]), ""))
+		if hid == "" or hid == "?" or not bool(_dget("locked", int(e["slot"]), false)):
+			continue
+		(mates if int(e["team"]) == my_team else foes).append(hid)
+	var sel = str(_dget("ban_sel", my, "")) if ph == "ban" else my_hero
+	for id in _hero_buttons.keys():
+		var b: MetaButton = _hero_buttons[id]
+		var why = ""
+		if banned.has(id):
+			why = "已被禁用"
+		elif mates.has(id) and ph != "ban":
+			why = "已被队友选择"
+		elif ranked and foes.has(id):
+			why = "已被敌方选择"
+		b.set_pressed_no_signal(id == sel)
+		b.disabled = why != "" or ph in ["spells", "final", "done"] or (mine_locked and ph != "ban")
+		b.tooltip_text = why
+	_my_hero_label.text = ("要禁用：%s" % MetaData.hero_name(sel)) if ph == "ban" and sel != "" else ("已选：%s" % (MetaData.hero_name(my_hero) if my_hero != "" and my_hero != "?" else "还没有选英雄"))
+	# spells
+	var sp = _dget("spells", my, [])
+	var can_spell = ph in ["pick", "ban"] if ranked else ph in ["pick", "spells"]
+	if ranked and mine_locked:
+		can_spell = false
+	var h = MetaData.hero(my_hero)
+	for id in _spell_buttons.keys():
+		var b2: MetaButton = _spell_buttons[id]
+		b2.set_pressed_no_signal(sp is Array and (sp as Array).has(id))
+		var sdef = SummonerSpells.get_spell(id)
+		b2.disabled = not can_spell or (SummonerSpells.restricted(sdef) and (h.is_empty() or not SummonerSpells.allowed(sdef, h)))
+	# lock button
+	if ph == "ban":
+		_lock_btn.text = ("禁用 %s" % MetaData.hero_short_name(sel)) if my_turn and sel != "" else ("禁用英雄" if my_turn else "等待禁用阶段…")
+		_lock_btn.disabled = not (my_turn and sel != "")
+	elif ph == "pick":
+		_lock_btn.text = "已锁定" if mine_locked else ("锁定英雄" if (my_turn or not ranked) else "等待轮到你…")
+		_lock_btn.disabled = mine_locked or my_hero == "" or (ranked and not my_turn)
+	else:
+		_lock_btn.text = "已锁定"
+		_lock_btn.disabled = true
+	if ph == "spells":
+		_hint.text = "锁定英雄后仍可更换召唤师技能，倒计时结束进入加载界面。"
+	elif ranked:
+		_hint.text = "先禁后选，顺序 1-2-2-2-2-1；轮到你时点选英雄再锁定。召唤师技能在锁定前可以更换。"
+	else:
+		_hint.text = "大家同时选，同队先锁定先得；只看得到队友的选择，对手英雄在加载界面公开。"
+	_hint.add_theme_color_override("font_color", MetaUI.DIM)
+	_info.text = "%s · 队伍 %d 人" % [MapData.display_name(session.map_id), session.human_count()]
+
+
+func _process(delta: float) -> void:
+	if _party() and _timer_label != null and not session.draft_state.is_empty():
+		_draft_t = maxf(_draft_t - delta * session.draft_time_scale, 0.0)
+		_timer_label.text = str(int(ceil(_draft_t)))
