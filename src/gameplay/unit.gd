@@ -94,6 +94,9 @@ var _prev_pos = Vector3.ZERO
 
 # Timers and buffs
 var atk_timer = 0.0
+var wind = {}              # basic-attack wind-up in progress {target, left, total} (heroes, try_attack / _tick_windup)
+var cast_wait = {}         # ultimate cast time in progress {idx, point, target, left, total} (cast_skill / _tick_cast_wait)
+var _ticking = false       # true while this unit's own _process makes decisions (orders / AI): attacks get a wind-up
 var stun_left = 0.0
 var dmg_buff_mult = 1.0
 var dmg_buff_left = 0.0
@@ -393,9 +396,12 @@ func cast_spell(idx, point):
 	if puppet:
 		arena.net_send({"t": "spell", "i": int(idx), "p": point})
 		return true
+	if not cast_wait.is_empty():
+		return false   # rooted in an ultimate's cast time
 	var ok = SummonerSpells.cast(self, idx, point)
 	if ok:
 		cancel_recall()
+		cancel_windup()
 		_cast = 0.3
 	return ok
 
@@ -917,6 +923,8 @@ func revive(pos):
 	attack_target = null
 	amove_point = null
 	next_attack = {}
+	wind = {}
+	cast_wait = {}
 	global_position = pos
 	brain = {}
 
@@ -974,27 +982,104 @@ func madness_move(delta):
 	global_position = arena.clamp_point(global_position + _madness_dir * current_speed() * 0.6 * delta)
 
 
+## Starts a basic attack on `target`. Returns false when it cannot attack now (cooldown, cc, reach, vision).
+## Heroes in real play (called from their own `_process` tick: player orders, HeroAI, taunt) get a wind-up first
+## (`wind`, see windup_secs / _tick_windup): the attack cooldown starts now, damage comes after the wind-up, and a move /
+## stop / new target / skill / cc cancels it with no damage and a reset timer. Ranged heroes then fire a homing
+## AttackBolt and every on-hit effect lands on arrival (land_attack). Called from anywhere else (tests, tools) or by
+## any other unit kind, the hit lands at once as before.
 func try_attack(target):
 	if atk_timer > 0.0 or not can_act() or not in_reach(target) or not Unit.valid(target):
 		return false
 	if not target.visible_to(self):
 		return false
+	if not cast_wait.is_empty():
+		return false   # rooted in an ultimate's cast time
 	cancel_recall()
 	if arena.terrain != null:
 		arena.terrain.reveal(self)
 	atk_timer = attack_interval()
+	_atk_dir = 1.0 if target.global_position.x >= global_position.x else -1.0
+	face_point(target.global_position)
+	if status.has("stealth"):
+		status.erase("stealth")
+	if kind == "hero" and _ticking:
+		var w = windup_secs()
+		if w > 0.0:
+			wind = {"target": target, "left": w, "total": w}   # UnitAnim draws the anticipation pose from it
+			return true
+	release_attack(target, kind == "hero" and _ticking)
+	return true
+
+
+## Strike visuals / sound of one basic attack (at release: the swing or shot leaves now; mirrored as net anim "swing").
+func _strike_fx(target) -> void:
 	_swing = 0.3
 	if atk_range <= 3.0:
 		CombatFx.melee_swing(arena, self, target.global_position)
 	if arena.net_tap.is_valid():
 		arena.net_tap.call("anim", self, "swing", target.global_position)
 	arena.audio.play("shot" if atk_range > 3.0 else "swing", global_position)
-	_atk_dir = 1.0 if target.global_position.x >= global_position.x else -1.0
-	face_point(target.global_position)
-	if status.has("stealth"):
-		status.erase("stealth")
-	if SkillExtE.pre_attack(self, target):   # E: star barrier stops ranged shots; shadow step blink; ink-pool on-hit
+
+
+## Wind-up of this hero's basic attack in seconds: match_balance hero.attack_windup.frac x the live attack interval,
+## clamped to [min, max]; a roster entry may override the fraction (`windup`) or give fixed seconds (`windup_secs`).
+func windup_secs() -> float:
+	var cfg = arena.balance["hero"].get("attack_windup", {})
+	if hero_data.has("windup_secs"):
+		return maxf(0.0, float(hero_data["windup_secs"]))
+	var frac = float(hero_data.get("windup", cfg.get("frac", 0.0)))
+	if frac <= 0.0:
+		return 0.0
+	return clampf(frac * attack_interval(), float(cfg.get("min", 0.1)), float(cfg.get("max", 0.3)))
+
+
+## True while a basic-attack wind-up is running.
+func is_winding_up() -> bool:
+	return not wind.is_empty()
+
+
+## Drops the running wind-up without damage. `reset` (default) zeroes the attack timer, so the next attack can start at
+## once (animation cancel); cc cancels pass reset too (the timer does not matter while stunned).
+func cancel_windup(reset := true) -> void:
+	if wind.is_empty():
+		return
+	wind = {}
+	_swing = 0.0
+	if reset:
+		atk_timer = 0.0
+
+
+func _windup_broken() -> bool:
+	var t = wind.get("target", null)
+	if not Unit.valid(t) or not t.is_targetable() or not t.visible_to(self):
 		return true
+	if not can_act() or madness_left > 0.0 or _disp_left > 0.0 or status.has("taunt") and status["taunt"].get("by", null) != t:
+		return true
+	if status.has("channel_root") or not cast_wait.is_empty() or recall_left > 0.0:
+		return true
+	if (is_player or remote_human) and attack_target != t:
+		return true   # move order, stop or a new target
+	var cfg = arena.balance["hero"].get("attack_windup", {})
+	var tol = float(cfg.get("melee_tolerance", 0.8) if atk_range <= 3.0 else cfg.get("ranged_tolerance", 1.5))
+	return distance_to(t) - t.radius > atk_range + tol
+
+
+func _tick_windup(delta) -> void:
+	var t = wind["target"]
+	face_point(t.global_position)
+	wind["left"] = float(wind["left"]) - delta
+	if wind["left"] <= 0.0:
+		wind = {}
+		release_attack(t, true)
+
+
+## The moment the attack leaves the hero: star-barrier check, damage roll and empowered-attack charge, then either a
+## homing bolt (`travel`, ranged heroes) or the hit at once.
+func release_attack(target, travel := false):
+	_strike_fx(target)
+	if SkillExtE.pre_attack(self, target):   # E: star barrier stops ranged shots; shadow step blink; ink-pool on-hit
+		return
 	var dmg = arena.structure_shot_damage(self, target) if kind == "tower" or kind == "throne" else atk
 	var extra = null
 	if not next_attack.is_empty():
@@ -1002,14 +1087,31 @@ func try_attack(target):
 		next_attack["n"] -= 1
 		if next_attack["n"] <= 0:
 			next_attack = {}
+	var bcfg = arena.balance["hero"].get("attack_bolt", {})
+	if atk_range > float(bcfg.get("min_range", 3.0)):
+		if kind == "hero":
+			if travel:
+				AttackBolt.launch(arena, self, target, dmg, extra, float(hero_data.get("bolt_speed", bcfg.get("speed", 22.0))))
+				if arena.announcer != null:
+					arena.announcer.hero_voice(self, "attack")
+				return
+		else:
+			var beam_col = _color
+			if kind == "tower":
+				beam_col = TowerRings.color_for(arena.tower_threat(self, target))
+			arena.spawn_beam(global_position, target.global_position, beam_col)
+	land_attack(target, dmg, extra)
+	if kind == "hero" and arena.announcer != null:
+		arena.announcer.hero_voice(self, "attack")
+
+
+## Every on-hit effect of one basic attack (called at once, or by AttackBolt on arrival).
+func land_attack(target, dmg, extra = null):
+	if not Unit.valid(target):
+		return
 	deal_damage(target, dmg)
 	if target.status.has("brand"):
 		Skills.consume_brand(self, target)
-	if atk_range > 3.0:
-		var beam_col = _color
-		if kind == "tower":
-			beam_col = TowerRings.color_for(arena.tower_threat(self, target))
-		arena.spawn_beam(global_position, target.global_position, beam_col)
 	if extra != null and Unit.valid(target):
 		Skills.apply_enemy_fx(self, extra, target, 1.0 + arena.balance["hero"]["stat_per_level"] * (level - 1), {"origin": global_position})
 	if kind == "hero":
@@ -1019,9 +1121,6 @@ func try_attack(target):
 	_passive_on_attack(target)
 	if not item_passives.is_empty() and Unit.valid(target):
 		ItemPassives.on_attack(self, target)
-	if kind == "hero" and arena.announcer != null:
-		arena.announcer.hero_voice(self, "attack")
-	return true
 
 
 func _passive_on_attack(target):
@@ -1083,18 +1182,141 @@ func cast_skill(idx, point):
 	if puppet:
 		arena.net_send({"t": "cast", "i": int(idx), "p": point})
 		return true
+	if not cast_wait.is_empty():
+		return false   # already in an ultimate's cast time
+	var ct = cast_time_of(idx)
+	if ct > 0.0:
+		return _begin_cast_wait(idx, point, ct)
 	var ok = Skills.cast(self, idx, point)
 	if ok:
-		cancel_recall()
-		if arena.terrain != null:
-			arena.terrain.reveal(self)
-		if arena.net_tap.is_valid():
-			arena.net_tap.call("anim", self, "cast", point)
-		if idx == 3 and arena.announcer != null:
-			arena.announcer.hero_voice(self, "ult")
-		_cast = 0.45
-		_atk_dir = 1.0 if point.x >= global_position.x else -1.0
+		_after_cast(idx, point)
 	return ok
+
+
+func _after_cast(idx, point):
+	cancel_windup()   # a skill cancels a basic-attack wind-up (its timer resets)
+	cancel_recall()
+	if arena.terrain != null:
+		arena.terrain.reveal(self)
+	if arena.net_tap.is_valid():
+		arena.net_tap.call("anim", self, "cast", point)
+	if idx == 3 and arena.announcer != null:
+		arena.announcer.hero_voice(self, "ult")
+	_cast = 0.45
+	_atk_dir = 1.0 if point.x >= global_position.x else -1.0
+
+
+## Cast time (seconds) of skill slot `idx`: the skill's `cast_time` (docs/skill-schema.md). 0 = fires at once.
+## A recast half of a two-stage skill has none.
+func cast_time_of(idx) -> float:
+	if idx < 0 or idx >= skills.size():
+		return 0.0
+	var sl = skills[idx]
+	if sl.get("recast_left", 0.0) > 0.0 and sl["data"].has("recast"):
+		return 0.0
+	return maxf(0.0, float(sl["data"].get("cast_time", 0.0)))
+
+
+## True while an ultimate's cast time is running (the hero is rooted, the telegraph is showing).
+func is_casting() -> bool:
+	return not cast_wait.is_empty()
+
+
+## Starts a cast time: checks the cast is possible now, roots the hero, shows the area telegraph (SkillVfx "tele",
+## mirrored to online clients) and fires the skill when the time is up (_tick_cast_wait). Nothing is spent yet.
+func _begin_cast_wait(idx, point, ct) -> bool:
+	if not Skills.can_cast(self, idx) or _disp_left > 0.0:
+		return false
+	var sl = skills[idx]
+	var sk = Skills.normalize(sl["data"])
+	var cost = SkillExtE.cost(self, sk)
+	if cost > 0.0 and sanity <= cost + 1.0:
+		return false
+	var tgt = null
+	if str(sk.get("at", "self")) == "target":
+		tgt = Skills.find_target(self, point, float(sk.get("range", 8.0)))
+		if tgt == null:
+			return false
+		point = tgt.global_position
+	cancel_windup()
+	cancel_recall()
+	if arena.terrain != null:
+		arena.terrain.reveal(self)
+	if status.has("stealth") and sk.get("breaks_stealth", true):
+		status.erase("stealth")
+	cast_wait = {"idx": idx, "point": point, "target": tgt, "left": ct, "total": ct}
+	add_status("channel_root", ct + 0.05)
+	face_point(point)
+	_cast = maxf(0.45, ct + 0.2)
+	_atk_dir = 1.0 if point.x >= global_position.x else -1.0
+	if arena.net_tap.is_valid():
+		arena.net_tap.call("anim", self, "cast", point)
+	arena.audio.play("swing", global_position)
+	_cast_telegraph(sl["data"], point, ct)
+	return true
+
+
+func _cast_telegraph(sk0, point, ct) -> void:
+	var spec = SkillPreview.describe(self, sk0, point)
+	var col = Color.html(str(sk0.get("vfx_color", "#ffffff")))
+	var o = global_position
+	o.y = 0.0
+	var tele = {"center": spec["center"], "radius": maxf(0.6, float(spec.get("radius", 1.0))), "origin": o, "dir": spec["dir"], "dur": ct, "shape": "circle"}
+	match str(spec.get("kind", "")):
+		"cone":
+			tele["shape"] = "cone"
+			tele["radius"] = maxf(0.6, float(spec["length"]))
+			tele["half"] = float(spec["angle"]) * 0.5
+		"line":
+			tele["shape"] = "line"
+			tele["from"] = o
+			tele["to"] = o + spec["dir"] * float(spec["length"])
+			tele["width"] = float(spec["width"])
+		"self":
+			tele["center"] = o
+	SkillVfx.play(arena, "tele", col, VfxStyle.decorate(tele, self, col))
+
+
+func _cast_wait_broken() -> bool:
+	if stun_left > 0.0 or status.has("silence") or status.has("fear") or status.has("stasis") or madness_left > 0.0:
+		return true
+	if status.has("taunt") or status.has("airborne") or status.has("banished") or _disp_left > 0.0:
+		return true
+	var t = cast_wait.get("target", null)
+	return t != null and not Unit.valid(t)
+
+
+func _tick_cast_wait(delta) -> void:
+	var t = cast_wait.get("target", null)
+	if t != null and Unit.valid(t):
+		cast_wait["point"] = t.global_position
+		face_point(t.global_position)
+	cast_wait["left"] = float(cast_wait["left"]) - delta
+	if cast_wait["left"] > 0.0:
+		return
+	var idx = int(cast_wait["idx"])
+	var point = cast_wait["point"]
+	cast_wait = {}
+	status.erase("channel_root")
+	if Skills.cast(self, idx, point):
+		_after_cast(idx, point)
+
+
+## Interrupts a running cast time. Nothing was spent; `by_cc` interruptions (stun / silence / knock...) still put the
+## skill on (1 - match_balance hero.cast_time_cancel_refund) of its cooldown, a voluntary cancel costs nothing.
+func cancel_cast_wait(by_cc := false) -> bool:
+	if cast_wait.is_empty():
+		return false
+	var idx = int(cast_wait["idx"])
+	cast_wait = {}
+	status.erase("channel_root")
+	_cast = 0.0
+	if by_cc and idx >= 0 and idx < skills.size():
+		var refund = clampf(float(arena.balance["hero"].get("cast_time_cancel_refund", 1.0)), 0.0, 1.0)
+		var sl = skills[idx]
+		sl["cd_left"] = maxf(float(sl["cd_left"]), Skills.cooldown_of(self, sl) * (1.0 - refund))
+	arena.spawn_popup(global_position + Vector3(0, 3.0, 0), "施法被打断" if by_cc else "施法取消", Color(0.8, 0.8, 0.8))
+	return true
 
 
 ## True while a channelled skill is being cast (the hero is rooted by it, or its zone is alive).
@@ -1109,6 +1331,8 @@ func is_channeling() -> bool:
 func cancel_cast():
 	if puppet:
 		arena.net_send({"t": "cancel"})
+		return true
+	if cancel_cast_wait(false):
 		return true
 	if not is_channeling():
 		return false
@@ -1190,8 +1414,26 @@ func _process(delta):
 			regen = 0.0   # F: 窒息 blocks regeneration too
 		hp = min(max_hp, hp + regen * delta)
 	_update_visual(delta)
+	if kind == "hero":
+		if not wind.is_empty() and _windup_broken():
+			cancel_windup()
+		if not cast_wait.is_empty() and _cast_wait_broken():
+			cancel_cast_wait(true)
 	if stun_left > 0.0 or status.has("stasis"):   # E stasis: hard lock (summoner cleanse still works)
 		return
+	if not cast_wait.is_empty():
+		_tick_cast_wait(delta)   # rooted until the ultimate fires
+		return
+	if not wind.is_empty():
+		_tick_windup(delta)   # stand still facing the target until the attack releases (AI holds still too)
+		return
+	_ticking = true
+	_decide(delta)
+	_ticking = false
+
+
+## Orders / AI part of `_process` (taunt, fear, then the unit kind's brain). Attacks started here get a wind-up.
+func _decide(delta):
 	if status.has("taunt") and Skills.taunt_update(self, delta):
 		return
 	if status.has("fear"):

@@ -153,7 +153,10 @@ func _place(u, pos):
 
 func _cast(key, aim):
 	var idx = "QWER".find(key)
-	return arena.player.cast_skill(idx, aim)
+	var ok = arena.player.cast_skill(idx, aim)
+	if ok and arena.player.is_casting():
+		arena.player._tick_cast_wait(999.0)   # ultimates with a cast_time: fire now (the cast time itself: combat_feel_test)
+	return ok
 
 
 func _hp_lost(u, before):

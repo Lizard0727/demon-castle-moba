@@ -71,6 +71,7 @@ TESTS = {
     "music_test":        dict(timeout=120),
     "structures_test":   dict(timeout=240, needs_result=True),
     "controls_feel_test": dict(timeout=240, needs_result=True),
+    "combat_feel_test":  dict(timeout=240, needs_result=True),
 }
 # Pseudo-tests that are not godot scripts (they appear in --list / --only like the others).
 EXTRA = {

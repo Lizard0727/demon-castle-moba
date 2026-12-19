@@ -486,6 +486,8 @@ func update(delta: float):
 		var pre_t = 0.0
 		if u.atk_timer > 0.0 and u.atk_timer < wind and u.stun_left <= 0.0 and now - _last_atk_time < u.attack_interval() * 1.6 + 0.3:
 			pre_t = 1.0 - u.atk_timer / wind
+		if not u.wind.is_empty():   # basic-attack wind-up (Unit.try_attack): anticipation until the strike at release
+			pre_t = clampf(1.0 - float(u.wind["left"]) / maxf(float(u.wind["total"]), 0.01), 0.0, 1.0)
 		_pre = lerpf(_pre, pre_t, 1.0 - exp(-delta * (22.0 if pre_t > _pre else 9.0)))
 		a_body = -_pre * _a_wind_body
 		a_arm = -_pre

@@ -505,6 +505,10 @@ func _apply_event(ev: Array) -> void:
 			spawn_popup(ev[1], str(ev[2]), ev[3])
 		"beam":
 			spawn_beam(ev[1], ev[2], ev[3])
+		"bolt":
+			var bt = net_by_id.get(int(ev[2]), null)
+			if bt != null and ev[3] is Array and ev[3].size() >= 2:
+				AttackBolt.show_only(self, ev[1], bt, ev[3][0], float(ev[3][1]))
 		"sfx":
 			if audio != null:
 				audio.play(str(ev[1]), ev[2])
