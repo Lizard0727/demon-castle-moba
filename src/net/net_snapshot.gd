@@ -65,7 +65,8 @@ static func hero_detail(h) -> Dictionary:
 		stats[k] = h.stats[k]
 	return {"s": h.slot, "lv": h.level, "xp": h.xp, "gold": h.gold, "sh": h.shield, "san": h.sanity, "mad": h.madness_left,
 		"fr": h.frenzy_left, "stun": h.stun_left, "resp": h.respawn_left, "rec": h.recall_left, "sp": sp, "sk": sk, "it": items, "st": st, "stats": stats,
-		"db": h.dmg_buff_left, "tb": h.team_buff_left, "sb": h.speed_buff_left, "scc": h.skill_cast_count, "pz": SkillExt.net_state(h), "pe": SkillExtE.net_state(h)}
+		"db": h.dmg_buff_left, "tb": h.team_buff_left, "sb": h.speed_buff_left, "scc": h.skill_cast_count, "pz": SkillExt.net_state(h), "pe": SkillExtE.net_state(h),
+		"ro": str(h.rune_info.get("lane", ""))}   # 铭文徽记: the lane whose rune the hero uses (clients re-resolve it)
 
 
 ## `team` >= 0: anti-maphack. Enemy units outside that team's vision are left out of the unit list and only their ids

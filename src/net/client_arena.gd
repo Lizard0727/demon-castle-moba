@@ -381,6 +381,12 @@ func _apply_hero_detail(h, d: Dictionary) -> void:
 			h.status[k] = {"left": float(d["st"][k])}
 	for k in d["stats"].keys():
 		h.stats[k] = d["stats"][k]
+	var ro = str(d.get("ro", ""))
+	if ro != "" and ro != str(h.rune_info.get("lane", "")):   # 铭文徽记: follow the host's lane (AI roles are re-assigned there)
+		h.brain["role"] = ro
+		var hp_keep2 = h.hp
+		apply_rune(h)
+		h.hp = hp_keep2
 	SkillExt.apply_net(h, d.get("pz", {}))   # meter + disguise look slot (skill primitives v4)
 	SkillExtE.apply_net(h, d.get("pe", {}))   # fusion lit window, 墨魂, evolved cd, barrier blocks (batch E)
 	SkillExtF.apply_net(h)   # batch F: frenzy / giant body size from the replicated statuses
