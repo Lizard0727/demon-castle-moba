@@ -113,7 +113,11 @@ func _build_team_col(team: int) -> Control:
 	var col = MetaUI.vbox(6)
 	col.custom_minimum_size = Vector2(250, 0)
 	var enemy = team != int(_player_dict(_player_slot)["team"])
-	var hl = MetaUI.label("我方 · 守军" if team == 0 else "敌方 · 入侵者", 15, MetaUI.TEAM_COLORS[team], HORIZONTAL_ALIGNMENT_CENTER)
+	var head = "我方 · 守军" if team == 0 else "敌方 · 入侵者"
+	if enemy and _conceals_enemy():
+		head += " · 加载时公开"
+	var hl = MetaUI.label(head, 15, MetaUI.TEAM_COLORS[team], HORIZONTAL_ALIGNMENT_CENTER)
+	hl.name = "TeamHead%d" % team
 	col.add_child(hl)
 	for p in _seats[team]:
 		var card = MetaDraftSlot.new(p)
@@ -122,9 +126,6 @@ func _build_team_col(team: int) -> Control:
 			card.show_spells = false     # the enemy's summoner spells are shown on the loading screen
 		col.add_child(card)
 		_slot_cards.append(card)
-	if enemy and _conceals_enemy():
-		var note = MetaUI.label("敌方英雄在加载界面公开", 13, MetaUI.DIM, HORIZONTAL_ALIGNMENT_CENTER)
-		col.add_child(note)
 	return col
 
 
@@ -217,7 +218,8 @@ func _build_bottom(root: Control) -> void:
 	var sp_row = MetaUI.hbox(4)   # 10 spells: keep the bottom row inside 1280 px
 	sp_col.add_child(sp_row)
 	var player_spells: Array = (lobby["players"][_player_slot]["spells"] as Array).duplicate()
-	_spells = player_spells
+	_spells = _valid_spells(player_spells)
+	lobby["players"][_player_slot]["spells"] = _spells.duplicate()
 	for s in MetaData.spells():
 		var id = str(s["id"])
 		var b = MetaButton.new(str(s["icon"]), MetaButton.Kind.TAB, Vector2(42, 46))
@@ -451,6 +453,21 @@ func _on_spell(id: String) -> void:
 	if me != null:
 		me.player["spells"] = _spells.duplicate()
 	_sync_spells()
+
+
+## Drops spell ids the spell list does not know (an old default showed as "?") and fills up to two with unrestricted spells.
+func _valid_spells(raw: Array) -> Array:
+	var out = []
+	for sp in raw:
+		if not MetaData.spell(str(sp)).is_empty() and not out.has(str(sp)):
+			out.append(str(sp))
+	for s in MetaData.spells():
+		if out.size() >= 2:
+			break
+		var id = str(s["id"])
+		if not out.has(id) and not SummonerSpells.restricted(SummonerSpells.get_spell(id)):
+			out.append(id)
+	return out.slice(0, 2)
 
 
 func _sync_spells() -> void:

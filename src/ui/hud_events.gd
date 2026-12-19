@@ -481,7 +481,7 @@ func _on_map_clicked(pos, button):
 # --------------------------------------------------------------- scoreboard
 
 const SB_W = [140, 124, 40, 120, 50, 60, 80, 183]
-const SB_SPELL_W = 60     ## summoner spells column (both teams), between AI 等级 and 装备
+const SB_SPELL_W = 70     ## summoner spells column (both teams), between AI 等级 and 装备
 
 signal inspect_requested(hero)
 var force_scoreboard = false   ## tests / screenshots: keep the scoreboard open
