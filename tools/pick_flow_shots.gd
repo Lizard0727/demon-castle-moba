@@ -58,6 +58,13 @@ func _run() -> void:
 	s._on_pick_hero(s.profile.owned_ids()[0])
 	await _snap("01_匹配_只看得到队友")
 	for _i in range(200):
+		if s._spell_phase:
+			break
+		s._process(0.25)
+	for _i in range(12):
+		s._process(0.25)
+	await _snap("01b_匹配_全员锁定后15秒换召唤师技能")
+	for _i in range(200):
 		if s._finished:
 			break
 		s._process(0.25)

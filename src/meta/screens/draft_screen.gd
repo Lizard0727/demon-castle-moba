@@ -19,6 +19,9 @@ var _locked_heroes: Array = [{}, {}]    # per team: hero_id -> slot
 var _player_locked: bool = false
 var _finished: bool = false
 var _finish_timer: float = -1.0
+var _spell_phase: bool = false        # 匹配: everyone locked -> last seconds to change summoner spells
+var _spell_left: float = 0.0
+var _spell_secs: float = 15.0
 var _ring: MetaRing
 var _phase_label: Label
 var _hint_label: Label
@@ -72,7 +75,7 @@ func _build() -> void:
 	_init_slots()
 	_chat_add("系统", "英雄选择开始，请在 %d 秒内锁定英雄。" % int(_pick_secs), MetaUI.DIM)
 	if _conceals_enemy():
-		_chat_add("系统", "只能看到队友的选择，敌方英雄在加载界面公开。", MetaUI.DIM)
+		_chat_add("系统", "大家同时选，先锁定先得；只看得到队友的选择，敌方英雄在加载界面公开。", MetaUI.DIM)
 	_refresh_grid()
 	_set_preview(_selected if _selected != "" else (MetaData.hero_ids()[0] if not MetaData.hero_ids().is_empty() else ""))
 
@@ -431,7 +434,7 @@ func _normalize_spells() -> void:
 
 
 func _on_spell(id: String) -> void:
-	if _player_locked:
+	if _spells_frozen():
 		_sync_spells()
 		return
 	if _spells.has(id):
@@ -469,7 +472,16 @@ func _sync_spells() -> void:
 	for id in _spell_buttons.keys():
 		var b: Button = _spell_buttons[id]
 		b.button_pressed = _spells.has(id)
-		b.disabled = _player_locked or not _spell_allowed(id)
+		b.disabled = _spells_frozen() or not _spell_allowed(id)
+
+
+## 匹配 / 练习: summoner spells stay editable after locking the hero, until the loading screen. Ranked keeps them with the lock.
+func _late_spells() -> bool:
+	return true
+
+
+func _spells_frozen() -> bool:
+	return _finished or (_player_locked and not _late_spells())
 
 
 # ----------------------------------------------------------------------------- locking
@@ -502,8 +514,9 @@ func _lock_player(id: String) -> void:
 	_phase_label.text = "已锁定：%s" % MetaData.hero_short_name(id)
 	_hint_label.text = "等待其他玩家锁定…"
 	MetaUI.sfx("buy")
-	for b in _spell_buttons.values():
-		(b as Button).disabled = true
+	if _late_spells():
+		_hint_label.text = "等待其他玩家锁定…（召唤师技能仍可更换）"
+	_sync_spells()
 	_refresh_grid()
 
 
@@ -538,6 +551,21 @@ func _lock_bot(slot: int) -> void:
 				me.set_hero("", false)
 				me.set_state("picking")
 			MetaUI.toast(self, "队友选择了「%s」，请重新选择" % MetaData.hero_short_name(pick), MetaUI.GOLD_HI)
+
+
+## Everyone (both teams) has locked: `draft.spell_secs` more seconds to change summoner spells, then the loading screen.
+func _start_spell_phase() -> void:
+	_spell_phase = true
+	_spell_secs = maxf(float(_cfg.get("spell_secs", 15.0)), 0.1)
+	_spell_left = _spell_secs
+	_ring.progress = 1.0
+	_ring.text = str(int(ceil(_spell_secs)))
+	_phase_label.text = "全员已锁定 · 调整召唤师技能"
+	_hint_label.text = "锁定后仍可更换召唤师技能，倒计时结束进入加载界面"
+	_status_label.text = "全员就绪"
+	_chat_add("系统", "全员已锁定，%d 秒内可以更换召唤师技能。" % int(_spell_secs), MetaUI.GOLD_HI)
+	MetaUI.sfx("horn")
+	_sync_spells()
 
 
 func _on_leave() -> void:
@@ -584,6 +612,15 @@ func _maybe_chat() -> void:
 func _process(delta: float) -> void:
 	if _ring == null or _finished:
 		return
+	if _spell_phase:
+		_spell_left = maxf(_spell_left - delta, 0.0)
+		_ring.progress = _spell_left / _spell_secs
+		_ring.text = str(int(ceil(_spell_left)))
+		if _spell_left <= 0.0:
+			_finished = true
+			_sync_spells()
+			finished.emit(MatchBuilder.finalize(lobby))
+		return
 	_elapsed += delta
 	var left = maxf(_pick_secs - _elapsed, 0.0)
 	_ring.progress = left / _pick_secs
@@ -623,10 +660,8 @@ func _process(delta: float) -> void:
 		if card.state == "locked":
 			n += 1
 	_status_label.text = "已锁定 %d / 10" % n if not (n >= 10) else "全员就绪"
-	if n >= 10 and _finish_timer < 0.0:
-		_finish_timer = float(_cfg.get("finish_delay", 1.2))
-		_phase_label.text = "对局即将开始"
-		_hint_label.text = "愿你在黑暗中保持清醒"
+	if n >= 10 and not _spell_phase and _finish_timer < 0.0:
+		_start_spell_phase()
 	if _finish_timer >= 0.0:
 		_finish_timer -= delta
 		if _finish_timer <= 0.0:

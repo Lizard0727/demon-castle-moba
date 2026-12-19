@@ -126,6 +126,11 @@ func _first_text() -> String:
 	return DraftRules.first_pick_text(_first_team, my_team).trim_suffix("先选")
 
 
+## Ranked: summoner spells are locked together with the hero.
+func _late_spells() -> bool:
+	return false
+
+
 ## Ranked shows the enemy's picks (it is a draft); only their summoner spells wait for the loading screen.
 func _conceals_enemy() -> bool:
 	return false
