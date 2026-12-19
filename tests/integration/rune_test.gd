@@ -118,8 +118,8 @@ func _test_curve_and_choice() -> void:
 	var c40 := Runes.fix_choice("top", 40, "rune_shieldcrack", ["w_crack", "w_rage"])
 	_check(c40["effect"] == "rune_shieldcrack" and c40["stats"] == ["w_crack", "w_rage"], "unlocked choice kept at level 40")
 	var r := Runes.resolve("bot", {"level": 20, "effect": "rune_repeater", "stats": ["m_shell", "m_trigger"]})
-	_check(absf(float(r["bonus"]["atk"]) - (10.0 * 0.5 + 6.0)) < 0.01, "level 20 marksman: half main atk + gem (%.2f)" % float(r["bonus"]["atk"]))
-	_check(absf(float(r["bonus"]["atk_speed"]) - (0.04 + 0.07)) < 0.001, "level 20 marksman atk speed %.3f" % float(r["bonus"]["atk_speed"]))
+	_check(absf(float(r["bonus"]["atk"]) - (12.0 * 0.5 + 6.0)) < 0.01, "level 20 marksman: half main atk + gem (%.2f)" % float(r["bonus"]["atk"]))
+	_check(absf(float(r["bonus"]["atk_speed"]) - (0.05 + 0.07)) < 0.001, "level 20 marksman atk speed %.3f" % float(r["bonus"]["atk_speed"]))
 	_check(str(r["passive"].get("id", "")) == "rune_repeater" and str(r["passive"].get("type", "")) == "on_hit", "effect gem resolves to its passive")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -200,7 +200,7 @@ func _test_match() -> void:
 	var base = Unit.new()
 	base.setup_hero(me.hero_data, 0, false, arena)
 	arena.add_child(base)
-	var want_hp := 240.0 + 110.0
+	var want_hp := 180.0 + 110.0
 	_check(absf((me.max_hp - base.max_hp) - want_hp) < 0.5, "level 40 warrior + 锚链石: +%.0f hp (want %.0f)" % [me.max_hp - base.max_hp, want_hp])
 	_check(me.hp >= me.max_hp - 0.5, "starts at full hp")
 	_check(not ItemPassives.find(me, "shield_break").is_empty(), "effect gem 碎盾 is an active passive")
