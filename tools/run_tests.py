@@ -75,6 +75,7 @@ TESTS = {
     "party_test":        dict(timeout=300, needs_result=True),   # 组队 (needs node for the relay)
     "friends_test":      dict(timeout=300, needs_result=True),
     "bot_names_test":    dict(timeout=120, needs_result=True),
+    "respawn_test":      dict(timeout=180, needs_result=True),   # respawn at the spawn point (host + client)
 }
 # Pseudo-tests that are not godot scripts (they appear in --list / --only like the others).
 EXTRA = {

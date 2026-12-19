@@ -405,12 +405,26 @@ func _client_revive(h) -> void:
 	h.dead = false
 	h.visible = true
 	h.status.clear()
+	# Puppet_tick does not interpolate a dead hero, so its track still holds the samples from where it died: start a
+	# fresh track at the newest (respawn) sample instead of showing the hero at the death spot for the interp delay.
+	var buf = h.brain.get("nb", null)
+	if buf != null and buf.size() > 0:
+		var last = buf[buf.size() - 1]
+		h.global_position = Vector3(last[1], h.global_position.y, last[2])
+		h.rotation.y = last[3]
+		buf.clear()
+		buf.append(last)
+	# orders clicked before / during death must not be re-sent: the host would walk the hero back to its death spot
+	h.move_target = null
+	h.attack_target = null
+	h.amove_point = null
 	if h == player:
 		_player_dead_prev = false
 		spectate_target = null
 		game_event.emit("player_revived", {})
 		_sent_move = null
 		_sent_attack = null
+		_sent_amove = null
 
 
 ## Visual-only death handling (sounds, shatter, poof ... arrive as mirrored events from the host).
