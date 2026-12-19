@@ -12,7 +12,7 @@
 设置项（`user://settings.json`）：`touch_controls`（0 自动 / 1 开 / 2 关）、`touch_scale`（0.85 小 / 1.0 中 / 1.15 大）、`touch_opacity`（空闲透明度，默认 0.45）、`touch_left_hand`、`smart_cast`、`max_fps`、`vfx_quality`。
 
 ## 操作
-布局（1280x720 设计尺寸，右手默认；设置 > 游戏 > 左手布局 可镜像）：右下角攻击键约 96px，Q W E R 约 72px（R 80px）沿弧线排在它周围，D / F / 回城 约 56px 在外圈；“+” 加点是技能键右上角的小徽标（点击区仍 >= 48）；顶部边缘一排半透明图标（暂停 / 聊天 / 指挥 / 商店 / 战绩 / 信号，推荐装备格左侧）；左下摇杆底盘约 140px。空闲时按键约 45% 不透明，按下 90%（设置 > 游戏 > 按键透明度 / 按键大小 小·中·大）。屏幕中央与左右下角之外的区域保持空白。
+布局（1280x720 设计尺寸，右手默认；设置 > 游戏 > 左手布局 可镜像）：右下角攻击键约 96px，Q W E R 约 72px（R 80px）沿弧线排在它周围，D / F / 回城 约 56px 在外圈；“+” 加点是技能键右上角的小徽标（点击区仍 >= 48）；顶部边缘一排半透明图标（暂停 / 聊天 / 指挥 / 商店 / 战绩 / 信号，靠右上角）；左下摇杆底盘约 140px。空闲时按键约 45% 不透明，按下 90%（设置 > 游戏 > 按键透明度 / 按键大小 小·中·大）。屏幕中央与左右下角之外的区域保持空白。
 
 | 控件 | 行为 |
 |---|---|
@@ -27,9 +27,9 @@
 | 技能点 “+” | 可学习时出现在技能键右上，点一下加点。 |
 | 召唤师技能、回城 | 闪现可拖动选方向；回城再点一次取消。 |
 | 顶部一排 | 商店 / 信号 / 战绩 / 暂停 / 聊天 / 指挥地图。信号：点它再点地图或小地图。 |
-| 右上推荐装备格 | 点一下购买（地图上任何位置都能买，阵亡时也行，规则同按 1/2/3）。 |
+| 快速购买卡片 | 平时不显示；钱够买下一件出装时在物品栏上方弹出（图标、名称、价格、简介），点一下购买（规则同按 1/2/3）。右上推荐装备格已移除，完整出装在商店里。 |
 | 小地图（左上） | 点 = 走过去；长按 0.45 秒 = 标记信号。 |
-| 长按任意按钮 / 推荐格 | 显示说明（HudTip），不触发动作。 |
+| 长按任意按钮 | 显示说明（HudTip），不触发动作。 |
 | 阵亡 | 只剩 商店 / 战绩 / 暂停 / 聊天 / 指挥 / 视角锁 与 “观战 ▶”；仍可拖动视角。 |
 
 ### 关闭 / 返回（所有浮层都能用触摸或 Esc / Android 返回键关掉）
@@ -70,7 +70,7 @@ timeout 300 $G --headless --path . --script res://tests/integration/touch_test.g
 xvfb-run -a -s "-screen 0 1280x720x24"  timeout 300 $G --rendering-driver opengl3 --path . --script res://tests/integration/touch_test.gd -- --touch --shots=production/qa/evidence/mobile
 xvfb-run -a -s "-screen 0 2400x1080x24" timeout 500 $G --rendering-driver opengl3 --path . --script res://tests/integration/touch_test.gd -- --touch --shots=production/qa/evidence/mobile --size=2400x1080
 ```
-另有 `tests/integration/overlay_test.gd`（Esc / 返回键关闭顺序、取消施法、智能施法关闭时的瞄准、视角）。测试通过 `Input.parse_input_event` 发送合成 `InputEventScreenTouch / ScreenDrag`（含 Godot 自带的鼠标模拟），覆盖：摇杆移动、点地走路、攻击键伤害小兵、拖动 / 轻点 / 取消施法、加点、长按提示、回城、召唤师技能、推荐装备购买、战绩 / 信号 / 暂停、小地图点按与长按、双指并用、阵亡状态、安全区、菜单按钮与输入框尺寸。
+另有 `tests/integration/overlay_test.gd`（Esc / 返回键关闭顺序、取消施法、智能施法关闭时的瞄准、视角）。测试通过 `Input.parse_input_event` 发送合成 `InputEventScreenTouch / ScreenDrag`（含 Godot 自带的鼠标模拟），覆盖：摇杆移动、点地走路、攻击键伤害小兵、拖动 / 轻点 / 取消施法、加点、长按提示、回城、召唤师技能、快速购买卡片购买、战绩 / 信号 / 暂停、小地图点按与长按、双指并用、阵亡状态、安全区、菜单按钮与输入框尺寸。
 
 ## Android 打包（APK）
 状态：**已在本环境导出一个可校验的 debug 签名 arm64 APK**（`build/android/MoWangCheng.apk`，64.9 MB，包名 `com.demoncastle.moba`，`aapt` / `apksigner verify` 通过，v2/v3 签名，仅 arm64-v8a，权限 INTERNET + 网络状态，`sensorLandscape`）。**从未在真机 / 模拟器上安装运行过。** `build/` 已被 git 忽略，APK 不进仓库。

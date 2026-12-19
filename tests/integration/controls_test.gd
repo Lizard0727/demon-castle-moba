@@ -96,6 +96,10 @@ func _run() -> void:
 				enemy = h
 	enemy.global_position = Vector3(3, 0, 0)
 	arena.cam_recenter()
+	# the start gold affords the first build item, and the ground points below clicked here fall where the quick-buy
+	# card pops up (it swallows clicks by design, quick_buy_test): keep it out of these world-click checks
+	hud._quick.set_process(false)
+	hud._quick.visible = false
 	await _frames(40)
 	# --- left click = move even over an enemy
 	await _click(MOUSE_BUTTON_LEFT, _scr(Vector3(0, 0, 6)))

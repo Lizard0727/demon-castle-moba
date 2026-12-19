@@ -104,18 +104,29 @@ gregor sevrin.
   map rectangle reacts (the margin swallows the click); touch keeps tap = move, long press = ping.
 
 ## Quick buy (快速购买, `src/ui/hud_quick_buy.gd`, setting 快速购买提示 `quick_buy`, default on)
-A card under the recommended-items strip (right edge; desktop y 290 + strip, touch under the top-right strip) that **pops up only
-when one of the next recommended items is affordable** (gold >= its live price, a free slot or a ready 合成) and the shop can be used
-there (`Arena.can_shop`: always with `shop.anywhere`, else at the base / while dead). It shows the item icon with the strip key (1/2/3),
-"可以购买 · 合成 / X的部件", the name and price, then a short summary from `item_catalog.json`: the stats (short names 攻击 / 攻速 /
-冷缩 / 吸血 / 移速, wrapped by whole stat, max 2 rows) and the `unique` effect (or the `desc` flavour text), 4 rows in all, every row
-cut to the card width with "…" (hover / long press = full tooltip). **Buy**: left click / tap on the card (on release inside), or the
-strip key shown on the badge; right clicks are swallowed. Which item: the one already shown while it stays affordable, else the
-first affordable one in loadout order. No flicker: affordable for 0.35 s before it fades in (0.18 s), fades out at once (0.12 s)
-when gold runs short, after a buy (the strip refreshes at once, the next item pops after the delay), while the shop panel is open,
-when the strip / setting is off or the match is over. 290 x 110 design px, scales with `hud_scale` around the strip's top-right
-corner; never in the screen centre (tests/integration/quick_buy_test.gd checks the layout at 0.8-1.2, timing, buying and that every
-catalog item's text fits). Touch: the kill feed starts below the card (y 220, max 180 px).
+LoL / Wild Rift style since v0.12: **no recommended-items strip in battle any more** (the always-on column on the right edge covered
+the battlefield; the old setting `show_recommend` is ignored). The full recommended build stays in the shop panel (我的出装 / 推荐
+tabs, key P). In battle nothing is shown until the **next item of the loadout is affordable** (gold >= its live price, a free slot or
+a ready 合成) and the shop can be used there (`Arena.can_shop`: always with `shop.anywhere`, else at the base / while dead); then a
+small card pops up:
+* **Desktop**: right-aligned with the bottom bar, just above its item / shop side (bottom 42 design px above the bar top, so it clears
+  the "nothing clickable right above the skill keys" strip, the "+" buttons and the 技能点 badge; left of the minimap). A child of the
+  bar, so it scales with `hud_scale` (0.8-1.2). 232 x 62 design px.
+* **Touch**: centred above the info line over the item row (frame y 500-562), clear of the joystick zone and every touch button.
+* Content: item icon (desktop: key badge `1`; 合成 / 部件 tag), name (left) and price (right) on one row (the name is cut with "…"
+  before the price), then 2 rows: the stats (short names 攻击 / 攻速 / 冷缩 / 吸血 / 移速, whole stats only) and the `unique` effect
+  (or the `desc` flavour text); every row is cut to the card width with "…" (hover = full tooltip).
+* **Buy**: left click / tap on the card (on release inside; right clicks are swallowed; the card swallows clicks while it fades out
+  after a buy, so a double click never walks the hero), or the key on the badge.
+* **Keys** `buy_rec_1/2/3` (default **1 / 2 / 3**, 设置 > 按键) still buy the 1st / 2nd / 3rd next item of the loadout without any
+  strip (same rules as before; `HudRecommend` is now a logic-only node that keeps the build order). The card shows the first
+  affordable one, so its badge is usually 1.
+* Which item: the one already shown while it stays affordable, else the first affordable one in loadout order. No flicker: affordable
+  for 0.35 s before it fades in (0.18 s), fades out at once (0.12 s) when gold runs short, after a buy (the next item pops after the
+  delay), while the shop panel is open, **while recalling** (the 回城中 bar sits there), with the setting off or once the match is over.
+* Gold short: nothing is shown at all.
+tests/integration/quick_buy_test.gd checks the layout at 0.8-1.2, timing, click / key buying, recall / shop / setting hiding and that
+every catalog item's text fits; touch_test checks the touch card against the joystick and buttons and that a tap buys.
 
 ## Tests
 `tests/integration/controls_test.gd` (schemes, aiming, previews) and `tests/integration/controls_feel_test.gd` (attack-move target

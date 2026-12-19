@@ -135,8 +135,7 @@ func _run() -> void:
 		if id.begins_with("plus_"):
 			d += 0.0
 		_check(d >= 48.0 or id == "spectate", "button %s is >= 48 units (%.0f)" % [id, d])
-	for c in hud._recommend._cells:
-		_check(c.size.x >= 48.0 and c.size.y >= 48.0, "recommend cell >= 48 units")
+	_check(hud._quick.size.y >= 48.0, "quick-buy card >= 48 units tall")
 	_check(tc.button_radius("attack") >= 52.0, "attack button is big")
 	if shots_dir != "":
 		await _shot("hud_idle")
@@ -312,15 +311,25 @@ func _run() -> void:
 	await _frames(2)
 	_check(p.spells[0]["cd_left"] > 0.0 or sp_cd > 0.0, "summoner spell button casts")
 
-	# --- recommended item strip: tap a cell at the fountain buys it
+	# --- quick-buy card (no recommended strip): pops up above the item row once affordable; a tap buys it
 	p.global_position = arena.fountain_point(p.team)
 	p.gold = 5000.0
-	await _secs(0.6)
+	await _secs(0.9)
 	var items0 = p.items.size()
-	var cell = hud._recommend._cells[0]
+	var qc = hud._quick
 	_check(hud._recommend._next.size() > 0, "recommended items computed")
-	await _tap(cell.get_global_rect().get_center())
-	_check(p.items.size() > items0, "tapping a recommended cell buys the item (%d -> %d)" % [items0, p.items.size()])
+	_check(qc.is_shown(), "quick-buy card shown when affordable")
+	var qr = qc.get_global_rect()
+	var clash = ""
+	for id in tc.visible_buttons():
+		var bc = tc.button_center(id)
+		var br = tc.button_radius(id)
+		if Rect2(bc - Vector2(br, br), Vector2(br, br) * 2.0).intersects(qr):
+			clash += id + " "
+	_check(clash == "", "quick-buy card clear of every touch button [%s]" % clash)
+	_check(not qr.intersects(tc._joy_zone()), "quick-buy card clear of the joystick zone")
+	await _tap(qr.get_center())
+	_check(p.items.size() > items0, "tapping the quick-buy card buys the item (%d -> %d)" % [items0, p.items.size()])
 	p.global_position = Vector3(0, 0, 0)
 
 	# --- scoreboard + ping

@@ -6,7 +6,7 @@ extends Control
 ##  - right cluster: big attack button (auto target, hold = keep attacking), four skill buttons with cooldown rings
 ##    (quick tap = cast at the auto target, press + drag = aim, release = cast, drag back onto the button = cancel),
 ##    "+" skill point buttons, two summoner spells, recall.
-##  - top row: shop, ping, scoreboard, pause, chat, command map. Top right: recommended-item cells (tap = buy).
+##  - top row: shop, ping, scoreboard, pause, chat, command map. Quick-buy card above the item row (tap = buy, only while affordable).
 ##    Minimap: tap = walk there, hold = ping.
 ##  - long press (0.45 s) on any button shows its tooltip instead of triggering it.
 ##
@@ -111,12 +111,11 @@ func _relayout() -> void:
 		_put("plus_%d" % i, sb["c"] + Vector2(sb["r"] * 0.72 * k, -sb["r"] * 0.86), 13.0 * s, "+", 24.0 * s)
 	_put("cancel_cast", c + Vector2(-185.0 * k, 20.0) * s, 26.0 * s, "取消", 28.0 * s)
 	_put("spectate", Vector2(cx, bottom - 110.0 * s), 30.0 * s, "观战 ▶")
-	# slim icon row on the top edge, left of the recommended-item strip (right edge of the HUD frame)
+	# slim icon row on the top edge, at the right edge (no recommended-item strip any more; the quick-buy card sits
+	# above the item row at the bottom)
 	var ty = _ins.y + 28.0 * s
 	var u = 48.0 * s
 	var rx = right - 10.0 * s
-	if hud != null and hud._recommend != null and hud._recommend.visible and hud._recommend.size.x > 20.0:
-		rx = hud._recommend.get_global_rect().position.x - 6.0 * s
 	if _left:
 		rx = _ins.x + 6.0 * s + u * 6.0
 		if hud != null and hud._minimap != null:
@@ -243,11 +242,9 @@ func _hit_test(pos: Vector2) -> Dictionary:
 		return {}
 	if _modal_open() or arena.finished:
 		return {}
-	if hud._recommend != null and hud._recommend.visible:
-		for i in range(hud._recommend._cells.size()):
-			var c = hud._recommend._cells[i]
-			if c.get_global_rect().grow(4.0).has_point(pos):
-				return {"kind": "rec", "id": i}
+	var q = hud._quick
+	if q != null and q.is_shown() and q.get_global_rect().grow(4.0).has_point(pos):
+		return {"kind": "rec", "id": q.index}   # the quick-buy card (only up while the next item is affordable)
 	if hud._minimap != null and hud._minimap.visible and hud._minimap.get_global_rect().has_point(pos):
 		return {"kind": "minimap"}
 	if player.dead:
@@ -393,8 +390,9 @@ func _finish(idx: int, pos: Vector2) -> void:
 		"btn":
 			_release_button(str(st["id"]), st, pos)
 		"rec":
-			if hud._recommend._cells[int(st["id"])].get_global_rect().grow(8.0).has_point(pos):
-				hud._recommend.buy_index(int(st["id"]))
+			var qc = hud._quick
+			if qc != null and qc.is_shown() and qc.get_global_rect().grow(8.0).has_point(pos):
+				qc.buy_shown()
 		"minimap":
 			if not st["done"]:
 				_minimap_to(pos, false)

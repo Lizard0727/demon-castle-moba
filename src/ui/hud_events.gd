@@ -158,7 +158,7 @@ func _stack_top() -> bool:
 # ---------------------------------------------------------------- kill feed
 
 const FEED_W := 290.0       ## feed column width (right edge of the 1280 frame, clear of the kill banner ribbon)
-const FEED_MAX_H := 232.0   ## oldest rows drop before the column reaches the recommended-items strip (y 290)
+const FEED_MAX_H := 232.0   ## oldest rows drop before the column reaches y 290 (kept from the old recommended strip; the right side stays clear)
 const FEED_TOP_TOUCH := 220.0   ## touch: the strip is at the top right (8-94) with the quick-buy card under it (102-212)
 const FEED_MAX_H_TOUCH := 180.0 ## touch: ends near y 400, above the touch cluster
 

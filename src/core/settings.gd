@@ -68,8 +68,8 @@ const DEFAULTS := {
 	"guide_opacity": 1.0,    # 范围指示透明度: skill / attack-range indicator opacity multiplier 0.5 .. 1.5 (src/ui/ui_style.gd)
 	"tower_range": true,     # show tower attack-range rings and threat colours
 	"auto_learn": false,    # spend skill points automatically (off: the player picks with the + buttons / Ctrl+key)
-	"show_recommend": true, # top-right recommended items strip (press 1/2/3 to buy)
-	"quick_buy": true,      # quick-buy card under that strip: pops up with name + summary once a recommended item is affordable
+	"show_recommend": true, # unused since v0.12 (the recommended strip was removed; kept so old settings files load)
+	"quick_buy": true,      # quick-buy card above the bar's item area: pops up only once the next build item is affordable
 	"minimap_corner": 3,    # 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
 	"touch_controls": 0,    # 0 auto (phones / tablets), 1 always on, 2 off  (see src/core/touch_mode.gd)
 	"touch_scale": 1.0,     # button size: 0.85 small / 1.0 medium (default) / 1.15 large

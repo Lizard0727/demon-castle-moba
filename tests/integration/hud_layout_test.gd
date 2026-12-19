@@ -87,7 +87,7 @@ func _run() -> void:
 	var mm = _rect(hud._minimap)
 	_check(mm.end.x > 1200.0 and mm.end.y > 650.0, "minimap defaults to the bottom right")
 	_check(mm.position.x > br.end.x, "minimap clear of the bar")
-	_check(_rect(hud._recommend).intersects(mm) == false, "recommend strip clear of the minimap")
+	_check(not (hud._recommend is Control), "no recommended-items strip on the battle HUD (LoL / Wild Rift style)")
 	_check(arena.cam_zoom >= 1.25, "default camera is zoomed out >= 25%")
 
 	# --- separation and hit sizes at every HUD scale
@@ -130,8 +130,8 @@ func _run() -> void:
 	# --- clicks on any HUD panel never issue a world order
 	var targets = []
 	for c in hud.interactive_controls():
-		if c != hud._minimap and c.is_visible_in_tree():
-			targets.append(c)
+		if c != hud._minimap and c != hud._quick and c.is_visible_in_tree():
+			targets.append(c)   # the quick-buy card buys on a click and then hides: quick_buy_test covers its clicks
 	targets.append(hud._plate)
 	targets.append(hud._score)
 	var bad = 0
@@ -159,20 +159,21 @@ func _run() -> void:
 	_check(p.move_target != null, "world click outside the HUD still walks")
 	_reset(p)
 
-	# --- press / release rules: a press that slides off the recommend cell buys nothing; release inside buys
+	# --- press / release rules: a press on the quick-buy card that slides off buys nothing; release inside buys
 	p.global_position = arena.fountain_point(p.team)
 	p.gold = 5000.0
-	await create_timer(0.6).timeout
-	var cell = hud._recommend._cells[0]
+	await create_timer(0.9).timeout
+	var qc = hud._quick
+	_check(qc.is_shown(), "quick-buy card up once the next item is affordable")
 	var n0 = p.gold
-	var cr = _rect(cell)
+	var cr = _rect(qc)
 	_mouse(MOUSE_BUTTON_LEFT, cr.get_center(), true)
 	await _frames(1)
 	_mouse(MOUSE_BUTTON_LEFT, Vector2(640, 300), false)
 	await _frames(2)
-	_check(p.gold > n0 - 50.0, "recommend cell: press then release outside buys nothing")
+	_check(p.gold > n0 - 50.0, "quick-buy card: press then release outside buys nothing")
 	await _click(MOUSE_BUTTON_LEFT, cr.get_center())
-	_check(p.gold < n0 - 50.0, "recommend cell: click (release inside) buys")
+	_check(p.gold < n0 - 50.0, "quick-buy card: click (release inside) buys")
 	p.global_position = Vector3.ZERO
 	_reset(p)
 

@@ -1,8 +1,9 @@
 extends SceneTree
-## Quick-buy card (HudQuickBuy, under the recommended-items strip; docs/controls.md 快速购买): pops up only once a
-## recommended item is affordable (after a short delay, no flicker), buys on click, hides when gold runs short, the
-## shop is open or the setting is off; stays at the right edge (clear of the screen centre, the strip cells, the kill
-## feed, the minimap and the bar) at every HUD scale; every catalog item's text fits inside the card.
+## Quick-buy card (HudQuickBuy, LoL / Wild Rift style, no recommended strip; docs/controls.md 快速购买): pops up only
+## once the next build item is affordable (after a short delay, no flicker), buys on click or key 1, hides when gold
+## runs short, the shop is open, while recalling or with the setting off; sits right above the bar's item area (clear
+## of the screen centre, the skill-point badge, the passive, the skills and the minimap) at every HUD scale; every
+## catalog item's text fits inside the card.
 ## Run: timeout 120 $G --headless --path . --script res://tests/integration/quick_buy_test.gd
 
 var fails := 0
@@ -54,7 +55,6 @@ func _run() -> void:
 	Settings.set_value("auto_learn", false)
 	Settings.set_value("minimap_corner", 3)
 	Settings.set_value("hud_scale", 1.0)
-	Settings.set_value("show_recommend", true)
 	Settings.set_value("quick_buy", true)
 	arena = load("res://src/gameplay/arena.gd").new()
 	root.add_child(arena)
@@ -66,8 +66,9 @@ func _run() -> void:
 	for h in arena.heroes:
 		if h != p:
 			h.process_mode = Node.PROCESS_MODE_DISABLED
-	var q = hud._recommend.quick
-	_check(q != null and q is HudQuickBuy, "quick-buy card exists under the recommend strip")
+	var q = hud._quick
+	_check(q != null and q is HudQuickBuy and hud._recommend.quick == q, "quick-buy card exists (above the bar's item area)")
+	_check(hud._recommend is Node and not (hud._recommend is Control), "no visible recommended strip any more (HudRecommend is a logic node)")
 	p.items.clear()
 	p.gold = 0.0
 	hud._recommend._default_build = ["warden_plate"]   # coral_helm + hexbreaker -> 守狱铁衣
@@ -82,21 +83,22 @@ func _run() -> void:
 	_check(q.visible and q._shown and q.entry != null, "affordable: card shown")
 	_check(q.entry != null and str(q.entry["item"]["id"]) == "coral_helm", "offers the first recommended component")
 
-	# --- layout: right edge only, clear of the centre, the cells, the feed, the minimap and the bar, at every scale
+	# --- layout: just above the bar's item area, clear of the centre, the skill-point badge, the passive, the minimap
 	for sc in [0.8, 1.0, 1.2]:
 		Settings.set_value("hud_scale", sc)
 		await _frames(3)
 		var r = _rect(q)
-		_check(r.position.x >= 1280.0 * 0.68, "scale %.1f: card at the right edge (x %.0f)" % [sc, r.position.x])
-		_check(r.end.x <= 1280.0 and r.end.y <= 720.0, "scale %.1f: card on screen" % sc)
-		_check(not r.intersects(Rect2(400, 120, 480, 480)), "scale %.1f: card clear of the screen centre (hero)" % sc)
+		var br = _rect(hud._bottom)
+		_check(r.end.x <= 1280.0 and r.end.y <= 720.0 and r.position.y >= 0.0, "scale %.1f: card on screen" % sc)
+		_check(r.end.y <= br.position.y - 36.0 * sc and r.end.y >= br.position.y - 50.0 * sc, "scale %.1f: card sits just above the bar (card bottom %.0f, bar top %.0f)" % [sc, r.end.y, br.position.y])
+		_check(absf(r.end.x - br.end.x) < 1.0, "scale %.1f: card right-aligned with the bar (item / shop side)" % sc)
+		_check(r.position.y >= 720.0 * 0.66, "scale %.1f: card in the bottom band (y %.0f)" % [sc, r.position.y])
+		_check(not r.intersects(Rect2(440, 160, 400, 320)), "scale %.1f: card clear of the screen centre (hero, its bars)" % sc)
 		_check(not r.intersects(_rect(hud._minimap).grow(8.0)), "scale %.1f: card clear of the minimap" % sc)
-		_check(not r.intersects(_rect(hud._bottom)), "scale %.1f: card clear of the bottom bar" % sc)
-		for c in hud._recommend._cells:
-			_check(not r.grow(6.0 * sc - 0.01).intersects(_rect(c)), "scale %.1f: card >= 6 px from a strip cell" % sc)
-		var feed = hud._events._feed_box
-		var feed_zone = Rect2(_rect(feed).position, Vector2(feed.size.x, hud._events.FEED_MAX_H))
-		_check(not r.intersects(feed_zone), "scale %.1f: card clear of the kill feed column" % sc)
+		_check(not r.intersects(_rect(hud._extras._badge).grow(4.0)), "scale %.1f: card clear of the skill-point badge" % sc)
+		_check(not r.intersects(_rect(hud._passive)), "scale %.1f: card clear of the passive slot" % sc)
+		for sl in hud._slots:
+			_check(not r.intersects(_rect(sl)), "scale %.1f: card clear of the skill slots" % sc)
 		_check(hud.blocks_point(r.get_center()), "scale %.1f: clicks on the card never reach the world" % sc)
 	Settings.set_value("hud_scale", 1.0)
 	await _frames(3)
@@ -152,6 +154,31 @@ func _run() -> void:
 	_check(not q.visible, "setting off: card hidden")
 	Settings.set_value("quick_buy", true)
 
+	# --- key 1 buys the next item without any strip; recalling hides the card (the 回城中 bar sits there)
+	await _secs(0.8)
+	_check(q._shown, "card back before the key test")
+	var k_items = p.items.size()
+	var kev = InputEventKey.new()
+	kev.keycode = KEY_1
+	kev.physical_keycode = KEY_1
+	kev.pressed = true
+	Input.parse_input_event(kev)
+	Input.flush_buffered_events()
+	await _frames(2)
+	var kup = kev.duplicate()
+	kup.pressed = false
+	Input.parse_input_event(kup)
+	Input.flush_buffered_events()
+	await _frames(2)
+	_check(p.items.size() == k_items + 1, "key 1 buys the next build item (items %d -> %d)" % [k_items, p.items.size()])
+	p.gold = 5000.0
+	await _secs(0.8)
+	p.recall_left = 3.0
+	await _secs(0.3)
+	_check(not q.visible, "recalling: card hidden")
+	p.recall_left = -1.0
+	p.items.clear()
+
 	# --- full inventory: only a 合成 (which frees its components) may show
 	await _secs(0.8)
 	p.items.clear()
@@ -162,8 +189,8 @@ func _run() -> void:
 	_check(not q.visible, "inventory full and no recipe ready: card hidden")
 	p.items.clear()
 
-	# --- every catalog item: name / price / summary rows fit the card, at most 4 rows under the name
-	var tw = HudQuickBuy.W - HudQuickBuy.PAD * 2.0 - HudQuickBuy.ICON - 8.0
+	# --- every catalog item: name / price / summary rows fit the card, at most TEXT_ROWS (2) rows under the name
+	var tw = HudQuickBuy.W - HudQuickBuy.PAD * 2.0 - HudQuickBuy.ICON - 10.0   # as _draw: icon at PAD + 2, text 8 px after it
 	var font = load(GameData.FONT_PATH)
 	var over = 0
 	var rows_bad = 0
@@ -176,8 +203,8 @@ func _run() -> void:
 				over += 1
 		var price = "%d 金" % int(it["cost"])
 		var pw = font.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		var nm = q.fit(str(it["name"]), tw - pw - 8.0, 15)
-		if font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0 + pw > tw + 0.5:
+		var nm = q.fit(str(it["name"]), tw - pw - 8.0, 14)
+		if font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 8.0 + pw > tw + 0.5:
 			over += 1
 	_check(over == 0, "every item's text fits the card width (%d overflow)" % over)
 	_check(rows_bad == 0, "every item has 1-%d summary rows (%d bad)" % [HudQuickBuy.TEXT_ROWS, rows_bad])

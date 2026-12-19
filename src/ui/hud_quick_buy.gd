@@ -1,31 +1,32 @@
 class_name HudQuickBuy
 extends Control
-## Quick-buy card under the recommended-items strip (HudRecommend): pops up only once the player can pay for one of the
-## next recommended items, shows its icon, name, price and a short summary (its stats, then the unique effect or the
-## flavour text; three rows in all, each cut with "…" when it runs out of room), and buys it on a click / tap (or the strip's key for that cell, on the badge).
-## Lives at the right screen edge as a child of the strip, so it follows the strip's hud_scale and touch position and
-## never reaches the middle of the screen where the hero is. Every text line is cut to its own fixed width with "…",
-## so nothing overlaps. Docs: docs/controls.md (快速购买), docs/hud-layout.md.
+## Quick-buy card (LoL / Wild Rift style): nothing is shown in battle until the player can pay for the next item of
+## the loadout; then a small card pops up above the bottom bar's item side (desktop) / above the item row (touch):
+## icon, name, price and a 1-2 line summary (stats, then the unique effect or the flavour text; every line cut with
+## "…"). One click / tap buys it; the key on the icon (buy_rec_1..3, default 1/2/3) buys it too. Hidden while the gold
+## is short, the shop panel is open, the match is over or the 快速购买 setting is off. The build order lives in
+## HudRecommend (no visible strip). Docs: docs/controls.md (快速购买), docs/hud-layout.md.
 
-const W := 290.0          ## card width (as wide as the kill feed column; wider than the strip, grows to the left)
-const H := 110.0
-const DESC_LINES := 3     ## the unique effect / flavour text wraps to at most this many lines (within TEXT_ROWS), then "…"
-const STAT_LINES := 2     ## stat line wraps (by whole stat) to at most this many lines
-const TEXT_ROWS := 4      ## rows under the name: stats + text together
+const W := 232.0          ## card width (fits between the skill-point badge and the bar's right edge)
+const H := 62.0
+const DESC_LINES := 2     ## the unique effect / flavour text wraps to at most this many lines (within TEXT_ROWS), then "…"
+const STAT_LINES := 1     ## stat line (whole stats only), cut with "…"
+const TEXT_ROWS := 2      ## rows under the name: stats + text together
 ## Short stat names for the card (the HUD stat panel's words: 攻击 攻速 冷缩 吸血 移速); the tooltip keeps the long ones.
 const SHORT := {"攻击力": "攻击", "攻击速度": "攻速", "冷却缩减": "冷缩", "物理吸血": "吸血", "法术吸血": "法吸",
 	"移动速度": "移速", "生命回复": "回血", "治疗强度": "治疗"}
-const GAP := 8.0          ## gap between the strip and the card (anti-misclick rule: >= 8 design px to the cells)
-const ICON := 46.0
-const PAD := 8.0
+const GAP := 42.0         ## desktop: card bottom this far above the bar top (clears the "nothing clickable right above the
+                          ## skill keys" strip, docs/hud-layout.md, and the "+" learn buttons)
+const ICON := 44.0
+const PAD := 6.0
 const SHOW_DELAY := 0.35  ## affordable this long before the card pops up (no flash on passing gold ticks)
 const FADE_IN := 0.18
 const FADE_OUT := 0.12
-const SLIDE := 14.0       ## slides in from the right edge by this many px
+const SLIDE := 10.0       ## drops in from this many px above its spot (never lower: keeps clear of the bar)
 
-var strip = null          ## HudRecommend (owner: _next entries, player, arena, shop panel)
+var strip = null          ## HudRecommend (build order: _next entries, player, arena, shop panel)
 var entry = null          ## the shown {"item", "tag"} entry (null = nothing to show)
-var index := -1           ## its cell index in the strip (key buy_rec_<index+1>)
+var index := -1           ## its index in the build order (key buy_rec_<index+1>)
 var _want = null          ## candidate entry waiting for SHOW_DELAY
 var _want_idx := -1
 var _want_t := 0.0
@@ -33,25 +34,39 @@ var _alpha := 0.0
 var _shown := false
 var armed := false        ## pressed inside; buys on release inside
 var _font = null
-var _base_x := 0.0
+var _base := Vector2.ZERO
 var _body_id := ""        ## cache of body_lines for the shown item (the text never changes during a match)
 var _body = []
 
 
-func setup(p_strip, tip) -> void:
+## `base` = top-left of the card in its parent (the desktop bar or the touch frame).
+func setup(p_strip, tip, base: Vector2) -> void:
 	strip = p_strip
 	_font = load(GameData.FONT_PATH)
 	size = Vector2(W, H)
-	var sw = strip.offset_right - strip.offset_left   # the strip's own size (offsets are set before this runs)
-	var sh = strip.offset_bottom - strip.offset_top
-	_base_x = sw - W
-	position = Vector2(_base_x, sh + GAP)
+	_base = base
+	position = base
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modulate.a = 0.0
 	visible = false
 	gui_input.connect(_on_gui_input)
-	if tip != null:
+	if tip != null and not TouchMode.enabled():
 		tip.add_region(self, func(): return HudItems.tip_bb(entry["item"], strip.arena.items_data) if _shown and entry != null else "")
+
+
+## True while the card is up and takes clicks / taps.
+func is_shown() -> bool:
+	return _shown and entry != null and visible
+
+
+## Buys the shown item and fades the card out (the next affordable item pops up after SHOW_DELAY).
+func buy_shown() -> void:
+	if not is_shown():
+		return
+	var i = index
+	_shown = false
+	_want = null
+	strip.buy_index(i)
 
 
 func _on_gui_input(ev) -> void:
@@ -61,16 +76,13 @@ func _on_gui_input(ev) -> void:
 		elif armed:
 			armed = false
 			if _shown and Rect2(Vector2.ZERO, size).has_point(ev.position):
-				var i = index
-				_shown = false   # fade out; the next affordable item pops up after SHOW_DELAY
-				_want = null
-				strip.buy_index(i)
+				buy_shown()
 		accept_event()
 	elif ev is InputEventMouseButton:
 		accept_event()   # right / middle clicks on the card never reach the world
 
 
-## True when `e` (a strip entry) can be bought right now: enough gold and a free slot (a 合成 frees its components).
+## True when `e` (a build-order entry) can be bought right now: enough gold and a free slot (a 合成 frees its components).
 func affordable(e) -> bool:
 	if e == null or strip == null or strip.player == null:
 		return false
@@ -78,19 +90,21 @@ func affordable(e) -> bool:
 	return p.gold >= int(p.price_of(e["item"])) and (p.items.size() < 6 or e["tag"] == "合成")
 
 
-## Whether the card may show at all (setting on, strip shown, shop usable here, shop panel closed, match running).
+## Whether the card may show at all (setting on, shop usable here, shop panel closed, not recalling, match running).
 func allowed() -> bool:
 	if strip == null or strip.player == null or not is_instance_valid(strip.player):
 		return false
-	if not bool(Settings.get_value("quick_buy")) or not strip.visible or strip.arena.finished:
+	if not bool(Settings.get_value("quick_buy")) or strip.arena.finished:
 		return false
 	if strip.shop_panel != null and strip.shop_panel.visible:
 		return false
+	if float(strip.player.recall_left) > 0.0:
+		return false   # the 回城中 bar sits in the same spot above the bar; keys still buy
 	return strip.arena.can_shop(strip.player)
 
 
 ## The entry to offer: the one already shown while it stays valid (no jumping between items), otherwise the first
-## affordable item of the strip, in loadout order. Returns [entry, index] or [null, -1].
+## affordable item of the build order. Returns [entry, index] or [null, -1].
 func pick() -> Array:
 	var nx = strip._next
 	if entry != null:
@@ -132,9 +146,10 @@ func _process(delta) -> void:
 	var rate = (1.0 / FADE_IN) if _shown else (1.0 / FADE_OUT)
 	_alpha = move_toward(_alpha, target, delta * rate)
 	modulate.a = _alpha
-	position.x = _base_x + SLIDE * (1.0 - _alpha) * (1.0 - _alpha)
+	position = _base - Vector2(0.0, SLIDE * (1.0 - _alpha) * (1.0 - _alpha))   # settles down onto its spot, never below it
 	visible = _alpha > 0.0
-	mouse_filter = Control.MOUSE_FILTER_STOP if _shown else Control.MOUSE_FILTER_IGNORE
+	# swallows clicks while drawn at all (also while fading out after a buy, so a double click never walks the hero)
+	mouse_filter = Control.MOUSE_FILTER_STOP if visible else Control.MOUSE_FILTER_IGNORE
 	if not _shown:
 		armed = false
 	if visible:
@@ -176,8 +191,8 @@ func body_lines(item: Dictionary, width: float) -> Array:
 		var toks = []
 		for i in sm["stats"].size():
 			toks.append(("  " if i > 0 else "") + str(sm["stats"][i]))
-		for ln in wrap_tokens(toks, width, 12, STAT_LINES):
-			out.append([ln, 12, Color(0.56, 0.88, 0.54)])
+		for ln in wrap_tokens(toks, width, 11, STAT_LINES):
+			out.append([ln, 11, Color(0.56, 0.88, 0.54)])
 	var rows = mini(DESC_LINES, TEXT_ROWS - out.size())
 	if sm["text"] != "" and rows > 0:
 		var col = Color(0.91, 0.75, 0.44) if sm["unique"] else Color(0.76, 0.72, 0.8)
@@ -186,52 +201,39 @@ func body_lines(item: Dictionary, width: float) -> Array:
 	return out
 
 
-## Key hint for the header ("按 1 / 点击" on desktop, "点击购买" on touch).
-func hint_text() -> String:
-	if TouchMode.enabled():
-		return "点击购买"
-	return "按 %s / 点击" % Settings.key_name("buy_rec_%d" % (index + 1))
-
-
 func _draw() -> void:
 	if entry == null or _font == null:
 		return
 	var item = entry["item"]
 	var r = Rect2(Vector2.ZERO, size)
-	draw_rect(r, Color(0.03, 0.02, 0.05, 0.74))
+	draw_rect(r, Color(0.03, 0.02, 0.05, 0.8))
 	draw_rect(Rect2(0, 0, 3, size.y), Color(0.45, 0.85, 0.45, 0.9))   # green edge = can buy now
 	draw_rect(r, Color(0.78, 0.6, 0.3, 0.85), false, 1.5)
-	var tx = PAD + ICON + 8.0
-	var tw = size.x - tx - PAD
-	# header row: "可以购买" + tag on the left, how to buy on the right (each cut to its half)
-	var head = "可以购买"
-	if entry["tag"] == "合成":
-		head += " · 合成"
-	elif entry["tag"] == "部件":
-		head += " · %s的部件" % entry.get("for", "") if str(entry.get("for", "")) != "" else " · 部件"
-	var hint = hint_text()
-	var hint_w = minf(_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x, (size.x - PAD * 2.0) * 0.45)
-	draw_string(_font, Vector2(PAD, 14), fit(head, size.x - PAD * 2.0 - hint_w - 8.0, 12), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.55, 0.92, 0.55))
-	draw_string(_font, Vector2(size.x - PAD - hint_w, 14), fit(hint, hint_w, 11), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.75, 0.72, 0.62))
-	# icon + key badge
-	var ir = Rect2(PAD, 22, ICON, ICON)
+	# icon + key badge (desktop) + 合成 / 部件 tag
+	var ir = Rect2(PAD + 2.0, (size.y - ICON) * 0.5, ICON, ICON)
 	draw_rect(ir, Color(0.05, 0.04, 0.08, 0.95))
 	var tex = ShopPanel.item_icon(str(item["id"]))
 	if tex != null:
 		draw_texture_rect(tex, ir.grow(-2), false)
 	draw_rect(ir, HudItems.BORDER[clampi(int(item.get("tier", 1)), 0, 3)], false, 1.5)
 	if not TouchMode.enabled():
-		draw_rect(Rect2(ir.position, Vector2(18, 16)), Color(0, 0, 0, 0.78))
-		draw_string(_font, ir.position + Vector2(0, 13), Settings.key_name("buy_rec_%d" % (index + 1)), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Color(1, 1, 0.8))
+		draw_rect(Rect2(ir.position, Vector2(16, 15)), Color(0, 0, 0, 0.8))
+		draw_string(_font, ir.position + Vector2(0, 12), Settings.key_name("buy_rec_%d" % (index + 1)), HORIZONTAL_ALIGNMENT_CENTER, 16, 11, Color(1, 1, 0.8))
+	if entry["tag"] != "":
+		var tr = Rect2(ir.position.x, ir.end.y - 13.0, ir.size.x, 13.0)
+		draw_rect(tr, Color(0.1, 0.35, 0.12, 0.92) if entry["tag"] == "合成" else Color(0.25, 0.2, 0.1, 0.92))
+		draw_string(_font, Vector2(tr.position.x, tr.end.y - 2.0), entry["tag"], HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, 10, Color(1, 1, 0.8))
+	var tx = ir.end.x + 8.0
+	var tw = size.x - tx - PAD
 	# name (left) and price (right) on one row, the name cut so it never runs into the price
 	var price = "%d 金" % int(strip.player.price_of(item))
 	var pw = _font.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	draw_string(_font, Vector2(tx, 36), fit(str(item.get("name", "?")), tw - pw - 8.0, 15), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.95, 0.8, 0.45))
-	draw_string(_font, Vector2(size.x - PAD - pw, 36), price, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.88, 0.4))
+	draw_string(_font, Vector2(tx, 19), fit(str(item.get("name", "?")), tw - pw - 8.0, 14), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.8, 0.45))
+	draw_string(_font, Vector2(size.x - PAD - pw, 19), price, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.88, 0.4))
 	if _body_id != str(item["id"]):
 		_body_id = str(item["id"])
 		_body = body_lines(item, tw)
-	var y = 54.0
+	var y = 36.0
 	for ln in _body:
 		draw_string(_font, Vector2(tx, y), ln[0], HORIZONTAL_ALIGNMENT_LEFT, -1, ln[1], ln[2])
 		y += 15.0

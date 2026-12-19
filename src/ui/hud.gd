@@ -32,7 +32,8 @@ var _buffs = null        # HudBuffs (neutral buff strip + codex)
 var _skill_panel = null  # HudSkillPanel (K)
 var _inspect = null      # HudInspect (hold C / click scoreboard row)
 var _minimap = null
-var _recommend = null    # HudRecommend (top-right next items, keys 1/2/3 buy)
+var _recommend = null    # HudRecommend (build order, no visible strip; keys 1/2/3 buy the next items)
+var _quick = null        # HudQuickBuy (pops up above the item area only while the next item is affordable)
 var _level_text = null
 var _xp_bar = null
 var _xp_label = null
@@ -91,8 +92,8 @@ func setup(p_arena):
 	_recommend = HudRecommend.new()
 	root.add_child(_recommend)
 	_recommend.setup(arena, _shop_panel, _tip)
-	root.move_child(_recommend, _shop_panel.get_index())   # the shop / overlays stay above the strip
 	_recommend.buy_pressed.connect(_on_recommend_buy)
+	_build_quick_buy(root)
 	_screen.add_child(_tip)
 	_pause = MetaPauseMenu.new()
 	_pause.handle_escape = false
@@ -233,7 +234,7 @@ func apply_minimap_corner(quiet := false) -> void:
 	mm.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
 	mm.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
 	var mx = 10.0
-	# right column: below the kill feed / recommendation strip at the top, above the bottom bar at the bottom
+	# right column: below the kill feed at the top, above the bottom bar at the bottom
 	var my_top = 8.0 if not right else 104.0
 	var my_bottom = 138.0
 	if not _touch_mode:
@@ -687,10 +688,10 @@ func _wire_shop_build():
 
 func _show_build_toast():
 	if _touch_mode and _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n点右上角的推荐装备购买（任何位置都能买）；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
+		_show_notice("%s\n钱够时物品栏上方会弹出下一件装备，点一下即可购买；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
 		return
 	if _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n右侧推荐栏：按 %s/%s/%s 购买推荐装备；按 %s 打开商店可自定义，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("buy_rec_2"), Settings.key_name("buy_rec_3"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
+		_show_notice("%s\n钱够时物品栏上方弹出下一件装备，点击或按 %s 购买；%s 打开商店，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
 
 
 func _build_end(root):
@@ -750,7 +751,26 @@ func _hud_scale() -> float:
 	return clampf(float(Settings.get_value("hud_scale")), 0.8, 1.2)
 
 
-## Applies the 界面大小 setting (bar, minimap, score strip, recommend strip scale around their screen corner / edge).
+## Quick-buy card (LoL / Wild Rift style, docs/controls.md 快速购买). Desktop: a child of the bottom bar, right-aligned
+## with it just above the item / shop area (so it follows hud_scale and stays clear of the skill-point badge, the
+## minimap and the screen centre). Touch: above the info line over the item row, centred, clear of the joystick and
+## the skill buttons.
+func _build_quick_buy(root) -> void:
+	_quick = HudQuickBuy.new()
+	var base = Vector2.ZERO
+	if not _touch_mode and _bottom != null:
+		_bottom.add_child(_quick)
+		base = Vector2(HudBar.W - HudQuickBuy.W, -HudQuickBuy.H - HudQuickBuy.GAP)
+	else:
+		root.add_child(_quick)
+		root.move_child(_quick, _shop_panel.get_index())   # the shop / overlays stay above the card
+		base = Vector2(640.0 - HudQuickBuy.W * 0.5, 720.0 - 150.0 - 8.0 - HudQuickBuy.H)
+	_quick.setup(_recommend, _tip, base)
+	_recommend.quick = _quick
+
+
+## Applies the 界面大小 setting (bar, minimap, score strip scale around their screen corner / edge; the quick-buy card
+## is a child of the bar).
 func _apply_hud_scale() -> void:
 	var sc = _hud_scale()
 	if _touch_mode or is_equal_approx(sc, _hud_scale_applied):
@@ -760,9 +780,6 @@ func _apply_hud_scale() -> void:
 		_bottom.scale = Vector2.ONE * sc
 	if _score != null:
 		_score.scale = Vector2.ONE * sc
-	if _recommend != null:
-		_recommend.pivot_offset = Vector2(_recommend.size.x, 0.0)
-		_recommend.scale = Vector2.ONE * sc
 	apply_minimap_corner(true)
 
 
@@ -776,7 +793,7 @@ func blocks_point(p: Vector2) -> bool:
 
 ## Panels that swallow clicks (STOP). Pure decoration is not listed.
 func blocking_controls() -> Array:
-	var out = [_minimap, _recommend, _recommend.quick]
+	var out = [_minimap, _quick]
 	if _plate != null:
 		out.append(_plate)
 	if _score != null:
@@ -794,8 +811,7 @@ func interactive_controls() -> Array:
 	for c in [_btn_recall, _btn_shop, _portrait, _stats, _passive, _score, _minimap]:
 		if c != null:
 			out.append(c)
-	out.append_array(_recommend._cells)
-	out.append(_recommend.quick)
+	out.append(_quick)
 	return out
 
 
