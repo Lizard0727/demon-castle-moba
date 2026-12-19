@@ -159,7 +159,14 @@ func _make_card(p: Dictionary) -> Control:
 	var lvl_txt = "玩家（你）" if is_you else (MetaData.bot_tag() if str(p.get("ai_level", "")) != "" else "玩家")   # online: humans are 玩家
 	var lvl_col = MetaUI.GOLD_HI if is_you else MetaUI.DIM
 	v.add_child(MetaUI.label(lvl_txt, 13, lvl_col, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(spell_row(p.get("spells", [])))
+	var sr = MetaUI.hbox(6)   # summoner spells + 铭文徽记 badge (hover / hold: the three gems)
+	sr.name = "SpellsRow"
+	sr.alignment = BoxContainer.ALIGNMENT_CENTER
+	sr.add_child(spell_row(p.get("spells", [])))
+	var badge = MetaRuneBadge.from_player(p, "", 24)
+	badge.name = "RuneBadge"
+	sr.add_child(badge)
+	v.add_child(sr)
 	var bar = MetaUI.bar(team_col, 10)
 	v.add_child(bar)
 	_bars.append({"bar": bar, "speed": _rng.randf_range(float(MetaData.config().get("loading", {}).get("speed_min", 0.18)), float(MetaData.config().get("loading", {}).get("speed_max", 0.45))), "value": 0.0})

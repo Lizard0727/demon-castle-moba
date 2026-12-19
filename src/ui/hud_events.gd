@@ -482,6 +482,7 @@ func _on_map_clicked(pos, button):
 
 const SB_W = [140, 124, 40, 120, 50, 60, 80, 183]
 const SB_SPELL_W = 70     ## summoner spells column (both teams), between AI 等级 and 装备
+const SB_RUNE_W = 34      ## 铭文徽记 badge column (MetaRuneBadge: effect gem shape, hover for the three gems)
 
 signal inspect_requested(hero)
 var force_scoreboard = false   ## tests / screenshots: keep the scoreboard open
@@ -539,6 +540,7 @@ func _score_rebuild():
 	for i in range(heads.size()):
 		if i == 7:
 			head.add_child(_sb_cell("召唤师技能", Color(0.95, 0.8, 0.45), SB_SPELL_W, 13))
+			head.add_child(_sb_cell("铭文", Color(0.95, 0.8, 0.45), SB_RUNE_W, 13))
 		head.add_child(_sb_cell(heads[i], Color(0.95, 0.8, 0.45), SB_W[i]))
 	_score_box.add_child(head)
 	for team in [arena.player_team, 1 - arena.player_team]:
@@ -582,6 +584,10 @@ func _score_rebuild():
 				hb.add_child(l)
 				labels.append(l)
 			hb.add_child(_sb_spells(h))
+			var rb = MetaRuneBadge.from_unit(h, 28)
+			rb.name = "RuneBadge"
+			rb.custom_minimum_size = Vector2(SB_RUNE_W, 28)
+			hb.add_child(rb)
 			var items_row = HudItems.make_row(28, tip, arena.items_data)
 			items_row.custom_minimum_size = Vector2(SB_W[7], 28)
 			hb.add_child(items_row)

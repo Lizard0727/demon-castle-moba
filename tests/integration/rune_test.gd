@@ -93,6 +93,7 @@ func _test_data() -> void:
 	var br := badge.resolved()
 	_check(not br.is_empty() and str(br["effect"]["id"]) == "rune_repeater" and br["stats"].size() == 2, "badge shows the legal gems (locked effect replaced)")
 	_check(MetaRuneBadge.new({}, "bot").resolved().is_empty(), "empty badge shows nothing")
+	_check(Runes.stat_text("speed", 0.15) == "移速 +0.15" and Runes.stat_text("hp", 110.0) == "生命 +110" and Runes.stat_text("atk_speed", 0.07) == "攻速 +7%", "stat text keeps two decimals (%s)" % Runes.stat_text("speed", 0.15))
 	var card := MetaRuneBadge.build_card(br)
 	_check(card != null and card.get_child_count() == 1, "badge popup card builds")
 	card.free()

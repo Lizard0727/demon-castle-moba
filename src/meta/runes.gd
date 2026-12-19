@@ -220,5 +220,8 @@ static func bonus_text(b: Dictionary) -> String:
 
 
 static func _num(v: float) -> String:
-	var r := snappedf(v, 0.1)
-	return str(int(r)) if is_equal_approx(r, round(r)) else str(r)
+	var r := snappedf(v, 0.01)
+	if is_equal_approx(r, round(r)):
+		return str(int(round(r)))
+	var t := "%.2f" % r
+	return t.rstrip("0")

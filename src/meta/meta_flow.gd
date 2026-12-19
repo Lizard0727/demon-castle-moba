@@ -850,8 +850,18 @@ func start_draft(mode: String, overrides: Dictionary = {}) -> void:
 
 
 ## Shows the loading screen for a finished MatchConfig, then starts the match.
+## 铭文徽记: the local human brings the profile's runes (src/meta/runes.gd). Online clients get everyone's from the host.
+func _add_player_runes(config: Dictionary) -> void:
+	if profile == null or (_online and _net != null and _net.is_client()):
+		return
+	for p in config.get("players", []):
+		if bool(p.get("is_player", false)) and not (p.get("runes", null) is Dictionary):
+			p["runes"] = profile.rune_loadout()
+
+
 func start_loading(config: Dictionary) -> void:
 	_config = config
+	_add_player_runes(config)
 	if _presence != null:
 		_presence.set_status("game")
 	var l = MetaLoadingScreen.new()
@@ -873,10 +883,8 @@ func start_match(config: Dictionary) -> void:
 		_screen = null
 	_layer.visible = false
 	var as_client = _online and _net != null and _net.is_client()
-	if not as_client and profile != null:
-		for p in config.get("players", []):   # 铭文徽记: the local human brings the profile's runes (src/meta/runes.gd)
-			if bool(p.get("is_player", false)) and not (p.get("runes", null) is Dictionary):
-				p["runes"] = profile.rune_loadout()
+	if not as_client:
+		_add_player_runes(config)
 	_arena = ClientArena.new() if as_client else load("res://src/gameplay/arena.gd").new()
 	host.add_child(_arena)
 	_arena.start(config)
