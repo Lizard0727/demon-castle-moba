@@ -2,6 +2,7 @@ class_name HudRecommend
 extends Control
 ## Top-right strip: the next items of the player's loadout (custom build or the system recommendation).
 ## Press the bound key (default 1/2/3) or click a cell to buy it — works at the fountain/base or while dead.
+## Under it, the quick-buy card (HudQuickBuy) pops up with the name and a short summary once one of them is affordable.
 
 signal buy_pressed(item)
 
@@ -16,6 +17,7 @@ var _cells = []
 var _next = []             # item dictionaries currently shown
 var _acc := 0.0
 var _font = null
+var quick = null           # HudQuickBuy card (child, under the cells)
 
 
 ## Wires the strip to the arena/player and the shop panel that owns the loadout.
@@ -54,6 +56,9 @@ func setup(p_arena, p_shop_panel, tip) -> void:
 		_cells.append(c)
 		if tip != null:
 			tip.add_region(c, func(): return _tip_for(i))
+	quick = HudQuickBuy.new()
+	add_child(quick)
+	quick.setup(self, tip)
 	visible = bool(Settings.get_value("show_recommend"))
 
 
@@ -67,11 +72,23 @@ func _tip_for(i):
 func buy_index(i: int) -> void:
 	if i >= 0 and i < _next.size():
 		buy_pressed.emit(_next[i]["item"])
+		refresh()   # at once: a second press must not offer (and buy) the same item again
+
+
+## Recomputes the next items now (normally every 0.25 s).
+func refresh() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	_acc = 0.0
+	_next = compute_next(_loadout(), arena.items_data, player.items)
+	for c in _cells:
+		c.queue_redraw()
+	queue_redraw()
 
 
 ## Computes the first CELLS purchases of the loadout. A recipe item is split into its missing components first;
 ## once every component is held the item itself is offered as "合成" (the engine consumes the components at a discount).
-## Returns [{"item": Dictionary, "tag": "" | "部件" | "合成"}].
+## Returns [{"item": Dictionary, "tag": "" | "部件" | "合成", "for"?: name of the recipe a 部件 belongs to}].
 func compute_next(build: Array, items_data: Array, owned: Array) -> Array:
 	var by_id = {}
 	for it in items_data:
@@ -104,7 +121,7 @@ func compute_next(build: Array, items_data: Array, owned: Array) -> Array:
 				out.append({"item": target, "tag": "合成"})
 			else:
 				for m in missing:
-					out.append({"item": m, "tag": "部件"})
+					out.append({"item": m, "tag": "部件", "for": str(target.get("name", ""))})
 		if out.size() >= CELLS:
 			break
 	return out.slice(0, CELLS)
@@ -129,11 +146,7 @@ func _process(delta) -> void:
 	visible = bool(Settings.get_value("show_recommend")) and not arena.finished
 	_acc += delta
 	if _acc >= 0.25:
-		_acc = 0.0
-		_next = compute_next(_loadout(), arena.items_data, player.items)
-		for c in _cells:
-			c.queue_redraw()
-		queue_redraw()
+		refresh()
 
 
 func _unhandled_input(event) -> void:

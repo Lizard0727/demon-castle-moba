@@ -767,7 +767,7 @@ func blocks_point(p: Vector2) -> bool:
 
 ## Panels that swallow clicks (STOP). Pure decoration is not listed.
 func blocking_controls() -> Array:
-	var out = [_minimap, _recommend]
+	var out = [_minimap, _recommend, _recommend.quick]
 	if _plate != null:
 		out.append(_plate)
 	if _score != null:
@@ -786,6 +786,7 @@ func interactive_controls() -> Array:
 		if c != null:
 			out.append(c)
 	out.append_array(_recommend._cells)
+	out.append(_recommend.quick)
 	return out
 
 

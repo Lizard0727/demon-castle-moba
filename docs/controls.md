@@ -62,3 +62,17 @@ gregor sevrin.
   hero. A locked camera (Y) is unlocked by a peek. **Right click on the map still moves the hero** (existing behaviour, kept). The old
   left click "小心" ping on the corner map was replaced by the peek; the command map (large) still pings / commands. Only the drawn
   map rectangle reacts (the margin swallows the click); touch keeps tap = move, long press = ping.
+
+## Quick buy (快速购买, `src/ui/hud_quick_buy.gd`, setting 快速购买提示 `quick_buy`, default on)
+A card under the recommended-items strip (right edge; desktop y 290 + strip, touch under the top-right strip) that **pops up only
+when one of the next recommended items is affordable** (gold >= its live price, a free slot or a ready 合成) and the shop can be used
+there (`Arena.can_shop`: always with `shop.anywhere`, else at the base / while dead). It shows the item icon with the strip key (1/2/3),
+"可以购买 · 合成 / X的部件", the name and price, then a short summary from `item_catalog.json`: the stats (short names 攻击 / 攻速 /
+冷缩 / 吸血 / 移速, wrapped by whole stat, max 2 rows) and the `unique` effect (or the `desc` flavour text), 4 rows in all, every row
+cut to the card width with "…" (hover / long press = full tooltip). **Buy**: left click / tap on the card (on release inside), or the
+strip key shown on the badge; right clicks are swallowed. Which item: the one already shown while it stays affordable, else the
+first affordable one in loadout order. No flicker: affordable for 0.35 s before it fades in (0.18 s), fades out at once (0.12 s)
+when gold runs short, after a buy (the strip refreshes at once, the next item pops after the delay), while the shop panel is open,
+when the strip / setting is off or the match is over. 290 x 110 design px, scales with `hud_scale` around the strip's top-right
+corner; never in the screen centre (tests/integration/quick_buy_test.gd checks the layout at 0.8-1.2, timing, buying and that every
+catalog item's text fits). Touch: the kill feed starts below the card (y 220, max 180 px).

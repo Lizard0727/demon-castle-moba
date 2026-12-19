@@ -66,6 +66,7 @@ const DEFAULTS := {
 	"tower_range": true,     # show tower attack-range rings and threat colours
 	"auto_learn": false,    # spend skill points automatically (off: the player picks with the + buttons / Ctrl+key)
 	"show_recommend": true, # top-right recommended items strip (press 1/2/3 to buy)
+	"quick_buy": true,      # quick-buy card under that strip: pops up with name + summary once a recommended item is affordable
 	"minimap_corner": 3,    # 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
 	"touch_controls": 0,    # 0 auto (phones / tablets), 1 always on, 2 off  (see src/core/touch_mode.gd)
 	"touch_scale": 1.0,     # button size: 0.85 small / 1.0 medium (default) / 1.15 large

@@ -137,6 +137,8 @@ func _stack_top() -> bool:
 
 const FEED_W := 290.0       ## feed column width (right edge of the 1280 frame, clear of the kill banner ribbon)
 const FEED_MAX_H := 232.0   ## oldest rows drop before the column reaches the recommended-items strip (y 290)
+const FEED_TOP_TOUCH := 220.0   ## touch: the strip is at the top right (8-94) with the quick-buy card under it (102-212)
+const FEED_MAX_H_TOUCH := 180.0 ## touch: ends near y 400, above the touch cluster
 
 func _build_feed():
 	_feed_box = VBoxContainer.new()
@@ -146,7 +148,7 @@ func _build_feed():
 	_feed_box.offset_left = -14 - FEED_W   # stays right of the kill banner ribbon (centre +-330)
 	_feed_box.offset_right = -14
 	_feed_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_feed_box.offset_top = 104 if TouchMode.enabled() else 46
+	_feed_box.offset_top = FEED_TOP_TOUCH if TouchMode.enabled() else 46
 	_feed_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feed_box.add_theme_constant_override("separation", 3)
@@ -177,7 +179,7 @@ func _on_feed(text, color):
 	pc.set_meta("feed_h", ceilf(maxf(text_w, 1.0) / inner) * 19.0 + 13.0)   # rows of ~19 px + margins + separation
 	pc.add_child(l)
 	_feed_box.add_child(pc)
-	while _feed_box.get_child_count() > 6 or (_feed_box.get_child_count() > 1 and _feed_height() > FEED_MAX_H):
+	while _feed_box.get_child_count() > 6 or (_feed_box.get_child_count() > 1 and _feed_height() > (FEED_MAX_H_TOUCH if TouchMode.enabled() else FEED_MAX_H)):
 		_feed_box.get_child(0).queue_free()
 		_feed_box.remove_child(_feed_box.get_child(0))
 	var tw = create_tween()

@@ -298,6 +298,7 @@ func _build_game() -> void:
 	_content.add_child(_toggle_row("智能施法（开：按键立即释放；关：按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
 	_content.add_child(_toggle_row("长按瞄准（按住技能键显示范围，松开释放；Esc / X / S / 右键取消；轻按保持原样）", "hold_aim"))
 	_content.add_child(_toggle_row("右上角推荐出装（1/2/3 购买）", "show_recommend"))
+	_content.add_child(_toggle_row("快速购买提示（钱够时在推荐栏下弹出装备名称与简介，点击即买）", "quick_buy"))
 	_content.add_child(_corner_row())
 	_content.add_child(_range_row("视角灵敏度（拖动 / 中键移动镜头）", "cam_sensitivity", 0.5, 3.0))
 	_content.add_child(_range_row("界面大小（战局 HUD）", "hud_scale", 0.8, 1.2))
@@ -402,7 +403,7 @@ func _reset_tab() -> void:
 		4:
 			Settings.set_value("auto_update_check", true)
 		3:
-			for k in ["announcer", "auto_learn", "show_recommend", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "hold_aim", "control_scheme", "show_attack_range", "cam_sensitivity", "hud_scale"]:
+			for k in ["announcer", "auto_learn", "show_recommend", "quick_buy", "minimap_corner", "touch_controls", "touch_scale", "touch_opacity", "touch_left_hand", "smart_cast", "hold_aim", "control_scheme", "show_attack_range", "cam_sensitivity", "hud_scale"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 	_select_tab(_tab)
 	_message.text = "已恢复默认"

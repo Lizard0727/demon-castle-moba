@@ -14,12 +14,12 @@ desktop (mouse + keyboard) HUD. Design space is 1280x720 (`stretch/mode = canvas
 
 Other places: minimap bottom right by default (corner setting `minimap_corner` and key N unchanged; never grows into the bar),
 score strip top right (K / D / A, 补刀, clock; Tab still opens the scoreboard), objective timers (魔王 / 兽) small at the top centre,
-recommended-item strip on the right edge (y 290, keys 1/2/3), kill feed under the score strip, chat / event log at the left, buff
+recommended-item strip on the right edge (y 290, keys 1/2/3) with the quick-buy card under it (only while an item is affordable, docs/controls.md), kill feed under the score strip, chat / event log at the left, buff
 strip bottom left, announcements / toasts top centre, recall bar above the bar, tower warning top centre.
 
 ## Scale
 Setting 界面大小 `hud_scale` 0.8-1.2 (设置 > 游戏). The bar scales around its bottom centre, the minimap around its corner (capped so
-it never overlaps the bar), the score and recommend strips around their screen edge. `HudBar.H` stays <= 12% of 720 at scale 1.
+it never overlaps the bar), the score and recommend strips (with the quick-buy card) around their screen edge. `HudBar.H` stays <= 12% of 720 at scale 1.
 
 ## Anti-misclick rules (checked by `tests/integration/hud_layout_test.gd`)
 * Every panel is `MOUSE_FILTER_STOP` (bar plate - gaps included, score strip, recommend strip, minimap, portrait, stats, slots, cells);

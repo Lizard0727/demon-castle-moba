@@ -193,7 +193,7 @@ all items within band
 
 * 入口：英雄页“出装顺序”、选人界面“出装顺序”、加载界面“出装顺序”（打开时暂停进入对局）。详见 `docs/hero-screen.md`。
 * 存档：`ProfileStore.set_build/get_build`（`builds`）+ 3 个方案（`build_presets`，`select_build_preset`）。最多存 8 件，超过 6 件只警告（物品栏 6 格）；未知/重复 id 自动丢弃。
-* 局内右上推荐条（`HudRecommend.compute_next`）与商店“我的出装”都读取当前方案：按保存顺序给出接下来 3 件，配方装先拆缺少的部件，部件齐了显示“合成”。
+* 局内右上推荐条（`HudRecommend.compute_next`）与商店“我的出装”都读取当前方案：按保存顺序给出接下来 3 件，配方装先拆缺少的部件，部件齐了显示“合成”。钱够买其中一件时，推荐条下方弹出快速购买卡片（名称、价格、属性与特效简介，点击或按键购买，见 docs/controls.md）。
 * “恢复推荐”清空当前方案，回到系统推荐。
 
 ### 系统推荐 (`recommended_build`)
