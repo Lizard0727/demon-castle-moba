@@ -995,6 +995,8 @@ func try_attack(target):
 		return false
 	if not cast_wait.is_empty():
 		return false   # rooted in an ultimate's cast time
+	if kind == "hero" and _ticking and status.has("channel_root"):
+		return false   # rooted in a channel: a wind-up would only break at once (and drop stealth / reveal for nothing)
 	cancel_recall()
 	if arena.terrain != null:
 		arena.terrain.reveal(self)

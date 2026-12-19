@@ -105,9 +105,10 @@ its two base towers as **水晶卫塔**. Code: `src/gameplay/structure_rules.gd`
 | lane altar: when its lane's inner tower (tier 2) falls, max hp +20 % (healed, permanent) and a shield of 120 % of its hp (before the bonus) for 120 s | `seal.front_down` | `hp_bonus_pct` 0.2, `shield_pct` 1.2, `secs` 120 |
 | altars do not attack | | |
 | crystal shots: nexus tower damage x1.3 (`atk` 143 vs minions, hero formula x1.56), one shot every 2 s, same hero ramp | `throne.dmg_vs_tower`, `atk_cd`, `hero_atk_cd`, `range` | 1.3, 2.0, 2.0, 9.5 |
+| crystal hp 4800 (v0.12 check round 1, was 6000): with the 20 % shield its first-push total (5760) stays near v0.11.1's unshielded 6000 | `throne.hp` | 4800 |
 | crystal shield cycle: 20 % max hp shield, lasts 60 s, a new one every 120 s; the first comes the moment the crystal is exposed (both 水晶卫塔 down), then 120 s after each grant | `throne.shield` | `pct` 0.2, `lasts` 60, `every` 120 |
 | super minions: a lane gets one per wave only when the enemy altar of that lane is destroyed (+1 more while the boss buff runs) | | |
-| 保塔兵: a team whose three lane altars are all destroyed (crystal still standing) adds `per_lane` guards to every lane's wave | `guard_minion` | 2 per lane, hp 850, atk 55, armor 30, gold 30 (super-minion body) |
+| 保塔兵: a team whose three lane altars are all destroyed (crystal still standing) adds `per_lane` guards to every lane's wave | `guard_minion` | 1 per lane, hp 650, atk 42, armor 20, gold 30 (super-minion body; v0.12 check round 1: was 2 / 850 / 55 / 30, the team with all altars down won back 3 of 10 bot games) |
 | boss minion buff (+30 % minion hp / atk, +1 super minion): lasts while that team's 魔王之影 lives, ends when it dies; no lord -> `buff_secs` timer. Hero buff keeps its 50 s timer | `boss.empower_until_lord_dies` | true |
 
 Shields use `Unit.shield` (absorbed before hp, shown as the white segment on the overhead bar, replicated in the net snapshot);
