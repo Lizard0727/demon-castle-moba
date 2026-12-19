@@ -38,6 +38,11 @@ var _net_host: NetHost = null
 var _online: bool = false
 var _updater: Updater = null          # update check (src/core/updater.gd, docs/updates.md)
 var _presence: PresenceClient = null  # friends / presence / invites over the relay (src/net/presence_client.gd)
+var _party_flow: bool = false         # 组队: we created or joined a party (docs/netplay.md "Party")
+var _party_joining: bool = false      # accepted an invite, waiting for the party host's welcome
+var _party_invites: Array = []        # friend codes to invite once the new party's room code exists
+var _party_view: bool = false         # the current screen is the party queue / hero select
+var _party_inviter: String = ""       # name on the accepted invite (the roster arrives after the welcome)
 
 
 func _ready() -> void:
@@ -150,8 +155,12 @@ func _show(screen: MetaScreen) -> void:
 func goto_menu() -> void:
 	_layer.visible = true
 	_start_menu_music()
+	_party_view = false
 	var m = MetaMainMenu.new()
 	m.presence = presence_client()
+	m.party = _net_session()
+	m.invite_friend.connect(party_invite)
+	m.leave_party.connect(leave_party)
 	m.create_room.connect(net_create_room)
 	m.join_room.connect(net_join_room)
 	m.play_5v5.connect(func(): start_queue("5v5"))
@@ -169,7 +178,10 @@ func goto_menu() -> void:
 	m.quit_game.connect(func(): get_tree().quit())
 	_show(m)
 	_set_state(State.MAIN_MENU)
-	presence_client().set_status("menu")
+	if in_party():
+		presence_client().set_status("party", _net.room_code)
+	else:
+		presence_client().set_status("menu")
 	if _updater != null and _updater.auto_enabled():
 		_updater.check()   # at start and on returning to the menu, at most every update_config.check_interval_sec
 
@@ -286,6 +298,12 @@ func open_profile() -> void:
 
 
 func open_practice() -> void:
+	if in_party():
+		if _party_others() > 0 or not _net.is_host():
+			MetaUI.toast(_root, "组队中不能练习，先离开队伍", MetaUI.CREAM)
+			return
+		_net.leave()
+		_party_flow = false
 	var s = MetaPracticeScreen.new()
 	s.back_requested.connect(goto_menu)
 	s.start_requested.connect(func(ov: Dictionary): start_draft("practice", ov))
@@ -299,13 +317,24 @@ func _net_session() -> NetSession:
 	if _net == null:
 		_net = NetSession.shared(get_tree())
 		_net.auto_learn = bool(Settings.get_value("auto_learn"))
-		_net.connected_ok.connect(func(): if state == State.NET_MENU: open_net_lobby())
+		_net.connected_ok.connect(_on_net_connected)
 		_net.connect_failed.connect(_on_net_connect_failed)
+		_net.party_changed.connect(_on_party_changed)
 		_net.room_phase.connect(func(t: String):
 			if _screen is MetaNetMenuScreen:
 				(_screen as MetaNetMenuScreen).set_status(t, MetaUI.GOLD_HI))
-		_net.room_ready.connect(func(_c: String): if state == State.NET_MENU: open_net_lobby())
+		_net.room_ready.connect(func(_c: String):
+			if _net.party:
+				_on_party_room_ready()
+			elif state == State.NET_MENU:
+				open_net_lobby())
 		_net.room_failed.connect(func(m: String):
+			if _party_flow and not _net.is_active():
+				_party_flow = false
+				_party_invites.clear()
+				MetaUI.toast(_root, "无法创建队伍：" + m, MetaUI.RED)
+				if state == State.MAIN_MENU:
+					goto_menu()
 			if _screen is MetaNetMenuScreen:
 				(_screen as MetaNetMenuScreen).set_busy(false)
 				(_screen as MetaNetMenuScreen).set_status(m, MetaUI.RED))
@@ -319,6 +348,9 @@ func open_net_menu() -> void:
 	_online = false
 	var net = _net_session()
 	net.leave()
+	_party_flow = false
+	_party_joining = false
+	_party_view = false
 	var s = MetaNetMenuScreen.new()
 	s.default_name = profile.account_name() if profile != null else "玩家"
 	s.back_requested.connect(goto_menu)
@@ -404,13 +436,20 @@ func open_friends(p_room: String = "", p_pass: String = "") -> FriendsPanel:
 	if old != null:
 		old.queue_free()
 		old.name = "FriendsPanelOld"
-	var fp = FriendsPanel.open(_root, presence_client(), p_room, p_pass)
+	var fp = FriendsPanel.new()
+	fp.presence = presence_client()
+	fp.room_code = p_room
+	fp.room_pass = p_pass
+	fp.party_room = _net.room_code if in_party() else ""
+	_root.add_child(fp)
+	fp.build()
 	fp.join_requested.connect(func(code: String, pw: String): join_invited_room(code, pw))
+	fp.party_invite_requested.connect(party_invite)
 	return fp
 
 
 func _on_invite(inv: Dictionary) -> void:
-	if state in [State.IN_MATCH, State.LOADING, State.DRAFT, State.MATCH_FOUND]:
+	if state in [State.IN_MATCH, State.LOADING, State.DRAFT, State.MATCH_FOUND, State.QUEUE] or _party_view:
 		presence_client().reply_invite(str(inv.get("from", "")), false)
 		MetaUI.toast(_root, "%s 邀请你加入房间（对局中，已自动拒绝）" % str(inv.get("name", "好友")), MetaUI.DIM)
 		return
@@ -422,25 +461,217 @@ func _on_invite(inv: Dictionary) -> void:
 	pop.answered.connect(func(ok: bool):
 		presence_client().reply_invite(str(inv.get("from", "")), ok)
 		if ok:
-			join_invited_room(str(inv.get("code", "")), str(inv.get("pass", ""))))
+			join_invited_room(str(inv.get("code", "")), str(inv.get("pass", "")))
+			_party_inviter = str(inv.get("name", "")))
 
 
-## Leaves whatever online session is open and joins `code` by room code (invite / friend's 加入).
+## Leaves whatever online session is open and joins `code` by room code (invite / friend's 加入). A 组队 party keeps
+## us on the lobby (party box); a custom 联机房间 opens the room screen as before.
 func join_invited_room(code: String, p_pass: String = "") -> void:
 	var fp = _root.get_node_or_null("FriendsPanel")
 	if fp != null:
 		fp.queue_free()
-	open_net_menu()
-	var s = _screen as MetaNetMenuScreen
+	var net = _net_session()
+	net.leave()
+	_party_flow = false
+	_party_view = false
+	if state != State.MAIN_MENU:
+		goto_menu()
 	var nm = profile.account_name() if profile != null else "玩家"
-	var err = _net_session().join_room(code, nm, p_pass)
-	if s == null:
-		return
+	var err = net.join_room(code, nm, p_pass)
 	if err != "":
-		s.set_status(err, MetaUI.RED)
-	else:
-		s.set_busy(true)
-		s.set_status("正在加入好友的房间 %s …" % code, MetaUI.GOLD_HI)
+		MetaUI.toast(_root, err, MetaUI.RED)
+		return
+	_party_joining = true
+	MetaUI.toast(_root, "正在加入好友的队伍 …", MetaUI.GOLD_HI)
+	if _screen is MetaMainMenu:
+		(_screen as MetaMainMenu)._refresh_party()
+
+
+func _on_net_connected() -> void:
+	if _party_joining:
+		_party_joining = false
+		if _net.party:
+			_party_flow = true
+			_net.set_my_party_info(_party_rank_info())
+			presence_client().set_status("party", _net.room_code)
+			MetaUI.toast(_root, "已加入 %s 的队伍" % _party_inviter if _party_inviter != "" else "已加入队伍", MetaUI.GREEN)
+			_party_inviter = ""
+			if state == State.MAIN_MENU:
+				goto_menu()
+			_on_party_changed()       # the party may already be past "idle"
+		else:
+			open_net_lobby()          # an invite into a custom 联机房间
+		return
+	if state == State.NET_MENU:
+		open_net_lobby()
+
+
+# ----------------------------------------------------------------------------- 组队 (party)
+# One-click party like big 5v5 clients: 邀请 on a lobby friend row creates a party (a room-code room, NetSession.party)
+# and invites; the friend's popup -> 接受 joins it and stays in the lobby. The leader's 5v5 匹配 / 排位赛 then queues
+# the whole party: everyone sees the queue, then hero select (MetaNetLobbyScreen in party mode) with the party on team
+# 0 and player-like AI names elsewhere; after the result screen the party stays together.
+
+func in_party() -> bool:
+	return _net != null and _net.in_party()
+
+
+func _party_others() -> int:
+	return _net.human_count() - 1 if in_party() else 0
+
+
+## Ranked info sent to the party host: may I play 排位, and my tier (opponents scale with the best tier).
+func _party_rank_info() -> Dictionary:
+	if profile == null:
+		return {"ok": true, "tier": 0, "text": ""}
+	var st = profile.ranked_state()
+	return {"ok": bool(profile.ranked_gate()["ok"]), "tier": int(st["tier"]), "text": Ranked.rank_title(st)}
+
+
+## 邀请 (lobby friend row / friends panel): invites `fc` into my party, creating it first when needed.
+func party_invite(fc: String) -> void:
+	var p = presence_client()
+	if not p.online:
+		MetaUI.toast(_root, "没有连接好友服务，无法邀请", MetaUI.RED)
+		return
+	var net = _net_session()
+	if net.is_active() and net.room_code != "":
+		if p.invite(fc, net.room_code, net.room_password):
+			MetaUI.toast(_root, "已邀请 %s" % _friend_label(fc), MetaUI.GREEN)
+		return
+	if _party_flow and net.party:
+		if not _party_invites.has(fc):
+			_party_invites.append(fc)    # party room still being created
+		return
+	var err = net.host_party(profile.account_name() if profile != null else "玩家", profile.last_map() if profile != null else "classic")
+	if err != "":
+		MetaUI.toast(_root, "无法创建队伍：" + err, MetaUI.RED)
+		return
+	_party_flow = true
+	_party_invites = [fc]       # sent once the room code exists (_on_party_room_ready); the party box says 正在创建队伍
+	if _screen is MetaMainMenu:
+		(_screen as MetaMainMenu)._refresh_party()
+
+
+func _friend_label(fc: String) -> String:
+	var nm = presence_client().store.friend_name(fc)
+	return nm if nm != "" else fc
+
+
+func _on_party_room_ready() -> void:
+	_net.set_my_party_info(_party_rank_info())
+	presence_client().set_status("party", _net.room_code)
+	var sent = []
+	for fc in _party_invites:
+		if presence_client().invite(str(fc), _net.room_code, _net.room_password):
+			sent.append(_friend_label(str(fc)))
+	_party_invites.clear()
+	if not sent.is_empty():
+		MetaUI.toast(_root, "已邀请 %s" % "、".join(sent), MetaUI.GREEN)
+	if _screen is MetaMainMenu:
+		(_screen as MetaMainMenu)._refresh_party()
+
+
+## 离开 (party box): members leave, the leader disbands (members are told and stay in their lobby).
+func leave_party() -> void:
+	if _net != null:
+		_net.leave()
+	_party_flow = false
+	_party_joining = false
+	_party_invites.clear()
+	goto_menu()
+
+
+## Host broadcast of the party phase: queue / pick screens follow it on every member.
+func _on_party_changed() -> void:
+	if not in_party():
+		return
+	var ph = str(_net.party_info.get("phase", "idle"))
+	match ph:
+		"queue":
+			if not (_party_view and state == State.QUEUE):
+				_open_party_queue()
+		"pick":
+			if not (_party_view and state == State.NET_LOBBY):
+				_open_party_pick()
+		"idle":
+			if _party_view:
+				goto_menu()
+				if not _net.is_host():
+					MetaUI.toast(_root, "队长取消了匹配", MetaUI.CREAM)
+
+
+func _party_names() -> String:
+	var out = []
+	for e in _net.humans():
+		out.append(str(e["name"]))
+	return "队伍：" + "、".join(out)
+
+
+func _open_party_queue() -> void:
+	_mode = str(_net.party_info.get("mode", "5v5"))
+	var q = MetaQueueScreen.new()
+	q.mode_text = "组队 · " + ("排位赛 · 5v5" if _mode == "ranked" else "5v5 匹配对战")
+	q.map_id = _net.map_id
+	q.party_line = _party_names()
+	q.party_size = _net.human_count()
+	q.auto_find = _net.is_host()
+	q.show_map = _net.is_host()
+	q.cancel_text = "取消排队" if _net.is_host() else "离开队伍"
+	q.map_changed.connect(func(id: String):
+		_net.host_set_map(id)
+		if profile != null:
+			profile.set_last_map(id))
+	var cancel = func():
+		if _net.is_host():
+			_net.party_reset()
+			goto_menu()
+		else:
+			leave_party()
+	q.cancelled.connect(cancel)
+	q.back_requested.connect(cancel)
+	q.match_found.connect(_on_party_found)
+	_show(q)
+	_party_view = true
+	_set_state(State.QUEUE)
+
+
+## Leader's queue found the match: AI fill the other slots (排位: scaled to the party's best tier), hero select.
+func _on_party_found() -> void:
+	if not in_party() or not _net.is_host():
+		return
+	var seed_value = randi()
+	var levels = {}
+	if str(_net.party_info.get("mode", "")) == "ranked":
+		var rng = RandomNumberGenerator.new()
+		rng.seed = seed_value
+		levels = Ranked.ai_levels_for(_net.party_top_tier(), rng, 0, MatchBuilder.TEAM_SIZE, 0)
+	_net.party_pick(levels, seed_value)
+
+
+func _open_party_pick() -> void:
+	var s = MetaNetLobbyScreen.new()
+	s.session = _net
+	var back = func():
+		if _net.is_host():
+			_net.party_reset()
+			goto_menu()
+		else:
+			leave_party()
+	s.leave_requested.connect(back)
+	s.back_requested.connect(back)
+	_show(s)
+	_party_view = true
+	_set_state(State.NET_LOBBY)
+	presence_client().set_status("party", _net.room_code)
+
+
+## The rank snapshot a ranked match carries (reward multiplier, history), from MY profile.
+func _ranked_snapshot() -> Dictionary:
+	var st = profile.ranked_state()
+	return {"tier": int(st["tier"]), "div": int(st["div"]), "stars": int(st["stars"]), "points": int(st["points"]),
+		"season": int(st["season"]), "shield": bool(st["shield_armed"]), "bans_per_team": 0}
 
 
 func _on_net_connect_failed(reason: String) -> void:
@@ -452,6 +683,16 @@ func _on_net_connect_failed(reason: String) -> void:
 
 
 func _on_net_closed(reason: String) -> void:
+	if _party_flow or _party_joining:
+		_party_flow = false
+		_party_joining = false
+		_party_view = false
+		if state in [State.IN_MATCH, State.LOADING]:
+			cleanup_match()
+		if state != State.RESULT:
+			goto_menu()
+		MetaUI.toast(_root, "队伍已解散（%s）" % reason, MetaUI.RED)
+		return
 	if state in [State.IN_MATCH, State.LOADING, State.NET_LOBBY]:
 		cleanup_match()
 		open_net_menu()
@@ -462,6 +703,12 @@ func _on_net_closed(reason: String) -> void:
 
 func _on_net_match_starting(config: Dictionary) -> void:
 	_online = true
+	_party_view = false
+	if bool(config.get("party", false)):
+		_mode = str(config.get("mode", "5v5"))
+		if _mode == "ranked" and profile != null:
+			profile.ranked_sync_season()
+			config["ranked"] = _ranked_snapshot()   # each member's own rank (their own stars move)
 	start_loading(config)
 
 
@@ -469,6 +716,8 @@ func _on_net_match_starting(config: Dictionary) -> void:
 
 ## Enters the matchmaking queue for a mode ("5v5").
 func start_queue(mode: String) -> void:
+	if _party_gate(mode):
+		return
 	_mode = mode
 	_overrides = {}
 	_queue_map = profile.last_map() if profile != null else "classic"
@@ -488,6 +737,8 @@ func start_queue(mode: String) -> void:
 
 ## 排位赛 (local, vs bots): the ranked queue; it shows the hero-ownership requirement instead when the gate fails (docs/ranked.md).
 func start_ranked() -> void:
+	if _party_gate("ranked"):
+		return
 	_mode = "ranked"
 	_overrides = {}
 	_queue_map = profile.last_map() if profile != null else "classic"
@@ -505,6 +756,36 @@ func start_ranked() -> void:
 	q.match_found.connect(_on_match_found)
 	_show(q)
 	_set_state(State.QUEUE)
+
+
+## True when the party handled the request (leader with members -> party queue; member -> wait). A leader alone in
+## an empty party just plays solo (the party is closed first).
+func _party_gate(mode: String) -> bool:
+	if _net != null and _net.party_creating():
+		MetaUI.toast(_root, "队伍正在创建，请稍候", MetaUI.CREAM)
+		return true
+	if not in_party():
+		return false
+	if not _net.is_host():
+		MetaUI.toast(_root, "等待队长 %s 开始" % _net.party_leader_name(), MetaUI.CREAM)
+		return true
+	if _party_others() == 0:
+		_net.leave()          # nobody accepted yet: close the empty party and play solo
+		_party_flow = false
+		return false
+	if mode == "ranked":
+		var gate = profile.ranked_gate() if profile != null else {"ok": true}
+		if not bool(gate["ok"]):
+			MetaUI.toast(_root, str(gate["message"]), MetaUI.RED)
+			return true
+		var who = _net.party_rank_blocker()
+		if who != "":
+			MetaUI.toast(_root, "队友 %s 还不能参加排位赛（英雄数量不够）" % who, MetaUI.RED)
+			return true
+	var err = _net.party_queue(mode, profile.last_map() if profile != null else "")
+	if err != "":
+		MetaUI.toast(_root, err, MetaUI.RED)
+	return true
 
 
 ## Ranked champion select: tier-scaled AI opponents, ban phase (tier dependent) and snake pick.
@@ -654,7 +935,7 @@ func _on_again() -> void:
 	var was_online = _online
 	cleanup_match()
 	if was_online:
-		goto_menu()
+		goto_menu()        # 组队: the party is still together in the lobby (leader queues again)
 	elif _mode == "practice":
 		open_practice()
 	elif _mode == "ranked":
@@ -669,7 +950,12 @@ func cleanup_match() -> void:
 	if _online:
 		_online = false
 		if _net != null:
-			_net.leave()
+			if _net.in_party() and _result_shown and bool(_config.get("party", false)):
+				if _net.is_host():
+					_net.party_reset()    # keep the party: AI seats open again, everyone back to 组队
+			else:
+				_net.leave()
+				_party_flow = false
 	_net_host = null
 	if _arena != null and is_instance_valid(_arena):
 		_arena.queue_free()

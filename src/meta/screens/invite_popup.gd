@@ -1,6 +1,6 @@
 class_name InvitePopup
 extends Control
-## Real-time room invite card ("XX 邀请你加入房间", 加入 / 拒绝), slid in at the top of the screen when a friend invites
+## Real-time party invite card ("XX 邀请你组队", 接受 / 拒绝), slid in at the top of the screen when a friend invites
 ## us over the relay (PresenceClient.invite_received). The rest of the screen stays usable. Esc / back = 拒绝; it declines
 ## itself after `timeout` seconds. Usage: InvitePopup.show_for(host, inv).answered.connect(func(accepted): ...)
 
@@ -46,14 +46,17 @@ func build() -> void:
 	var v = MetaUI.vbox(8)
 	_card.add_child(v)
 	var nm = str(invite.get("name", ""))
-	var t = MetaUI.label("%s 邀请你加入房间" % (nm if nm != "" else "好友"), 22, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
+	var t = MetaUI.label("%s 邀请你组队" % (nm if nm != "" else "好友"), 22, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
+	t.name = "InviteTitle"
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)
-	v.add_child(MetaUI.label("房间码 %s" % str(invite.get("code", "")), 16, MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER))
+	var sub = MetaUI.label("接受后进入对方的队伍，一起打匹配或排位（同一边）", 15, MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(sub)
 	var row = MetaUI.hbox(14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	join_btn = MetaButton.new("加入", MetaButton.Kind.PRIMARY, Vector2(150, 50))
+	join_btn = MetaButton.new("接受", MetaButton.Kind.PRIMARY, Vector2(150, 50))
 	join_btn.pressed.connect(answer.bind(true))
 	row.add_child(join_btn)
 	decline_btn = MetaButton.new("拒绝", MetaButton.Kind.NORMAL, Vector2(130, 50))

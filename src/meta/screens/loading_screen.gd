@@ -120,7 +120,7 @@ func _make_card(p: Dictionary) -> Control:
 	var nm = MetaUI.label(str(p["name"]), 14, MetaUI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 	nm.clip_text = true
 	v.add_child(nm)
-	var lvl_txt = "玩家（你）" if is_you else MetaData.bot_tag()
+	var lvl_txt = "玩家（你）" if is_you else (MetaData.bot_tag() if str(p.get("ai_level", "")) != "" else "玩家")   # online: humans are 玩家
 	var lvl_col = MetaUI.GOLD_HI if is_you else MetaUI.DIM
 	v.add_child(MetaUI.label(lvl_txt, 13, lvl_col, HORIZONTAL_ALIGNMENT_CENTER))
 	var bar = MetaUI.bar(team_col, 10)

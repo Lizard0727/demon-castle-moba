@@ -1,6 +1,6 @@
 {
   "net": {
-    "protocol_version": 1,
+    "protocol_version": 2,
     "default_port": 24680,
     "max_players": 10,
     "snapshot_hz": 15.0,
