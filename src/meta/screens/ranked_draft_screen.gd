@@ -123,7 +123,7 @@ func _build_top(root: Control) -> void:
 
 func _first_text() -> String:
 	var my_team = int(_player_dict(_player_slot)["team"]) if lobby.has("players") else 0
-	return "我方" if _first_team == my_team else "敌方"
+	return DraftRules.first_pick_text(_first_team, my_team).trim_suffix("先选")
 
 
 ## Ranked shows the enemy's picks (it is a draft); only their summoner spells wait for the loading screen.
