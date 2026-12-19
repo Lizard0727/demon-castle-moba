@@ -80,6 +80,8 @@ func _tap(kind, a = null, b = null, c = null):
 			_events.append(["popup", a, str(b), c])
 		"beam":
 			_events.append(["beam", a, b, c])
+		"bolt":   # ranged hero basic-attack bolt (AttackBolt): from position, target net id, [colour, speed]
+			_events.append(["bolt", a, b, c])
 		"sfx":
 			if SKIP_SFX.has(a) or _sfx_n >= int(NetConfig.value("max_sfx_per_tick", 16)):
 				return null
@@ -179,7 +181,7 @@ func filter_events(events: Array, team: int, sight: Array) -> Array:
 		match e[0]:
 			"px", "sfx":
 				pos = e[2] if e[0] == "px" else e[2]
-			"popup", "beam":
+			"popup", "beam", "bolt":
 				pos = e[1]
 			"svfx":
 				var o = e[3]

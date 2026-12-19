@@ -34,8 +34,17 @@ All numbers are data; JSON numbers are floats. Damage numbers are multiplied by 
   "summon"?: {count, hp, atk, range, atk_cd, speed, secs, style: wisp|turret|raven|tentacle|ink|thrall, ai: melee|turret|follow, name, armor?, size?},
   "blink" uses "to": point|origin|mark ,
   "recast"?: {window, skill: {...full skill dict used on the 2nd press...}}  # first cast makes cd 0.3s; recast then starts the real cd
+  "cast_time"?: secs (0.1-0.8)   # v0.12: hero rooted + telegraph for secs, then the skill fires (see below)
 }
 ```
+**`cast_time`** (v0.12, `Unit.cast_skill` / `_begin_cast_wait`): pressing the skill checks it can be cast, roots the caster
+(`channel_root`), plays a `tele` telegraph of the skill's shape (from `SkillPreview.describe`; visible to everyone, mirrored
+online) and fires the skill after `cast_time` s. No cooldown or sanity is spent before it fires. Stun / silence / fear /
+stasis / taunt / knock-up / banish / displacement interrupt it; the cooldown is then `(1 - hero.cast_time_cancel_refund)`
+of the full cd (match_balance.json, default 1.0 = no cooldown). `at: target` skills lock their target at the press and
+follow it. Unlike burst `delay` (the caster is free, the area resolves later), the caster waits and the skill resolves
+normally. Used on 5 ultimates: 玛拉 终章·墨军 0.5, 哈罗德 灯塔光束 0.45, 以斯拉 血色圣餐 0.3, 吉迪恩 终末鸦鸣 0.3,
+瑟维恩 裂隙放逐 0.25.
 Actions: `burst` instant area (at self/point/target, optional cone); `line` instant beam along dir; `projectile` travelling skillshot
 (see proj); `dash` displace the caster (hits along the path if `radius`); `blink` instant teleport; `zone` lingering area at self/point
 (trap = hidden until an enemy steps in); `channel` follow-zone rooting the caster for zone.duration (cancelled by stun/silence);

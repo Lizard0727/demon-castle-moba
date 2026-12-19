@@ -185,6 +185,8 @@ func _validate_skill(hid, s, idx):
 		_fail(lab + ": bad at " + str(at))
 	if s.get("to", "") == "swap" and not (at in ["target", "ally", "any"]):
 		_fail(lab + ": blink swap needs at target|ally|any")
+	if s.has("cast_time") and (float(s["cast_time"]) < 0.1 or float(s["cast_time"]) > 0.8):
+		_fail(lab + ": cast_time outside 0.1-0.8 s")
 	if s.has("echo"):
 		_need(lab + ".echo", s["echo"], ["delay", "mult"])
 	if s.has("recast"):

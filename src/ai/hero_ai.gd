@@ -218,7 +218,7 @@ static func _act(u, delta):
 				u.face_point(tgt.global_position)
 				u.try_attack(tgt)
 				# kite: ranged heroes with good control step back from close melee
-				if u.atk_range > 5.0 and d < 2.6 and b["P"]["dodge"] > 0.4 and not Arena.is_reach_boss(tgt):
+				if u.atk_range > 5.0 and d < 2.6 and b["P"]["dodge"] > 0.4 and not Arena.is_reach_boss(tgt) and not u.is_winding_up():
 					var away = u.global_position - tgt.global_position
 					away.y = 0.0
 					u.move_toward_point(u.global_position + away.normalized() * 2.0, delta)
@@ -233,7 +233,7 @@ static func _act(u, delta):
 				_goto_goal(u, delta)
 			else:
 				# stay put while attacking, except keep to the goal if far
-				if u.distance_to_point(b["goal"]) > 9.0:
+				if u.distance_to_point(b["goal"]) > 9.0 and not u.is_winding_up():
 					_goto_goal(u, delta)
 
 

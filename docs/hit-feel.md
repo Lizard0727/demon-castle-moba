@@ -22,6 +22,31 @@ changes combat state. Ideas come from Juicee (MIT, github.com/Kelpekk/Juicee); t
 
 All of it is off at effect quality 0; camera parts follow the screen-shake setting.
 
+## Wind-up, attack bolts and cast times (v0.12, `Unit.try_attack` / `AttackBolt` / `Unit.cast_skill`)
+Numbers: `match_balance.json` hero `attack_windup`, `attack_bolt`, `cast_time_cancel_refund`. Heroes only; towers, minions,
+summons and monsters keep the instant hit (towers keep their tracer beam and shot cadence).
+- **Wind-up**: an attack started by the hero's own tick (player orders, HeroAI, taunt) waits `frac` (0.25) of the live
+  attack interval, clamped to 0.10-0.30 s (roster override `windup` = fraction, `windup_secs` = fixed). The attack
+  cooldown starts at wind-up start; the swing animation (`_swing`, net `anim swing`) and sound start then too. The hero
+  stands still facing the target. Damage comes when the wind-up ends (`release_attack`).
+- **Cancel** (no damage, `atk_timer` reset to 0 so the next attack can start at once): a move order, stop, a new target
+  (`attack_target` changes), a skill or summoner spell, recall, stun / fear / stasis / taunt by someone else /
+  displacement / madness, the target dying, turning untargetable or invisible, or leaving reach by more than
+  `melee_tolerance` 0.8 m (`ranged_tolerance` 1.5 m). AI heroes skip their brain while winding up, so they never
+  cancel their own swings; kiting steps happen between attacks.
+- **Attack bolts**: heroes with range > `attack_bolt.min_range` (3 m) fire a homing `AttackBolt` (speed 22 m/s, roster
+  override `bolt_speed`) at release. Everything on-hit happens on arrival (`Unit.land_attack`: damage, brand, empowered
+  `next_attack` fx, SkillExt / SkillForm / SkillExtF on_attack, the hero passive, item passives); the star-barrier check
+  and the empowered charge are taken at release. It fizzles when the target dies, becomes untargetable or turns
+  stealthed to the attacker. Look: small glowing orb + stretched glow in the hero colour; online it is a `bolt` event
+  (from, target net id, [colour, speed]) and clients draw the same bolt (`AttackBolt.show_only`). The old instant tracer
+  for hero attacks is gone.
+- `try_attack` called from outside the unit's own tick (tests, tools) still hits at once, without a bolt.
+- **Cast times**: skills with `cast_time` (docs/skill-schema.md) root the hero, show the area telegraph (`SkillVfx` "tele",
+  mirrored) and fire after the time. Stun, silence, fear, stasis, taunt, knock-up, banish, displacement or madness
+  interrupt it ("施法被打断"): nothing fires and the cooldown is `(1 - cast_time_cancel_refund)` of the full cd (refund 1.0
+  = none). X / Esc (`cancel_cast`) cancels for free. No basic attacks, skills or spells during a cast time.
+
 ## Audio
 - `AudioFx` routes sfx through an `SFX` bus (short reverb, compressor, limiter at -1 dB).
 - A cue may list several `files` (takes); the same take never plays twice in a row.
