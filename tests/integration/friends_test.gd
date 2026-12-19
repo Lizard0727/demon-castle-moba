@@ -158,10 +158,10 @@ func _run() -> void:
 	ok("invite sent", alice.invite(bob.store.my_code, code, "pw1"))
 	ok("invite popup appears", await _wait(func(): return flow._root.get_node_or_null("InvitePopup") != null, 5.0))
 	var pop = flow._root.get_node_or_null("InvitePopup") as InvitePopup
-	ok("popup text names the inviter", pop != null and pop.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == "Alice 邀请你加入房间"))
+	ok("popup text names the inviter", pop != null and pop.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == "Alice 邀请你组队"))
 	await _shot("invite_popup")
 	pop.join_btn.pressed.emit()
-	ok("加入 joins the inviter's room (lobby)", await _wait(func(): return flow.state == MetaFlow.State.NET_LOBBY, 20.0), str(flow.state))
+	ok("接受 joins the inviter's room (custom room -> lobby)", await _wait(func(): return flow.state == MetaFlow.State.NET_LOBBY, 20.0), str(flow.state))
 	var net = NetSession.shared(self)
 	ok("joined the invited room code", net.room_code == code or net.diag.fact("code") == code, str(net.diag.fact("code")))
 	ok("Bob's status becomes 组队", await _wait(func(): return str(alice.status_of(bob.store.my_code).get("st", "")) == "party", 5.0))

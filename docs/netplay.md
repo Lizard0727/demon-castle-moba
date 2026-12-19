@@ -55,12 +55,58 @@ Set `DCM_NET_LOG=1` to also print the log to stdout.
   joins the room by code; the inviter is told about a decline.
 * Without a relay: the list is local only (no status, no real-time invites); 复制邀请 copies a text with the room code
   and friend code for any chat app. Panels close with Esc / Android back / 关闭; buttons are >= 44 px tall.
+* The lobby's 好友 column shows my friend code (我的好友码) and an 邀请 button on every online friend who is not in a
+  match; the 好友 panel has 邀请组队 too. Invites now read "XX 邀请你组队" (接受 / 拒绝).
+
+## 组队 (party: friends queue 匹配 / 排位 together) — `NetSession.party`, `MetaFlow` "组队" section
+
+Like the big 5v5 clients: add a friend, click 邀请, the friend clicks 接受, the leader starts 匹配 or 排位 and the
+whole party plays on the same team. It reuses the room-code room + relay; the relay needs no new messages.
+
+* **Create**: 邀请 on a friend (lobby column or 好友 panel) with no session open calls `NetSession.host_party()`
+  (= `host_room` with `party = true`, no password). The invite (`p_inv` with the room code) is sent when the room code
+  exists; later invites go straight out. The lobby shows the party box (队伍 n/5, 队长 / 队员, 离开) and stays on the
+  home screen. Members can invite too (same room code).
+* **Join**: 接受 on the popup (or 加入 on a friend shown 组队中) leaves any old session and joins by code, staying in the
+  lobby. The host sends `party_h_state(party, info)` before `h_welcome`, so the client knows it is a party; a custom
+  联机房间 invite still opens the room screen. Members send `party_c_info({ok, tier, text})` (ranked gate, tier).
+* **Seats**: all humans take team 0 slots 0-4 (`PARTY_MAX` 5); joins are refused while the party is queueing / picking.
+* **Queue**: the leader's 5v5 匹配 / 排位赛 card (组队匹配 / 组队排位) calls `party_queue(mode, map)` -> phase `queue`
+  on everyone (queue screen; members only watch, their button is 离开队伍). 排位 needs every member to pass the
+  hero-count gate (`party_rank_blocker`). The leader's queue timer "finds" the match: `party_pick(levels, seed)` turns
+  every free seat into an AI player with a player-like name (`BotNames`) and level (排位: `Ranked.ai_levels_for` of
+  the party's best tier), phase `pick`.
+* **Hero select**: `MetaNetLobbyScreen` in party mode (title 组队 · 5v5 匹配/排位赛 · 选择英雄, 我方 · 队伍 / 对手, no
+  room code / slot buttons / map). Members pick + 准备, the leader 开始游戏 -> `host_start()` builds the MatchConfig
+  with `mode` 5v5 or ranked, `party: true`, `bans` empty; phase `game`.
+* **Ranked**: every member's client replaces `config.ranked` with its own rank snapshot, so each player's own stars
+  move (`ProfileStore._apply_ranked`). No ban phase in party ranked.
+* **After the match**: the result screen keeps the session; the leader's 返回大厅 / 再来一局 calls `party_reset()`
+  (AI seats open, phase `idle`, humans unready) and everyone is back in the party in the lobby. Quitting mid-match
+  leaves the party as before (leader quitting = party disbanded; members get "队伍已解散").
+* **RPC names**: the new RPCs are named `party_*` so that they sort after every `c_*` / `h_*` RPC and the old method
+  ids stay the same (an older client still gets the clean 版本不一致 message). `protocol_version` is 2.
+* **Relay**: unchanged (`p_inv`, `p_inv_r`, `p_set` with status `party` + room code already exist), so the deployed
+  Cloudflare Worker does not need an update.
+* Test: `tests/integration/party_test.gd` (real relay `tools/relay/server.js` + PeerJS/STUN stub, Alice in a child
+  process): friend add by code, popup -> 接受, party box, member queue / hero select, ranked config with both humans on
+  team 0 and the member's own rank, leader leaves -> disbanded; Bob leads by one-click 邀请, 组队匹配, start, party kept
+  after the result. Screenshots: `-- --shots=<dir>`.
+
+## AI player names (`src/meta/bot_names.gd`, `assets/data/bot_names.json`)
+
+AI usernames look like player names ("夜雨听风", "xiaoming_07", "Lunar丶", "KK233", "墨白Ace"): weighted patterns over word
+pools (Chinese nicknames, pinyin, English handles, numbers, decorations). Deterministic per RNG seed, unique in a match,
+a `blocked` list is re-rolled, width <= 11 (a CJK character counts 2) and <= 8 characters so the scoreboard, hero
+select and kill feed keep their layout. `MatchBuilder.random_name` uses it (offline lobbies, practice, online rooms).
+Test: `tests/integration/bot_names_test.gd`.
 
 ## Relay protocol (`tools/relay/server.js`, client `src/net/relay_peer.gd`)
 
 One WebSocket. JSON text messages: `host {code, hk, pass, max}` -> `hosted`, `join {code, pass}` -> `joined {id}` /
 `err {e: no_room|bad_pass|full|host_away}`, `peer {id, on}`, `leave`, `kick`, `sig {code|to, d}` (address exchange),
-`ping`/`pong`, presence `p_hello`, `p_set`, `p_friends`, `p_req`, `p_acc`, `p_dec`, `p_rm`, `p_inv`, `p_inv_r`, `p_st`.
+`ping`/`pong`, presence `p_hello`, `p_set`, `p_friends`, `p_req`, `p_acc`, `p_dec`, `p_rm`, `p_inv`, `p_inv_r`, `p_st`
+(组队 uses these unchanged).
 Binary frames: `[0]=0x01, [1..4]=peer id (BE; host->server: destination, 0 = all), [5]=channel, [6]=transfer mode,
 [7..]=payload`; the server rewrites the id to the sender. A host whose socket drops can reclaim its room within
 `HOST_GRACE_MS`. Per-IP connection limits, message / byte rate limits, unreliable frames dropped for congested receivers.
@@ -90,7 +136,7 @@ Binary frames: `[0]=0x01, [1..4]=peer id (BE; host->server: destination, 0 = all
 
 ## Wire protocol (all on `/root/NetSession`, `src/net/net_session.gd`)
 
-* Lobby (reliable): `c_hello`, `h_welcome`, `h_roster`, `c_set_hero`, `c_set_ready`, `c_set_slot`, chat, `h_start(config)`.
+* Lobby (reliable): `c_hello`, `h_welcome`, `h_roster`, `c_set_hero`, `c_set_ready`, `c_set_slot`, chat, `h_start(config)`; 组队: `party_h_state(party, info)`, `party_c_info(info)`.
   The host builds the MatchConfig (bots get heroes/levels/spells); each client gets its own copy with only its slot `is_player`.
 * Snapshots, 15 Hz (`net_config.json`), unreliable-ordered, zstd: per unit `id, x, z, rot, hp, max_hp, flags` (+ `shield` when the shield flag is set)
   (dead/stun/slow/root/silence/stealth/fear/madness/frenzy/recall/shield) plus a globals dictionary (scores, neutral timers, buffs) and per-hero detail

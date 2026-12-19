@@ -276,11 +276,17 @@ static func fill(c: Control) -> void:
 	c.offset_bottom = 0.0
 
 
-## Pops a short message near the bottom of `host` (a Control) and fades it out.
+## Pops a short message near the bottom of `host` (a Control) and fades it out. A newer toast replaces an older one
+## still on screen (they sit on the same spot, so two at once would overlap).
 static func toast(host: Control, text: String, color: Color = CREAM) -> void:
 	if host == null or not is_instance_valid(host) or not host.is_inside_tree():
 		return
+	for c in host.get_children():
+		if c.has_meta("meta_toast"):
+			c.remove_meta("meta_toast")
+			c.queue_free()
 	var p = panel(Color(0.08, 0.05, 0.12, 0.96), color, 2, 6, 10)
+	p.set_meta("meta_toast", true)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l = label(text, 18, color, HORIZONTAL_ALIGNMENT_CENTER)
 	p.add_child(l)

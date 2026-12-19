@@ -72,6 +72,9 @@ TESTS = {
     "structures_test":   dict(timeout=240, needs_result=True),
     "controls_feel_test": dict(timeout=240, needs_result=True),
     "combat_feel_test":  dict(timeout=240, needs_result=True),
+    "party_test":        dict(timeout=300, needs_result=True),   # 组队 (needs node for the relay)
+    "friends_test":      dict(timeout=300, needs_result=True),
+    "bot_names_test":    dict(timeout=120, needs_result=True),
 }
 # Pseudo-tests that are not godot scripts (they appear in --list / --only like the others).
 EXTRA = {

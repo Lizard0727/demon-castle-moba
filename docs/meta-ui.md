@@ -13,6 +13,10 @@ After the result screen the arena and HUD are freed. `main_node._start(hero_id)`
 ## Files
 - `profile_store.gd` ProfileStore: `user://profile.json`, `shared()`, `owns/buy_hero/add_rewards/compute_rewards/level_progress/hero_mastery`.
 - `match_builder.gd` MatchBuilder: `make_lobby`, `finalize` (-> MatchConfig), `validate`, `normalize_result`, `fake_result`, `weighted_ai_level`.
+- `bot_names.gd` BotNames: player-like AI usernames from `assets/data/bot_names.json` (`MatchBuilder.random_name` uses it).
+- Lobby 好友 column + 组队: my friend code, 邀请 on online friends, party box (队伍 n/5, 离开); while grouped the leader's
+  mode cards read 组队匹配 / 组队排位 and members wait ("等待队长"). Flow in `meta_flow.gd` ("组队"), protocol in docs/netplay.md.
+- `MetaUI.toast`: a new toast replaces one still on screen (same spot, never two overlapping).
 - `meta_data.gd` MetaData, `meta_ui.gd` MetaUI (palette, Theme, textures with placeholders), `widgets/` (MetaButton, MetaPortrait, ...), `screens/` (one file per screen).
 - `settings_panel.gd` SettingsPanel, `pause_menu.gd` MetaPauseMenu.
 - Shaders: `assets/shaders/ui_meta_bg.gdshader` (fog + embers), `ui_feather.gdshader` (art edge fade).

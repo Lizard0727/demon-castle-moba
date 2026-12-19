@@ -24,6 +24,7 @@ signal lobby_chat(who: String, text: String)
 signal room_phase(text: String)          ## room-code mode: connection phase text for the UI
 signal room_ready(code: String)          ## host: room registered, share the code
 signal room_failed(msg: String)          ## room-code mode: could not create / reach the room
+signal party_changed                     ## 组队: party flag / phase / mode changed (party_h_state), see docs/netplay.md "Party"
 
 const NODE_NAME := "NetSession"
 const TEAM_SIZE := 5
@@ -40,6 +41,11 @@ var last_error: String = ""
 var violations: Dictionary = {}     ## peer -> rate-limit violations
 var match_ready: Dictionary = {}    ## host: peer -> true once the client built its replica
 var host_config: Dictionary = {}
+## 组队 (party): a room-code room whose humans all play on team 0 and queue together for 5v5 匹配 / 排位赛.
+## party_info = {"phase": "idle" | "queue" | "pick", "mode": "5v5" | "ranked", "map": map id}; the host owns it.
+var party: bool = false
+var party_info: Dictionary = {"phase": "idle", "mode": "5v5", "map": "classic"}
+const PARTY_MAX := 5
 
 var room: RoomLink = null           ## room-code rendezvous (STUN + signaling + hole punching), see room_link.gd
 var room_code: String = ""
@@ -152,6 +158,30 @@ func host_room(port: int, player_name: String, p_map: String = "classic", p_pass
 		_via_room = false
 		last_error = e
 	return e
+
+
+## Opens a 组队 party: a room-code room (asynchronous like host_room) where every member joins team 0.
+func host_party(player_name: String, p_map: String = "classic") -> String:
+	var err = host_room(0, player_name, p_map, "")
+	if err == "":
+		party = true
+		party_info = {"phase": "idle", "mode": "5v5", "map": p_map if MapData.MAPS.has(p_map) else "classic"}
+	return err
+
+
+## True while we are in a 组队 party (host or member, connected).
+func in_party() -> bool:
+	return party and role != Role.NONE
+
+
+## True while host_party() is still registering the room (no roster yet).
+func party_creating() -> bool:
+	return party and role == Role.NONE and room != null and room.is_host
+
+
+## Party leader = the room host.
+func party_leader_name() -> String:
+	return str(roster[0]["name"]) if not roster.is_empty() else ""
 
 
 ## Joins by ROOM CODE across NATs (asynchronous: room_phase, then connected_ok / connect_failed).
@@ -324,6 +354,8 @@ func leave() -> void:
 	_peer_slot.clear()
 	match_ready.clear()
 	_bucket.clear()
+	party = false
+	party_info = {"phase": "idle", "mode": "5v5", "map": "classic"}
 
 
 func _process(delta: float) -> void:
@@ -391,6 +423,7 @@ func _on_peer_disconnected(id: int) -> void:
 	var slot = int(_peer_slot[id])
 	_peer_slot.erase(id)
 	var e = roster[slot]
+	e.erase("rank")
 	if state == "lobby":
 		e["kind"] = "open"
 		e["peer"] = 0
@@ -398,6 +431,16 @@ func _on_peer_disconnected(id: int) -> void:
 		e["hero"] = ""
 		e["ready"] = false
 		e["ping"] = -1
+		if party and str(party_info.get("phase", "idle")) == "pick":
+			var rng = RandomNumberGenerator.new()
+			rng.randomize()
+			var names = []
+			for o in roster:
+				if o["kind"] != "open":
+					names.append(str(o["name"]))
+			e["kind"] = "bot"          # left during hero select: an AI takes the seat
+			e["name"] = BotNames.generate(rng, names)
+			e["ai_level"] = MatchBuilder.weighted_ai_level(rng)
 	else:
 		e["kind"] = "bot"
 		e["peer"] = 0
@@ -468,6 +511,11 @@ func _team_humans(team: int) -> int:
 
 
 func _first_open_slot() -> int:
+	if party:        # party: team 0 only (PARTY_MAX players), the rest is filled with AI when the party queues
+		for s in range(PARTY_MAX):
+			if roster[s]["kind"] == "open":
+				return s
+		return -1
 	var order = [0, 1] if _team_humans(0) <= _team_humans(1) else [1, 0]
 	for t in order:
 		for s in range(TEAM_SIZE):
@@ -602,6 +650,8 @@ func _apply_move(slot: int, target: int) -> void:
 func can_start() -> String:
 	if role != Role.HOST or state != "lobby":
 		return "不是房主"
+	if party and str(party_info.get("phase", "")) != "pick":
+		return "队伍还没有找到对局"
 	if roster[0]["hero"] == "":
 		return "请先选择你的英雄"
 	for e in roster:
@@ -623,7 +673,7 @@ func host_start() -> String:
 			taken[int(e["team"])].append(e["hero"])
 	var used = []
 	for e in roster:
-		if e["kind"] == "human":
+		if e["kind"] == "human" or (party and e["kind"] == "bot" and str(e["name"]) != ""):
 			used.append(e["name"])
 	var players = []
 	for e in roster:
@@ -644,12 +694,23 @@ func host_start() -> String:
 			var h2 = MatchBuilder.pick_bot_hero(rng, taken[t])
 			taken[t].append(h2)
 			p["hero"] = h2
-			p["name"] = MatchBuilder.random_name(rng, used)
-			used.append(p["name"])
-			p["ai_level"] = MatchBuilder.weighted_ai_level(rng)
+			if party and str(e["name"]) != "":       # 组队: names / levels drawn when the queue found the match
+				p["name"] = str(e["name"])
+			else:
+				p["name"] = MatchBuilder.random_name(rng, used)
+				used.append(p["name"])
+			var lv = str(e.get("ai_level", ""))
+			p["ai_level"] = lv if party and not MetaData.ai_level(lv).is_empty() else MatchBuilder.weighted_ai_level(rng)
 			p["spells"] = MatchBuilder.random_spells(rng)
 		players.append(p)
-	host_config = {"mode": "5v5", "player_slot": 0, "players": players, "seed": rng.randi(), "map": map_id, "online": true}
+	var mode = str(party_info.get("mode", "5v5")) if party else "5v5"
+	host_config = {"mode": mode, "player_slot": 0, "players": players, "seed": rng.randi(), "map": map_id, "online": true}
+	if party:
+		host_config["party"] = true
+		host_config["bans"] = [[], []]
+		var info = party_info.duplicate()
+		info["phase"] = "game"
+		_set_party(info)
 	state = "match"
 	match_ready.clear()
 	for e in roster:
@@ -658,6 +719,111 @@ func host_start() -> String:
 			rpc_id(int(e["peer"]), "h_start", cfg)
 	match_starting.emit(host_config)
 	return ""
+
+
+# ------------------------------------------------------------------------------------------------ 组队 (party): host API
+
+## Host: 组队 -> 开始匹配 / 开始排位. Everyone in the party sees the queue. Returns "" or an error.
+func party_queue(mode: String, p_map: String = "") -> String:
+	if role != Role.HOST or not party or state != "lobby":
+		return "只有队长可以开始"
+	if not mode in ["5v5", "ranked"]:
+		return "未知模式"
+	if MapData.MAPS.has(p_map):
+		map_id = p_map
+	_set_party({"phase": "queue", "mode": mode, "map": map_id})
+	_after_roster_edit()
+	return ""
+
+
+## Host: the queue found a match: every free slot becomes an AI player with a player-like name (BotNames), all humans
+## pick heroes again. `levels` = {slot: ai level id} (排位: Ranked.ai_levels_for); missing slots get a weighted level.
+func party_pick(levels: Dictionary = {}, seed_value: int = -1) -> void:
+	if role != Role.HOST or not party or state != "lobby":
+		return
+	var rng = RandomNumberGenerator.new()
+	if seed_value >= 0:
+		rng.seed = seed_value
+	else:
+		rng.randomize()
+	var used = []
+	for e in roster:
+		if e["kind"] == "human":
+			used.append(str(e["name"]))
+			e["hero"] = ""
+			e["ready"] = int(e["peer"]) == 1
+	for e in roster:
+		if e["kind"] != "human":
+			e["kind"] = "bot"
+			e["peer"] = 0
+			e["name"] = BotNames.generate(rng, used)
+			used.append(e["name"])
+			var lv = str(levels.get(int(e["slot"]), levels.get(str(e["slot"]), "")))
+			e["ai_level"] = lv if not MetaData.ai_level(lv).is_empty() else MatchBuilder.weighted_ai_level(rng)
+			e["hero"] = ""
+			e["ready"] = false
+	_set_party({"phase": "pick", "mode": str(party_info.get("mode", "5v5")), "map": map_id})
+	_after_roster_edit()
+
+
+## Host: back to 组队 (queue cancelled, or after the result screen): AI slots open again, humans unready.
+func party_reset() -> void:
+	if role != Role.HOST or not party:
+		return
+	state = "lobby"
+	match_ready.clear()
+	for e in roster:
+		if e["kind"] == "human":
+			e["hero"] = ""
+			e["ready"] = int(e["peer"]) == 1
+		else:
+			e["kind"] = "open"
+			e["peer"] = 0
+			e["name"] = ""
+			e["hero"] = ""
+			e["ready"] = false
+			e.erase("ai_level")
+	_set_party({"phase": "idle", "mode": str(party_info.get("mode", "5v5")), "map": map_id})
+	_after_roster_edit()
+
+
+func _set_party(info: Dictionary) -> void:
+	party_info = info
+	for pid in _peer_slot.keys():
+		if int(pid) > 1:
+			rpc_id(int(pid), "party_h_state", true, info)
+	party_changed.emit()
+
+
+## Ranked eligibility of a member, {"ok", "tier", "text"} (排位 needs everyone to pass the hero-count gate).
+func set_my_party_info(info: Dictionary) -> void:
+	if role == Role.HOST:
+		if not roster.is_empty():
+			roster[0]["rank"] = _clean_rank(info)
+			_after_roster_edit()
+	elif role == Role.CLIENT and _peer != null:
+		rpc_id(1, "party_c_info", info)
+
+
+static func _clean_rank(info: Dictionary) -> Dictionary:
+	return {"ok": bool(info.get("ok", true)), "tier": clampi(int(info.get("tier", 0)), 0, 30), "text": str(info.get("text", "")).substr(0, 16)}
+
+
+## "" when every member may play 排位, else the first member (name) who may not.
+func party_rank_blocker() -> String:
+	for e in roster:
+		if e["kind"] == "human" and not bool((e.get("rank", {}) as Dictionary).get("ok", true)):
+			return str(e["name"])
+	return ""
+
+
+## Highest ranked tier in the party (排位 opponents scale with it).
+func party_top_tier() -> int:
+	var t = 0
+	for e in roster:
+		if e["kind"] == "human":
+			t = maxi(t, int((e.get("rank", {}) as Dictionary).get("tier", 0)))
+	return t
 
 
 ## The MatchConfig a given client receives: only its own slot is_player, no remote flags.
@@ -733,11 +899,14 @@ func c_hello(p_name: String, version: int, p_auto_learn: bool) -> void:
 	if state != "lobby":
 		_reject(id, "比赛已经开始")
 		return
+	if party and str(party_info.get("phase", "idle")) != "idle":
+		_reject(id, "队伍正在匹配或选英雄，请稍后再加入")
+		return
 	if _peer_slot.has(id):
 		return
 	var slot = _first_open_slot()
 	if slot < 0:
-		_reject(id, "房间已满")
+		_reject(id, "队伍已满（最多 %d 人）" % PARTY_MAX if party else "房间已满")
 		return
 	var e = roster[slot]
 	var nm = sanitize_name(p_name)
@@ -751,6 +920,7 @@ func c_hello(p_name: String, version: int, p_auto_learn: bool) -> void:
 	e["ready"] = false
 	e["auto_learn"] = p_auto_learn
 	_peer_slot[id] = slot
+	rpc_id(id, "party_h_state", party, party_info)     # before h_welcome (same reliable channel): connected_ok sees `party`
 	rpc_id(id, "h_welcome", slot, nm)
 	_after_roster_edit()
 
@@ -820,6 +990,16 @@ func c_match_ready() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func party_c_info(info: Dictionary) -> void:
+	if role != Role.HOST or not party:
+		return
+	var slot = slot_of_peer(multiplayer.get_remote_sender_id())
+	if slot > 0:
+		roster[slot]["rank"] = _clean_rank(info)
+		_after_roster_edit()
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func c_cmd(cmd: Dictionary) -> void:
 	if role != Role.HOST or state != "match":
 		return
@@ -871,6 +1051,17 @@ func h_welcome(slot: int, nm: String) -> void:
 	my_slot = slot
 	my_name = nm
 	connected_ok.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func party_h_state(p_party: bool, info: Dictionary) -> void:
+	if role != Role.CLIENT:
+		return
+	party = p_party
+	party_info = info
+	if str(info.get("phase", "")) == "idle" and state == "match":
+		state = "lobby"
+	party_changed.emit()
 
 
 @rpc("authority", "call_remote", "reliable")

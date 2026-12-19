@@ -21,16 +21,9 @@ static func weighted_ai_level(rng: RandomNumberGenerator) -> String:
 	return str(levels[levels.size() - 1]["id"]) if not levels.is_empty() else "normal"
 
 
-## Chinese eldritch flavoured unique bot name.
+## Unique player-like AI username ("夜雨听风", "xiaoming_07", "Lunar丶"): see BotNames / assets/data/bot_names.json.
 static func random_name(rng: RandomNumberGenerator, used: Array) -> String:
-	var names = MetaData.config().get("bot_names", {})
-	var pre: Array = names.get("prefix", ["迷雾"])
-	var suf: Array = names.get("suffix", ["旅人"])
-	for _i in range(40):
-		var n = "%s%s" % [pre[rng.randi() % pre.size()], suf[rng.randi() % suf.size()]]
-		if not used.has(n):
-			return n
-	return "%s%d" % [pre[0], rng.randi() % 1000]
+	return BotNames.generate(rng, used)
 
 
 ## Two distinct summoner spell ids (flash is favoured).

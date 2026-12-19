@@ -8,10 +8,12 @@ extends Control
 
 signal closed
 signal join_requested(code: String, password: String)   ## 加入 on a friend who is in a room
+signal party_invite_requested(fc: String)   ## 邀请组队 on an online friend (no room view): MetaFlow.party_invite
 
 var presence: PresenceClient = null
 var room_code: String = ""        ## non-empty: we are in a room -> 邀请 buttons
 var room_pass: String = ""
+var party_room: String = ""       ## my 组队 party's room code (friends already in it show 队友)
 var code_edit: LineEdit
 var list_box: VBoxContainer
 var status_label: Label
@@ -219,13 +221,25 @@ func _friend_row(fc: String, nm: String) -> Control:
 			else:
 				_msg("邀请失败：未连接好友服务", MetaUI.RED))
 		row.add_child(inv)
-	elif on and str(s.get("st", "")) == "party" and str(s.get("room", "")) != "":
-		var jn = MetaButton.new("加入", MetaButton.Kind.PRIMARY, Vector2(84, 44))
-		var rc = str(s["room"])
-		jn.pressed.connect(func():
-			join_requested.emit(rc, "")
-			close_panel())
-		row.add_child(jn)
+	elif on and party_room != "" and str(s.get("room", "")) == party_room:
+		row.add_child(MetaUI.label("队友", 15, MetaUI.GREEN))
+	else:
+		if on and str(s.get("st", "")) == "party" and str(s.get("room", "")) != "":
+			var jn = MetaButton.new("加入", MetaButton.Kind.NORMAL, Vector2(84, 44))
+			var rc = str(s["room"])
+			jn.pressed.connect(func():
+				join_requested.emit(rc, "")
+				close_panel())
+			row.add_child(jn)
+		if on and presence.online and str(s.get("st", "")) != "game":
+			var pi = MetaButton.new("邀请组队", MetaButton.Kind.PRIMARY, Vector2(110, 44))
+			pi.name = "PartyInvite"
+			pi.pressed.connect(func():
+				party_invite_requested.emit(fc)
+				pi.text = "已邀请"
+				pi.disabled = true
+				_msg("已邀请 %s 组队" % (nm if nm != "" else fc), MetaUI.GREEN))
+			row.add_child(pi)
 	var rm = MetaButton.new("删除", MetaButton.Kind.DANGER, Vector2(76, 44))
 	rm.pressed.connect(func():
 		MetaDialog.ask(self, "删除好友", "确定删除 %s？" % (nm if nm != "" else fc), "删除", "取消", true).confirmed.connect(func(): presence.remove_friend(fc)))

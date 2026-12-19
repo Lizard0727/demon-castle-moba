@@ -9,6 +9,12 @@ signal map_changed(map_id: String)   # map picker (经典 / 峡谷)
 
 var mode_text: String = "5v5 匹配对战"
 var map_id: String = "classic"
+## 组队 queue (MetaFlow party flow): the leader's screen finds the match, members only watch (auto_find false).
+var auto_find: bool = true
+var show_map: bool = true
+var cancel_text: String = "取消排队"
+var party_line: String = ""        ## "队伍：A、B" under the title
+var party_size: int = 0            ## counted as already gathered
 var _elapsed: float = 0.0
 var _wait: float = 6.0
 var _done: bool = false
@@ -34,6 +40,10 @@ func _build() -> void:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(v)
 	v.add_child(MetaUI.label(mode_text, 30, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER))
+	if party_line != "":
+		var pl = MetaUI.label(party_line, 16, MetaUI.GREEN, HORIZONTAL_ALIGNMENT_CENTER)
+		pl.name = "PartyLine"
+		v.add_child(pl)
 	var loader = MetaEyeLoader.new(230)
 	loader.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(loader)
@@ -46,6 +56,7 @@ func _build() -> void:
 	v.add_child(_found_label)
 	var map_row = MetaUI.hbox(8)
 	map_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	map_row.visible = show_map
 	v.add_child(map_row)
 	var map_label = MetaUI.label("地图：", 16, MetaUI.DIM)
 	map_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -59,7 +70,8 @@ func _build() -> void:
 	map_cycler.changed.connect(func(id: String):
 		map_id = id
 		map_changed.emit(id))
-	var cancel = MetaButton.new("取消排队", MetaButton.Kind.NORMAL, Vector2(180, 44))
+	var cancel = MetaButton.new(cancel_text, MetaButton.Kind.NORMAL, Vector2(180, 44))
+	cancel.name = "QueueCancel"
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cancel.pressed.connect(func(): cancelled.emit())
 	v.add_child(cancel)
@@ -96,7 +108,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	_timer_label.text = MetaData.fmt_time(_elapsed)
 	var frac = clampf(_elapsed / _wait, 0.0, 1.0)
-	var n = int(round(10.0 * frac * frac))
+	var n = maxi(party_size, int(round(10.0 * frac * frac)))
 	_found_label.text = "已集结 %d / 10" % n
 	_tip_time += delta
 	if _tip_time > 4.0:
@@ -108,7 +120,7 @@ func _process(delta: float) -> void:
 			tw.tween_property(_tip_label, "modulate:a", 0.0, 0.25)
 			tw.tween_callback(func(): _tip_label.text = str(tips[_tip_idx]))
 			tw.tween_property(_tip_label, "modulate:a", 1.0, 0.25)
-	if not _done and _elapsed >= _wait:
+	if not _done and auto_find and _elapsed >= _wait:
 		_done = true
 		_status.text = "已找到对局！"
 		_status.add_theme_color_override("font_color", MetaUI.GOLD_HI)

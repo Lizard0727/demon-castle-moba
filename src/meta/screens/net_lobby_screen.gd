@@ -3,6 +3,8 @@ extends MetaScreen
 ## 联机房间: two team columns with the 10 slots (human / bot / open), per-slot controls, hero picker, ready / start.
 ## Host: toggles slots between 空位 and 机器人, kicks, picks the map, starts. Client: picks a hero, readies up,
 ## may move to an open slot. Everything goes through NetSession (host-authoritative roster).
+## 组队 hero select (session.party, phase "pick"): same screen without room code / slot controls / map; our team is the
+## party plus AI players, the right column is the opponents; the leader starts once every member is ready.
 
 signal leave_requested
 signal invite_requested   ## 邀请好友 (FriendsPanel with this room's code)
@@ -24,13 +26,18 @@ var _my_hero_label: Label
 var _rebuilding: bool = false
 
 
+func _party() -> bool:
+	return session != null and session.party
+
+
 func _build() -> void:
 	add_background(Color(0.22, 0.1, 0.38), Color(0.06, 0.2, 0.28), 0.4)
-	add_content(true, "联机房间")
+	var ranked = str(session.party_info.get("mode", "")) == "ranked"
+	add_content(true, ("组队 · %s · 选择英雄" % ("排位赛" if ranked else "5v5 匹配")) if _party() else "联机房间")
 	var back = _header.get_child(0) as Button
 	for c in back.pressed.get_connections():
 		back.pressed.disconnect(c["callable"])
-	back.text = "◀  离开"
+	back.text = "◀  离开" if not _party() else ("◀  返回组队" if session.is_host() else "◀  离开队伍")
 	back.pressed.connect(func(): leave_requested.emit())
 	_info = MetaUI.label("", 15, MetaUI.GOLD)
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -57,7 +64,7 @@ func _build() -> void:
 func _build_center() -> Control:
 	var v = MetaUI.vbox(6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if session.room_code != "":
+	if session.room_code != "" and not _party():
 		var cr = MetaUI.hbox(10)
 		v.add_child(cr)
 		cr.add_child(MetaUI.label("房间码", 16, MetaUI.DIM))
@@ -122,7 +129,7 @@ func _build_bottom() -> Control:
 	right.custom_minimum_size = Vector2(300, 0)
 	row.add_child(right)
 	var frow = MetaUI.hbox(6)
-	frow.visible = MetaNetMenuScreen.advanced_ui()   # 邀请好友 / 连接诊断: hidden for players
+	frow.visible = MetaNetMenuScreen.advanced_ui() and not _party()   # 邀请好友 / 连接诊断: hidden for players
 	right.add_child(frow)
 	var inv = MetaButton.new("邀请好友", MetaButton.Kind.NORMAL, Vector2(0, 44))
 	inv.name = "InviteFriends"
@@ -134,6 +141,7 @@ func _build_bottom() -> Control:
 	dg.pressed.connect(func(): diag_requested.emit())
 	frow.add_child(dg)
 	var mrow = MetaUI.hbox(8)
+	mrow.visible = not _party()      # 组队: the map was chosen on the queue screen
 	right.add_child(mrow)
 	mrow.add_child(MetaUI.label("地图：", 15, MetaUI.DIM))
 	if session.is_host():
@@ -146,14 +154,17 @@ func _build_bottom() -> Control:
 		_map_cycler.changed.connect(func(id: String): session.host_set_map(id))
 		var fill = MetaButton.new("空位补机器人", MetaButton.Kind.NORMAL, Vector2(0, 34))
 		fill.pressed.connect(func(): session.host_fill_bots())
+		fill.visible = not _party()
 		right.add_child(fill)
 		_start_btn = MetaButton.new("开始游戏", MetaButton.Kind.PRIMARY, Vector2(0, 50))
+		_start_btn.name = "StartButton"
 		_start_btn.pressed.connect(_on_start)
 		right.add_child(_start_btn)
 	else:
 		_map_label = MetaUI.label("", 15, MetaUI.CREAM)
 		mrow.add_child(_map_label)
 		_ready_btn = MetaButton.new("准备", MetaButton.Kind.PRIMARY, Vector2(0, 54))
+		_ready_btn.name = "ReadyButton"
 		_ready_btn.pressed.connect(_on_ready)
 		right.add_child(_ready_btn)
 	return row
@@ -201,7 +212,8 @@ func _refresh() -> void:
 		for c in col.get_children():
 			col.remove_child(c)
 			c.queue_free()
-		col.add_child(MetaUI.label("守军（左）" if team == 0 else "入侵者（右）", 18, MetaUI.TEAM_COLORS[team], HORIZONTAL_ALIGNMENT_CENTER))
+		var head = ("守军（左）" if team == 0 else "入侵者（右）") if not _party() else ("我方 · 队伍" if team == 0 else "对手")
+		col.add_child(MetaUI.label(head, 18, MetaUI.TEAM_COLORS[team], HORIZONTAL_ALIGNMENT_CENTER))
 		for e in session.roster:
 			if int(e["team"]) == team:
 				col.add_child(_slot_row(e))
@@ -216,19 +228,21 @@ func _refresh() -> void:
 			b.disabled = taken
 			b.tooltip_text = "同队已有人选择" if taken else ""
 	_info.text = "房间 · %s · %d 名玩家" % [MapData.display_name(session.map_id), session.human_count()]
+	if _party():
+		_info.text = "%s · 队伍 %d 人" % [MapData.display_name(session.map_id), session.human_count()]
 	if session.is_host():
 		if MetaNetMenuScreen.advanced_ui():
 			var ips = NetSession.local_ips()
 			_info.text += "   你的 IP：%s" % (ips[0] if not ips.is_empty() else "127.0.0.1")
 		var why = session.can_start()
 		_start_btn.disabled = why != ""
-		_hint.text = why if why != "" else "所有玩家已准备，可以开始。未选英雄的玩家会被随机分配。"
+		_hint.text = why if why != "" else ("队友都已准备，可以开始。" if _party() else "所有玩家已准备，可以开始。未选英雄的玩家会被随机分配。")
 		_hint.add_theme_color_override("font_color", MetaUI.GOLD if why != "" else MetaUI.GREEN)
 	else:
 		_map_label.text = MapData.display_name(session.map_id)
 		var ready_now = me != null and bool(me["ready"])
 		_ready_btn.text = "取消准备" if ready_now else "准备"
-		_hint.text = "选好英雄后点击准备，等待房主开始。"
+		_hint.text = "选好英雄后点击准备，等待队长开始。" if _party() else "选好英雄后点击准备，等待房主开始。"
 
 
 func _slot_row(e: Dictionary) -> Control:
@@ -243,21 +257,23 @@ func _slot_row(e: Dictionary) -> Control:
 	var col = MetaUI.CREAM
 	match kind:
 		"human":
-			name_txt = str(e["name"]) + ("（房主）" if int(e["peer"]) == 1 else "")
+			name_txt = str(e["name"]) + (("（队长）" if _party() else "（房主）") if int(e["peer"]) == 1 else "")
 		"bot":
-			name_txt = "机器人"
-			col = MetaUI.DIM
+			name_txt = str(e["name"]) if _party() and str(e["name"]) != "" else "机器人"   # 组队: player-like AI names
+			col = MetaUI.DIM if not _party() else Color(0.82, 0.76, 0.68)
 		_:
 			name_txt = "空位"
 			col = MetaUI.DIM
 	var nl = MetaUI.label(name_txt, 17, col)
-	nl.custom_minimum_size = Vector2(130, 0)
+	nl.custom_minimum_size = Vector2(150, 0)
 	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nl.clip_text = true
 	r.add_child(nl)
 	var hero_txt = ""
 	if kind == "human":
 		hero_txt = MetaData.hero_name(str(e["hero"])) if str(e["hero"]) != "" else "未选英雄"
+	elif kind == "bot" and _party():
+		hero_txt = "选择中…"
 	var hl = MetaUI.label(hero_txt, 15, MetaUI.GOLD)
 	hl.custom_minimum_size = Vector2(96, 0)
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -272,6 +288,8 @@ func _slot_row(e: Dictionary) -> Control:
 			pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			r.add_child(pl)
 	r.add_child(MetaUI.spacer())
+	if _party():
+		return p
 	if session.is_host():
 		if kind == "open" or kind == "bot":
 			var b = MetaButton.new("设为机器人" if kind == "open" else "设为空位", MetaButton.Kind.NORMAL, Vector2(96, 32))

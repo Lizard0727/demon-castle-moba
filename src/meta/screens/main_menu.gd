@@ -4,7 +4,8 @@ extends MetaScreen
 ## - top bar: big 开始对战 button (opens the mode picker), nav (首页 / 英雄 / 战绩 / 个人资料 / 活动 / 信箱),
 ##   currencies, 更新 / 设置 / 退出, and the player block (avatar, name, level, rank) above the social column;
 ## - home: featured hero banner (rotating concept art), 夜之公告 cards, 今日轮换英雄 strip, 小提示;
-## - right: 好友 column (presence list when a PresenceClient is given, 添加好友 opens the FriendsPanel);
+## - right: 好友 column (presence list when a PresenceClient is given, 添加好友 opens the FriendsPanel), my friend code,
+##   邀请 on each online friend (one click: creates a 组队 party and invites), the party box (members, 队长, 离开队伍);
 ## - mode picker overlay: 5v5 匹配 / 排位赛 / 练习模式 / 联机对战 (创建房间, 输入房间码加入).
 ## Background: the title screen's lighthouse scene, dimmed.
 
@@ -14,6 +15,8 @@ signal play_online      ## kept for callers that open the 联机 screen directly
 signal create_room      ## 联机对战 -> 创建房间 (mode picker)
 signal join_room(code: String)   ## 联机对战 -> 输入房间码加入 (mode picker)
 signal open_friends     ## 好友 (friend list / presence / invites, FriendsPanel)
+signal invite_friend(fc: String)   ## 邀请 on a friend row: invite into my 组队 party (MetaFlow creates it if needed)
+signal leave_party      ## 离开队伍 (party box)
 signal play_ranked
 signal open_heroes
 signal open_history
@@ -30,6 +33,9 @@ const SOCIAL_X := 1040.0
 
 ## Optional: live friend list in the social column (MetaFlow passes its PresenceClient).
 var presence: PresenceClient = null
+## Optional: the shared NetSession; while it is a 组队 party the column shows the party and the mode cards start a
+## party queue (leader) or wait for the leader (members).
+var party: NetSession = null
 
 var _name_label: Label
 var _level_label: Label
@@ -64,6 +70,13 @@ var _event_btn: Button
 var _event_dot: PanelContainer
 var _friend_list: VBoxContainer
 var _friend_count: Label
+var _my_code_label: Label
+var _party_box: VBoxContainer
+var _party_hint: Label
+var _play5_btn: MetaButton
+var _practice_btn: MetaButton
+var _online_ctrls: Array = []
+var _invited: Dictionary = {}      ## fc -> msec of the last 邀请 (button shows 已邀请 for a while)
 var _modes: Control
 var _code_edit: LineEdit
 var _code_err: Label
@@ -93,7 +106,11 @@ func _build() -> void:
 		profile.changed.connect(refresh)   # new mail (remote fetch) updates the 信箱 badge
 	if presence != null:
 		presence.changed.connect(_refresh_friends)
+	if party != null:
+		party.roster_changed.connect(_refresh_party)
+		party.party_changed.connect(_refresh_party)
 	_refresh_friends()
+	_refresh_party()
 	var tw = create_tween().set_loops()
 	tw.tween_interval(7.0)
 	tw.tween_callback(_cycle_art)
@@ -621,6 +638,14 @@ func _build_social() -> void:
 	var add = _small_button("添加", func(): open_friends.emit())
 	add.name = "AddFriendButton"
 	head.add_child(add)
+	_my_code_label = MetaUI.label("", 13, MetaUI.DIM)
+	_my_code_label.name = "LobbyMyCode"
+	_my_code_label.tooltip_text = "把好友码发给朋友，朋友在「添加」里输入就能加你"
+	_my_code_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	v.add_child(_my_code_label)
+	_party_box = MetaUI.vbox(4)
+	_party_box.name = "PartyBox"
+	v.add_child(_party_box)
 	v.add_child(MetaUI.hsep(Color(0.42, 0.33, 0.21, 0.8)))
 	var sc = ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -642,6 +667,8 @@ func _refresh_friends() -> void:
 	for c in _friend_list.get_children():
 		_friend_list.remove_child(c)
 		c.queue_free()
+	if _my_code_label != null:
+		_my_code_label.text = "我的好友码  %s" % presence.store.my_code if presence != null and presence.store != null else ""
 	var friends: Array = presence.store.friends if presence != null and presence.store != null else []
 	var online = 0
 	var rows: Array = []
@@ -651,7 +678,8 @@ func _refresh_friends() -> void:
 		var on = bool(st.get("on", false))
 		if on:
 			online += 1
-		rows.append({"name": str(f.get("name", "")) if str(f.get("name", "")) != "" else fc, "on": on, "st": str(st.get("st", "off"))})
+		rows.append({"fc": fc, "name": str(f.get("name", "")) if str(f.get("name", "")) != "" else fc, "on": on, "st": str(st.get("st", "off")),
+			"room": str(st.get("room", ""))})
 	rows.sort_custom(func(a, b): return int(a["on"]) > int(b["on"]))
 	_friend_count.text = "%d / %d 在线" % [online, friends.size()] if not friends.is_empty() else ""
 	if rows.is_empty():
@@ -660,9 +688,11 @@ func _refresh_friends() -> void:
 		e.custom_minimum_size = Vector2(200, 0)
 		_friend_list.add_child(e)
 		return
-	var names = {"menu": "在大厅", "room": "组队中", "match": "对战中", "off": "离线"}
+	var names = {"menu": "在大厅", "party": "组队中", "game": "对战中", "room": "组队中", "match": "对战中", "off": "离线"}
+	var my_room = party.room_code if party != null and party.in_party() else ""
 	for r in rows:
-		var row = MetaUI.hbox(10)
+		var row = MetaUI.hbox(8)
+		row.name = "LobbyFriend_" + str(r["fc"])
 		var dot = Control.new()
 		dot.custom_minimum_size = Vector2(10, 10)
 		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -670,10 +700,123 @@ func _refresh_friends() -> void:
 		dot.draw.connect(func(): dot.draw_circle(Vector2(5, 5), 4, c))
 		row.add_child(dot)
 		var cv = MetaUI.vbox(0)
-		cv.add_child(MetaUI.label(str(r["name"]), 15, MetaUI.CREAM if bool(r["on"]) else MetaUI.DIM))
-		cv.add_child(MetaUI.label(str(names.get(r["st"], "在线")) if bool(r["on"]) else "离线", 12, MetaUI.GREEN if bool(r["on"]) else Color(0.48, 0.44, 0.4)))
+		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var nl = MetaUI.label(str(r["name"]), 15, MetaUI.CREAM if bool(r["on"]) else MetaUI.DIM)
+		nl.clip_text = true                       # long names never run under the 邀请 button
+		nl.custom_minimum_size = Vector2(60, 0)
+		cv.add_child(nl)
+		var teammate = my_room != "" and str(r["room"]) == my_room
+		var stl = MetaUI.label("队友" if teammate else (str(names.get(r["st"], "在线")) if bool(r["on"]) else "离线"), 12, MetaUI.GREEN if bool(r["on"]) else Color(0.48, 0.44, 0.4))
+		stl.clip_text = true
+		cv.add_child(stl)
 		row.add_child(cv)
+		if bool(r["on"]) and presence.online and not teammate and str(r["st"]) != "game":
+			var fc = str(r["fc"])
+			var recent = Time.get_ticks_msec() - int(_invited.get(fc, -100000)) < 30000
+			var ib = _small_button("已邀请" if recent else "邀请", func(): _on_invite_pressed(fc))
+			ib.name = "InviteFriend_" + fc
+			ib.disabled = recent
+			ib.tooltip_text = "邀请 %s 加入你的队伍，一起匹配或排位" % str(r["name"])
+			row.add_child(ib)
 		_friend_list.add_child(row)
+
+
+func _on_invite_pressed(fc: String) -> void:
+	_invited[fc] = Time.get_ticks_msec()
+	invite_friend.emit(fc)
+	_refresh_friends()
+
+
+# ----------------------------------------------------------------------------- party (组队)
+
+func in_party() -> bool:
+	return party != null and party.in_party()
+
+
+func _party_leader() -> bool:
+	return in_party() and party.is_host()
+
+
+## Members other than me (0 = alone in my own party).
+func _party_others() -> int:
+	return party.human_count() - 1 if in_party() else 0
+
+
+func _refresh_party() -> void:
+	if _party_box == null:
+		return
+	for c in _party_box.get_children():
+		_party_box.remove_child(c)
+		c.queue_free()
+	var creating = party != null and party.party_creating()
+	if in_party() or creating:
+		var head = MetaUI.hbox(6)
+		_party_box.add_child(head)
+		var n = maxi(1, party.human_count())
+		head.add_child(MetaUI.label("队伍  %d / %d" % [n, NetSession.PARTY_MAX], 16, MetaUI.GOLD_HI))
+		head.add_child(MetaUI.spacer())
+		var lv = _small_button("离开", func(): leave_party.emit())
+		lv.name = "LeavePartyButton"
+		lv.tooltip_text = "离开队伍" if not party.is_host() else "解散队伍"
+		head.add_child(lv)
+		var ms: Array = party.humans()
+		if ms.is_empty() and creating:
+			ms = [{"name": profile.account_name() if profile != null else party.my_name, "peer": 1, "slot": 0}]
+		for e in ms:
+			var row = MetaUI.hbox(6)
+			row.name = "PartyMember_%d" % int(e.get("slot", 0))
+			var tag = MetaUI.label("队长" if int(e["peer"]) == 1 else "队员", 11, MetaUI.GOLD if int(e["peer"]) == 1 else MetaUI.DIM)
+			tag.custom_minimum_size = Vector2(28, 0)
+			row.add_child(tag)
+			var me = int(e.get("slot", 0)) == party.my_slot or creating
+			var nl = MetaUI.label(str(e["name"]) + ("（你）" if me else ""), 14, MetaUI.GOLD_HI if me else MetaUI.CREAM)
+			nl.clip_text = true
+			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(nl)
+			_party_box.add_child(row)
+		var ph = str(party.party_info.get("phase", "idle"))
+		var txt = ""
+		if creating:
+			txt = "正在创建队伍 …"
+		elif ph == "game":
+			txt = "队伍对局中 / 结算中"
+		elif party.is_host():
+			txt = "点「开始对战」选匹配或排位，全队一起进。" if n > 1 else "等待好友接受邀请 …"
+		else:
+			txt = "等待队长开始匹配"
+		var hl = MetaUI.label(txt, 12, MetaUI.DIM)
+		hl.name = "PartyHint"
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hl.custom_minimum_size = Vector2(200, 0)
+		_party_box.add_child(hl)
+	_refresh_mode_buttons()
+	_refresh_friends()
+
+
+## Mode cards while in a party: leader -> 组队匹配 / 组队排位; members wait; practice and custom rooms need leaving first.
+func _refresh_mode_buttons() -> void:
+	if _play5_btn == null:
+		return
+	var member = in_party() and not party.is_host()
+	var group = _party_leader() and _party_others() > 0
+	_play5_btn.text = "等待队长" if member else ("组队匹配" if group else "开始匹配")
+	_play5_btn.disabled = member
+	if _ranked_btn != null and (member or group) and bool(profile.ranked_gate()["ok"] if profile != null else true):
+		_ranked_btn.text = "等待队长" if member else "组队排位"
+	if _ranked_btn != null:
+		_ranked_btn.disabled = member
+	var busy = in_party() and (member or group)
+	if _practice_btn != null:
+		_practice_btn.disabled = busy
+		_practice_btn.tooltip_text = "组队中不能练习（先离开队伍）" if busy else ""
+	for c in _online_ctrls:
+		if c is BaseButton:
+			(c as BaseButton).disabled = busy
+		elif c is LineEdit:
+			(c as LineEdit).editable = not busy
+	if _party_hint != null:
+		_party_hint.visible = in_party()
+		_party_hint.text = ("队员在等待队长选择模式。" if member else "组队中：开始匹配或排位后，队伍里的玩家都在同一边，其余位置由匹配到的玩家补齐。") if in_party() else ""
 
 
 # ----------------------------------------------------------------------------- mode picker
@@ -696,6 +839,13 @@ func _build_modes() -> void:
 	var title = MetaUI.label("选择模式", 28, MetaUI.GOLD_HI)
 	title.position = Vector2(40, 30)
 	_modes.add_child(title)
+	_party_hint = MetaUI.label("", 15, MetaUI.GREEN)
+	_party_hint.name = "PartyModeHint"
+	_party_hint.position = Vector2(200, 40)
+	_party_hint.size = Vector2(SOCIAL_X - 320, 24)
+	_party_hint.clip_text = true
+	_party_hint.visible = false
+	_modes.add_child(_party_hint)
 	var close = _small_button("关闭", close_modes)
 	close.position = Vector2(SOCIAL_X - 92, 32)
 	_modes.add_child(close)
@@ -754,6 +904,7 @@ func _mode_card(sp: Dictionary) -> Control:
 	elif sp.get("online", false):
 		var cr = MetaButton.new("创建房间", MetaButton.Kind.PRIMARY, Vector2(192, 46))
 		cr.name = "CreateRoomButton"
+		_online_ctrls.append(cr)
 		cr.pressed.connect(func():
 			close_modes()
 			create_room.emit())
@@ -767,8 +918,10 @@ func _mode_card(sp: Dictionary) -> Control:
 		_code_edit.add_theme_font_size_override("font_size", 18)
 		_code_edit.text_submitted.connect(func(_t): _submit_code())
 		bv.add_child(_code_edit)
+		_online_ctrls.append(_code_edit)
 		var j = MetaButton.new("加入房间", MetaButton.Kind.NORMAL, Vector2(192, 42))
 		j.name = "JoinRoomButton"
+		_online_ctrls.append(j)
 		j.pressed.connect(_submit_code)
 		bv.add_child(j)
 		_code_err = MetaUI.label("", 13, MetaUI.RED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -778,6 +931,12 @@ func _mode_card(sp: Dictionary) -> Control:
 		var b = MetaButton.new(str(sp["btn"]), MetaButton.Kind.PRIMARY, Vector2(192, 46))
 		b.pressed.connect(sp["cb"])
 		bv.add_child(b)
+		if str(sp["art"]) == "mode_5v5":
+			b.name = "Play5v5Button"
+			_play5_btn = b
+		else:
+			b.name = "PracticeButton"
+			_practice_btn = b
 	return card
 
 
@@ -838,6 +997,7 @@ func _refresh_ranked() -> void:
 		_ranked_title.text = "需要 %d 位英雄才能参加" % int(gate["need"])
 		_ranked_btn.text = "暂未开放"
 		_ranked_btn.tooltip_text = str(gate["message"])
+	_refresh_mode_buttons()
 
 
 func _on_ranked_pressed() -> void:
@@ -914,3 +1074,8 @@ func _exit_tree() -> void:
 		profile.changed.disconnect(refresh)
 	if presence != null and presence.changed.is_connected(_refresh_friends):
 		presence.changed.disconnect(_refresh_friends)
+	if party != null:
+		if party.roster_changed.is_connected(_refresh_party):
+			party.roster_changed.disconnect(_refresh_party)
+		if party.party_changed.is_connected(_refresh_party):
+			party.party_changed.disconnect(_refresh_party)
