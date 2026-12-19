@@ -350,7 +350,7 @@ func _build_top_touch(root):
 	pill.add_child(_timer_label)
 	_notice_label = Label.new()
 	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice_label.position = Vector2(-260, 78)
+	_notice_label.position = Vector2(-260, 50)   # right under the timer pill (8-44): the kill banners below need the room
 	_notice_label.size = Vector2(520, 28)
 	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -713,6 +713,15 @@ func _build_end(root):
 func _show_notice(text, secs = 3.0):
 	_notice_label.text = text
 	_notice_left = secs
+	# a line that would wrap at the normal size is set a little smaller, so tips like the start-of-match build line
+	# keep one row per line (a word wrapped onto a row of its own pushed the kill banners down into the fight)
+	var fs = 18
+	var f = _theme.default_font if _theme != null else null
+	if f != null:
+		for ln in str(text).split("\n"):
+			while fs > 14 and f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > _notice_label.size.x - 4.0:
+				fs -= 1
+	_notice_label.add_theme_font_size_override("font_size", fs)
 
 
 func _on_minimap_click(pos, button):

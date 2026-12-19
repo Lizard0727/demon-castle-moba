@@ -1684,7 +1684,21 @@ func latest_order(team, secs = 25.0):
 
 # ---------------------------------------------------------------------- vfx
 
-var _popup_recent: Array = []   ## [[pos, ticks_msec]] popups of the last 0.6 s (spawn_popup stacks them)
+var _popup_live: Array = []     ## [[Label3D, spawn pos, width]] popups still rising (spawn_popup keeps them apart)
+
+
+const POPUP_H := 0.6   ## height of one popup line in world units (font 44 px x pixel_size 0.012, with outline)
+
+
+## Top of a hero's overhead stack (hp bar, the player's passive meter, name tag) over its feet, on the camera's up axis.
+func overhead_top(h) -> float:
+	var top = float(h._sprite_h) * absf(h.scale.y) + float(h.bar_lift) + 0.45 + OverheadLayout.NAME_UP + OverheadLayout.NAME_H * 0.5
+	if h.is_player:
+		for c in h.get_children():
+			if c is PassiveMeter3D and c.visible:
+				top += OverheadLayout.NAME_OVER_METER
+				break
+	return top
 
 
 func spawn_popup(pos, text, color):
@@ -1704,24 +1718,43 @@ func spawn_popup(pos, text, color):
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	add_child(l)
-	# Callers give a height over the unit's feet. Sprites are billboards, so measure it on the camera's up axis (plus room
-	# for the bar and name tag), and stack popups that come at once on one spot instead of printing them on each other.
+	# Callers give a height over the unit's feet. Sprites are billboards, so measure it on the camera's up axis. Over a
+	# hero the text starts above its whole overhead stack (bar, passive meter, name tag), never on it. Popups that come
+	# on one spot while others are still rising take the first free place (centre, right, left, then higher): all of
+	# them rise at the same speed, so two texts placed apart never run into each other later.
 	var cb: Basis = camera.global_transform.basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var up = cb.y
-	var now = Time.get_ticks_msec()
-	_popup_recent = _popup_recent.filter(func(q): return now - int(q[1]) < 600)
-	var n = 0
-	for q in _popup_recent:
-		if Vector2(q[0].x - pos.x, q[0].z - pos.z).length_squared() < 1.44:
-			n += 1
-	_popup_recent.append([pos, now])
-	var lift = 0.0   # over the staggered bars of a pile of heroes (OverheadLayout)
+	var spot = Vector3(pos.x, 0.0, pos.z)
+	var base = pos.y + 0.6
 	for h in heroes:
-		if Vector2(h.global_position.x - pos.x, h.global_position.z - pos.z).length_squared() < 1.44:
-			lift = maxf(lift, float(h.bar_lift))
-	# 2nd / 3rd popup at once go to the right / left, then a row higher
-	var start = Vector3(pos.x, 0.0, pos.z) + up * (pos.y + 0.6 + lift + 0.5 * mini(n / 3, 4)) + cb.x * [0.0, 0.8, -0.8][n % 3]
+		if is_instance_valid(h) and not h.dead and Vector2(h.global_position.x - pos.x, h.global_position.z - pos.z).length_squared() < 1.44:
+			base = maxf(base, overhead_top(h) + POPUP_H * 0.5 + 0.08)
+	var w = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size).x * l.pixel_size + 0.12 if _font != null else 0.3 * text.length()
+	_popup_live = _popup_live.filter(func(q): return is_instance_valid(q[0]) and not q[0].is_queued_for_deletion())
+	var near = []   ## [x offset along cb.x, height along up, width] of the live popups around this spot
+	for q in _popup_live:
+		var d = (q[0] as Label3D).position - spot
+		if Vector2(q[1].x - pos.x, q[1].z - pos.z).length_squared() < 2.25:
+			near.append([d.dot(cb.x), d.dot(up), float(q[2])])
+	var start = spot + up * base
+	var found = false
+	for row in range(12):
+		var hgt = base + row * POPUP_H * 0.5
+		var cols = [0.0] if w > 1.6 else [0.0, w + 0.2, -(w + 0.2)]   # long words stack, short numbers sit side by side
+		for cx in cols:
+			var free = true
+			for e in near:
+				if absf(e[1] - hgt) < POPUP_H and absf(e[0] - cx) < (e[2] + w) * 0.5 + 0.12:
+					free = false
+					break
+			if free:
+				start = spot + up * hgt + cb.x * cx
+				found = true
+				break
+		if found:
+			break
 	l.position = start
+	_popup_live.append([l, pos, w])
 	var tw = create_tween()
 	tw.tween_property(l, "position", start + up * 1.2, 0.8)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8)

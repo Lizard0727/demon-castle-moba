@@ -58,8 +58,10 @@ class Hint extends Node3D:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.albedo_color = Color(1.0, 0.32, 0.26, 0.75)
-		mat.no_depth_test = true
-		mat.render_priority = 8
+		# depth-tested like the player's own ground ring: a hero standing in the ring is drawn over it (the ring never
+		# covers a sprite), the ground part of the ring still shows all round
+		mat.no_depth_test = false
+		mat.render_priority = -1
 		ring = MeshInstance3D.new()
 		var t = TorusMesh.new()
 		t.inner_radius = 0.94

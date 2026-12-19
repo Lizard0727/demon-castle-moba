@@ -228,6 +228,33 @@ func _run() -> void:
 	var bot_f = (kb._box.global_position.y + kb._box.size.y) / vh
 	_check(top_f >= 0.05 and top_f <= 0.16, "kill banner anchored in the top 5-16%% (%.2f)" % top_f)
 	_check(bot_f < 0.30, "kill banners never reach the centre band (bottom %.2f)" % bot_f)
+	# compact column: at most the room above KillBanner.MAX_BOTTOM is used, every kill_banner_size (scaled column)
+	for kbs in [0.8, 1.0, 1.25]:
+		Settings.set_value("kill_banner_size", kbs)
+		for i in range(5):
+			arena.game_event.emit("kill", base.call(foe.slot, ally.slot, foe.team, p.team, {"assists": [mine], "multikill": 2}))
+		arena.game_event.emit("kill", base.call(foe.slot, mine, foe.team, p.team, {"first_blood": true, "streak": 4, "assists": [ally.slot]}))
+		await _frames(4)
+		var kbot = kb.shown_bottom()
+		_check(kbot < 0.0 or kbot <= KillBanner.MAX_BOTTOM * kb.size.y + 0.5, "size %.2f: kill banners end above %d%% of the height (%.1f px)" % [kbs, int(KillBanner.MAX_BOTTOM * 100), kbot])
+		_check(kbot < 0.0 or kbot <= kb.hero_top() - 7.5, "size %.2f: kill banners end above the hero's name tag (%.1f < %.1f)" % [kbs, kbot, kb.hero_top()])
+		# rows never print over each other
+		var prev_end = -1.0
+		var rows_ok = true
+		for c in kb._box.get_children():
+			var r = c.get_global_rect()
+			if r.position.y < prev_end - 0.5:
+				rows_ok = false
+			prev_end = r.end.y
+		_check(rows_ok, "size %.2f: banner rows do not overlap" % kbs)
+	Settings.set_value("kill_banner_size", 1.0)
+	# your own death: the death panel says who killed you, no second big "阵亡" ribbon
+	var shown_die = func(): return kb.shown_log.filter(func(m): return m["kind"] == "you_die").size()
+	var die0 = shown_die.call()
+	arena.game_event.emit("kill", base.call(mine, foe.slot, p.team, foe.team, {}))
+	await _frames(2)
+	_check(shown_die.call() == die0 and kb.last_death.get("kind", "") == "you_die", "own death goes to the death panel, not a kill ribbon")
+	_check(hud._events.death_line("队友").contains("被 ") and hud._events.death_line("队友").contains("观战中"), "death panel line: killer + spectate target")
 	Settings.set_value("kill_banner", false)
 	var kn1 = kb.shown_log.size() + kb.queued_count()
 	arena.game_event.emit("kill", base.call(foe.slot, mine, foe.team, p.team, {}))

@@ -17,7 +17,8 @@ var _feed_box = null
 var _dead_overlay = null
 var _dead_title = null
 var _dead_timer = null
-var _dead_hint = null
+var _dead_box = null      ## the death panel: sits in the top-centre column (never over the spectated hero)
+var _dead_by = null
 var _chat_log = null
 var _chat_input = null
 var _chat_lines = []
@@ -45,12 +46,13 @@ func setup(p_arena, p_theme):
 	_font = load(GameData.FONT_PATH)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_dead()   # first: its dim shade lies under the banners and the kill feed
 	_build_banner()
 	_build_feed()
 	kill_banner = KillBanner.new()
 	add_child(kill_banner)
 	kill_banner.setup(arena)
-	_build_dead()
+	kill_banner.death_to_panel = true
 	_build_chat()
 	_build_map()
 	_build_scoreboard()
@@ -112,23 +114,43 @@ func _show_banner(text, sub, color, prio):
 	tw.tween_property(_banner_box, "modulate:a", 1.0, 0.12)
 
 
-const BANNER_MAX_Y := 216.0   ## lowest top for the announcement banner (30% of 720)
+const BANNER_MIN_K := 0.55
+var _banner_k := 1.0
+const BANNER_MAX_BOTTOM := 0.30   ## the announcement banner's bottom stays above this fraction of the height (centre band)
 
 
-## Top centre holds three things that can show at once: Hud's notice line (it can wrap to several lines), the kill
-## banners and the big announcement banner. Lay them out as one column so they never print over each other.
+## Top centre holds what can show at once, in this order: Hud's notice line (it can wrap), the death panel (while
+## dead), the kill banners and the big announcement banner. Lay them out as one column so they never print over each
+## other; the kill banners keep their bottom above KillBanner.MAX_BOTTOM (they wait in their queue for room) and the
+## announcement waits while it would come down into the fight.
 func _stack_top() -> bool:
 	kill_banner.visible = not covered
 	var y = 0.0
 	if notice_label != null and notice_label.text != "" and notice_label.is_visible_in_tree():
 		y = notice_label.get_rect().end.y - position.y + 4.0   # both live in the HUD's 1280x720 frame
+	if _dead_box != null and _dead_box.is_visible_in_tree():
+		var dt = maxf(y, kill_banner.base_top())
+		_dead_box.offset_top = dt
+		_dead_box.offset_bottom = dt
+		y = dt + _dead_box.get_combined_minimum_size().y + 4.0
 	kill_banner.push = maxf(0.0, y - kill_banner.base_top())
 	var kb = kill_banner.shown_bottom()
 	if kb >= 0.0:
 		y = maxf(y, kb + 6.0)
-	# the banner never comes down into the fight (centre band from 30% of the height): it waits for the kill rows
-	var hold = y > BANNER_MAX_Y
-	_banner_box.offset_top = maxf(y, 96.0) if not hold else 96.0
+	# the banner never comes down into the fight (centre band from 30% of the height): it waits for the rows above
+	var top = maxf(y, 96.0)
+	var lowest = minf(BANNER_MAX_BOTTOM * size.y, kill_banner.hero_top() - 8.0)   # and above the followed hero's bar / name
+	# where the room is short (tall 4:3 screens, a long notice) the banner is set smaller rather than covering the hero
+	# laid-out height at scale k: title (54k + 2) + sub line (22 * max(k, 0.75) + 2) + 2 px separation
+	var room = lowest - top
+	var k = (room - 8.0) / 76.0 if room >= 65.0 else (room - 24.5) / 54.0   # 2 px spare
+	k = clampf(k, BANNER_MIN_K, 1.0)
+	if absf(k - _banner_k) > 0.02:
+		_banner_k = k
+		_banner_title.add_theme_font_size_override("font_size", int(round(54.0 * k)))
+		_banner_sub.add_theme_font_size_override("font_size", int(round(22.0 * maxf(k, 0.75))))
+	var hold = top + _banner_box.get_combined_minimum_size().y > lowest
+	_banner_box.offset_top = top if not hold else 96.0
 	_banner_box.visible = not covered and not hold
 	return hold
 
@@ -166,17 +188,26 @@ func _on_feed(text, color):
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var l = Label.new()
-	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.add_theme_font_size_override("font_size", 16)
 	l.add_theme_color_override("font_color", color.lerp(Color.WHITE, 0.35))
-	# long lines (assists, long names) wrap inside the column instead of running off the screen edge
+	# long lines (assists, long names) wrap inside the column instead of running off the screen edge; the assist list
+	# starts its own row (a wrap inside 「助攻」 split the word over two rows)
 	var inner = FEED_W - 13.0
-	var text_w = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x if _font != null else 0.0
-	if text_w > inner:
+	var fw = func(t): return _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x if _font != null else 0.0
+	if fw.call(text) > inner and text.find("（") > 0:
+		text = text.replace("（", "\n（")
+	l.text = text
+	var rows = 0.0
+	var widest = 0.0
+	for ln in text.split("\n"):
+		var w = fw.call(ln)
+		widest = maxf(widest, w)
+		rows += ceilf(maxf(w, 1.0) / inner)
+	if widest > inner:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = inner
-	pc.set_meta("feed_h", ceilf(maxf(text_w, 1.0) / inner) * 19.0 + 13.0)   # rows of ~19 px + margins + separation
+	pc.set_meta("feed_h", rows * 19.0 + 13.0)   # rows of ~19 px + margins + separation
 	pc.add_child(l)
 	_feed_box.add_child(pc)
 	while _feed_box.get_child_count() > 6 or (_feed_box.get_child_count() > 1 and _feed_height() > (FEED_MAX_H_TOUCH if TouchMode.enabled() else FEED_MAX_H)):
@@ -208,36 +239,71 @@ func _build_dead():
 	shade.color = Color(0.02, 0.0, 0.03, 0.52)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dead_overlay.add_child(shade)
-	var box = VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER, true)
-	box.anchor_left = 0.5
-	box.anchor_right = 0.5
-	box.anchor_top = 0.28
-	box.anchor_bottom = 0.28
-	box.offset_top = 0
-	box.offset_bottom = 160
-	box.offset_left = -300
-	box.offset_right = 300
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dead_overlay.add_child(box)
-	_dead_title = Label.new()
-	_dead_title.text = "你已阵亡"
-	_dead_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dead_title.add_theme_font_size_override("font_size", 50)
-	_dead_title.add_theme_color_override("font_color", Color(0.9, 0.2, 0.25))
-	_dead_title.add_theme_constant_override("outline_size", 10)
-	_dead_title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	box.add_child(_dead_title)
-	_dead_timer = Label.new()
-	_dead_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dead_timer.add_theme_font_size_override("font_size", 34)
-	_dead_timer.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
-	box.add_child(_dead_timer)
-	_dead_hint = Label.new()
-	_dead_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dead_hint.add_theme_font_size_override("font_size", 18)
-	_dead_hint.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
-	box.add_child(_dead_hint)
+	# One compact panel in the top band: 「你已阵亡 · N 秒后复活」 over 「被 X 击杀 · 观战中：Y」. It replaces the big red
+	# kill ribbon for your own death (KillBanner.death_to_panel), so the message is written once.
+	_dead_box = PanelContainer.new()
+	_dead_box.set_anchors_preset(Control.PRESET_CENTER_TOP, true)
+	_dead_box.anchor_left = 0.5
+	_dead_box.anchor_right = 0.5
+	_dead_box.offset_left = -300
+	_dead_box.offset_right = 300
+	_dead_box.grow_vertical = Control.GROW_DIRECTION_END
+	_dead_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.03, 0.05, 0.82)
+	sb.border_color = Color(0.9, 0.25, 0.28)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	_dead_box.add_theme_stylebox_override("panel", sb)
+	_dead_overlay.add_child(_dead_box)
+	var v = VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
+	_dead_box.add_child(v)
+	var row = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(row)
+	_dead_title = _dead_label("你已阵亡", 28, Color(0.95, 0.25, 0.28), 8)
+	row.add_child(_dead_title)
+	_dead_timer = _dead_label("", 28, Color(1, 0.9, 0.7), 8)
+	row.add_child(_dead_timer)
+	_dead_by = _dead_label("", 15, Color(1.0, 0.78, 0.74), 4)
+	_dead_by.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dead_by.clip_text = true
+	_dead_by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(_dead_by)
+
+
+func _dead_label(text, size, col, outline) -> Label:
+	var l = Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_constant_override("outline_size", outline)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## Second line of the death panel: who killed you and whom the camera follows.
+func death_line(spectating: String) -> String:
+	var parts = []
+	var m = kill_banner.last_death if kill_banner != null else {}
+	if not m.is_empty() and str(m.get("killer", "")) != "":
+		parts.append("被 %s 击杀" % m["killer"])
+	if spectating != "":
+		if TouchMode.enabled():
+			parts.append("观战中：%s（点「观战 ▶」切换）" % spectating)
+		else:
+			parts.append("观战中：%s（%s 切换）" % [spectating, Settings.key_name("spectate_next")])
+	return "    ".join(parts)
 
 
 # --------------------------------------------------------------------- chat
@@ -655,12 +721,13 @@ func _process(delta):
 	var dead = pl.dead and not arena.finished
 	_dead_overlay.visible = dead
 	if dead:
-		_dead_timer.text = "复活倒计时  %d" % int(ceil(pl.respawn_left))
+		_dead_timer.text = "%d 秒后复活" % int(ceil(pl.respawn_left))
 		var tgt = arena.camera_target()
 		var nm = ""
 		if tgt != null and tgt != pl:
 			nm = tgt.display_name if tgt.display_name != "" else tgt.unit_name
-		_dead_hint.text = "观战中：%s      [%s] 切换观战目标" % [nm, Settings.key_name("spectate_next")] if not TouchMode.enabled() else "观战中：%s      点「观战 ▶」切换目标" % nm
+		_dead_by.text = death_line(nm)
+		_dead_by.visible = _dead_by.text != ""
 
 
 func _unhandled_input(event):

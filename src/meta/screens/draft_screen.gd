@@ -153,6 +153,7 @@ func _build_center() -> Control:
 	scroll.add_child(_grid)
 	# preview
 	_preview_box = MetaUI.panel(Color(0.05, 0.04, 0.08, 0.9), MetaUI.GOLD_DIM, 2, 5, 8)
+	(_preview_box.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 14   # text ends clear of the border
 	_preview_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_preview_box)
 	return v
@@ -348,9 +349,18 @@ func _set_preview(id: String) -> void:
 	cls.tooltip_text = cls.text
 	cls.mouse_filter = Control.MOUSE_FILTER_PASS
 	head.add_child(cls)
+	# stats on their own line; the price of a hero you do not own sits at its right end, inside the panel (in the head
+	# row it was pushed against the panel's edge by long names on narrow 4:3 screens)
+	var stats = MetaUI.hbox(10)
+	col.add_child(stats)
+	var st = MetaUI.label("生命 %d   攻击 %d   射程 %.1f   移速 %s" % [int(h["hp"]), int(h["atk"]), float(h["range"]), String.num(float(h["speed"]), 2)], 14, MetaUI.CREAM)
+	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	stats.add_child(st)
 	if profile != null and not profile.owns(id):
-		head.add_child(MetaUI.label("未拥有  %d 旧印" % MetaData.hero_price(id), 15, MetaUI.RED))
-	col.add_child(MetaUI.label("生命 %d    攻击 %d    射程 %.1f    移速 %s" % [int(h["hp"]), int(h["atk"]), float(h["range"]), String.num(float(h["speed"]), 2)], 14, MetaUI.CREAM))
+		var price = MetaUI.label("未拥有 · %d 旧印" % MetaData.hero_price(id), 14, MetaUI.RED)
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		stats.add_child(price)
 	col.add_child(MetaUI.hsep(MetaUI.GOLD_DIM))
 	for sk in h.get("skills", []):
 		var r = MetaUI.hbox(8)
