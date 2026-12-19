@@ -431,6 +431,7 @@ func _on_peer_disconnected(id: int) -> void:
 		e["hero"] = ""
 		e["ready"] = false
 		e["ping"] = -1
+		e.erase("runes")
 		if party and str(party_info.get("phase", "idle")) == "pick":
 			var rng = RandomNumberGenerator.new()
 			rng.randomize()
@@ -464,6 +465,7 @@ func _on_connected_to_server() -> void:
 		if pp != null:
 			pp.set_timeout(32, 4000, int(NetConfig.value("peer_timeout_ms", 8000)))
 	rpc_id(1, "c_hello", my_name, int(NetConfig.value("protocol_version", 1)), auto_learn)
+	rpc_id(1, "c_set_runes", ProfileStore.shared().rune_loadout())   # 铭文徽记 (src/meta/runes.gd)
 
 
 func _on_connection_failed() -> void:
@@ -631,6 +633,8 @@ func _apply_move(slot: int, target: int) -> void:
 	var dst = roster[target]
 	for k in ["kind", "peer", "name", "hero", "ready", "ping"]:
 		dst[k] = src[k]
+	dst["runes"] = src.get("runes", {})
+	src.erase("runes")
 	if int(dst["team"]) != int(src["team"]) and hero_taken(int(dst["team"]), str(dst["hero"]), target):
 		dst["hero"] = ""
 	src["kind"] = "open"
@@ -689,6 +693,8 @@ func host_start() -> String:
 			p["is_player"] = int(e["peer"]) == 1
 			p["remote"] = int(e["peer"]) != 1
 			p["auto_learn"] = bool(e.get("auto_learn", true))
+			if int(e["peer"]) != 1 and e.get("runes", null) is Dictionary and not (e["runes"] as Dictionary).is_empty():
+				p["runes"] = (e["runes"] as Dictionary).duplicate(true)
 		else:
 			e["kind"] = "bot"
 			var h2 = MatchBuilder.pick_bot_hero(rng, taken[t])
@@ -702,6 +708,7 @@ func host_start() -> String:
 			var lv = str(e.get("ai_level", ""))
 			p["ai_level"] = lv if party and not MetaData.ai_level(lv).is_empty() else MatchBuilder.weighted_ai_level(rng)
 			p["spells"] = MatchBuilder.random_spells(rng)
+			p["runes"] = MatchBuilder.bot_runes(str(p["ai_level"]), rng.randi(), int(p["slot"]))
 		players.append(p)
 	var mode = str(party_info.get("mode", "5v5")) if party else "5v5"
 	host_config = {"mode": mode, "player_slot": 0, "players": players, "seed": rng.randi(), "map": map_id, "online": true}
@@ -929,6 +936,28 @@ func _reject(id: int, reason: String) -> void:
 	rpc_id(id, "h_closed", reason)
 	if _peer is HybridPeer:
 		(_peer as HybridPeer).kick_later(id)
+
+
+## 铭文徽记 loadout of a remote human (src/meta/runes.gd). Only lanes / levels / gem ids are kept; Runes.resolve
+## clamps levels and replaces unknown or locked gems when the match starts.
+@rpc("any_peer", "call_remote", "reliable")
+func c_set_runes(loadout: Dictionary) -> void:
+	if role != Role.HOST:
+		return
+	var slot = slot_of_peer(multiplayer.get_remote_sender_id())
+	if slot <= 0:
+		return
+	var clean = {}
+	for lane in Runes.LANES:
+		var e = loadout.get(lane, null)
+		if not (e is Dictionary):
+			continue
+		var st = []
+		for sid in (e.get("stats", []) if e.get("stats", []) is Array else []):
+			if st.size() < 2:
+				st.append(str(sid).substr(0, 32))
+		clean[lane] = {"level": clampi(int(e.get("level", 1)), 1, Runes.level_cap()), "effect": str(e.get("effect", "")).substr(0, 32), "stats": st}
+	roster[slot]["runes"] = clean
 
 
 @rpc("any_peer", "call_remote", "reliable")

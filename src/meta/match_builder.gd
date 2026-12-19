@@ -104,12 +104,23 @@ static func make_lobby(mode: String, seed_value: int, player_name: String, overr
 	return {"mode": mode, "player_slot": 0, "players": players, "seed": seed_value, "map": map_id if MapData.MAPS.has(map_id) else "classic"}
 
 
+## 铭文徽记 loadout of a bot (src/meta/runes.gd): level from its AI level, gems seeded by match seed + slot.
+static func bot_runes(ai_level: String, seed_value: int, slot: int) -> Dictionary:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_value * 31 + slot * 7717 + 5
+	return Runes.bot_loadout(ai_level, rng)
+
+
 ## Converts a finished lobby (every `hero` set) into the MatchConfig handed to Arena.start().
 static func finalize(lobby: Dictionary) -> Dictionary:
 	var players = []
 	for p in lobby["players"]:
 		players.append({"slot": int(p["slot"]), "team": int(p["team"]), "name": str(p["name"]), "hero": str(p["hero"]),
 			"is_player": bool(p["is_player"]), "ai_level": str(p["ai_level"]), "spells": (p["spells"] as Array).duplicate()})
+		if p.get("runes", null) is Dictionary:
+			players[-1]["runes"] = (p["runes"] as Dictionary).duplicate(true)
+		elif not bool(p["is_player"]):
+			players[-1]["runes"] = bot_runes(str(p["ai_level"]), int(lobby.get("seed", 0)), int(p["slot"]))
 	var map_id = str(lobby.get("map", "classic"))
 	var config = {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0)),
 		"map": map_id if MapData.MAPS.has(map_id) else "classic"}
