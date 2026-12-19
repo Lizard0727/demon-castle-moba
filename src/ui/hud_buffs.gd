@@ -76,7 +76,7 @@ func collect():
 		var safe = arena.near_friendly_light(player)
 		out.append({"id": "dark_tide", "name": "暗潮", "glyph": "潮", "color": Color(0.62, 0.35, 0.95), "secs_left": arena.dark_tide_left, "total": float(dt["duration"]),
 			"source": "周期性事件（每 %d 秒一次）" % int(dt["interval"]), "lines": ["灯光范围外的所有英雄每秒损失 %s 点理智" % String.num(float(dt["drain"]), 1),
-			"你现在%s" % ("在友方灯光范围内，不受影响。" if safe else "不在灯光范围内，正在损失理智！回到防御塔或王座的灯光里。")]})
+			"你现在%s" % ("在友方灯光范围内，不受影响。" if safe else "不在灯光范围内，正在损失理智！回到防御塔或水晶的灯光里。")]})
 	for u in arena.units:
 		if is_instance_valid(u) and not u.dead and u.team == player.team and u.kind == "super_minion" and u.has_meta("shadow_lord"):
 			var sh = bal["boss"].get("shadow", {})
@@ -84,7 +84,7 @@ func collect():
 			out.append({"id": "shadow", "name": str(sh.get("name", "魔王之影")), "glyph": "影", "color": Color(0.8, 0.35, 0.9), "secs_left": -1.0, "total": 0.0,
 				"text": "%d%%" % int(round(100.0 * u.hp / maxf(u.max_hp, 1.0))),
 				"source": "击败魔王后召唤的友军巨人", "lines": ["正沿%s推进" % LANE_NAMES[lane_i], "生命 %d / %d    攻击 %d" % [int(u.hp), int(u.max_hp), int(u.atk)],
-				"对防御塔伤害 ×%s" % String.num(float(sh.get("tower_dmg_mult", 1.0)), 1)]})
+				"对防御塔伤害 ×%s" % String.num(float(sh.get("tower_dmg_mult", 1.0)), 1), "它存活期间全队兵线强化 +30%"]})
 			break
 	return out
 
@@ -298,12 +298,12 @@ func codex_entries():
 		{"glyph": "兽", "color": Color(0.2, 0.8, 0.85), "name": be.get("buff_name", "深渊巨兽之力"), "from": "深渊巨兽（河道，%s 首次出现，之后每 %d 秒重生，生命 %d）" % [_t_fmt(be["first_spawn"]), int(be["respawn"]), int(be["hp"])],
 			"lines": ["每层：全队伤害 +%d%%，最多 %d 层，永久有效" % [int(round(float(be["stack_dmg"]) * 100.0)), int(be["max_stacks"])], "全队立刻获得 %d 金币" % int(be["stack_gold"]), _jungle_line(b)]},
 		{"glyph": "魔", "color": Color(0.75, 0.3, 0.85), "name": bo.get("buff_name", "魔王祝福"), "from": "魔王（地图中央，%s 首次出现，之后每 %d 秒重生，生命 %d）" % [_t_fmt(bo["first_spawn"]), int(bo["respawn"]), int(bo["hp"])],
-			"lines": ["%d 秒内全队伤害 +%d%%，每秒回复 %s%% 最大生命，复活时间 -%d%%，兵线强化" % [int(bo["buff_secs"]), int(round((float(bo["buff_dmg"]) - 1.0) * 100.0)),
+			"lines": ["%d 秒内全队伤害 +%d%%，每秒回复 %s%% 最大生命，复活时间 -%d%%；兵线强化 +30%%，持续到魔王之影阵亡" % [int(bo["buff_secs"]), int(round((float(bo["buff_dmg"]) - 1.0) * 100.0)),
 				String.num(float(bo.get("buff_regen_pct", 0.0)) * 100.0, 1), int(round((1.0 - float(bo.get("buff_respawn_mult", 1.0))) * 100.0))],
 				"同时召唤 %s（生命 %d，对防御塔伤害 ×%s）沿兵线推进" % [sh.get("name", "魔王之影"), int(sh.get("hp", 0)), String.num(float(sh.get("tower_dmg_mult", 1.0)), 1)],
 				"靠近魔王会持续消耗理智", _jungle_line(b)]},
 		{"glyph": "潮", "color": Color(0.62, 0.35, 0.95), "name": "暗潮", "from": "周期事件（%s 首次，之后每 %d 秒）" % [_t_fmt(dt["first"]), int(dt["interval"])],
-			"lines": ["持续 %d 秒（提前 %d 秒预警）：灯光范围外每秒损失 %s 点理智" % [int(dt["duration"]), int(dt["warn_secs"]), String.num(float(dt["drain"]), 1)], "这是对所有人的负面效果，躲进友方防御塔 / 王座的灯光里。"]},
+			"lines": ["持续 %d 秒（提前 %d 秒预警）：灯光范围外每秒损失 %s 点理智" % [int(dt["duration"]), int(dt["warn_secs"]), String.num(float(dt["drain"]), 1)], "这是对所有人的负面效果，躲进友方防御塔 / 水晶的灯光里。"]},
 	]
 
 

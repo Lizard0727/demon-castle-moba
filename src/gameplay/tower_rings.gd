@@ -23,6 +23,7 @@ var _rings = {}      # tower -> {node, mat}
 var _shader = null
 var _time = 0.0
 var warn_you = false  # true while an enemy tower targets the viewed hero (HUD reads this)
+var warn_by = ""      # kind of the structure behind warn_you ("tower" / "throne")
 var _ward = {}        # tower -> bool: no friendly minion (of the viewer's team) in range, refreshed a few times per second
 var _ward_t = 0.0
 var _hint_t = 0.0
@@ -83,7 +84,11 @@ func _process(delta):
 	_jungle_hint(viewer)
 	var vpos = viewer.global_position if viewer != null else Vector3(1e6, 0, 1e6)
 	for team in [0, 1]:
-		for t in arena.towers[team]:
+		var shooters: Array = arena.towers[team].duplicate()
+		var th = arena.thrones.get(team, null) if "thrones" in arena else null
+		if th != null and is_instance_valid(th) and not th.dead and th.atk_range > 0.0:
+			shooters.append(th)   # the crystal shoots too (docs/towers.md)
+		for t in shooters:
 			if not is_instance_valid(t) or t.dead:
 				continue
 			var e = _ensure(t)
@@ -94,8 +99,9 @@ func _process(delta):
 			var kind = arena.tower_threat(t, tgt) if (tgt != null and is_instance_valid(tgt) and not tgt.dead) else ("own" if viewer != null and t.team == viewer.team else "idle")
 			if kind == "you" and viewer != null and t.team != viewer.team:
 				warn_you = true
+				warn_by = t.kind
 			var ward = false
-			if viewer != null and t.team != viewer.team:
+			if viewer != null and t.team != viewer.team and t.kind == "tower":
 				if refresh or not _ward.has(t):
 					_ward[t] = not arena.tower_has_friendly_minion(t, viewer.team)
 				ward = _ward[t] and near

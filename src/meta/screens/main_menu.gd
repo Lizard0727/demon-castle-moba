@@ -700,7 +700,7 @@ func _build_modes() -> void:
 	close.position = Vector2(SOCIAL_X - 92, 32)
 	_modes.add_child(close)
 	var specs = [
-		{"title": "5v5 匹配", "art": "mode_5v5", "desc": "和 AI 队友一起推塔，打倒对面的王座。", "btn": "开始匹配", "cb": func(): _pick(play_5v5)},
+		{"title": "5v5 匹配", "art": "mode_5v5", "desc": "和 AI 队友一起推塔，打碎对面的水晶。", "btn": "开始匹配", "cb": func(): _pick(play_5v5)},
 		{"title": "排位赛", "art": "mode_ranked", "desc": "对战 AI，赢了升星晋级，赛季结束领奖励。", "ranked": true},
 		{"title": "练习模式", "art": "mode_practice", "desc": "自由试英雄和技能，不计战绩。", "btn": "开始练习", "cb": func(): _pick(play_practice)},
 		{"title": "联机对战", "art": "mode_online", "desc": "和朋友一起玩。创建房间后把房间码发给朋友。", "online": true},

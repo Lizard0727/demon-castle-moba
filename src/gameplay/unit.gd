@@ -989,7 +989,7 @@ func try_attack(target):
 		status.erase("stealth")
 	if SkillExtE.pre_attack(self, target):   # E: star barrier stops ranged shots; shadow step blink; ink-pool on-hit
 		return true
-	var dmg = arena.tower_shot_damage(self, target) if kind == "tower" else atk
+	var dmg = arena.structure_shot_damage(self, target) if kind == "tower" or kind == "throne" else atk
 	var extra = null
 	if not next_attack.is_empty():
 		extra = next_attack.get("fx", null)
@@ -1412,8 +1412,9 @@ func _tower_update():
 		return
 	var target = arena.nearest_enemy(self, atk_range + 1.0, false, "minion")
 	tower_target = target
-	if target != null:
-		try_attack(target)
+	if target != null and try_attack(target):
+		# structure cadence (docs/towers.md): heroes are shot every hero_atk_cd, everything else every atk_cd
+		atk_timer = arena.structure_shot_interval(self, target) * attack_interval() / maxf(atk_cd, 0.01)
 
 
 func _monster_update(delta):

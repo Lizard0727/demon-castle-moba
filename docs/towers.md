@@ -7,7 +7,15 @@ Test: `tests/integration/tower_test.gd` (`-- --table` prints the table below).
 ## Targeting (unchanged)
 
 A tower shoots the nearest enemy within `range + 1`, minions get a `ai.prefer_bonus` (4 m) head start over heroes, so a hero
-only draws fire when no minion is about (or is clearly closer). Seals do not shoot. `tower_target` drives the ring colour.
+only draws fire when no minion is about (or is clearly closer). Lane altars (祭坛, kind `seal`) do not shoot; the base crystal
+(水晶, kind `throne`) does (see below). `tower_target` drives the ring colour (the crystal has a ring too).
+
+Cadence: a hero is shot every `tower.hero_atk_cd` (0.9 s, also nexus towers); minions and everything else every `atk_cd`
+(1.2 / 1.1 s, unchanged). Ramp: every consecutive shot at the same hero adds `tower.hero_ramp_pct` (3 %) of the base damage
+(shot 1 x1.00, shot 2 x1.03, shot 3 x1.06 ...). It starts over on another target, on a non-hero target, or after a gap longer
+than the hero interval + `hero_ramp_reset` (1.5 s). `hero_ramp_max` > 0 caps the stacks (0 = no cap). Code:
+`Arena.structure_shot_damage` / `structure_shot_interval` -> `src/gameplay/structure_rules.gd`. The per-shot base damage and the
+shots-to-kill table below are unchanged (the table counts unramped shots); 0.9 s means about 33 % more tower dps on heroes.
 
 ## Damage to heroes
 
@@ -85,3 +93,26 @@ Player feedback (host and online clients, `TowerRings`, only needs `arena.units`
 friendly minion turns violet, its health bar gets a full shield strip, and while you are attacking it a floating hint
 `护盾：附近没有己方小兵，对防御塔伤害 -70%` appears over the tower (at most every 4 s). Gameplay stays on the host; the
 clients only draw the hint from their replicated minions.
+
+## Altars (祭坛) and the crystal (水晶)
+
+Names: the lane inhibitor (kind `seal`) is shown as **祭坛**, the base structure that ends the game (kind `throne`) as **水晶**,
+its two base towers as **水晶卫塔**. Code: `src/gameplay/structure_rules.gd`, `src/gameplay/structure_shield_fx.gd` (dome),
+`Arena._tick_empower`. Test: `tests/integration/structures_test.gd`. Shots: `tools/_audit/structure_shield_shots.gd`.
+
+| rule | data (`match_balance.json`) | value |
+|---|---|---|
+| lane altar: when its lane's inner tower (tier 2) falls, max hp +20 % (healed, permanent) and a shield of 120 % of its hp (before the bonus) for 120 s | `seal.front_down` | `hp_bonus_pct` 0.2, `shield_pct` 1.2, `secs` 120 |
+| altars do not attack | | |
+| crystal shots: nexus tower damage x1.3 (`atk` 143 vs minions, hero formula x1.56), one shot every 2 s, same hero ramp | `throne.dmg_vs_tower`, `atk_cd`, `hero_atk_cd`, `range` | 1.3, 2.0, 2.0, 9.5 |
+| crystal shield cycle: 20 % max hp shield, lasts 60 s, a new one every 120 s; the first comes the moment the crystal is exposed (both 水晶卫塔 down), then 120 s after each grant | `throne.shield` | `pct` 0.2, `lasts` 60, `every` 120 |
+| super minions: a lane gets one per wave only when the enemy altar of that lane is destroyed (+1 more while the boss buff runs) | | |
+| 保塔兵: a team whose three lane altars are all destroyed (crystal still standing) adds `per_lane` guards to every lane's wave | `guard_minion` | 2 per lane, hp 850, atk 55, armor 30, gold 30 (super-minion body) |
+| boss minion buff (+30 % minion hp / atk, +1 super minion): lasts while that team's 魔王之影 lives, ends when it dies; no lord -> `buff_secs` timer. Hero buff keeps its 50 s timer | `boss.empower_until_lord_dies` | true |
+
+Shields use `Unit.shield` (absorbed before hp, shown as the white segment on the overhead bar, replicated in the net snapshot);
+`StructureRules.tick` (host) removes what is left when the timer runs out. The dome (`StructureShieldFx`) reads the replicated
+shield, so online clients see it too. Altar / crystal shields announce through `notice` (`我方/敌方…祭坛获得护盾`).
+The backdoor rule (-70 % without minions) still applies to towers only, not to altars or the crystal.
+Bot AI: the dive estimate counts the shield (`PushAI._dive_ok`). Voice clips `voice_*_inhibitor_destroyed` / `voice_throne_attack`
+still say 封印 / 王座 until they are regenerated with `tools/asset-pipeline/gen_voice.py` (texts updated there).

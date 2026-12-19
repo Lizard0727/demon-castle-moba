@@ -32,7 +32,7 @@ static func tick_secs() -> float:
 ## True when a living minion of `team` stands inside `tower`'s range (uses Arena.tower_has_friendly_minion when it exists).
 static func minions_at(arena, tower, team: int) -> bool:
 	if tower.kind != "tower":
-		return true   # seals and the throne do not shoot and take full damage
+		return true   # altars and the crystal take full damage (no backdoor rule); the crystal does shoot
 	if arena.has_method("tower_has_friendly_minion"):
 		return arena.tower_has_friendly_minion(tower, team)
 	var reach = tower.atk_range + tower.radius
@@ -753,4 +753,4 @@ static func _dive_ok(u, tb, info: Dictionary, pt: Dictionary) -> bool:
 	if dps <= 1.0:
 		return false
 	var travel = maxf(u.distance_to(t) - t.atk_range, 0.0) / maxf(u.current_speed(), 1.0)
-	return t.hp / dps + travel <= float(es["min_resp"]) + _num(dc, "slack", 5.0)
+	return (t.hp + maxf(t.shield, 0.0)) / dps + travel <= float(es["min_resp"]) + _num(dc, "slack", 5.0)
