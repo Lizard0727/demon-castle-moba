@@ -74,6 +74,7 @@
     "player_share": [1, 1, 1, 1, 1, 1, 1, 1, 1],
     "smart": [0.0, 0.0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1.0],
     "protect_pool_min": 2,
+    "ally_protect_pool": 6,
     "player_pool_min": 1,
     "weights": { "power": 1.0, "popularity": 0.6, "player_mastery": 1.4, "counter": 0.9, "noise": 0.6 }
   },

@@ -813,8 +813,8 @@ static func ban_ranking(ctx: Dictionary) -> Array:
 		if banned.has(id):
 			continue
 		var mine = owned.has(id)
-		if mine and ally:
-			continue   # teammates never ban the human's own heroes
+		if mine and ally and (likely.has(id) or pool_left <= int(bc.get("ally_protect_pool", 6))):
+			continue   # teammates never ban the human's likely picks, nor any own hero while the human owns only a few
 		if mine and not ally and pool_left - 1 < int(bc.get("protect_pool_min", 2)):
 			continue
 		var parts = {"meta": float(w.get("power", 1.0)) * hero_power(id) + float(w.get("popularity", 0.6)) * float(pop.get(id, 0.0))}

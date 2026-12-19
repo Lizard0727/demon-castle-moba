@@ -396,6 +396,7 @@ func _on_lock() -> void:
 
 func _do_ban(team: int, slot: int, id: String, why: String) -> void:
 	if id == "" or _is_banned(id):
+		_skip_ban(team, slot)   # nothing valid to ban: the turn counts as no ban, never stall the draft
 		return
 	_banned.append(id)
 	(_bans_by_team[team] as Array).append(id)
@@ -406,6 +407,13 @@ func _do_ban(team: int, slot: int, id: String, why: String) -> void:
 	MetaUI.sfx("click")
 	if _selected == id:
 		_selected = ""
+	_start_turn()
+
+
+## A ban turn that ends without a ban (timer ran out, or nothing left to ban): announce it and move to the next actor.
+func _skip_ban(team: int, slot: int) -> void:
+	_chat_add("", "%s 没有禁用英雄" % _name_of(slot), MetaUI.TEAM_COLORS[team].lerp(Color.WHITE, 0.3))
+	_selected = ""
 	_start_turn()
 
 
@@ -457,10 +465,12 @@ func _bot_act(system: bool = false) -> void:
 	var tn = _turn()
 	if tn.is_empty():
 		return
+	if str(tn["kind"]) == "ban" and system:
+		_skip_ban(int(tn["team"]), int(tn["slot"]))   # timer ran out: no ban
+		return
 	var id = _bot_choice if _bot_choice != "" and not _is_banned(_bot_choice) else _bot_decide()
 	if str(tn["kind"]) == "ban":
-		var why = "system" if system else str(Ranked.ai_ban(_bot_ctx_ban(int(tn["team"])))["why"])
-		_do_ban(int(tn["team"]), int(tn["slot"]), id, why)
+		_do_ban(int(tn["team"]), int(tn["slot"]), id, str(Ranked.ai_ban(_bot_ctx_ban(int(tn["team"])))["why"]))
 	else:
 		var my_team = int(_player_dict(_player_slot)["team"])
 		var tt = int(tn["team"])
@@ -469,7 +479,8 @@ func _bot_act(system: bool = false) -> void:
 		_do_pick(int(tn["slot"]), id)
 
 
-## Time ran out for the current actor: act for them (human: keep a valid selection, else a sensible default).
+## Time ran out for the current actor. Ban turn: no ban, next actor. Pick turn: lock for them (human: keep a valid
+## selection, else a sensible default).
 func _on_timeout() -> void:
 	var tn = _turn()
 	if tn.is_empty():
@@ -479,10 +490,7 @@ func _on_timeout() -> void:
 		return
 	var my_team = int(_player_dict(_player_slot)["team"])
 	if str(tn["kind"]) == "ban":
-		var id = _selected
-		if id == "" or Ranked.ban_error(id, _banned, _owned) != "":
-			id = str(Ranked.ai_ban(_bot_ctx_ban(my_team))["id"])
-		_do_ban(my_team, _player_slot, id, "system")
+		_skip_ban(my_team, _player_slot)   # timer ran out before 「禁用」 was pressed: no ban, next actor
 		return
 	var pick = _selected
 	if pick == "" or _pick_err(pick) != "":

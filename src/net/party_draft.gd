@@ -254,7 +254,12 @@ func _start_spells() -> void:
 	revision += 1
 
 
+## `id` "" = the turn ends without a ban (timer ran out / nothing to ban); the draft goes on to the next actor.
 func _do_ban(team: int, id: String) -> void:
+	if id == "" or MetaData.hero(id).is_empty() or _banned().has(id):
+		revision += 1
+		_next_turn()
+		return
 	(bans[team] as Array).append(id)
 	for s in ban_sel.keys():
 		if str(ban_sel[s]) == id:
@@ -336,10 +341,8 @@ func _ranked_tick() -> void:
 	var human = humans.has(slot)
 	if (not human and secs - t >= _act_at) or t <= 0.0:
 		if str(tn["kind"]) == "ban":
-			var id = str(ban_sel.get(slot, "")) if human else ""
-			if id == "" or _banned().has(id):
-				id = _ai_ban(int(tn["team"]))
-			_do_ban(int(tn["team"]), id)
+			# a bot bans when its think time comes; when the timer runs out (human or AFK bot) the turn is "no ban"
+			_do_ban(int(tn["team"]), "" if t <= 0.0 else _ai_ban(int(tn["team"])))
 		else:
 			_auto_pick(slot)
 			_next_turn()
