@@ -341,7 +341,13 @@ func _set_preview(id: String) -> void:
 	var head = MetaUI.hbox(10)
 	col.add_child(head)
 	head.add_child(MetaUI.label(str(h["name"]), 24, MetaUI.GOLD_HI))
-	head.add_child(MetaUI.label("%s · %s" % [h.get("cls", ""), h.get("role", "")], 15, MetaUI.DIM))
+	# long class names (奈亚, 达贡) end in "…" instead of widening the centre column and pushing the enemy team off screen
+	var cls = MetaUI.label("%s · %s" % [h.get("cls", ""), h.get("role", "")], 15, MetaUI.DIM)
+	cls.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cls.tooltip_text = cls.text
+	cls.mouse_filter = Control.MOUSE_FILTER_PASS
+	head.add_child(cls)
 	if profile != null and not profile.owns(id):
 		head.add_child(MetaUI.label("未拥有  %d 旧印" % MetaData.hero_price(id), 15, MetaUI.RED))
 	col.add_child(MetaUI.label("生命 %d    攻击 %d    射程 %.1f    移速 %s" % [int(h["hp"]), int(h["atk"]), float(h["range"]), String.num(float(h["speed"]), 2)], 14, MetaUI.CREAM))
@@ -353,7 +359,9 @@ func _set_preview(id: String) -> void:
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tv.add_child(MetaUI.label(str(sk.get("name", "")), 14, MetaUI.CREAM))
 		var d = MetaUI.label(MetaData.skill_desc(sk), 12, MetaUI.DIM)
-		d.clip_text = true
+		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # one line; "…" shows there is more (tooltip)
+		d.tooltip_text = d.text
+		d.mouse_filter = Control.MOUSE_FILTER_PASS
 		tv.add_child(d)
 		r.add_child(tv)
 		col.add_child(r)
