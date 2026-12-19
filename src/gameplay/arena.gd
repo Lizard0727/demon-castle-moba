@@ -1107,6 +1107,7 @@ func _on_hero_died(unit, killer, kh):
 	unit.stats["deaths"] += 1
 	unit.stats["streak"] = 0
 	unit.visible = false
+	unit.clear_death_state()   # no recall / dash / recast window left over for after the respawn
 	unit.respawn_left = minf(balance["match"]["respawn_max"], balance["match"]["respawn_base"] + balance["match"]["respawn_per_level"] * unit.level + elapsed / 60.0 * 1.5)
 	if unit.team_buff_left > 0.0:
 		unit.respawn_left *= balance["boss"]["buff_respawn_mult"]

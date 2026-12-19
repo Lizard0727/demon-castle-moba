@@ -916,7 +916,32 @@ func _enter_madness():
 		arena.audio.play("madness")
 
 
+## Drops everything a hero was doing when it died that could act after the respawn: an unfinished recall, a dash /
+## knockback, a cast time or wind-up, and open recast windows. Cooldowns (and recast windows) do not tick while dead,
+## so a two-stage skill cast just before dying (伊莎贝拉 W 回溯沙漏 / 玛莉丝 W 镜中门 "back to the mark", 哈斯塔 Q puppet swap) still had its window open
+## after the respawn and the next press teleported the hero back to the anchor beside where it died. The window now
+## closes as if it had expired unused (the real cooldown starts) and the anchor is forgotten. Called on death and on
+## revive (idempotent).
+func clear_death_state():
+	recall_left = -1.0
+	_disp_left = 0.0
+	_disp_vel = Vector3.ZERO
+	wind = {}
+	cast_wait = {}
+	move_target = null
+	attack_target = null
+	amove_point = null
+	for s in skills:
+		if float(s.get("recast_left", 0.0)) > 0.0 or bool(s.get("recast_pending", false)):
+			s["recast_left"] = 0.0
+			s["recast_pending"] = false
+			if arena != null:
+				s["cd_left"] = maxf(float(s.get("cd_left", 0.0)), Skills.cooldown_of(self, s))
+		s.erase("anchor")
+
+
 func revive(pos):
+	clear_death_state()
 	dead = false
 	visible = true
 	hp = max_hp
