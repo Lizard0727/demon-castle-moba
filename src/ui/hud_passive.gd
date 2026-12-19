@@ -103,7 +103,11 @@ func _draw() -> void:
 		draw_rect(Rect2(x0, by, tw * float(info["ratio"]), 7), fc)
 		if kind == "meter" and active:
 			draw_rect(Rect2(x0, by, tw * float(info["ratio"]), 7), Color(1, 1, 1, 0.25 * pulse))
-	draw_string(font, Vector2(x0, h - 3), str(info["text"]), HORIZONTAL_ALIGNMENT_LEFT, tw, 12, Color(0.95, 0.95, 1.0, 0.95))
+	var txt = str(info["text"])
+	var fs = 12
+	while fs > 9 and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > tw:   # 奈亚「稳定度 100/100」不被截成 100/10
+		fs -= 1
+	draw_string(font, Vector2(x0, h - 3), txt, HORIZONTAL_ALIGNMENT_LEFT, tw, fs, Color(0.95, 0.95, 1.0, 0.95))
 	_draw_key_hint(font)
 	if info.has("disguise"):
 		_draw_disguise(font, info["disguise"], pulse)

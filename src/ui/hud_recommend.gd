@@ -144,6 +144,9 @@ func _process(delta) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	visible = bool(Settings.get_value("show_recommend")) and not arena.finished
+	# a hero standing behind the strip / quick-buy card (right side of the screen): fade them so its bar stays readable
+	var see = 0.35 if visible and _covers_hero() else 1.0
+	modulate.a = move_toward(modulate.a, see, delta * 4.0)
 	_acc += delta
 	if _acc >= 0.25:
 		refresh()
@@ -203,3 +206,29 @@ class _Cell extends Control:
 				draw_rect(Rect2(0, 0, 18, 16), Color(0, 0, 0, 0.75))
 				draw_string(f, Vector2(0, 13), Settings.key_name("buy_rec_%d" % (index + 1)), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Color(1, 1, 0.8))
 		draw_rect(rect, col, false, 2.0)
+
+
+## True when a living, visible hero's sprite or overhead bar is under the strip or the shown quick-buy card on screen.
+func _covers_hero() -> bool:
+	if arena == null or arena.camera == null or not ("heroes" in arena):
+		return false
+	var cam: Camera3D = arena.camera
+	var rects = [get_global_rect()]
+	if quick != null and quick.visible:
+		rects.append(quick.get_global_rect())
+	var up = cam.global_transform.basis.orthonormalized().y
+	for h in arena.heroes:
+		if not is_instance_valid(h) or h.dead or not h.visible or h == player:
+			continue
+		var foot: Vector3 = h.global_position
+		var head: Vector3 = OverheadLayout.head_point(h, 0.8)
+		if cam.is_position_behind(foot) or cam.is_position_behind(head):
+			continue
+		var a = cam.unproject_position(foot)
+		var b = cam.unproject_position(head)
+		var hw = maxf(absf(a.y - b.y) * 0.35, 24.0)
+		var hr = Rect2(Vector2(b.x - hw, b.y), Vector2(hw * 2.0, maxf(a.y - b.y, 1.0)))
+		for r in rects:
+			if r.intersects(hr):
+				return true
+	return false

@@ -14,6 +14,7 @@ var seed_n := 1
 var level := "strong"
 var max_secs := 2700.0
 var lineup: Array = []
+var use_runes := false   ## --runes: every bot gets MatchBuilder.bot_runes for its AI level (as in real matches)
 var tower_log: Array = []
 var t_next := 0.0
 
@@ -43,7 +44,11 @@ var _cph_next := 0.0
 func _initialize() -> void:
 	Engine.time_scale = 6.0
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--map="):
+		if a == "--runes":
+			use_runes = true
+		elif a.begins_with("--speed="):
+			Engine.time_scale = float(a.split("=")[1])
+		elif a.begins_with("--map="):
 			map_id = a.split("=")[1]
 		elif a.begins_with("--seed="):
 			seed_n = int(a.split("=")[1])
@@ -63,6 +68,9 @@ func _config() -> Dictionary:
 		for i in 5:
 			players.append({"slot": team * 5 + i, "team": team, "name": "bot%d" % (team * 5 + i), "hero": teams[team][i],
 				"is_player": false, "ai_level": level, "spells": []})
+	if use_runes:
+		for p in players:
+			p["runes"] = MatchBuilder.bot_runes(level, seed_n, int(p["slot"]))
 	return {"mode": "practice", "player_slot": 0, "players": players, "seed": seed_n, "map": map_id}
 
 

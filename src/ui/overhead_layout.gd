@@ -110,6 +110,53 @@ func _process(delta: float) -> void:
 			names.append([nr, i])
 		_show_name(h, keep)
 		h.bar_lift = move_toward(float(h.bar_lift), float(it["row"]) * ROW, delta * 3.0)
+	_place_giants(cam, up, delta)
+
+
+## 魔王之影 walking past the crystal or a tower: its bar and name would sit on the structure's. Lift its whole overhead
+## stack (Unit.bar_lift) just above the structure's stack while they overlap on screen; back down once clear.
+func _place_giants(cam: Camera3D, up: Vector3, delta: float) -> void:
+	var fixed = []
+	for t in arena.thrones.values():
+		fixed.append(t)
+	for tm in arena.towers:
+		for t in arena.towers[tm]:
+			fixed.append(t)
+	for u in arena.units:
+		if not is_instance_valid(u) or not u.has_meta("shadow_lord") or u._bar_root == null:
+			continue
+		var want := 0.0
+		var g = null if u.dead or not u.visible else _stack_rect(cam, up, u)
+		if g != null:
+			for t in fixed:
+				if not is_instance_valid(t) or t.dead or t._bar_root == null or not t._bar_root.visible:
+					continue
+				var f = _stack_rect(cam, up, t)
+				if f == null or g[0] >= f[1] or f[0] >= g[1] or g[2] >= f[3] or f[2] >= g[3]:
+					continue
+				want = maxf(want, (g[3] - f[2]) / g[4] + 0.1)   # screen y grows downward: put g's bottom over f's top
+		u.bar_lift = move_toward(float(u.bar_lift), minf(want, 3.0), delta * 6.0)
+
+
+## Screen rect [x0, x1, y0 (top), y1 (bottom), px per world unit] of a unit's bar + name tag without its bar_lift.
+static func _stack_rect(cam: Camera3D, up: Vector3, u):
+	var bar = null
+	for c in u._bar_root.get_children():
+		if c is MeshInstance3D and c.mesh is QuadMesh:
+			bar = c
+			break
+	if bar == null:
+		return null
+	var c3: Vector3 = u._bar_root.to_global(bar.position) - up * float(u.bar_lift)
+	if cam.is_position_behind(c3):
+		return null
+	var sp: Vector2 = cam.unproject_position(c3)
+	var ppu: float = (cam.unproject_position(c3 + up) - sp).length()
+	if ppu < 1.0:
+		return null
+	var hw: float = maxf(float(u._bar_width), _name_width(u) if u._name_label != null else 0.0) * 0.5 * u._bar_root.scale.x
+	var top: float = (0.85 if u._name_label != null and u._name_label.visible else 0.25) * u._bar_root.scale.y
+	return [sp.x - hw * ppu, sp.x + hw * ppu, sp.y - top * ppu, sp.y + 0.15 * u._bar_root.scale.y * ppu, ppu]
 
 
 ## True when rect `r` overlaps a rect in `rects` that does not belong to item `skip`.
