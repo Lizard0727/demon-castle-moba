@@ -524,7 +524,18 @@ func _broadcast_roster() -> void:
 		return
 	for pid in _peer_slot.keys():
 		if int(pid) > 1:
-			rpc_id(int(pid), "h_roster", roster, map_id, int(_peer_slot[pid]))
+			rpc_id(int(pid), "h_roster", roster_for(int(_peer_slot[pid])), map_id, int(_peer_slot[pid]))
+
+
+## 匹配 rule: a player sees only teammates' heroes before the match; enemy picks read "?" (picked) or "" (not yet) and
+## are revealed on the loading screen.
+func roster_for(slot: int) -> Array:
+	var team = int(roster[slot]["team"]) if slot >= 0 and slot < roster.size() else -1
+	var out = roster.duplicate(true)
+	for e in out:
+		if int(e["team"]) != team and str(e["hero"]) != "":
+			e["hero"] = "?"
+	return out
 
 
 ## Pick my hero (host: applies locally; client: asks the host). Same-team duplicates are refused by the host.
@@ -636,6 +647,7 @@ func host_start() -> String:
 				h = MatchBuilder.pick_bot_hero(rng, taken[t])
 				taken[t].append(h)
 			p["hero"] = h
+			p["spells"] = SummonerSpells.fix_choice(["flash", "barrier"], MetaData.hero(h), rng)   # rooms have no spell picker yet
 			p["is_player"] = int(e["peer"]) == 1
 			p["remote"] = int(e["peer"]) != 1
 			p["auto_learn"] = bool(e.get("auto_learn", true))

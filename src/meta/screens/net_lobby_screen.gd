@@ -257,7 +257,13 @@ func _slot_row(e: Dictionary) -> Control:
 	r.add_child(nl)
 	var hero_txt = ""
 	if kind == "human":
-		hero_txt = MetaData.hero_name(str(e["hero"])) if str(e["hero"]) != "" else "未选英雄"
+		var enemy = session.my_slot >= 0 and session.my_slot < session.roster.size() and team != int(session.roster[session.my_slot]["team"])
+		if str(e["hero"]) == "":
+			hero_txt = "未选英雄"
+		elif enemy or str(e["hero"]) == "?":
+			hero_txt = "已选英雄"     # enemy picks stay hidden until the loading screen
+		else:
+			hero_txt = MetaData.hero_name(str(e["hero"]))
 	var hl = MetaUI.label(hero_txt, 15, MetaUI.GOLD)
 	hl.custom_minimum_size = Vector2(96, 0)
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
