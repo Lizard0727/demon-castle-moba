@@ -51,6 +51,30 @@ static func hero(id: String) -> Dictionary:
 	return {}
 
 
+## Passive types whose effect depends on the hero's own sanity.
+const SANITY_PASSIVES := ["sanity_power", "low_sanity_armor"]
+
+
+## True when the hero really uses sanity: a skill (any form) costs sanity, or its passive scales with its own sanity.
+## An explicit "uses_sanity" in the hero data wins. Heroes that don't use it never lose sanity, go mad or frenzy
+## (Unit.uses_sanity); their sanity stays full and the HUD hides the sanity gauge / overhead strip.
+static func hero_uses_sanity(h: Dictionary) -> bool:
+	if h.has("uses_sanity"):
+		return bool(h["uses_sanity"])
+	if str(h.get("passive", {}).get("type", "")) in SANITY_PASSIVES:
+		return true
+	var lists = [h.get("skills", [])]
+	for form in h.get("skills_by_form", {}).values():
+		lists.append(form.values() if form is Dictionary else form)   # form: {"Q": skill, ...}
+	for lst in lists:
+		if not (lst is Array):
+			continue
+		for sk in lst:
+			if sk is Dictionary and float(sk.get("sanity_cost", 0.0)) > 0.0:
+				return true
+	return false
+
+
 static func hero_name(id: String) -> String:
 	var h = hero(id)
 	return str(h.get("name", "未知英雄")) if not h.is_empty() else "未知英雄"

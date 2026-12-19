@@ -17,6 +17,7 @@ uniform float seg = 0.0;        // number of tick segments, 0 = none
 uniform float aspect = 6.0;     // bar width / bar height
 uniform float t = 0.0;
 uniform float low_sanity = 0.0;
+uniform float show_sanity = 1.0; // 0 = hero without sanity in its kit: no strip
 
 float chamfer_sd(vec2 p, vec2 size, float c) {
 	vec2 q = p - size * 0.5;
@@ -84,7 +85,7 @@ void fragment() {
 	}
 
 	// hero sanity strip
-	if (hero > 0.5) {
+	if (hero > 0.5 && show_sanity > 0.5) {
 		vec2 sp = vec2(p.x, p.y - 0.78);
 		float s_out = chamfer_sd(sp, vec2(aspect, 0.2), 0.08);
 		float a_s = smoothstep(aa, -aa, s_out);

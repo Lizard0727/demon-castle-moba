@@ -741,6 +741,9 @@ static func _prefs(u):
 	var own = u.hero_data.get("ai_build", {})
 	for k in own.keys():
 		prefs[k] = own[k]
+	if not u.uses_sanity:   # sanity stats do nothing for this hero: don't spend gold on them
+		prefs.erase("sanity_regen")
+		prefs.erase("sanity_max")
 	return prefs
 
 

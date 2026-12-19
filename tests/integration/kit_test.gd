@@ -555,6 +555,7 @@ func _setup_case(with_dummies = true):
 		var e = es[i]
 		e.dead = false
 		e.hp = e.max_hp
+		e.uses_sanity = true   # target dummies track sanity even when their own kit has none (sanity fx stay measurable)
 		e.sanity = 100.0
 		e.shield = 0.0
 		e.status.clear()
@@ -564,6 +565,7 @@ func _setup_case(with_dummies = true):
 	var al = _heroes_of(0)
 	for i in al.size():
 		al[i].dead = false
+		al[i].uses_sanity = true
 		al[i].hp = al[i].max_hp
 		al[i].position = Vector3(-40 - i * 3, 0, 30)
 	if with_dummies:

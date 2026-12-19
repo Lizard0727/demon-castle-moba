@@ -45,6 +45,7 @@ var gold = 0.0
 var items = []
 var skills = []
 var sanity = 100.0
+var uses_sanity = true   # false: hero's kit has no sanity (MetaData.hero_uses_sanity) - never drains, never mad
 var madness_left = 0.0
 var frenzy_left = 0.0
 var respawn_left = 0.0
@@ -156,6 +157,7 @@ func setup_hero(data, p_team, p_is_player, p_arena):
 	gold = arena.balance["match"]["start_gold"]
 	stats["gold_earned"] = 0.0
 	sanity = arena.balance["sanity"]["max"]
+	uses_sanity = MetaData.hero_uses_sanity(data)
 	radius = 0.6
 	recalc_stats()
 	hp = max_hp
@@ -624,6 +626,7 @@ func _update_bar(delta):
 	_bar_mat.set_shader_parameter("t", _anim_time)
 	if kind == "hero":
 		var san_max = sanity_cap()
+		_bar_mat.set_shader_parameter("show_sanity", 1.0 if uses_sanity else 0.0)
 		_bar_mat.set_shader_parameter("sanity", clamp(sanity / san_max, 0.0, 1.0))
 		_bar_mat.set_shader_parameter("low_sanity", 1.0 if sanity < arena.balance["sanity"]["low_threshold"] else 0.0)
 		if _level_label.text != str(level):
@@ -899,7 +902,7 @@ func heal(amount):
 
 
 func change_sanity(delta):
-	if kind != "hero" or dead or madness_left > 0.0:
+	if kind != "hero" or dead or madness_left > 0.0 or not uses_sanity:
 		return
 	sanity = clamp(sanity + delta, 0.0, sanity_cap())
 	if sanity <= 0.0:
@@ -907,6 +910,8 @@ func change_sanity(delta):
 
 
 func _enter_madness():
+	if not uses_sanity:
+		return
 	madness_left = arena.balance["sanity"]["madness_secs"]
 	move_target = null
 	attack_target = null
@@ -946,7 +951,7 @@ func revive(pos):
 	visible = true
 	hp = max_hp
 	shield = 0.0
-	sanity = 60.0
+	sanity = 60.0 if uses_sanity else sanity_cap()
 	madness_left = 0.0
 	frenzy_left = 0.0
 	stun_left = 0.0
@@ -1531,6 +1536,11 @@ func _tick_passive(delta):
 
 
 func _tick_sanity(delta):
+	if not uses_sanity:   # no sanity in this kit: keep it full so no low-sanity effect or madness can ever apply
+		sanity = sanity_cap()
+		madness_left = 0.0
+		frenzy_left = 0.0
+		return
 	var s = arena.balance["sanity"]
 	if madness_left > 0.0:
 		madness_left -= delta
