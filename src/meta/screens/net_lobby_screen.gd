@@ -129,17 +129,18 @@ func _build_center() -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	var grid = GridContainer.new()
-	grid.columns = 3
+	grid.name = "HeroGrid"
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(grid)
 	for id in MetaData.hero_ids():
-		var b = MetaButton.new(MetaData.hero_short_name(str(id)), MetaButton.Kind.TAB, Vector2(0, 38))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 15)
-		b.pressed.connect(_on_pick.bind(str(id)))
+		var b = MetaHeroCard.new(str(id), true)     # portrait cards, like the single-player champion select
+		b.pressed.connect(_on_pick)
+		b.blocked.connect(func(hid: String): MetaUI.toast(self, b.tooltip_text if b.tooltip_text != "" else "现在不能选这位英雄", MetaUI.RED))
 		grid.add_child(b)
+		b.refresh()
 		_hero_buttons[str(id)] = b
 	if _party():
 		v.add_child(MetaUI.label("召唤师技能（选择 2 个）", 13, MetaUI.DIM))
@@ -291,11 +292,8 @@ func _refresh() -> void:
 		var hid = str(me["hero"])
 		_my_hero_label.text = "已选：%s" % (MetaData.hero_name(hid) if hid != "" else "未选择（开始时随机）")
 		for id in _hero_buttons.keys():
-			var b: MetaButton = _hero_buttons[id]
 			var taken = session.hero_taken(int(me["team"]), id, int(me["slot"]))
-			b.set_pressed_no_signal(id == hid)
-			b.disabled = taken
-			b.tooltip_text = "同队已有人选择" if taken else ""
+			_set_card(id, id == hid, taken, "同队已有人选择" if taken else "")
 	_info.text = "房间 · %s · %d 名玩家" % [MapData.display_name(session.map_id), session.human_count()]
 	if _party():
 		_info.text = "%s · 队伍 %d 人" % [MapData.display_name(session.map_id), session.human_count()]
@@ -333,10 +331,19 @@ func _slot_row(e: Dictionary) -> Control:
 		_:
 			name_txt = "空位"
 			col = MetaUI.DIM
-	var nl = MetaUI.label(name_txt, 17, col)
-	nl.custom_minimum_size = Vector2(150, 0)
+	var shown = _shown_hero(e)
+	var pt = MetaPortrait.new(shown, Vector2(40, 40))
+	pt.name = "SlotPortrait"
+	pt.custom_minimum_size = Vector2(40, 40)
+	pt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pt.border = MetaUI.TEAM_COLORS[team]
+	r.add_child(pt)
+	var nl = MetaUI.label(name_txt, 16, col)
+	nl.custom_minimum_size = Vector2(124, 0)
 	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nl.clip_text = true
+	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nl.tooltip_text = name_txt
+	nl.mouse_filter = Control.MOUSE_FILTER_PASS
 	r.add_child(nl)
 	var hero_txt = ""
 	if kind == "human":
@@ -403,6 +410,27 @@ func _slot_row(e: Dictionary) -> Control:
 
 
 # ----------------------------------------------------------------------------- 组队 hero select (draft)
+
+## Hero card state (selected / unavailable + why).
+func _set_card(id: String, sel: bool, off: bool, tip: String) -> void:
+	var c: MetaHeroCard = _hero_buttons[id]
+	if c.selected == sel and c.disabled == off and c.tooltip_text == tip:
+		return
+	c.selected = sel
+	c.disabled = off
+	c.tooltip_text = tip
+	c.refresh()
+
+
+## The hero this player may see on a seat ("" = none / hidden: the portrait shows "?").
+func _shown_hero(e: Dictionary) -> String:
+	var hid = str(e.get("hero", ""))
+	if _party() and not session.draft_state.is_empty():
+		hid = str(_dget("heroes", int(e["slot"]), ""))
+	elif session.my_slot >= 0 and session.my_slot < session.roster.size() and int(e["team"]) != int(session.roster[session.my_slot]["team"]):
+		hid = ""
+	return "" if hid == "?" or MetaData.hero(hid).is_empty() else hid
+
 
 func _dmode() -> String:
 	return str(session.draft_state.get("mode", session.party_info.get("mode", "5v5")))
@@ -525,7 +553,6 @@ func _refresh_draft() -> void:
 		(mates if int(e["team"]) == my_team else foes).append(hid)
 	var sel = str(_dget("ban_sel", my, "")) if ph == "ban" else my_hero
 	for id in _hero_buttons.keys():
-		var b: MetaButton = _hero_buttons[id]
 		var why = ""
 		if banned.has(id):
 			why = "已被禁用"
@@ -533,9 +560,8 @@ func _refresh_draft() -> void:
 			why = "已被队友选择"
 		elif ranked and foes.has(id):
 			why = "已被敌方选择"
-		b.set_pressed_no_signal(id == sel)
-		b.disabled = why != "" or ph in ["spells", "final", "done"] or (mine_locked and ph != "ban")
-		b.tooltip_text = why
+		var off = why != "" or ph in ["spells", "final", "done"] or (mine_locked and ph != "ban")
+		_set_card(id, id == sel, off, why if why != "" else ("已锁定" if off else ""))
 	_my_hero_label.text = ("要禁用：%s" % MetaData.hero_name(sel)) if ph == "ban" and sel != "" else ("已选：%s" % (MetaData.hero_name(my_hero) if my_hero != "" and my_hero != "?" else "还没有选英雄"))
 	# spells
 	var sp = _dget("spells", my, [])

@@ -119,6 +119,39 @@ func _run() -> void:
 		await _snap("04_排位_选人阶段_段位%d" % tier)
 		host.queue_free()
 		await _frames(2)
+	# 6. 联机房间 / 组队选人: portrait cards and seat portraits
+	for kind in ["room", "party_5v5", "party_ranked"]:
+		host = _host()
+		var ns = NetSession.new()
+		root.add_child(ns)
+		ns.roster = []
+		var ids = MetaData.hero_ids()
+		for slot in range(10):
+			var human = slot in [0, 1, 6] if kind == "room" else slot in [0, 1]
+			ns.roster.append({"slot": slot, "team": slot / 5, "kind": "human" if human else "bot", "peer": slot + 1 if human else 0,
+				"name": ["无名旅人", "Alice", "月下独酌", "凉风君", "YY666", "小馄饨", "Kiko", "可乐加冰", "小土豆", "ahua233"][slot],
+				"hero": (str(ids[slot * 2]) if human else "") if kind == "room" else "", "ready": slot == 1, "ping": 40, "ai_level": "normal"})
+		ns.my_slot = 0
+		if kind != "room":
+			ns.party = true
+			ns.party_info = {"phase": "pick", "mode": "ranked" if kind == "party_ranked" else "5v5", "map": "classic"}
+			var d = PartyDraft.new()
+			d.setup(str(ns.party_info["mode"]), 3, 4242, ns.roster)
+			for _i in range(60 if kind == "party_ranked" else 30):
+				d.tick(0.5)
+				if kind == "party_5v5" and d.phase == "pick":
+					d.act(1, "select", str(ids[3]))
+			d.act(0, "select", str(ids[5]))
+			ns.draft_state = d.state_for(0)
+		var scr = MetaNetLobbyScreen.new()
+		scr.profile = _profile()
+		scr.session = ns
+		host.add_child(scr)
+		await _frames(6)
+		await _snap("06_%s_英雄头像" % {"room": "联机房间", "party_5v5": "组队匹配", "party_ranked": "组队排位"}[kind])
+		host.queue_free()
+		ns.queue_free()
+		await _frames(2)
 	# 5. scoreboard with spells
 	var arena = load("res://src/gameplay/arena.gd").new()
 	root.add_child(arena)

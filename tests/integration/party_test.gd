@@ -285,7 +285,7 @@ func _run() -> void:
 		var tn: Dictionary = net.draft_state.get("turn", {})
 		if not tn.is_empty() and int(tn.get("slot", -1)) == net.my_slot and str(net.draft_state.get("phase", "")) == "pick" and my_hero == "":
 			for id in MetaData.hero_ids():
-				var b = (flow._screen as MetaNetLobbyScreen)._hero_buttons.get(str(id)) as MetaButton
+				var b = (flow._screen as MetaNetLobbyScreen)._hero_buttons.get(str(id)) as MetaHeroCard
 				if b != null and not b.disabled:
 					net.set_my_hero(str(id))
 					my_hero = str(id)
