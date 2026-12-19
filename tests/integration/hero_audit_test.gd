@@ -230,6 +230,7 @@ func _case_orrin_Q():
 
 func _case_lila_W():
 	var e = _foe()
+	e.uses_sanity = true   # the random foe may be a hero without sanity (immune since v0.12.1)
 	var m = _mate()
 	_place(e, Vector3(5.0, 0, 0))
 	_place(m, Vector3(5.0, 0, 1.5))

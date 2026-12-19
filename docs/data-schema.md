@@ -9,6 +9,7 @@ All gameplay numbers live here, never in code. Keys are snake_case. JSON numbers
 | color | [r, g, b] placeholder body colour, 0–1 |
 | hp, speed (units/s), atk, range (units), atk_cd (s) | base stats at level 1 |
 | skills[4] | Q W E R, see below |
+| uses_sanity (optional) | true/false overrides the sanity scope. Default (`MetaData.hero_uses_sanity`): a hero uses sanity when a skill (any form) has `sanity_cost` > 0 or its passive is `sanity_power` / `low_sanity_armor`. Heroes that don't use sanity stay at full sanity: no drain from any source, no madness / frenzy, no HUD sanity gauge or overhead strip; sanity item stats do nothing for them. |
 
 Skill: `key`, `name`, `shape` (`self` | `circle` at cursor | `line` skillshot | `dash`), `cd` (s),
 `range`, `radius`, `width`, `dash` (units; negative = backwards), and effects:
