@@ -1060,7 +1060,7 @@ static func ai(u, i: int, sk: Dictionary, focus) -> int:
 					return 1
 				"W":
 					if float(slot.get("recast_left", 0.0)) > 0.0:
-						if hp_r < 0.3 or (fight and focus.hp / maxf(focus.max_hp, 1.0) > hp_r + 0.4):
+						if hp_r < 0.45 or (fight and focus.hp / maxf(focus.max_hp, 1.0) > hp_r + 0.3):
 							u.cast_skill(i, u.global_position)
 							return 1
 						return -1 if float(slot["recast_left"]) > 0.3 else 0
@@ -1084,8 +1084,8 @@ static func ai(u, i: int, sk: Dictionary, focus) -> int:
 						if _flat(u.global_position).distance_to(mid) < 5.0:
 							u.cast_skill(i, mid + _flat(mid - u.global_position).normalized() * 2.0)
 							return 1
-					if u.distance_to(focus) > u.atk_range + 1.0 or hp_r < 0.3:
-						u.cast_skill(i, focus.global_position if hp_r >= 0.3 else u.global_position + _flat(u.global_position - focus.global_position).normalized() * 6.0)
+					if u.distance_to(focus) > u.atk_range + 1.0 or hp_r < 0.4:
+						u.cast_skill(i, focus.global_position if hp_r >= 0.4 else u.global_position + _flat(u.global_position - focus.global_position).normalized() * 6.0)
 						return 1
 					return -1
 				"R":

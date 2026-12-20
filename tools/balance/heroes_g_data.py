@@ -38,13 +38,13 @@ AEGIS = {
         "type": "meter",
         "meter": {"id": "quantum", "label": "量子载荷", "max": 100, "color": BLUE},
         "hud": {"kind": "meter", "max": 100, "color": BLUE, "label": "量子载荷"},
-        "quantum": {"per_pct": 2.0, "block": 8, "shield": 60, "shield_hp": 0.06, "decay": 0.1, "ooc": 3.0},
+        "quantum": {"per_pct": 2.0, "block": 8, "shield": 50, "shield_hp": 0.05, "decay": 0.1, "ooc": 3.0},
         "desc": "AEGIS 不用理智。受到敌方英雄伤害时累积量子载荷（每损失1%最大生命+2点），用盾牌挡下一个投射物+8点，"
-                "战术拦截落地+30点。载荷满100点进入超频：立刻获得60点+6%最大生命值的护盾（脱战3秒后每秒衰减10%），"
+                "战术拦截落地+30点。载荷满100点进入超频：立刻获得50点+5%最大生命值的护盾（脱战3秒后每秒衰减10%），"
                 "下一次施放技能时消耗超频并强化该技能。",
     },
     "skills": [
-        {"key": "Q", "name": "脉冲屏障 PULSE BARRIER", "cd": 9, "action": "buff", "at": "self", "radius": 2.0,
+        {"key": "Q", "name": "脉冲屏障 PULSE BARRIER", "cd": 10, "action": "buff", "at": "self", "radius": 2.0,
          "self_fx": {"g_brace": {"secs": 2.5, "slow": 0.2, "reduce": 0.4, "keep": 0.3, "keep_cap": 120, "arc": 120,
                                  "pulse": {"range": 5.0, "cone": 100, "ratio": 0.35, "cap": 260,
                                            "fx": {"damage": 60, "knock": 2.5, "stun": 0.75}}}},
@@ -63,18 +63,18 @@ AEGIS = {
         {"key": "E", "name": "战术拦截 INTERCEPT", "cd": 12, "action": "dash", "at": "point", "range": 7.0, "g_reach": 9.0,
          "dash": {"dist": 7.0, "speed": 26.0, "land": {"radius": 2.6, "vfx": "nova",
                                                        "fx": {"damage": 55, "slow": {"pct": 0.3, "secs": 1.5}}}},
-         "g_intercept": {"ally_r": 2.2, "shield": 60, "shield_hp": 0.04, "radius": 2.6, "ally_radius": 4.0, "meter": 30},
+         "g_intercept": {"ally_r": 2.2, "shield": 50, "shield_hp": 0.03, "radius": 2.6, "ally_radius": 4.0, "meter": 30},
          "desc": "启动背部推进器向指定方向重装冲锋（最远7米）；对准一名友方英雄时，改为冲到这名队友和最近敌人之间。"
-                 "落地造成55点魔法伤害并减速30%持续1.5秒，自己和4米内的队友获得60点+4%AEGIS最大生命值的护盾，"
+                 "落地造成55点魔法伤害并减速30%持续1.5秒，自己和4米内的队友获得50点+3%AEGIS最大生命值的护盾，"
                  "并立刻获得30点量子载荷。超频时护盾提高60%。",
          "ai": "engage", "sfx": "dash", "vfx": "trail", "vfx_color": BLUE},
         {"key": "R", "name": "零界防线 ZERO FRONTIER", "cd": 60, "action": "zone", "at": "self", "radius": 5.0,
          "zone": {"radius": 5.0, "duration": 4.5, "tick": 0.5, "bare": True,
-                  "fx": {"damage": 18, "true": True, "slow": {"pct": 0.3, "secs": 0.6}},
+                  "fx": {"damage": 15, "true": True, "slow": {"pct": 0.3, "secs": 0.6}},
                   "ally_fx": {"reduce": {"pct": 0.25, "secs": 0.6}},
                   "g_dome": {"tenacity": 0.3}},
          "desc": "展开背后四个悬浮模块，建立半径5米、持续4.5秒的六角形量子穹顶：从外面飞进来的敌方投射物和远程普攻会被挡下；"
-                 "穹顶内的队友受到的伤害降低25%，受到控制的时间缩短30%；进入穹顶的敌人被减速30%，每0.5秒受到18点真实伤害。"
+                 "穹顶内的队友受到的伤害降低25%，受到控制的时间缩短30%；进入穹顶的敌人被减速30%，每0.5秒受到15点真实伤害。"
                  "超频时展开瞬间把穹顶边缘附近的敌人向外推开。",
          "ai": "buff", "sfx": "shield", "vfx": "dome", "vfx_color": BLUE},
     ],
@@ -90,7 +90,7 @@ RIFT = {
     "crossover": "PROJECT: NEXUS",
     "uses_sanity": False,
     "color": [0.85, 0.12, 0.1],
-    "hp": 740, "speed": 4.2, "atk": 64, "range": 2.2, "atk_cd": 0.85, "armor": 13, "mr": 12,
+    "hp": 790, "speed": 4.2, "atk": 64, "range": 2.2, "atk_cd": 0.85, "armor": 15, "mr": 13,
     "dmg_type": "phys",
     "skill_order": ["Q", "E", "W"],
     "lore": "伊森·雷克（Ethan Rake）曾是 NEXUS 武装部门的高级测试员，专门测试高能武器和空间移动技术。他一直觉得传统武装把人限制得太死。"
@@ -107,10 +107,10 @@ RIFT = {
         "meter": {"id": "rifts", "label": "裂痕", "max": 3, "color": RED},
         "hud": {"kind": "meter", "max": 3, "color": RED, "label": "裂痕"},
         "rifts": {"max": 3, "secs": 5.0, "reach": 14.0,
-                  "line": {"width": 0.6, "icd": 1.5, "reveal": 2.0, "fx": {"damage": 35, "atk_ratio": 0.3, "reveal": True},
+                  "line": {"width": 0.6, "icd": 1.5, "reveal": 2.0, "fx": {"damage": 40, "atk_ratio": 0.3, "reveal": True},
                            "mark": {"secs": 3.0, "bonus": 0.15}}},
         "desc": "RIFT 不用理智。施放技能会在战场留下红色空间裂痕（最多3个，每个持续5秒，超过3个时最早的消失）。"
-                "有2个以上裂痕时自动互相连线；敌人碰到连线受到35点+30%攻击力的物理伤害并暴露位置，同时被施加裂变易伤："
+                "有2个以上裂痕时自动互相连线；敌人碰到连线受到40点+30%攻击力的物理伤害并暴露位置，同时被施加裂变易伤："
                 "受到 RIFT 的伤害提高15%，持续3秒（同一条连线对同一个敌人1.5秒内只触发一次）。",
     },
     "skills": [
@@ -182,12 +182,12 @@ ECHO = {
     "skills": [
         {"key": "Q", "name": "原始程式 PRIMAL CODE", "cd": 5, "action": "projectile", "at": "dir", "range": 9.0, "width": 1.2,
          "proj": {"speed": 20, "pierce": True, "g_code": True},
-         "fx": {"damage": 95, "slow": {"pct": 0.15, "secs": 1.0}},
+         "fx": {"damage": 100, "slow": {"pct": 0.15, "secs": 1.0}},
          "g_rules": {"vector": {"seek": 10.0, "range": 11.0, "mult": 1.1},
                      "area": {"zone": {"radius": 2.4, "duration": 2.0, "tick": 0.5, "fx": {"damage": 26}},
                               "spawn_fx": {"root": 1.0, "g_defdown": {"pct": 0.2, "secs": 3.0}}},
                      "return": {"mult": 1.5, "pull": 0.8}},
-         "desc": "向指定方向发射9米的紫色几何脉冲，对直线上的敌人造成95点魔法伤害并减速15%。会被规则改写改变：向量——追踪10米内"
+         "desc": "向指定方向发射9米的紫色几何脉冲，对直线上的敌人造成100点魔法伤害并减速15%。会被规则改写改变：向量——追踪10米内"
                  "血量最低的敌方英雄（优先后排），伤害+10%；范围——飞到指定位置展开2秒的数据力场，每0.5秒26点魔法伤害，"
                  "展开时定身1秒并降低20%护甲和魔抗3秒；回返——飞到尽头后折返，回程伤害×1.5并把敌人拉近0.8米。",
          "ai": "damage", "sfx": "cast_light", "vfx": "trail", "vfx_color": VIOLET},
