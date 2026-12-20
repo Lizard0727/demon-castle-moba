@@ -247,6 +247,26 @@ func _run():
 	arena.balance["tower"]["no_minion_hero_dmg_mult"] = 0.5
 	_check(is_equal_approx(_hit(tower, player, 100.0), 50.0), "config value 0.5 respected")
 	arena.balance["tower"]["no_minion_hero_dmg_mult"] = base_mult
+	# 水晶卫塔: protected while both stand; once one falls the other takes full hero damage (v0.12.3)
+	var nx = []
+	for t in arena.towers[1]:
+		if Arena.is_nexus_tower(t):
+			nx.append(t)
+	_check(nx.size() == 2, "team 1 has two 水晶卫塔 (%d)" % nx.size())
+	_check(not Arena.is_nexus_tower(tower), "a lane tower is not a 水晶卫塔")
+	if nx.size() == 2:
+		# (the 水晶卫塔 are still untargetable behind their altars here, so the multiplier is read directly)
+		_check(arena.tower_backdoor_on(nx[1]) and is_equal_approx(arena.tower_hero_dmg_mult(nx[1], player), 0.3), "both 水晶卫塔 up: still x0.3 without minions")
+		arena.towers[1].erase(nx[0])   # what Arena does when a tower dies
+		nx[0].dead = true
+		_check(not arena.tower_backdoor_on(nx[1]) and is_equal_approx(arena.tower_hero_dmg_mult(nx[1], player), 1.0), "partner down: second 水晶卫塔 takes x1 without minions")
+		_check(preload("res://src/ai/push_ai.gd").minions_at(arena, nx[1], 0), "AI treats the second 水晶卫塔 as open")
+		_check(is_equal_approx(_hit(tower, player, 100.0), 30.0), "lane towers keep the rule")
+		arena.balance["nexus_tower"]["partner_down_no_backdoor"] = false
+		_check(is_equal_approx(arena.tower_hero_dmg_mult(nx[1], player), 0.3), "config partner_down_no_backdoor=false keeps the old rule")
+		arena.balance["nexus_tower"]["partner_down_no_backdoor"] = true
+		nx[0].dead = false
+		arena.towers[1].append(nx[0])
 	# non-tower targets are never reduced
 	var dummy = _minion(1, tower.global_position + Vector3(30, 0, 30))
 	dummy.armor = 0.0

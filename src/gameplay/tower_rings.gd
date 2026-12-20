@@ -103,7 +103,7 @@ func _process(delta):
 			var ward = false
 			if viewer != null and t.team != viewer.team and t.kind == "tower":
 				if refresh or not _ward.has(t):
-					_ward[t] = not arena.tower_has_friendly_minion(t, viewer.team)
+					_ward[t] = arena.tower_backdoor_on(t) and not arena.tower_has_friendly_minion(t, viewer.team)
 				ward = _ward[t] and near
 			t.ward = ward
 			if ward and kind == "idle":

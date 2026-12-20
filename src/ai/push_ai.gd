@@ -33,6 +33,8 @@ static func tick_secs() -> float:
 static func minions_at(arena, tower, team: int) -> bool:
 	if tower.kind != "tower":
 		return true   # altars and the crystal take full damage (no backdoor rule); the crystal does shoot
+	if arena.has_method("tower_backdoor_on") and not arena.tower_backdoor_on(tower):
+		return true   # second 水晶卫塔 (partner down): full damage without minions too
 	if arena.has_method("tower_has_friendly_minion"):
 		return arena.tower_has_friendly_minion(tower, team)
 	var reach = tower.atk_range + tower.radius
@@ -745,6 +747,8 @@ static func _dive_ok(u, tb, info: Dictionary, pt: Dictionary) -> bool:
 		return false
 	var t = info["target"]
 	var mult = float(arena.balance["tower"].get("no_minion_hero_dmg_mult", 0.3)) if arena.balance.has("tower") else 0.3
+	if arena.has_method("tower_backdoor_on") and not arena.tower_backdoor_on(info["target"]):
+		mult = 1.0
 	var dps = 0.0
 	for a in tb.allies():
 		if a.distance_to(t) <= _num(dc, "team_radius", 24.0) and not (a.hp / a.max_hp < _num(dc, "hp", 0.6)):

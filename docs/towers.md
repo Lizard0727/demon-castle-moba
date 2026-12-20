@@ -88,6 +88,9 @@ minion, cannon, super minion, of the attacker's team, including the shadow lord)
 * An enemy minion near the tower, a friendly minion outside the range, or a dead one does not count.
 * Seals and the throne are not affected (only `kind == "tower"`: lane and nexus towers).
 * AI helper: `Arena.tower_has_friendly_minion(tower, team)` (cheap loop over `units`, same test on host and client).
+* v0.12.3: the two 水晶卫塔 are protected only while both stand. Once one falls, the other takes full hero damage without
+  minions too (`Arena.tower_backdoor_on`, `nexus_tower.partner_down_no_backdoor`, default true); its ring no longer turns
+  violet and the bot push / dive logic treats it as open. Lane towers keep the rule.
 
 Player feedback (host and online clients, `TowerRings`, only needs `arena.units`): the ring of an enemy tower with no
 friendly minion turns violet, its health bar gets a full shield strip, and while you are attacking it a floating hint
@@ -114,6 +117,6 @@ its two base towers as **水晶卫塔**. Code: `src/gameplay/structure_rules.gd`
 Shields use `Unit.shield` (absorbed before hp, shown as the white segment on the overhead bar, replicated in the net snapshot);
 `StructureRules.tick` (host) removes what is left when the timer runs out. The dome (`StructureShieldFx`) reads the replicated
 shield, so online clients see it too. Altar / crystal shields announce through `notice` (`我方/敌方…祭坛获得护盾`).
-The backdoor rule (-70 % without minions) still applies to towers only, not to altars or the crystal.
+The backdoor rule (-70 % without minions) still applies to towers only, not to altars or the crystal. Of the two 水晶卫塔, only the first one to fall has it (see above).
 Bot AI: the dive estimate counts the shield (`PushAI._dive_ok`). Voice clips `voice_*_inhibitor_destroyed` / `voice_throne_attack`
 still say 封印 / 王座 until they are regenerated with `tools/asset-pipeline/gen_voice.py` (texts updated there).

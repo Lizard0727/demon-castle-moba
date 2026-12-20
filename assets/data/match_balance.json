@@ -465,7 +465,8 @@
   "gold": 0,
   "xp": 0,
   "minion_dmg_mult": 1.0,
-  "hero_dmg_mult": 1.2
+  "hero_dmg_mult": 1.2,
+  "partner_down_no_backdoor": true
  },
  "camp_buff": {
   "hp": 1500,
