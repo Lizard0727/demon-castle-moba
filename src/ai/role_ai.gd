@@ -23,6 +23,10 @@ static func plan(u, tb) -> Dictionary:
 	var fp = FightAI.plan(u, tb)   # teamfight: join / group fight / retreat from a lost fight
 	if not fp.is_empty():
 		return fp
+	if bool(tb.push_state.get("finish", false)) and not tb.push_plan.is_empty() and (tb.push_plan.get("members", []) as Array).has(u.slot):
+		var fin = PushAI.plan(u, tb)   # 收尾 (检讨会 P4): the base is open, finishing it comes before objective calls and drifting
+		if not fin.is_empty():
+			return fin
 	var oc = tb.call_for(u)
 	var disc = float(tier.get("discipline", 0.85))
 	if not oc.is_empty() and randf() < 0.4 + 0.6 * disc:
