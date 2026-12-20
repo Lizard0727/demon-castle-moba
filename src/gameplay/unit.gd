@@ -91,6 +91,7 @@ var _disp_left = 0.0
 var _regen_acc = 0.0
 var _fear_dir = Vector3.ZERO
 var last_hit_time = -100.0
+var enemy_hit_time = -100.0   # last time an enemy unit actually damaged this unit
 var _visual_skipped = false
 var seen = true               # visible to the player's team (fog of war)
 var velocity = Vector3.ZERO   # measured world velocity (AI target leading)
@@ -668,6 +669,8 @@ func visible_to(viewer):
 		return false   # hiding in a bush
 	if not status.has("stealth") or status.has("revealed"):
 		return true
+	if viewer != null and viewer.kind in ["tower", "seal", "throne"]:
+		return true   # stealth does not hide from buildings (same exception as the bush rule above)
 	return viewer == null or viewer.team == team or distance_to(viewer) < 3.0
 
 
@@ -855,6 +858,8 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 			and source.kind != "tower" and source.team != team and amount > 0.0:
 		source.take_damage(amount * item_bonus["thorns"], self, true, true)
 	last_hit_time = arena.elapsed
+	if source != null and is_instance_valid(source) and source.team != team and amount + shield_absorbed > 0.0:
+		enemy_hit_time = arena.elapsed   # 墨渊's ink pool: no re-stealth for a moment after enemy damage
 	if source != null and is_instance_valid(source):
 		var attacker = source
 		if source.kind == "summon" and Unit.valid(source.summon_owner):

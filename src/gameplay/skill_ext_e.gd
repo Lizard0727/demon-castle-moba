@@ -242,10 +242,26 @@ static func _ink_tick(u, ps: Dictionary) -> void:
 	var pc = ps.get("pool", {})
 	if not u.status.has("stealth") and not u.status.has("inked"):
 		SkillVfx.play(u.arena, "ink_veil", Color(0.1, 0.1, 0.12), {"center": u.global_position, "radius": 0.9, "origin": u.global_position, "dir": Vector3.FORWARD})
-	if float(u.atk_timer) <= 0.05 or u.attack_target == null:
+	var hurt = u.arena.elapsed - float(u.enemy_hit_time) < float(pc.get("hurt_lock", 1.5))   # damaged by an enemy: no stealth for a moment
+	if not hurt and (float(u.atk_timer) <= 0.05 or u.attack_target == null):
+		if not u.status.has("stealth"):
+			_stealth_cue(u, pc)
 		u.add_status("stealth", 0.35)
 	u.add_status("inked", 0.35)
 	u.add_status("haste", 0.35, {"pct": float(pc.get("haste", 0.25))})
+
+
+## Counterplay cue when 墨渊 slips into stealth: a short ink sound (heard only close by, audio_cues "ink_stealth" max_dist)
+## and an ink puff on the spot. Throttled so attack-to-attack re-stealth does not spam it.
+static func _stealth_cue(u, pc: Dictionary) -> void:
+	var now = u.arena.elapsed
+	if now - float(u.passive_state.get("x_ink_cue_t", -100.0)) < float(pc.get("cue_gap", 2.0)):
+		return
+	u.passive_state["x_ink_cue_t"] = now
+	u.arena.sfx("ink_stealth", u.global_position)
+	if u.status.has("inked"):   # first step into the pool already drew its veil above
+		SkillVfx.play(u.arena, "ink_veil", Color(0.1, 0.1, 0.12), {"center": u.global_position, "radius": 1.1, "origin": u.global_position, "dir": Vector3.FORWARD})
+	_log("stealth_cue", {})
 
 
 static func _inside(zone, p: Vector3, pad: float) -> bool:

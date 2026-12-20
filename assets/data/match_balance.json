@@ -110,11 +110,11 @@
   "first_spawn": 600.0,
   "warn_secs": 30.0,
   "empower_minions": true,
-  "empower_until_lord_dies": true,
+  "empower_until_lord_dies": false,
   "buff_regen_pct": 0.012,
   "buff_respawn_mult": 0.7,
   "buff_name": "魔王祝福",
-  "buff_desc": "全队伤害 +12%，每秒回复 1.2% 最大生命，复活时间 -30%，兵线强化 +30%（持续到魔王之影阵亡）；并召唤魔王之影为你们推线。",
+  "buff_desc": "50 秒内全队伤害 +12%，每秒回复 1.2% 最大生命，复活时间 -30%，兵线强化 +30%；并召唤魔王之影为你们推线。",
   "shadow": {
    "name": "魔王之影",
    "hp": 6500,
@@ -465,7 +465,8 @@
   "gold": 0,
   "xp": 0,
   "minion_dmg_mult": 1.0,
-  "hero_dmg_mult": 1.2
+  "hero_dmg_mult": 1.2,
+  "partner_down_no_backdoor": true
  },
  "camp_buff": {
   "hp": 1500,

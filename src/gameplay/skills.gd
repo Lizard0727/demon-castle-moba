@@ -291,7 +291,8 @@ static func _run_action(ctx):
 		"summon":
 			_summon(ctx)
 		"buff":
-			if FxKit.has_recipe(fx_key(ctx["caster"], ctx["sk"])):   # buffs had no cast effect; heroes with a recipe show one
+			if FxKit.has_recipe(fx_key(ctx["caster"], ctx["sk"])) or str(ctx["sk"].get("vfx", "")) != "" or ctx["sk"].has("pfx"):
+				# a buff shows its recipe, or else the skill's own vfx / pfx fields (奈亚 R/W, 哈斯塔 R, 墨渊 E had none)
 				var o = ctx["origin"]
 				_vfx(ctx, {"origin": o, "dir": ctx["dir"], "center": o, "radius": maxf(1.2, float(ctx["sk"].get("radius", 1.2))),
 					"from": o, "to": o + ctx["dir"] * 2.0})

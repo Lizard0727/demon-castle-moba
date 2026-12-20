@@ -16,6 +16,9 @@ Data: `assets/data/runes.json`. Code: `src/meta/runes.gd` (pure helpers), `src/m
   `match_base + win_bonus + per_minute × minutes` (× `rewards.mode_mult`, practice 0.5). Level n → n+1 needs `base + per_level × n`
   (1 → 40 ≈ 10 140 xp, ~90 matches). 1 精粹 = `essence_xp` rune xp.
 - Bots: rune level from `bot_levels` by AI level, random unlocked gems (seeded by match seed + slot, `MatchBuilder.bot_runes`).
+- v0.12.3 cap (all modes): a bot's rune level is at most the human's level for their hero's lane + `bot_over_player` (5);
+  in rooms the highest human counts (`MatchBuilder.cap_bot_runes`, called by `finalize`, `MetaFlow._add_player_runes` and
+  `NetSession.host_start`; gems re-legalised with `Runes.fix_choice`). Configs with no human loadout (sims, tests) are not capped.
 - Online: clients send their loadout with `c_set_runes` after `c_hello`; the host keeps it on the roster entry and puts it in the
   MatchConfig. The host's own runes are added by `MetaFlow.start_match`.
 - MatchConfig: player key `runes` = `{lane: {level, effect, stats: [id, id]}}`. No key = no rune (old configs, tests, sims by default).

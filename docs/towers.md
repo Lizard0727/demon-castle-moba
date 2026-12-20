@@ -88,6 +88,9 @@ minion, cannon, super minion, of the attacker's team, including the shadow lord)
 * An enemy minion near the tower, a friendly minion outside the range, or a dead one does not count.
 * Seals and the throne are not affected (only `kind == "tower"`: lane and nexus towers).
 * AI helper: `Arena.tower_has_friendly_minion(tower, team)` (cheap loop over `units`, same test on host and client).
+* v0.12.3: the two 水晶卫塔 are protected only while both stand. Once one falls, the other takes full hero damage without
+  minions too (`Arena.tower_backdoor_on`, `nexus_tower.partner_down_no_backdoor`, default true); its ring no longer turns
+  violet and the bot push / dive logic treats it as open. Lane towers keep the rule.
 
 Player feedback (host and online clients, `TowerRings`, only needs `arena.units`): the ring of an enemy tower with no
 friendly minion turns violet, its health bar gets a full shield strip, and while you are attacking it a floating hint
@@ -109,11 +112,11 @@ its two base towers as **水晶卫塔**. Code: `src/gameplay/structure_rules.gd`
 | crystal shield cycle: 20 % max hp shield, lasts 60 s, a new one every 120 s; the first comes the moment the crystal is exposed (both 水晶卫塔 down), then 120 s after each grant | `throne.shield` | `pct` 0.2, `lasts` 60, `every` 120 |
 | super minions: a lane gets one per wave only when the enemy altar of that lane is destroyed (+1 more while the boss buff runs) | | |
 | 保塔兵: a team whose three lane altars are all destroyed (crystal still standing) adds `per_lane` guards to every lane's wave | `guard_minion` | 1 per lane, hp 650, atk 42, armor 20, gold 30 (super-minion body; v0.12 check round 1: was 2 / 850 / 55 / 30, the team with all altars down won back 3 of 10 bot games) |
-| boss minion buff (+30 % minion hp / atk, +1 super minion): lasts while that team's 魔王之影 lives, ends when it dies; no lord -> `buff_secs` timer. Hero buff keeps its 50 s timer | `boss.empower_until_lord_dies` | true |
+| boss minion buff (+30 % minion hp / atk, +1 super minion): v0.12.3 fixed `buff_secs` (50 s), same as the hero buff (median 77 s / longest 163 s under the old rule). With the flag true it lasts while that team's 魔王之影 lives instead | `boss.empower_until_lord_dies` | false |
 
 Shields use `Unit.shield` (absorbed before hp, shown as the white segment on the overhead bar, replicated in the net snapshot);
 `StructureRules.tick` (host) removes what is left when the timer runs out. The dome (`StructureShieldFx`) reads the replicated
 shield, so online clients see it too. Altar / crystal shields announce through `notice` (`我方/敌方…祭坛获得护盾`).
-The backdoor rule (-70 % without minions) still applies to towers only, not to altars or the crystal.
+The backdoor rule (-70 % without minions) still applies to towers only, not to altars or the crystal. Of the two 水晶卫塔, only the first one to fall has it (see above).
 Bot AI: the dive estimate counts the shield (`PushAI._dive_ok`). Voice clips `voice_*_inhibitor_destroyed` / `voice_throne_attack`
 still say 封印 / 王座 until they are regenerated with `tools/asset-pipeline/gen_voice.py` (texts updated there).

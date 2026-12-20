@@ -36,6 +36,7 @@ func _process(_d) -> bool:
 func _run() -> void:
 	_test_data()
 	_test_curve_and_choice()
+	_test_bot_cap()
 	_test_profile()
 	await _test_match()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
@@ -131,6 +132,56 @@ func _test_curve_and_choice() -> void:
 		if f["effect"] != bl[lane]["effect"] or f["stats"] != bl[lane]["stats"]:
 			legal = false
 	_check(legal, "bot gems are all unlocked and legal")
+
+
+## P18 (v0.12.3): bots bring at most the human's own-lane rune level + 5, in every mode; rooms use the highest human.
+func _test_bot_cap() -> void:
+	print("bot cap")
+	var lobby = MatchBuilder.make_lobby("5v5", 77, "你")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var taken = [[], []]
+	for p in lobby["players"]:
+		var h = MatchBuilder.pick_bot_hero(rng, taken[int(p["team"])])
+		p["hero"] = h
+		taken[int(p["team"])].append(h)
+		if not bool(p["is_player"]):
+			p["ai_level"] = "pro"
+	var cfg = MatchBuilder.finalize(lobby)
+	_check(int(cfg["players"][1]["runes"]["mid"]["level"]) == 40, "no human loadout yet: bots keep their level (40)")
+	var human = cfg["players"][0]
+	var mine := {}
+	for lane in Runes.LANES:
+		mine[lane] = {"level": 1, "effect": "", "stats": []}
+	var hl = str(MetaData.hero(str(human["hero"])).get("lane", "mid"))
+	mine[hl] = {"level": 3, "effect": "", "stats": []}
+	human["runes"] = mine
+	_check(MatchBuilder.cap_bot_runes(cfg) == 8, "cap = own-lane level 3 + 5")
+	var ok := true
+	var legal := true
+	for p in cfg["players"]:
+		if bool(p["is_player"]):
+			continue
+		for lane in p["runes"].keys():
+			var e = p["runes"][lane]
+			if int(e["level"]) > 8:
+				ok = false
+			var f := Runes.fix_choice(lane, int(e["level"]), e["effect"], e["stats"])
+			if f["effect"] != e["effect"] or f["stats"] != e["stats"]:
+				legal = false
+	_check(ok, "every bot lane at or below 8")
+	_check(legal, "capped bot gems are unlocked and legal")
+	_check(int(human["runes"][hl]["level"]) == 3, "the human's own runes are untouched")
+	_check(MatchBuilder.cap_bot_runes(cfg) == 8, "idempotent")
+	# room: two humans, the higher one counts; bots below the cap keep their level
+	var room = {"players": [
+		{"slot": 0, "team": 0, "hero": human["hero"], "is_player": true, "runes": mine},
+		{"slot": 1, "team": 0, "hero": human["hero"], "is_player": false, "remote": true, "runes": {hl: {"level": 20, "effect": "", "stats": []}}},
+		{"slot": 2, "team": 1, "hero": human["hero"], "is_player": false, "runes": Runes.random_loadout(40, rng)},
+		{"slot": 3, "team": 1, "hero": human["hero"], "is_player": false, "runes": Runes.random_loadout(12, rng)}]}
+	_check(MatchBuilder.cap_bot_runes(room) == 25, "room cap = highest human 20 + 5")
+	_check(int(room["players"][2]["runes"]["top"]["level"]) == 25 and int(room["players"][3]["runes"]["top"]["level"]) == 12, "40 -> 25, 12 stays")
+	_check(int(room["players"][1]["runes"][hl]["level"]) == 20, "remote human untouched")
 
 
 func _test_profile() -> void:

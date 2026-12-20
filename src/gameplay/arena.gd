@@ -514,6 +514,7 @@ func _spawn_structures():
 			nt.unit_name = "水晶卫塔"
 			nt.setup_simple("tower", team, balance["nexus_tower"], self, Color(0.45, 0.4, 0.3), Vector3(1.4, 5.0, 1.4), false)
 			nt.tier = 3
+			nt.set_meta("nexus", true)   # 水晶卫塔: once one falls, the other loses the no-minion protection (tower_backdoor_on)
 			nt.position = np
 			_add_unit(nt)
 			towers[team].append(nt)
@@ -1862,11 +1863,33 @@ func tower_has_friendly_minion(tower, team):
 	return false
 
 
+## True for a 水晶卫塔 (base tower): host units carry meta "nexus"; online clients only know the replicated name.
+static func is_nexus_tower(t) -> bool:
+	return t != null and is_instance_valid(t) and t.kind == "tower" and (t.has_meta("nexus") or t.tier == 3 or t.unit_name == "水晶卫塔")
+
+
+## False when the no-minion protection is off for `tower`: a 水晶卫塔 whose partner has already fallen
+## (`nexus_tower.partner_down_no_backdoor`, default true; v0.12.3 crystal-phase fix). Every other tower: true.
+func tower_backdoor_on(tower) -> bool:
+	if not Arena.is_nexus_tower(tower):
+		return true
+	if not bool(balance.get("nexus_tower", {}).get("partner_down_no_backdoor", true)):
+		return true
+	var living = 0
+	for t in towers.get(tower.team, []):
+		if Arena.is_nexus_tower(t) and not t.dead:
+			living += 1
+	return living >= map.nexus_positions(tower.team).size()
+
+
 ## Multiplier on `source`'s damage to `tower`: `no_minion_hero_dmg_mult` for hero-owned damage while no friendly minion
 ## is in the tower's range, else 1. Minions, super minions, the shadow lord, towers and neutrals are never reduced.
+## The second 水晶卫塔 (its partner already down) is never protected (tower_backdoor_on).
 func tower_hero_dmg_mult(tower, source):
 	var h = Arena.hero_side(source)
 	if h == null or h.team == tower.team:
+		return 1.0
+	if not tower_backdoor_on(tower):
 		return 1.0
 	if tower_has_friendly_minion(tower, h.team):
 		return 1.0

@@ -3,6 +3,7 @@
   "level_cap": 40,
   "xp": {"base": 60, "per_level": 10, "match_base": 40, "win_bonus": 30, "per_minute": 3, "cap_minutes": 40, "essence_xp": 20},
   "bot_levels": {"afk": 1, "noob": 5, "pig": 8, "normal": 15, "good": 22, "strong": 30, "expert": 36, "terrifying": 40, "pro": 40},
+  "bot_over_player": 5,
   "stat_names": {"hp": "生命", "atk": "攻击", "speed": "移速", "armor": "物防", "mr": "法防", "atk_speed": "攻速", "skill_dmg": "技能伤害", "cdr": "冷却缩减", "lifesteal": "吸血", "spell_vamp": "法术吸血", "armor_pen": "物理穿透", "magic_pen": "法术穿透", "hp_regen": "生命回复", "sanity_regen": "理智回复", "sanity_max": "理智上限", "heal_power": "治疗护盾效果", "tenacity": "韧性", "thorns": "反伤", "jungle_dmg": "对野怪伤害", "camp_gold": "野怪金币"},
   "pct_stats": ["atk_speed", "skill_dmg", "cdr", "lifesteal", "spell_vamp", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"],
   "runes": [
