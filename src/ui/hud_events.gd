@@ -41,7 +41,7 @@ var kill_banner = null
 var notice_label: Label = null   ## Hud's toast line at the top centre; the banners below make room for it
 var covered := false             ## Hud: a full panel (the shop) is open, hide the banners over it
 
-const COMMANDS = [["attack", "进攻"], ["retreat", "撤退"], ["gather", "集合"], ["defend", "防守"], ["push", "推塔"], ["objective", "打龙/魔王"], ["farm", "发育"], ["danger", "小心"]]
+const COMMANDS = [["attack", "进攻"], ["retreat", "撤退"], ["gather", "集合"], ["defend", "防守"], ["push", "推塔"], ["objective", "打巨兽/魔王"], ["farm", "发育"], ["danger", "小心"]]
 
 
 func setup(p_arena, p_theme):
@@ -385,7 +385,7 @@ func _build_chat():
 	_chat_log.add_theme_constant_override("separation", 2)
 	add_child(_chat_log)
 	_chat_input = LineEdit.new()
-	_chat_input.placeholder_text = "输入聊天或指令（进攻 / 撤退 / 集合 / 防守 / 推塔 / 打龙 / 发育），回车发送，Esc 取消"
+	_chat_input.placeholder_text = "输入聊天或指令（进攻 / 撤退 / 集合 / 防守 / 推塔 / 打巨兽 / 发育），回车发送，Esc 取消"
 	_chat_input.set_anchors_preset(Control.PRESET_BOTTOM_LEFT, true)
 	_chat_input.anchor_top = 1.0
 	_chat_input.anchor_bottom = 1.0
@@ -396,7 +396,7 @@ func _build_chat():
 	_chat_input.visible = false
 	_chat_input.max_length = 60
 	if TouchMode.enabled():
-		_chat_input.placeholder_text = "输入聊天或指令（进攻 / 撤退 / 集合 / 防守 / 推塔 / 打龙 / 发育）"
+		_chat_input.placeholder_text = "输入聊天或指令（进攻 / 撤退 / 集合 / 防守 / 推塔 / 打巨兽 / 发育）"
 		_chat_input.offset_top = -176
 		_chat_input.offset_bottom = -120
 		_chat_input.add_theme_font_size_override("font_size", 22)
@@ -562,7 +562,7 @@ func _build_map():
 	_map_hint = Label.new()
 	_map_hint.add_theme_font_size_override("font_size", 15)
 	_map_hint.add_theme_color_override("font_color", Color(0.75, 0.75, 0.85))
-	_map_hint.text = "M / Esc / 返回键 / 点击空白处 / ✕ 关闭 · 选择指令后点击地图位置 · 也可在聊天中输入指令词（如“打龙”“撤退”）"
+	_map_hint.text = "M / Esc / 返回键 / 点击空白处 / ✕ 关闭 · 选择指令后点击地图位置 · 也可在聊天中输入指令词（如“打巨兽”“撤退”）"
 	vb.add_child(_map_hint)
 	_select_cmd("attack")
 

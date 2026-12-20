@@ -1066,7 +1066,7 @@ func _assist_hint(camp, attacker):
 	if jungle_assist_pair(camp, attacker).is_empty():
 		return
 	attacker.set_meta("assist_hint_t", elapsed)
-	spawn_popup(attacker.global_position + Vector3(0, 3.6, 0), str(a.get("hint", "协同打野：收益归打野")), Color(1.0, 0.85, 0.4))
+	spawn_popup(attacker.global_position + Vector3(0, 3.6, 0), str(a.get("hint", "野怪收益归拾荒者")), Color(1.0, 0.85, 0.4))
 
 
 ## Jungle kill heal (docs/jungle.md): the killer hero alone heals `kill_heal_pct_camp` (plain camps) / `kill_heal_pct_buff`
@@ -1102,7 +1102,7 @@ func killer_label(k) -> String:
 	if k.kind == "summon" and k.summon_owner != null and is_instance_valid(k.summon_owner):
 		return "%s的召唤物" % killer_label(k.summon_owner)
 	if bool(k.get_meta("shadow_lord", false)):
-		return "暗影领主"
+		return "魔王之影"
 	if bool(k.get_meta("guard", false)):
 		return "保塔兵"
 	var by_kind = {"minion": "小兵", "ranged_minion": "远程小兵", "super_minion": "超级小兵", "cannon": "炮车", "camp": "野怪", "boss": "魔王", "beast": "深渊巨兽", "tower": "防御塔", "throne": "水晶", "seal": "祭坛", "inhibitor": "祭坛", "fountain": "泉水"}
@@ -1189,7 +1189,7 @@ func _on_structure_died(unit, killer, kh):
 	else:
 		team_altars[other] += 1
 		game_event.emit("inhibitor_destroyed", {"team": unit.team, "lane": lane})
-		notice.emit("%s祭坛被破坏，%s超级小兵出击" % ["我方" if unit.team == player_team else "敌方", "敌方" if unit.team == player_team else "我方"])
+		notice.emit("%s %s被破坏，%s超级小兵出击" % ["我方" if unit.team == player_team else "敌方", Announcer.place_name(self, lane, "祭坛"), "敌方" if unit.team == player_team else "我方"])
 		seals[unit.team].erase(lane)
 
 

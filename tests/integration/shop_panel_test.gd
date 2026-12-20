@@ -109,7 +109,7 @@ func _run() -> void:
 	_check(absf(c.x - vp.x * 0.5) < 2.0 and absf(c.y - vp.y * 0.5) < 2.0, "panel centered: %s vs %s" % [str(c), str(vp * 0.5)])
 	_check(panel._panel.get_global_rect().size.x <= vp.x and panel._panel.get_global_rect().size.y <= vp.y, "panel fits viewport")
 	# tab names (from role_names.json) and order
-	var want_tabs := ["我的出装", "推荐", "全部", "物伤", "法伤", "物防", "法防", "守灯", "拾荒", "行装"]
+	var want_tabs := ["我的出装", "推荐", "全部", "物伤", "法伤", "护甲", "魔抗", "守灯", "拾荒", "行装"]
 	var got_tabs: Array = []
 	for b in panel._tabs_box.get_children():
 		got_tabs.append(b.text)

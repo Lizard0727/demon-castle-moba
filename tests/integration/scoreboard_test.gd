@@ -103,5 +103,25 @@ func _run() -> void:
 	ca._net_team_gold = g.get("tg", [])
 	_check(ca.team_gold_totals() == [int(g["tg"][0]), int(g["tg"][1])], "client: team_gold_totals uses the host totals")
 	ca.free()
+	# kill feed / structure lines (检讨会 P28 + P32): non-hero killers are named, lane and building are separated
+	var feed = []
+	arena.announcer.feed.connect(func(t, _c): feed.append(t))
+	var victim = null
+	for h in arena.heroes:
+		if h.team == me and h != arena.player:
+			victim = h
+			break
+	arena.game_event.emit("kill", {"victim_slot": victim.slot, "victim_team": me, "killer_slot": -1, "killer_team": 1 - me, "assists": [],
+		"streak": 0, "multikill": 0, "first_blood": false, "shutdown": false, "ace": false, "killer_kind": "tower", "killer_name": "防御塔"})
+	arena.game_event.emit("kill", {"victim_slot": victim.slot, "victim_team": me, "killer_slot": -1, "killer_team": 1 - me, "assists": [],
+		"streak": 0, "multikill": 0, "first_blood": false, "shutdown": false, "ace": false, "killer_kind": "boss", "killer_name": "魔王之影"})
+	arena.game_event.emit("tower_destroyed", {"team": 1 - me, "lane": 1, "tier": 1, "killer_slot": -1})
+	arena.game_event.emit("inhibitor_destroyed", {"team": 1 - me, "lane": 1})
+	var joined = " | ".join(PackedStringArray(feed))
+	_check(feed.has("防御塔 击杀了 %s" % victim.display_name), "feed names the tower as killer (%s)" % joined)
+	_check(feed.has("魔王之影 击杀了 %s" % victim.display_name), "feed names 魔王之影 as killer (%s)" % joined)
+	_check(feed.has("敌方 祭坛路 · 外塔被摧毁"), "tower line: lane · building (%s)" % joined)
+	_check(feed.has("敌方 祭坛路 · 祭坛被破坏"), "altar line: lane · building (%s)" % joined)
+	_check(not joined.contains("被处决"), "no 被处决了")
 	print("scoreboard_test: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)

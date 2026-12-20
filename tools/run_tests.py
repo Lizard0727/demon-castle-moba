@@ -77,6 +77,7 @@ TESTS = {
     "bot_names_test":    dict(timeout=120, needs_result=True),
     "respawn_test":      dict(timeout=180, needs_result=True),   # respawn at the spawn point (host + client)
     "scoreboard_test":   dict(timeout=120, needs_result=True),   # 战绩面板 columns, footer, team totals in the snapshot
+    "terms_test":        dict(timeout=120, needs_result=True),   # docs/terms.md: no retired words in player-visible strings
 }
 # Pseudo-tests that are not godot scripts (they appear in --list / --only like the others).
 EXTRA = {

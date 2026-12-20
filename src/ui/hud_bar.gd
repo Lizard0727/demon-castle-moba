@@ -175,7 +175,7 @@ class StatPanel extends Control:
 			["攻击", "%d" % int(p.atk), "攻击力：基础攻击伤害"],
 			["攻速", "%.2f" % asp, "攻击速度：每秒普攻次数"],
 			["护甲", "%d" % int(p.armor), "护甲：减免物理伤害"],
-			["魔抗", "%d" % int(p.mr), "魔法抗性：减免魔法伤害"],
+			["魔抗", "%d" % int(p.mr), "魔抗：减免魔法伤害"],
 			["射程", "%.1f" % p.atk_range, "普攻射程"],
 			["移速", String.num(p.speed, 2), "移动速度"],
 			["冷缩", "%d%%" % int(round(float(p.item_bonus["cdr"]) * 100.0)), "冷却缩减：技能冷却更快"],
