@@ -83,6 +83,11 @@ EXTRA = {
     # Screenshot regression: needs a (virtual) display, so it is SKIPped without xvfb-run and by --fast.
     "shot_regression": dict(timeout=600, long=True, display=True,
                             cmd=["bash", "tools/shot_regression.sh"]),
+    # Skill projectiles at a fixed 12 fps (big steps per frame): guards the swept hit check in skill_projectile.gd.
+    # Before that fix orrin/maelis/morwen/tamsin Q flew through their targets here.
+    "hero_audit_fps12": dict(timeout=300, needs_result=True,
+                             cmd=["bash", "-c", '"$GODOT" --headless --fixed-fps 12 --path . '
+                                                '--script res://tests/integration/hero_audit_test.gd']),
 }
 DEFAULTS = dict(timeout=300, long=False, args=[], quick_args=None, display=False, needs_result=False, cmd=None)
 
