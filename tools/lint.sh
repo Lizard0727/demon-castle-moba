@@ -2,7 +2,7 @@
 # GDScript lint (gdtoolkit). Style findings are reported but do NOT fail; a file that gdtoolkit cannot parse DOES fail,
 # unless it is listed in tools/lint_parse_allowlist.txt (valid Godot syntax that gdtoolkit does not support yet).
 #
-# Install (no venv needed; use `--user` or a venv if you prefer):   pip install 'gdtoolkit==4.*'
+# Install (no venv needed; use `--user` or a venv if you prefer):   pip install -r tools/requirements-dev.txt
 # Usage:  tools/lint.sh [--strict] [paths...]      default paths: src tests tools
 #   --strict   also exit 1 when style problems are found (not used in CI; there is a baseline, see docs/dev-workflow.md)
 # Config: .gdlintrc at the repo root. Report: build/lint/gdlint.txt (+ build/lint/summary.txt).
@@ -23,7 +23,7 @@ done
 
 PY="${PYTHON:-python3}"
 if ! command -v gdlint >/dev/null 2>&1 || ! "$PY" -c 'import gdtoolkit' 2>/dev/null; then
-  echo "gdtoolkit not found. Install it with:  pip install 'gdtoolkit==4.*'   (then re-run; needs gdlint on PATH)" >&2
+  echo "gdtoolkit not found. Install it with:  pip install -r tools/requirements-dev.txt   (then re-run; needs gdlint on PATH)" >&2
   exit 2
 fi
 echo "using $(gdlint --version 2>&1 | head -1) (gdtoolkit)"

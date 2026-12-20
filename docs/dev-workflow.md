@@ -33,7 +33,7 @@ Do not run two runs in one checkout at the same time (net tests use localhost po
 ## 2. Lint and format (gdtoolkit)
 
 ```bash
-pip install -r tools/requirements-dev.txt       # or: pip install 'gdtoolkit==4.*'  (no venv required)
+pip install -r tools/requirements-dev.txt       # gdtoolkit is pinned there (4.8.0); no venv required
 tools/lint.sh                  # parse check (fails) + gdlint style report (advisory)
 tools/lint.sh --strict         # style problems fail too (not used in CI)
 tools/format_check.sh          # gdformat --check, report only, always exit 0
@@ -51,9 +51,10 @@ max-returns, no-elif-return, no-else-return, function-arguments-number, leaving 
 27 unused-argument, 14 function-variable-name (`P`, `R`, `T` constants-as-variables), 2 function-argument-name,
 2 expression-not-assigned, 2 class-variable-name, 1 duplicated-load.
 
-**gdtoolkit cannot parse valid Godot 4.7 syntax in one file**: `src/meta/meta_flow.gd:204`, a one-line lambda with an `if`
-statement body (`connect(func(): if state == State.NET_MENU: open_net_lobby())`). It is allowlisted (and therefore also not style-linted
-and not checked by gdformat). Splitting that lambda over lines would let it parse; remove the allowlist entry then.
+**gdtoolkit cannot parse a one-line lambda with an `if` statement body** (`connect(func(t): if t == "x": done = true)`),
+which is valid Godot 4.7. Write such lambdas over several lines; the allowlist is empty now (meta_flow.gd was split earlier,
+net_lobby_screen.gd and net_relay_test.gd in the P46 fix, which is what kept CI red from 12/14). gdtoolkit is pinned to 4.8.0 in
+tools/requirements-dev.txt so a new release cannot change the parse result by itself; bump it on purpose and run tools/lint.sh.
 
 **Formatting is not applied yet.** `gdformat --check` would reformat 105 of 114 files, so reformatting is deliberately left
 for one dedicated, mechanical commit (`gdformat src tests tools`, then run the full tests) at a quiet moment, never mixed with feature

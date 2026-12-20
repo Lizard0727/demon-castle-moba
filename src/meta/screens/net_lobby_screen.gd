@@ -70,7 +70,11 @@ func _build() -> void:
 	if _party():
 		session.draft_changed.connect(_on_draft_changed)
 		session.draft_error.connect(func(t: String): MetaUI.toast(self, t, MetaUI.RED))
-		session.notice_received.connect(func(t: String): if is_inside_tree(): MetaUI.toast(self, t, MetaUI.RED))
+		session.notice_received.connect(
+			func(t: String):
+				if is_inside_tree():
+					MetaUI.toast(self, t, MetaUI.RED)
+		)
 		_draft_t = float(session.draft_state.get("t", 0.0))
 	_refresh()
 
