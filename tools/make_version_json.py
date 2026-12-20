@@ -2,9 +2,22 @@
 """Write version.json for the `downloads` branch from assets/data/version.json + a notes file.
 
   python3 tools/make_version_json.py --notes notes.txt [--out version.json] [--force]
+         [--platforms windows,linux] [--release-base URL]
          [--windows MoWangCheng-windows.zip --macos MoWangCheng-macos.zip
           --linux MoWangCheng-linux.zip --android MoWangCheng-android.apk]
+         [--windows-url URL --macos-url URL --linux-url URL --android-url URL]
          [--mails mails.json] [--events events.json] [--history history.json] [--dist DIR]
+
+--platforms: the platforms that were really packaged for this release (comma separated: windows, macos, linux, android).
+Only these go into "files"; the game does not offer an update on a platform that is missing (its 更新 screen says
+「此平台暂未提供新版」), so players there are not sent an old package. Default: the platforms whose file is in --dist; without
+--dist all four (with a warning).
+
+--release-base: URL prefix of a GitHub Release's attachments, e.g.
+https://github.com/Lizard0727/demon-castle-moba/releases/download/v0.12.3/ . Every listed platform's file is then written
+as a full URL (prefix + file name), so the packages can live in the Release (2 GiB per file) instead of the downloads
+branch (100 MiB per file). --windows-url etc. give one platform's full URL instead. A full URL in "files" is used as it
+is by every game build since the updater was added; names without http(s) are still joined to download_base.
 
 --mails: optional JSON file with a "mails" array (or a bare array) that is copied into the manifest; the game merges
 it into the player's 信箱 at launch (docs/mailbox.md; tools/examples/mails.example.json). The mails are validated here
@@ -33,16 +46,57 @@ ap.add_argument("--events", help="JSON file with remote events (array, or {\"eve
 ap.add_argument("--history", help="JSON file with older versions' notes (array or {\"history\": [...]})")
 ap.add_argument("--dist", help="folder with the built files, to write sizes + sha256")
 ap.add_argument("--version-file", default=os.path.join(root, "assets", "data", "version.json"))
+PLATFORMS = ("windows", "macos", "linux", "android")
 for k, v in (("windows", "MoWangCheng-windows.zip"), ("macos", "MoWangCheng-macos.zip"),
              ("linux", "MoWangCheng-linux.zip"), ("android", "MoWangCheng-android.apk")):
     ap.add_argument("--" + k, default=v)
+    ap.add_argument("--" + k + "-url", dest=k + "_url", help="full download URL of the %s package (e.g. a Release attachment)" % k)
+ap.add_argument("--platforms", help="comma separated platforms packaged in this release (windows,macos,linux,android)")
+ap.add_argument("--release-base", help="URL prefix of the GitHub Release attachments; files become full URLs")
 a = ap.parse_args()
+
+
+def _is_url(x):
+    return str(x).startswith("http://") or str(x).startswith("https://")
+
+
+if a.platforms is not None:
+    plats = [p.strip().lower() for p in a.platforms.split(",") if p.strip()]
+    bad = [p for p in plats if p not in PLATFORMS]
+    if bad:
+        sys.exit("--platforms: unknown platform(s) %s (use %s)" % (", ".join(bad), ", ".join(PLATFORMS)))
+    if not plats:
+        sys.exit("--platforms: list at least one platform")
+elif a.dist:
+    plats = [k for k in PLATFORMS if os.path.isfile(os.path.join(a.dist, os.path.basename(getattr(a, k))))]
+    if not plats:
+        sys.exit("--dist %s holds none of the package files; pass --platforms" % a.dist)
+    print("platforms (found in --dist): " + ", ".join(plats))
+else:
+    plats = list(PLATFORMS)
+    print("warning: no --platforms and no --dist: listing all four platforms. Pass --platforms with only the ones you packaged.")
+if a.release_base and not _is_url(a.release_base):
+    sys.exit("--release-base must be a full http(s) URL")
+files = {}
+for k in PLATFORMS:
+    if k not in plats:
+        continue
+    url = getattr(a, k + "_url")
+    if url:
+        if not _is_url(url):
+            sys.exit("--%s-url must be a full http(s) URL" % k)
+        files[k] = url
+    elif a.release_base and not _is_url(getattr(a, k)):
+        files[k] = a.release_base.rstrip("/") + "/" + os.path.basename(getattr(a, k))
+    else:
+        files[k] = getattr(a, k)
+    if a.dist and not os.path.isfile(os.path.join(a.dist, os.path.basename(files[k].split("?")[0]))):
+        sys.exit("--platforms lists %s but %s is not in --dist %s" % (k, os.path.basename(files[k]), a.dist))
 v = json.load(open(a.version_file, encoding="utf-8"))
 if not isinstance(v.get("build"), int):
     sys.exit("assets/data/version.json needs an integer build")
 notes = open(a.notes, encoding="utf-8").read().strip()
-out = {"version": v["version"], "build": v["build"], "notes": notes, "force": a.force,
-       "files": {k: getattr(a, k) for k in ("windows", "macos", "linux", "android")}}
+out = {"version": v["version"], "build": v["build"], "notes": notes, "force": a.force, "files": files}
 if a.history:
     hist = json.load(open(a.history, encoding="utf-8"))
     if isinstance(hist, dict):
@@ -58,8 +112,8 @@ if a.history:
 if a.dist:
     import hashlib
     sizes, hashes = {}, {}
-    for k in ("windows", "macos", "linux", "android"):
-        fp = os.path.join(a.dist, os.path.basename(getattr(a, k)))
+    for k in files:
+        fp = os.path.join(a.dist, os.path.basename(files[k].split("?")[0]))
         if os.path.isfile(fp):
             sizes[k] = os.path.getsize(fp)
             hashes[k] = hashlib.sha256(open(fp, "rb").read()).hexdigest()
@@ -152,4 +206,4 @@ if a.events:
 with open(a.out, "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False, indent=2)
     f.write("\n")
-print("wrote", a.out, "version", out["version"], "build", out["build"], ("+ %d mails" % len(out["mails"])) if "mails" in out else "", ("+ %d events" % len(out["events"])) if "events" in out else "")
+print("wrote", a.out, "version", out["version"], "build", out["build"], "platforms", ",".join(files), ("+ %d mails" % len(out["mails"])) if "mails" in out else "", ("+ %d events" % len(out["events"])) if "events" in out else "")

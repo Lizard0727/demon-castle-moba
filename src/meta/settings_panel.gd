@@ -272,6 +272,8 @@ func _build_about() -> void:
 	_content.add_child(MetaUI.label("当前版本：" + Updater.version_text(), 20, MetaUI.CREAM))
 	var latest = Updater.latest
 	var lt = "尚未检查" if latest.is_empty() else ("发现新版本 v%s（build %d）" % [latest.get("version", "?"), int(latest.get("build", 0))] if Updater.has_update() else "已是最新版本")
+	if not latest.is_empty() and Updater.newer_elsewhere(latest, int(Updater.local_version()["build"])):
+		lt = "此平台暂未提供新版"
 	var l = MetaUI.label("更新状态：%s    上次检查：%s" % [lt, Updater.time_text(Updater.last_check_unix)], 16, MetaUI.GOLD_HI if Updater.has_update() else MetaUI.DIM)
 	l.name = "AboutStatus"
 	_content.add_child(l)

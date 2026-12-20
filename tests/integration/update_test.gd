@@ -90,6 +90,12 @@ func _run() -> void:
 	ok("force ignores skip", Updater.should_prompt(mf, local_build, local_build + 1))
 	ok("relative file url joins download_base", Updater.file_url({"files": {"linux": "a.zip"}}, "linux") == str(Updater.config()["download_base"]) + "a.zip")
 	ok("config url is not the stub", str(Updater.config()["manifest_url"]).contains("raw.githubusercontent.com"))
+	# a release that was only built for some platforms (P47): the others get no prompt
+	var mw = Updater.parse_manifest(_manifest(local_build + 1, true, "0.9.0", {"windows": "w.zip", "linux": "l.zip"}))
+	ok("platform without a package: no prompt (even forced)", Updater.should_prompt(mw, local_build, 0, "linux") and not Updater.should_prompt(mw, local_build, 0, "macos")
+		and not Updater.should_prompt(mw, local_build, 0, "android") and Updater.newer_elsewhere(mw, local_build, "macos") and not Updater.newer_elsewhere(mw, local_build, "windows"))
+	ok("full url (GitHub Release attachment) used as is", Updater.file_url({"files": {"windows": "https://github.com/o/r/releases/download/v1/MoWangCheng-windows.zip"}}, "windows")
+		== "https://github.com/o/r/releases/download/v1/MoWangCheng-windows.zip")
 
 	# ---- stub server
 	srv_dir = ProjectSettings.globalize_path("user://update_test_srv")
@@ -100,6 +106,7 @@ func _run() -> void:
 	_w("force.json", _manifest(local_build + 1, true))
 	_w("garbage.json", "not json at all")
 	_w("android.json", _manifest(local_build + 1))
+	_w("winlinux.json", _manifest(local_build + 1, false, "0.9.0", {"windows": "http://127.0.0.1:%d/test.zip" % port, "linux": "http://127.0.0.1:%d/test.zip" % port}))
 	var zp = ZIPPacker.new()
 	zp.open(srv_dir.path_join("test.zip"))
 	zp.start_file("MoWangCheng.x86_64")
@@ -163,6 +170,16 @@ func _run() -> void:
 	r = await _check(u, "force.json")
 	ok("force overrides skipped version", r.get("force", false) == true)
 	Settings.set_value("skipped_build", 0)
+	# release built only for Windows + Linux: a macOS / Android install is not prompted, no red dot
+	Updater.platform_override = "macos"
+	r = await _check(u, "winlinux.json")
+	ok("macOS, release without a macOS package -> silent, no red dot", r.is_empty() and not Updater.has_update() and int(Updater.latest.get("build", 0)) == local_build + 1)
+	Updater.platform_override = "android"
+	r = await _check(u, "winlinux.json")
+	ok("Android, release without an apk -> silent", r.is_empty() and not Updater.has_update())
+	Updater.platform_override = "linux"
+	r = await _check(u, "winlinux.json")
+	ok("Linux, same release -> update_found", r.get("build", 0) == local_build + 1 and Updater.has_update())
 
 	# ---- 更新 screen
 	var layer = CanvasLayer.new()
@@ -197,6 +214,17 @@ func _run() -> void:
 	scr0.on_escape()
 	ok("ESC / later leaves the screen", rs[0])
 	scr0.queue_free()
+	# newer build on the server, but not for this platform: one line, nothing to download
+	Updater.platform_override = "macos"
+	var np_info = await _check(u, "winlinux.json")
+	var np = MetaUpdateScreen.show_for(host, u, {})
+	np.suppress_os = true
+	await process_frame
+	ok("no-platform state: one line, no download", np_info.is_empty() and np.state == MetaUpdateScreen.S.NO_PLATFORM and np.status.text == "此平台暂未提供新版。"
+		and not np.btn_update.visible and not np.btn_skip.visible and not np._link_row.visible and np.btn_check.visible and np.latest_label.text.contains("0.9.0"), np.status.text)
+	await _shot("no_platform")
+	np.queue_free()
+	Updater.platform_override = "linux"
 	Updater.forget_checks()
 	# update available (history, sizes)
 	var hm = JSON.parse_string(_manifest(local_build + 1))

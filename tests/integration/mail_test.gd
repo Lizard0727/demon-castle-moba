@@ -443,7 +443,8 @@ func _test_manifest() -> void:
 		f.store_string(text)
 		f.close()
 	w.call("with_mails.json", JSON.stringify({"version": "9.9.9", "build": lb, "notes": "n", "force": false, "files": {}, "mails": _manifest_mails()}))
-	w.call("newer_mails.json", JSON.stringify({"version": "9.9.9", "build": lb + 1, "notes": "n", "force": false, "files": {}, "mails": _manifest_mails()}))
+	var all_files = {"windows": "w.zip", "macos": "m.zip", "linux": "l.zip", "android": "a.apk"}   # a newer build only prompts with a package for this platform
+	w.call("newer_mails.json", JSON.stringify({"version": "9.9.9", "build": lb + 1, "notes": "n", "force": false, "files": all_files, "mails": _manifest_mails()}))
 	w.call("plain.json", JSON.stringify({"version": "9.9.9", "build": lb, "notes": "n", "files": {}}))
 	w.call("garbage.json", "not json")
 	pid = OS.create_process("python3", ["-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", srv_dir])

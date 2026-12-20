@@ -6,7 +6,7 @@ extends MetaScreen
 ## (MetaFlow._on_update_found). A forced update has no 稍后 / 跳过 / back. Esc / back: cancels a running download and leaves.
 ## Android opens the apk link (system installer), after a mobile-data warning (setting update_mobile_warn).
 
-enum S { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, SKIPPED, DOWNLOADING, DONE, FAILED, CHECK_FAILED }
+enum S { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, SKIPPED, DOWNLOADING, DONE, FAILED, CHECK_FAILED, NO_PLATFORM }
 
 var state: int = S.IDLE
 var info: Dictionary = {}
@@ -50,7 +50,7 @@ static func show_for(host: Node, upd: Updater, manifest: Dictionary) -> MetaUpda
 
 
 func is_force() -> bool:
-	return bool(info.get("force", false)) and Updater.is_newer(info, int(Updater.local_version()["build"]))
+	return bool(info.get("force", false)) and Updater.is_newer(info, int(Updater.local_version()["build"])) and Updater.has_platform_file(info)
 
 
 func _build() -> void:
@@ -183,6 +183,8 @@ func _state_for(m: Dictionary) -> int:
 	var lb = int(Updater.local_version()["build"])
 	if not Updater.is_newer(m, lb):
 		return S.UP_TO_DATE
+	if not Updater.has_platform_file(m):   # the release did not include this platform
+		return S.NO_PLATFORM
 	return S.AVAILABLE if Updater.should_prompt(m, lb, int(Settings.get_value("skipped_build"))) else S.SKIPPED
 
 
@@ -226,6 +228,8 @@ func _refresh() -> void:
 			_set_status("正在检查更新…", false)
 		S.UP_TO_DATE:
 			_set_status("已是最新版本。", false, MetaUI.GREEN)
+		S.NO_PLATFORM:
+			_set_status("此平台暂未提供新版。", false, MetaUI.DIM)
 		S.AVAILABLE:
 			_set_status("发现新版本！" + ("此版本为必须更新。" if is_force() else ""), is_force())
 		S.SKIPPED:
