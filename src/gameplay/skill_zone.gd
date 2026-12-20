@@ -194,6 +194,8 @@ func _process(delta):
 func _barrier(mode):
 	var c = Vector3(global_position.x, 0, global_position.z)
 	for u in arena.units:
+		if u.dead and _jailed.has(u.get_instance_id()):
+			_jailed.erase(u.get_instance_id())   # died in the cage: released, a respawn is never pulled back in
 		if u.dead or u.team == caster.team or u.team < 0 or not (u.kind in ["hero", "summon"] + Skills.MINION_KINDS):
 			continue
 		var rel = Vector3(u.global_position.x - c.x, 0, u.global_position.z - c.z)

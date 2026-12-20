@@ -943,6 +943,9 @@ func clear_death_state():
 			if arena != null:
 				s["cd_left"] = maxf(float(s.get("cd_left", 0.0)), Skills.cooldown_of(self, s))
 		s.erase("anchor")
+	# 烬 R 血月屠场: an altar ends with its caster (its timer would otherwise freeze while dead and leash enemies after
+	# the respawn)
+	passive_state.erase("x_altars")
 
 
 func revive(pos):

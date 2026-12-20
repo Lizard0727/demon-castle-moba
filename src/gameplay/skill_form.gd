@@ -606,8 +606,9 @@ static func _altar_tick(u, list: Array, delta: float) -> void:
 		var c: Vector3 = al["center"]
 		var r = float(al.get("radius", 8.0))
 		# no walls, but nobody who was inside gets out: pulled back to the rim (blinks / flashes included)
-		for e in al["inside"]:
+		for e in (al["inside"] as Array).duplicate():
 			if not Unit.valid(e):
+				al["inside"].erase(e)   # died inside: forgotten, so the respawned hero is not dragged back from the fountain
 				continue
 			var off = e.global_position - c
 			off.y = 0.0
