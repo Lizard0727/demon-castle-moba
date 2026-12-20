@@ -85,13 +85,17 @@ func _match() -> void:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 3
 	var n = 0
-	for h in arena.heroes:
+	var names = BotNames.generate_many(rng, arena.heroes.size())
+	for i in range(arena.heroes.size()):
+		var h = arena.heroes[i]
+		if h != p:
+			h.display_name = str(names[i])
 		h.level = rng.randi_range(9, 12)
 		h.stats["kills"] = rng.randi_range(0, 5)
 		h.stats["deaths"] = rng.randi_range(0, 4)
 		h.stats["assists"] = rng.randi_range(1, 8)
 		h.stats["minions"] = rng.randi_range(40, 130)
-		h.stats["gold_earned"] = float(rng.randi_range(5200, 7600)) + (400.0 if h.team == p.team else 0.0)
+		h.stats["gold_earned"] = float(rng.randi_range(5200, 7600)) + (900.0 if h.team == p.team else 0.0)
 		h.gold = rng.randi_range(100, 1800)
 	for it in arena.items_data:
 		if n < 3 and int(it.get("cost", 0)) > 300:
