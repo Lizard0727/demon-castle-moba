@@ -622,7 +622,17 @@ static func stage_goal_at(arena, team: int, info: Dictionary, jitter: Vector3 = 
 		gp = minf(gp, front - _num(c, "wave_back", 2.5) / len)
 	else:
 		gp -= _num(c, "no_wave_back", 6.0) / len
-	return arena.clamp_point(_lane_point(arena, team, lane, gp) + jitter)
+	var p = _lane_point(arena, team, lane, gp)
+	# a 水晶卫塔 / the crystal can stand well off this lane (峡谷): then wait just outside its range, on the side of
+	# the own fountain, instead of at a lane point far away from it (检讨会 P4)
+	if t.kind == "throne" or Arena.is_nexus_tower(t):
+		var near_d = R + _num(c, "stage_gap", 3.0)
+		if _flat(p, t.global_position) > near_d + _num(c, "stage_off_lane", 10.0):
+			var dir = arena.fountain_point(team) - t.global_position
+			dir.y = 0.0
+			dir = dir.normalized() if dir.length() > 0.1 else Vector3(-1, 0, 0)
+			p = t.global_position + dir * near_d
+	return arena.clamp_point(p + jitter)
 
 
 static func _jitter(u) -> Vector3:
