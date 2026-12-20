@@ -443,6 +443,7 @@ func add_rewards(result: Dictionary) -> Dictionary:
 	if rw["mode"] == "ranked":
 		rw["ranked"] = _apply_ranked(result, rw)
 	rw["rune"] = _apply_rune_xp(result, rw)
+	rw["quests"] = EventQuests.on_match(self, result, rw)   # 活动限时任务 (docs/events.md)
 	_push_history(result, rw)
 	save()
 	changed.emit()

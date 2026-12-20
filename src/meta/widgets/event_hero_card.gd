@@ -22,7 +22,10 @@ func _init(info: Dictionary) -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(col)
-	col.add_child(_fit(MetaUI.label(str(info["name"]), 18, MetaUI.CREAM)))
+	# long crossover names (凯恩·沃克（AEGIS）) show the short name; the tooltip keeps the full one
+	var nl = _fit(MetaUI.label(str(info.get("short", info["name"])), 18, MetaUI.CREAM))
+	nl.tooltip_text = str(info["name"])
+	col.add_child(nl)
 	col.add_child(_fit(MetaUI.label(str(info["cls"]), 13, MetaUI.DIM)))
 	var sub = ""
 	var sc = MetaUI.GOLD_HI

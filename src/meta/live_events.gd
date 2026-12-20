@@ -11,9 +11,11 @@ extends RefCounted
 
 const CONFIG_PATH := "res://assets/data/events.json"
 const DAY := 86400
-const ITEM_TYPES := ["gold", "essence", "xp", "hero_coupon"]
+const ITEM_TYPES := ["gold", "essence", "xp", "hero_coupon"]   ## what a manifest (remote) event may grant
+## Shipped events may also grant `hero_choice` (pick one featured hero, see choose_hero); never from the manifest.
 const ICON_DIR := "res://assets/ui/events/"
-const ICONS := ["day1", "day2", "day3", "day4", "day5", "day6", "day7", "coupon"]
+const ICONS := ["day1", "day2", "day3", "day4", "day5", "day6", "day7", "coupon",
+	"nx_day1", "nx_day2", "nx_day3", "nx_day4", "nx_day5", "nx_day6", "nx_day7"]
 
 static var _config = null
 ## Tests may assign a full config here; empty = use the file.
@@ -192,6 +194,7 @@ static func status(profile: ProfileStore, ev: Dictionary, at: int = -1) -> Dicti
 
 
 ## Events the main menu shows (active, or ended but still within visible_after_end_days).
+## Ordered by `priority` (higher first, default 0; ties keep file order), so the newest event opens first.
 static func visible(profile: ProfileStore, at: int = -1, build: int = -1) -> Array:
 	var out = []
 	for e in all(profile):
@@ -200,12 +203,20 @@ static func visible(profile: ProfileStore, at: int = -1, build: int = -1) -> Arr
 		var s = status(profile, e, at)
 		if s["phase"] in ["active", "ended"]:
 			out.append(e)
+	var idx = {}
+	for i in out.size():
+		idx[str(out[i]["id"])] = i
+	out.sort_custom(func(a, b):
+		var pa = int(a.get("priority", 0))
+		var pb = int(b.get("priority", 0))
+		return pa > pb if pa != pb else int(idx[str(a["id"])]) < int(idx[str(b["id"])]))
 	return out
 
 
 static func has_claimable(profile: ProfileStore, at: int = -1) -> bool:
 	for e in visible(profile, at):
-		if bool(status(profile, e, at)["can_claim"]):
+		if bool(status(profile, e, at)["can_claim"]) or choice_pending(profile, str(e["id"])) \
+				or EventQuests.claimable_count(profile, e, at) > 0:
 			return true
 	return false
 
@@ -232,6 +243,8 @@ static func item_label(it: Dictionary) -> String:
 			return "经验 ×%d" % int(it.get("amount", 0))
 		"hero_coupon":
 			return "英雄折扣券 -%d%%" % int(it.get("pct", 0))
+		"hero_choice":
+			return "联动英雄三选一"
 	return "未知奖励"
 
 
@@ -268,7 +281,7 @@ static func claim(profile: ProfileStore, id: String, at: int = -1) -> Dictionary
 	var t = int(st["now"])
 	var snapshot = profile.data.duplicate(true)
 	var day = int(st["next_day"])
-	var granted = {"gold": 0, "essence": 0, "xp": 0, "coupon": 0}
+	var granted = {"gold": 0, "essence": 0, "xp": 0, "coupon": 0, "hero_choice": false}
 	for it in reward_of(ev, day).get("items", []):
 		var ty = str(it.get("type", ""))
 		match ty:
@@ -276,6 +289,9 @@ static func claim(profile: ProfileStore, id: String, at: int = -1) -> Dictionary
 				granted[ty] += int(it.get("amount", 0))
 			"hero_coupon":
 				granted["coupon"] = maxi(int(granted["coupon"]), int(it.get("pct", 0)))
+			"hero_choice":
+				if str(ev.get("source", "")) != "remote":
+					granted["hero_choice"] = true
 	profile.data["gold"] = profile.gold() + int(granted["gold"])
 	profile.data["essence"] = profile.essence() + int(granted["essence"])
 	profile.data["xp"] = profile.xp_total() + int(granted["xp"])
@@ -283,6 +299,8 @@ static func claim(profile: ProfileStore, id: String, at: int = -1) -> Dictionary
 	if int(granted["coupon"]) > 0:
 		(b["coupons"] as Array).append({"event": id, "pct": int(granted["coupon"]), "used": false, "day": day})
 	var s = _state(profile, id)
+	if bool(granted["hero_choice"]):
+		s["choice"] = {"pending": true, "hero": "", "gold": 0, "day": day}
 	if int(s["start"]) <= 0:
 		s["start"] = int(window(profile, ev, t)["start"]) if int(ev.get("relative_days", 0)) > 0 else t
 	(s["claimed"] as Array).append(day)
@@ -300,11 +318,13 @@ static func claim(profile: ProfileStore, id: String, at: int = -1) -> Dictionary
 
 ## Totals of every claimed day: {gold, essence, xp, coupon_pct}.
 static func totals(profile: ProfileStore, ev: Dictionary) -> Dictionary:
-	var out = {"gold": 0, "essence": 0, "xp": 0, "coupon_pct": 0}
+	var out = {"gold": 0, "essence": 0, "xp": 0, "coupon_pct": 0, "hero_choice": false}
 	for d in claimed_days(profile, str(ev["id"])):
 		for it in reward_of(ev, int(d)).get("items", []):
 			var ty = str(it.get("type", ""))
-			if ty == "hero_coupon":
+			if ty == "hero_choice":
+				out["hero_choice"] = true
+			elif ty == "hero_coupon":
 				out["coupon_pct"] = maxi(int(out["coupon_pct"]), int(it.get("pct", 0)))
 			elif out.has(ty):
 				out[ty] += int(it.get("amount", 0))
@@ -319,6 +339,8 @@ static func _deliver_done_mail(profile: ProfileStore, ev: Dictionary, t: int) ->
 			lines.append("%s ×%d" % [k[1], int(tt[k[0]])])
 	if int(tt["coupon_pct"]) > 0:
 		lines.append("英雄折扣券 -%d%%" % int(tt["coupon_pct"]))
+	if bool(tt["hero_choice"]):
+		lines.append("联动英雄三选一（在活动页选择）")
 	var m: Dictionary = ev.get("mail_done", {}) if ev.get("mail_done") is Dictionary else {}
 	var title = str(m.get("title", "%s签到完成" % str(ev.get("title", "活动"))))
 	var body = str(m.get("body", "签到已全部完成，累计获得：\n{summary}")).replace("{summary}", "\n".join(lines))
@@ -377,6 +399,8 @@ static func featured(profile: ProfileStore, ev: Dictionary) -> Array:
 			"coupon_pct": 0, "owned": false}
 		if rid != "":
 			e["name"] = MetaData.hero_name(rid)
+			if MetaData.hero(rid).has("short_name"):   # crossover heroes: 凯恩（AEGIS） fits the card, 凯恩·沃克（AEGIS） does not
+				e["short"] = str(MetaData.hero(rid)["short_name"])
 			e["base_price"] = MetaData.hero_price(rid)
 			e["price"] = profile.hero_price(rid) if profile != null else int(e["base_price"])
 			e["coupon_pct"] = coupon_pct(profile, rid) if profile != null else 0
@@ -441,6 +465,71 @@ static func consume_coupon(profile: ProfileStore, hero_id: String) -> int:
 		return 0
 	best["used"] = true
 	return int(best["pct"])
+
+
+# ----------------------------------------------------------------------------- hero choice (三选一)
+
+## The event's hero choice: {pending (claimed, not chosen yet), hero (chosen id or ""), gold (fallback paid), day}; {} = none.
+static func choice_state(profile: ProfileStore, id: String) -> Dictionary:
+	var c = _state(profile, id).get("choice")
+	return c if c is Dictionary else {}
+
+
+static func choice_pending(profile: ProfileStore, id: String) -> bool:
+	return bool(choice_state(profile, id).get("pending", false))
+
+
+## Featured heroes the player can pick: live in the roster and not owned yet (featured() entries).
+static func choice_options(profile: ProfileStore, ev: Dictionary) -> Array:
+	var out = []
+	for f in featured(profile, ev):
+		if bool(f["live"]) and not bool(f["owned"]):
+			out.append(f)
+	return out
+
+
+## 旧印 given instead when no featured hero can be picked (all owned): hero_choice item `fallback_gold`, default 3000.
+static func choice_fallback_gold(ev: Dictionary) -> int:
+	for r in ev.get("rewards", []):
+		for it in r.get("items", []):
+			if str(it.get("type", "")) == "hero_choice":
+				return int(it.get("fallback_gold", 3000))
+	return 3000
+
+
+## Resolves a pending hero choice. `hero_id` must be one of choice_options(); pass "" only when there are no options
+## (then the fallback 旧印 is paid). Works after the event ended (like a coupon). One atomic save.
+## Returns {ok, hero, gold} or {ok: false, error: unknown_event|no_choice|bad_hero|save_failed}.
+static func choose_hero(profile: ProfileStore, id: String, hero_id: String) -> Dictionary:
+	var ev = find(profile, id)
+	if ev.is_empty():
+		return {"ok": false, "error": "unknown_event"}
+	if not choice_pending(profile, id):
+		return {"ok": false, "error": "no_choice"}
+	var opts = choice_options(profile, ev)
+	var ids = []
+	for o in opts:
+		ids.append(str(o["id"]))
+	var snapshot = profile.data.duplicate(true)
+	var c = choice_state(profile, id)
+	var gold = 0
+	if hero_id == "":
+		if not ids.is_empty():
+			return {"ok": false, "error": "bad_hero"}
+		gold = choice_fallback_gold(ev)
+		profile.data["gold"] = profile.gold() + gold
+	else:
+		if not ids.has(hero_id):
+			return {"ok": false, "error": "bad_hero"}
+		(profile.data["heroes"] as Array).append(hero_id)
+	c["pending"] = false
+	c["hero"] = hero_id
+	c["gold"] = gold
+	if not profile.save():
+		profile.data = snapshot
+		return {"ok": false, "error": "save_failed"}
+	profile.changed.emit()
+	return {"ok": true, "hero": hero_id, "gold": gold}
 
 
 # ----------------------------------------------------------------------------- remote override

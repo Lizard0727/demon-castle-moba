@@ -219,6 +219,8 @@ static func normalize_result(raw, config: Dictionary) -> Dictionary:
 	out["player_team"] = int(out.get("player_team", player_team))
 	out["player_slot"] = int(out.get("player_slot", player_slot))
 	out["mode"] = str(out.get("mode", config.get("mode", "5v5")))
+	if bool(config.get("party", false)):
+		out["party"] = true   # played with friends (online party); 活动任务 "和好友组队"
 	var have: Dictionary = {}
 	for p in out.get("players", []):
 		have[int(p.get("slot", -1))] = p

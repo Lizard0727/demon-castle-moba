@@ -59,12 +59,16 @@ func _fresh() -> ProfileStore:
 	return ProfileStore.new(P)
 
 
+## events.json with only 《太古异闻录》 (other shipped events, e.g. 《零界协议》, have their own test: event_nexus_test.gd).
 func _evcfg() -> Dictionary:
-	return (GameData.load_json(LiveEvents.CONFIG_PATH) as Dictionary).duplicate(true)
+	var c = (GameData.load_json(LiveEvents.CONFIG_PATH) as Dictionary).duplicate(true)
+	c["events"] = (c["events"] as Array).filter(func(e): return str(e.get("id", "")) == E)
+	return c
 
 
 func _run() -> void:
 	T0 = int(Time.get_unix_time_from_datetime_string("2026-12-10T10:00:00"))
+	LiveEvents.config_override = _evcfg()
 	var D = 86400
 	ok("events.json loads, 7 rewards, caps", LiveEvents.all().size() == 1 and LiveEvents.days_of(LiveEvents.find(null, E)) == 7 and LiveEvents.caps().has("gold"))
 	for r in LiveEvents.find(null, E)["rewards"]:
@@ -127,7 +131,7 @@ func _run() -> void:
 	var w = LiveEvents.window(p3, e3, T0 + 5 * D)
 	ok("relative window anchors at first launch, 10 days", w["start"] == T0 and w["end"] == T0 + 10 * D)
 	ok("relative: claim after window locked", not LiveEvents.claim(p3, E, T0 + 11 * D)["ok"] and LiveEvents.claim(p3, E, T0 + 9 * D)["ok"])
-	LiveEvents.config_override = {}
+	LiveEvents.config_override = _evcfg()
 	# ---- mails
 	var p4 = _fresh()
 	var d = LiveEvents.on_launch(p4, T0)
@@ -158,7 +162,7 @@ func _run() -> void:
 	ok("buy with coupon pays discounted price + consumes it", q.buy_hero(hero_id) and q.gold() == 99999 - disc and LiveEvents.coupons_left(q) == 0)
 	var feats = LiveEvents.featured(q, LiveEvents.find(q, E))
 	ok("featured: live + placeholders (未上线)", feats.size() == 3 and feats[0]["live"] and feats[0]["owned"] and feats[1]["live"] and feats[2]["live"])
-	LiveEvents.config_override = {}
+	LiveEvents.config_override = _evcfg()
 	# ---- atomic: failed save rolls back
 	var p5 = _fresh()
 	p5.path = "user://nonexistent_dir_zz/profile.json"

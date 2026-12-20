@@ -8,6 +8,8 @@ signal open_hero(hero_id: String)
 var event_id: String = ""
 var at_override: int = -1
 var claim_btn: MetaButton
+var choice_btn: MetaButton
+var _quest_btns: Dictionary = {}
 var _scroll_box: VBoxContainer
 var _cards: Array = []
 var _countdown: Label
@@ -53,6 +55,8 @@ func refresh() -> void:
 	for c in _tabs.get_children():
 		c.queue_free()
 	_cards.clear()
+	_quest_btns.clear()
+	choice_btn = null
 	var vis = LiveEvents.visible(profile, _now())
 	if vis.size() > 1:
 		for e in vis:
@@ -77,7 +81,8 @@ func refresh() -> void:
 
 func _build_banner(ev: Dictionary, st: Dictionary) -> void:
 	var p = Panel.new()
-	p.custom_minimum_size = Vector2(0, 168)
+	# events with 限时任务 share the claim row with the quest strip; a lower banner keeps the hub inside 720 px
+	p.custom_minimum_size = Vector2(0, 150 if not EventQuests.quests_of(ev).is_empty() else 168)
 	p.add_theme_stylebox_override("panel", MetaUI.box(Color(0.03, 0.02, 0.06), MetaUI.GOLD, 2, 6))
 	p.clip_contents = true
 	_scroll_box.add_child(p)
@@ -121,6 +126,21 @@ func _build_banner(ev: Dictionary, st: Dictionary) -> void:
 	_countdown = MetaUI.label("", 16, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
 	_countdown.name = "Countdown"
 	cd.add_child(_countdown)
+	var tr_cfg = ev.get("trailer")
+	if tr_cfg is Dictionary and str(tr_cfg.get("path", "")) != "":
+		var tb = MetaButton.new("▶ %s  %s" % [str(tr_cfg.get("label", "观看宣传片")), str(tr_cfg.get("length", ""))],
+			MetaButton.Kind.PRIMARY, Vector2(256, 46))
+		tb.name = "TrailerButton"
+		tb.anchor_left = 1.0
+		tb.anchor_right = 1.0
+		tb.offset_left = -270
+		tb.offset_right = -14
+		tb.offset_top = 14
+		tb.offset_bottom = 60
+		var tpath = str(tr_cfg["path"])
+		var ttitle = str(ev.get("title", ""))
+		tb.pressed.connect(func(): open_trailer(tpath, ttitle))
+		p.add_child(tb)
 
 
 func _build_calendar(ev: Dictionary, st: Dictionary) -> void:
@@ -136,18 +156,79 @@ func _build_calendar(ev: Dictionary, st: Dictionary) -> void:
 		_cards.append(card)
 
 
+## 领取 button + status line; with 限时任务 the buttons stack in a left column and the quest strip fills the row.
 func _build_claim_row(ev: Dictionary, st: Dictionary) -> void:
-	var row = MetaUI.hbox(14)
+	var quests = not EventQuests.quests_of(ev).is_empty()
+	var row = MetaUI.hbox(14 if not quests else 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_scroll_box.add_child(row)
-	claim_btn = MetaButton.new("领取", MetaButton.Kind.PRIMARY, Vector2(220, 52))
+	var host: BoxContainer = row
+	if quests:
+		host = MetaUI.vbox(4)
+		host.alignment = BoxContainer.ALIGNMENT_CENTER
+		host.custom_minimum_size = Vector2(250, 0)
+		row.add_child(host)
+	var pending = LiveEvents.choice_pending(profile, str(ev["id"]))
+	claim_btn = MetaButton.new("领取", MetaButton.Kind.PRIMARY, Vector2(220 if not quests else 250, 52 if not quests else 46))
 	claim_btn.name = "ClaimButton"
 	claim_btn.disabled = not bool(st["can_claim"])
 	claim_btn.pressed.connect(_on_claim)
-	row.add_child(claim_btn)
-	_status = MetaUI.label("", 16, MetaUI.DIM)
+	if pending:
+		choice_btn = MetaButton.new("选择联动英雄", MetaButton.Kind.PRIMARY, Vector2(200 if not quests else 250, 52 if not quests else 46))
+		choice_btn.name = "ChoiceButton"
+		choice_btn.pressed.connect(_on_choice)
+	# once all days are claimed the 选择 button takes the 领取 button's place in the column
+	if quests and pending and not bool(st["can_claim"]):
+		claim_btn.visible = false
+	host.add_child(claim_btn)
+	if choice_btn != null:
+		host.add_child(choice_btn)
+	_status = MetaUI.label("", 16 if not quests else 14, MetaUI.DIM, HORIZONTAL_ALIGNMENT_CENTER if quests else -1)
 	_status.name = "StatusLabel"
-	row.add_child(_status)
+	if quests:
+		_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_status.custom_minimum_size = Vector2(250, 0)
+	host.add_child(_status)
+	if quests:
+		_build_quests(ev, row)
+
+
+## 限时任务 strip: one card per quest (label, progress bar n/count, reward, 领取 / 已领取).
+func _build_quests(ev: Dictionary, parent: Control) -> void:
+	var box = MetaUI.panel(Color(0.04, 0.03, 0.07, 0.88), MetaUI.GOLD_DIM, 2, 6, 6)
+	box.name = "Quests"
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(box)
+	var row = MetaUI.hbox(8)
+	box.add_child(row)
+	var head = MetaUI.label("限时\n任务", 16, MetaUI.GOLD_HI, HORIZONTAL_ALIGNMENT_CENTER)
+	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(head)
+	for q in EventQuests.progress(profile, ev, _now()):
+		var card = MetaUI.panel(Color(0.06, 0.045, 0.1, 0.92), MetaUI.GOLD if bool(q["can_claim"]) else MetaUI.GOLD_DIM, 2, 6, 6)
+		card.name = "Quest_%s" % str(q["id"])
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(card)
+		var h = MetaUI.hbox(8)
+		card.add_child(h)
+		var col = MetaUI.vbox(3)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(col)
+		var lb = EventHeroCard._fit(MetaUI.label(str(q["label"]), 15, MetaUI.CREAM))
+		col.add_child(lb)
+		var bar = MetaUI.bar(MetaUI.GREEN if bool(q["done"]) else MetaUI.GOLD, 10)
+		bar.max_value = int(q["count"])
+		bar.value = int(q["n"])
+		col.add_child(bar)
+		col.add_child(EventHeroCard._fit(MetaUI.label("%d / %d　%s" % [int(q["n"]), int(q["count"]), str(q["reward"])], 13, MetaUI.DIM)))
+		var txt = "已领取" if bool(q["claimed"]) else "领取"
+		var b = MetaButton.new(txt, MetaButton.Kind.PRIMARY if bool(q["can_claim"]) else MetaButton.Kind.NORMAL, Vector2(76, 44))
+		b.name = "QuestClaim_%s" % str(q["id"])
+		b.disabled = not bool(q["can_claim"])
+		var qid = str(q["id"])
+		b.pressed.connect(func(): _on_quest_claim(qid))
+		h.add_child(b)
+		_quest_btns[qid] = b
 
 
 func _build_bottom(ev: Dictionary) -> void:
@@ -202,14 +283,26 @@ func _tick() -> void:
 			msg = "今日已领取，%s 后可领第 %d 天" % [LiveEvents.fmt_countdown(int(st["next_in"])), int(st["next_day"])]
 		"all_claimed":
 			msg = "七日奖励已全部领取"
+			var ch = LiveEvents.choice_state(profile, event_id)
+			if bool(ch.get("pending", false)):
+				msg = "七日奖励已领取，请选择一位联动英雄"
+			elif str(ch.get("hero", "")) != "":
+				msg = "七日奖励已领取，已选择 %s" % MetaData.hero_name(str(ch["hero"]))
 		"ended":
 			msg = "活动已结束，奖励已锁定"
+			if LiveEvents.choice_pending(profile, event_id):
+				msg = "活动已结束，联动英雄仍可选择"
 		"upcoming":
 			msg = "活动尚未开始"
 	_status.text = msg
 	if claim_btn != null:
 		claim_btn.disabled = not bool(st["can_claim"])
 		claim_btn.text = "领取第 %d 天" % int(st["next_day"]) if bool(st["can_claim"]) else "领取"
+
+
+## 宣传片 (event `trailer`): full-screen TrailerPlayer over the hub.
+func open_trailer(path: String, title: String = "") -> TrailerPlayer:
+	return TrailerPlayer.open(self, path, title)
 
 
 func _on_claim() -> void:
@@ -227,6 +320,53 @@ func _on_claim() -> void:
 	var tw = create_tween()
 	tw.tween_interval(0.55)
 	tw.tween_callback(refresh)
+	if bool(r["granted"].get("hero_choice", false)):
+		tw.tween_callback(_on_choice)
+
+
+## 联动英雄三选一: picker over the featured heroes not owned yet; with none left, the fallback 旧印 is paid.
+func _on_choice() -> void:
+	var ev = LiveEvents.find(profile, event_id)
+	if ev.is_empty() or not LiveEvents.choice_pending(profile, event_id):
+		return
+	var opts = LiveEvents.choice_options(profile, ev)
+	if opts.is_empty():
+		var g = LiveEvents.choice_fallback_gold(ev)
+		var d = MetaDialog.ask(self, "联动英雄", "联动英雄你都已拥有，改为发放 %d 旧印。" % g, "领取", "返回")
+		d.confirmed.connect(func():
+			var r = LiveEvents.choose_hero(profile, event_id, "")
+			if bool(r["ok"]):
+				MetaUI.sfx("buy")
+				MetaUI.toast(self, "获得 %d 旧印" % int(r["gold"]), MetaUI.GOLD_HI)
+			refresh())
+		return
+	var ids = []
+	for o in opts:
+		ids.append(str(o["id"]))
+	var pk = MailHeroPicker.open(self, ids, 1, "从联动英雄中选择 1 位，永久加入英雄库。没选的英雄仍可用旧印购买。", "联动英雄三选一")
+	pk.confirmed.connect(func(picks: Array):
+		var r = LiveEvents.choose_hero(profile, event_id, str(picks[0]))
+		if bool(r["ok"]):
+			MetaUI.sfx("buy")
+			MetaUI.toast(self, "获得英雄：%s" % MetaData.hero_name(str(r["hero"])), MetaUI.GOLD_HI)
+		else:
+			MetaUI.toast(self, "无法选择：%s" % str(r["error"]), MetaUI.RED)
+		refresh())
+
+
+func _on_quest_claim(qid: String) -> void:
+	var r = EventQuests.claim(profile, event_id, qid, _now())
+	if not bool(r["ok"]):
+		MetaUI.toast(self, "无法领取：%s" % str(r["error"]), MetaUI.RED)
+		refresh()
+		return
+	MetaUI.sfx("buy")
+	var parts = []
+	for k in [["gold", "旧印"], ["essence", "精粹"], ["xp", "经验"]]:
+		if int(r["granted"][k[0]]) > 0:
+			parts.append("%s ×%d" % [k[1], int(r["granted"][k[0]])])
+	MetaUI.toast(self, "任务奖励：" + "，".join(parts), MetaUI.GOLD_HI)
+	refresh()
 
 
 func _exit_tree() -> void:

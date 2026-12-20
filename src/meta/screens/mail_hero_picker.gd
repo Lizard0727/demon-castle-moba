@@ -10,6 +10,7 @@ signal closed
 var candidates: Array = []
 var need: int = 3
 var note: String = ""          ## extra line, e.g. the fallback currency for boxes bigger than the missing heroes
+var title: String = "英雄任选箱"  ## header (the 活动 hub uses it for 联动英雄三选一)
 var picks: Array = []
 var _cards: Dictionary = {}
 var _count_label: Label
@@ -17,8 +18,10 @@ var _info_label: Label
 var _confirm: MetaButton
 
 
-static func open(host: Node, p_candidates: Array, p_need: int, p_note: String = "") -> MailHeroPicker:
+static func open(host: Node, p_candidates: Array, p_need: int, p_note: String = "", p_title: String = "") -> MailHeroPicker:
 	var d = MailHeroPicker.new()
+	if p_title != "":
+		d.title = p_title
 	d.candidates = p_candidates
 	d.need = p_need
 	d.note = p_note
@@ -47,13 +50,15 @@ func build() -> void:
 	var panel = MetaUI.panel(Color(0.06, 0.045, 0.09, 0.99), MetaUI.GOLD, 2, 6, 16)
 	var vp = get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
 	var pw = minf(1120.0, vp.x - 32.0)
-	panel.custom_minimum_size = Vector2(pw, minf(640.0, vp.y - 32.0))
+	if candidates.size() <= 6:   # a short list (活动 三选一) gets a compact box instead of an empty full-screen one
+		pw = minf(640.0, vp.x - 32.0)
+	panel.custom_minimum_size = Vector2(pw, minf(640.0 if candidates.size() > 6 else 340.0, vp.y - 32.0))
 	center.add_child(panel)
 	var v = MetaUI.vbox(8)
 	panel.add_child(v)
 	var head = MetaUI.hbox(12)
 	v.add_child(head)
-	head.add_child(MetaUI.label("英雄任选箱", 26, MetaUI.GOLD_HI))
+	head.add_child(MetaUI.label(title, 26, MetaUI.GOLD_HI))
 	_count_label = MetaUI.label("", 22, MetaUI.CREAM)
 	_count_label.name = "PickCount"
 	head.add_child(_count_label)
@@ -64,7 +69,9 @@ func build() -> void:
 	head.add_child(close)
 	v.add_child(MetaUI.hsep(MetaUI.GOLD))
 	var hint = "从下面还没有的英雄里选出 %d 位，永久加入英雄库。点英雄选中，再点一次取消。" % need
-	if note != "":
+	if title != "英雄任选箱" and note != "":
+		hint = note   # a caller with its own title (活动 三选一) writes the whole hint
+	elif note != "":
 		hint += "\n" + note
 	var hl = MetaUI.label(hint, 15, MetaUI.DIM)
 	hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

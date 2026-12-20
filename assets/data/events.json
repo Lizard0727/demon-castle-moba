@@ -32,6 +32,42 @@
         "body": "旅人，星河倒悬，太古裂隙再开。\n\n联动活动《太古异闻录》已经开启：每天登录即可领取签到奖励，七日大奖含「英雄折扣券」。三位联动英雄（司空曜、傩面武僧·烬、墨渊）可在英雄页用旧印购买。\n\n点击主菜单的「活动」前往。" },
       "mail_done": { "title": "《太古异闻录》签到完成", "sender": "魔王城运营", "expire_days": 0,
         "body": "七日签到已全部完成，累计获得：\n{summary}\n\n英雄折扣券会在你购买联动英雄时自动使用。感谢陪伴，愿星轨与你同在。" }
+    },
+    {
+      "id": "zero_protocol",
+      "enabled": true,
+      "priority": 10,
+      "title": "《零界协议》",
+      "subtitle": "联动活动 · ZERO PROTOCOL",
+      "relative_days": 14,
+      "min_build": 15,
+      "visible_after_end_days": 3,
+      "banner": "res://assets/ui/events/banner_nexus.jpg",
+      "trailer": {"path": "res://assets/video/nexus_trailer.ogv", "label": "观看宣传片", "length": "1:30"},
+      "banner_text": "零界事故撕开了 NEXUS 设施，\n三名协议者坠落在魔王城的海岸。",
+      "info": "活动开启后持续 14 天。每天（UTC 0 点刷新）可签到 1 次，漏签不会中断。\n第 7 天可从三位联动英雄中选 1 位永久获得，已全部拥有则改发 3000 旧印；其余联动英雄仍可用旧印购买。\n限时任务在活动期间累计（训练模式不计）。活动结束后未领取的奖励失效。",
+      "featured": [
+        {"ids": ["aegis", "kane", "kane_walker"], "name": "凯恩·沃克（AEGIS）", "cls": "坦克 · 辅助", "price_override": null},
+        {"ids": ["rift", "ethan", "ethan_rake"], "name": "伊森·雷克（RIFT）", "cls": "刺客 · 战士", "price_override": null},
+        {"ids": ["echo", "vera", "vera_chen"], "name": "薇拉·陈（ECHO）", "cls": "法师 · 控制", "price_override": null}
+      ],
+      "rewards": [
+        {"day": 1, "label": "能源补给", "icon": "nx_day1", "items": [{"type": "gold", "amount": 300}]},
+        {"day": 2, "label": "数据碎片", "icon": "nx_day2", "items": [{"type": "essence", "amount": 20}]},
+        {"day": 3, "label": "训练记录", "icon": "nx_day3", "items": [{"type": "xp", "amount": 150}]},
+        {"day": 4, "label": "能源补给", "icon": "nx_day4", "items": [{"type": "gold", "amount": 500}]},
+        {"day": 5, "label": "量子晶簇", "icon": "nx_day5", "items": [{"type": "essence", "amount": 40}]},
+        {"day": 6, "label": "协议卷宗", "icon": "nx_day6", "items": [{"type": "xp", "amount": 300}]},
+        {"day": 7, "label": "零界大奖", "icon": "nx_day7", "items": [{"type": "gold", "amount": 1500}, {"type": "essence", "amount": 60}, {"type": "hero_choice", "fallback_gold": 3000}]}
+      ],
+      "quests": [
+        {"id": "play3", "label": "用联动英雄完成 3 场对局", "count": 3, "goal": {"hero": "featured"}, "items": [{"type": "gold", "amount": 600}]},
+        {"id": "ranked_win", "label": "用联动英雄赢得 1 场排位", "count": 1, "goal": {"hero": "featured", "mode": "ranked", "win": true}, "items": [{"type": "essence", "amount": 40}]},
+        {"id": "party1", "label": "和好友组队完成 1 场对局", "count": 1, "goal": {"party": true}, "items": [{"type": "gold", "amount": 400}, {"type": "xp", "amount": 200}]}
+      ],
+      "quest_modes_excluded": ["practice"],
+      "mail_open": {"title": "《零界协议》联动开启", "sender": "魔王城运营", "expire_days": 0, "body": "旅人，灯塔收到一段陌生的信号：「UNAUTHORIZED PROTOCOL DETECTED」。\n\n零界事故撕开了 NEXUS 设施，凯恩·沃克（AEGIS）、伊森·雷克（RIFT）、薇拉·陈（ECHO）三人坠落在魔王城的海岸。联动活动《零界协议》已经开启，持续 14 天：每天登录领取签到奖励，第 7 天可从三位联动英雄中选择 1 位永久获得；限时任务完成后另有奖励。\n\n点击主菜单的「活动」前往。"},
+      "mail_done": {"title": "《零界协议》签到完成", "sender": "魔王城运营", "expire_days": 0, "body": "七日签到已全部完成，累计获得：\n{summary}\n\n还没选择联动英雄的话，请到活动页选择。THREE MINDS. THREE PROTOCOLS. ONE DESTINY."}
     }
   ]
 }
