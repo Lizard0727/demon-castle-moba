@@ -693,7 +693,7 @@ func _show_build_toast():
 		_show_notice("%s\n钱够时物品栏上方会弹出下一件装备，点一下即可购买；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
 		return
 	if _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n钱够时物品栏上方弹出下一件装备，点击或按 %s 购买；%s 打开商店，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
+		_show_notice("%s\n钱够时物品栏上方弹出下一件装备，点击或按卡片左上角的数字键购买；%s 打开商店，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
 
 
 func _build_end(root):

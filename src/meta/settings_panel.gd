@@ -297,7 +297,7 @@ func _build_game() -> void:
 	_content.add_child(_choice_row("显示普攻范围", "show_attack_range", [["瞄准目标时 / 按住 V", "target"], ["常显", "always"]]))
 	_content.add_child(_toggle_row("智能施法（开：按键立即释放；关：按键先瞄准，左键确认，右键 / Esc 取消）", "smart_cast"))
 	_content.add_child(_toggle_row("长按瞄准（按住技能键显示范围，松开释放；Esc / X / S / 右键取消；轻按保持原样）", "hold_aim"))
-	_content.add_child(_toggle_row("快速购买提示（钱够时在物品栏上方弹出下一件装备，点击或按 1 即买；钱不够不显示）", "quick_buy"))
+	_content.add_child(_toggle_row("快速购买提示（钱够时在物品栏上方弹出下一件装备，点击或按卡片左上角显示的数字键购买；钱不够不显示）", "quick_buy"))
 	_content.add_child(_corner_row())
 	_content.add_child(_toggle_row("命中停顿（自己命中时，只让自己和目标的画面顿一下，游戏不会变慢）", "hit_stop"))
 	_content.add_child(_toggle_row("镜头贴边滚动（鼠标移到窗口边缘时移动镜头；空格回到英雄，锁定视角时不滚动）", "cam_edge_pan"))
