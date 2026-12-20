@@ -72,8 +72,8 @@
   "soft_reset": { "mode": "divisions", "divisions": 2, "tiers": 1, "keep_stars": false, "shields": 1 },
   "reward_mult": [1.0, 1.0, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6],
   "bans": {
-    "_per_team_doc": "MLBB-style ranked: every tier has a ban phase, 3 bans per team, 4 per team in the top two tiers (不眠之眼, 深渊之主; 5 until the 检讨会, cut to 4 because 10 bans + 10 picks left only 10 of 30 heroes). The human makes one of the own team's bans, AI teammates the rest.",
-    "per_team": [3, 3, 3, 3, 3, 3, 3, 4, 4],
+    "_per_team_doc": "Low and mid tiers (迷雾旅人 to 深潜祭司, the first six) have no ban phase: picks start at once. 坠星预言者 bans 3 per team, the top two tiers (不眠之眼, 深渊之主) 4 per team (检讨会 2026-12-20). The human makes one of the own team's bans, AI teammates the rest.",
+    "per_team": [0, 0, 0, 0, 0, 0, 3, 4, 4],
     "player_share": [1, 1, 1, 1, 1, 1, 1, 1, 1],
     "smart": [0.0, 0.0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1.0],
     "protect_pool_min": 2,

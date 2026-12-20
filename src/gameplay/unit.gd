@@ -669,8 +669,8 @@ func visible_to(viewer):
 		return false   # hiding in a bush
 	if not status.has("stealth") or status.has("revealed"):
 		return true
-	if viewer != null and viewer.kind in ["tower", "seal", "throne"]:
-		return true   # stealth does not hide from buildings (same exception as the bush rule above)
+	if viewer != null and viewer.kind in ["tower", "seal", "throne"] and kind == "hero" and str(hero_data.get("id", "")) == "moyuan":
+		return true   # 墨渊's ink stealth does not hide him from buildings (检讨会 P13); other heroes' stealth unchanged
 	return viewer == null or viewer.team == team or distance_to(viewer) < 3.0
 
 

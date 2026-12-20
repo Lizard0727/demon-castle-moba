@@ -657,7 +657,7 @@
    "pitch_var": 0.0,
    "cooldown": 0.5,
    "bus": "Voice",
-   "text": "我方封印被破坏"
+   "text": "我方祭坛被破坏"
   },
   "voice_enemy_inhibitor_destroyed": {
    "files": [
@@ -667,7 +667,7 @@
    "pitch_var": 0.0,
    "cooldown": 0.5,
    "bus": "Voice",
-   "text": "敌方封印被破坏"
+   "text": "敌方祭坛被破坏"
   },
   "voice_throne_attack": {
    "files": [
@@ -677,7 +677,7 @@
    "pitch_var": 0.0,
    "cooldown": 0.5,
    "bus": "Voice",
-   "text": "王座正在遭受攻击"
+   "text": "水晶正在遭受攻击"
   },
   "voice_beast_spawn_soon": {
    "files": [

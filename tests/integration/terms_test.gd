@@ -10,7 +10,7 @@ const BANNED := ["上路", "中路", "下路", "上单", "中单", "巨龙", "�
 const INPUT_ALLOW := {"res://src/gameplay/arena.gd": ["打龙", "打大龙"]}
 ## Files owned by other work in progress (NEXUS event page). Remove once that thread follows docs/terms.md.
 const SKIP_FILES := ["res://assets/data/events.json"]
-const CHECK_ROSTERS := false
+const CHECK_ROSTERS := true
 
 var fails := 0
 var checks := 0

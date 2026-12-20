@@ -66,7 +66,7 @@ Ladder tier: win +25 points, loss -20, shown with a pseudo leaderboard place (`l
   keeps a summary the main menu shows once.
 
 ## Draft (`draft.*`, `bans.*`)
-- Every tier has a ban phase (MLBB style): 3 bans per team, 4 per team in the top two tiers 不眠之眼 / 深渊之主
+- Low and mid tiers (迷雾旅人 to 深潜祭司) have no ban phase (检讨会, user 2026-12-20: 中低段位不设禁用). 坠星预言者 has 3 bans per team, the top two tiers 不眠之眼 / 深渊之主 4 per team
   (`bans.per_team`; was 5 until the 检讨会 — with 30 heroes, 10 bans + 10 picks left only 10 heroes unused). Bans alternate (a random team starts). The human makes
   `bans.player_share` of their team's bans, an AI teammate the rest.
 - Picks follow the snake `draft.pick_pattern` 1-2-2-2-2-1 (first team random), each team's order shuffled; ban timer 15 s,

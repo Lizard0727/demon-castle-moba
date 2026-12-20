@@ -38,7 +38,7 @@ func _build_card(st: Dictionary) -> Control:
 	var season = Ranked.season_at()
 	v.add_child(MetaUI.label("%s  ·  剩余 %d 天" % [season["name"], int(season["days_left"])], 14, MetaUI.DIM))
 	var bans = Ranked.ban_count(t)
-	v.add_child(MetaUI.label("禁用阶段：每队禁用 %d 个英雄" % bans if bans > 0 else "禁用阶段：本段位暂无（古印持有者起开启）", 14, MetaUI.CREAM if bans > 0 else MetaUI.DIM))
+	v.add_child(MetaUI.label("禁用阶段：每队禁用 %d 个英雄" % bans if bans > 0 else "禁用阶段：本段位暂无（%s起开启）" % _first_ban_tier_name(), 14, MetaUI.CREAM if bans > 0 else MetaUI.DIM))
 	v.add_child(MetaUI.label("选人顺序：蛇形 1-2-2-2-2-1，限时选择", 14, MetaUI.CREAM))
 	if Ranked.shared_pool():
 		v.add_child(MetaUI.label("共享英雄池：已被任一方选择或禁用的英雄，双方都不能再选", 14, MetaUI.CREAM))
@@ -101,3 +101,11 @@ func _build_gate(gate: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if _timer_label != null:
 		super._process(delta)
+
+
+## Name of the lowest tier that has a ban phase (ranked_config bans.per_team), for the "no bans here" line.
+func _first_ban_tier_name() -> String:
+	for t in range(Ranked.tier_count()):
+		if Ranked.ban_count(t) > 0:
+			return str(Ranked.tier_def(t).get("name", ""))
+	return "高段位"
