@@ -79,7 +79,7 @@ static func play(arena, style, color, p):
 		"form_burst", "lightning", "crescent", "bell", "slam", "wave", "altar", "skyfall":   # v5 styles (SkillForm.vfx)
 			SkillForm.vfx(arena, style, color, acc, p)
 		_:
-			if not VfxExtE.play(arena, str(style), color, acc, p):   # batch-E hero styles (star / ink), docs/heroes_ext_e.md
+			if not VfxExtE.play(arena, str(style), color, acc, p) and not VfxExtG.play(arena, str(style), color, acc, p):   # batch-E (star / ink), NEXUS g_* styles
 				_nova(arena, color, acc, p["center"], p["radius"], 6)
 	Juice.on_vfx(arena, str(style), color, p)   # extra impact layers (sweep arcs, slams, impact sounds), src/gameplay/juice.gd
 
