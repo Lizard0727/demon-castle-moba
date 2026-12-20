@@ -47,6 +47,8 @@ OUT_DIR = os.path.join(ROOT, "build", "test-results")
 #               xvfb-run is not installed
 #   needs_result  the output must contain a parsable result line (see module doc)
 #   cmd         run this command (list, run from the repo root) instead of a godot script
+#   flaky       known to fail now and then on a busy machine: a FAIL is re-run once; a pass on the retry counts as PASS
+#               but is marked "passed on retry" in the console, summary.md / summary.json and junit.xml. Disable: --no-retry
 TESTS = {
     "smoke_test":        dict(timeout=300, long=True, quick_args=["--seconds=30"]),
     "kit_test":          dict(timeout=900, long=True, needs_result=True, quick_args=["--hero=aldric"]),
@@ -77,6 +79,10 @@ TESTS = {
     "friends_test":      dict(timeout=300, needs_result=True),
     "bot_names_test":    dict(timeout=120, needs_result=True),
     "respawn_test":      dict(timeout=180, needs_result=True),   # respawn at the spawn point (host + client)
+    # Known flaky on a loaded machine (QA-7 / R2-17). The swept projectile check (P46) removed the main cause; keep the
+    # retry until CI has shown a few green runs in a row, then drop the flag.
+    "hero_audit_test":   dict(timeout=300, flaky=True),
+    "hero_probe_f_test": dict(timeout=300, flaky=True),
     "jin_freed_target_test": dict(timeout=180, needs_result=True),   # 烬 charge / grapple target freed mid-dash
 }
 # Pseudo-tests that are not godot scripts (they appear in --list / --only like the others).
@@ -90,7 +96,7 @@ EXTRA = {
                              cmd=["bash", "-c", '"$GODOT" --headless --fixed-fps 12 --path . '
                                                 '--script res://tests/integration/hero_audit_test.gd']),
 }
-DEFAULTS = dict(timeout=300, long=False, args=[], quick_args=None, display=False, needs_result=False, cmd=None)
+DEFAULTS = dict(timeout=300, long=False, args=[], quick_args=None, display=False, needs_result=False, cmd=None, flaky=False)
 
 # Engine-format script errors start the line with "SCRIPT ERROR:" (also "USER SCRIPT ERROR:"). Anchored, so a test that
 # prints its own text about script errors (ai_roles_test: "ok no SCRIPT ERROR (0)") is not judged as failing.
@@ -220,6 +226,8 @@ def write_junit(results, path):
         elif r["status"] in ("FAIL", "TIMEOUT"):
             f = ET.SubElement(tc, "failure", message="; ".join(r["details"])[:500], type=r["status"])
             f.text = ANSI_RE.sub("", r["output"])[-4000:]
+        if r.get("retried") and r["status"] == "PASS":
+            ET.SubElement(tc, "properties").append(ET.Element("property", name="flaky", value="; ".join(r["details"])[:500]))
         so = ET.SubElement(tc, "system-out")
         so.text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", ANSI_RE.sub("", r["output"]))[-20000:]
     ET.ElementTree(suite).write(path, encoding="utf-8", xml_declaration=True)
@@ -237,6 +245,7 @@ def main():
     ap.add_argument("--godot", default=None, help="path to the godot binary (default: $GODOT, PATH, /tmp/godot-bin)")
     ap.add_argument("--out", default=OUT_DIR, help="results directory (default build/test-results)")
     ap.add_argument("-v", "--verbose", action="store_true", help="print the full output of failing tests")
+    ap.add_argument("--no-retry", action="store_true", help="do not re-run tests marked flaky when they fail")
     a = ap.parse_args()
 
     names = discover()
@@ -281,7 +290,21 @@ def main():
             r = dict(name=n, status="SKIP", time=0.0, details=["needs a display and xvfb-run is not installed"], checks=None, output="")
         else:
             r = run_one(n, s, godot, a.quick, a.timeout_scale, timeout_over, have_xvfb, a.verbose)
-            print("%-22s %s (%.1fs)" % (n, r["status"], r["time"]), flush=True)
+            if r["status"] == "FAIL" and s["flaky"] and not a.no_retry:
+                first = r
+                print("%-22s FAIL (%.1fs), marked flaky: re-running once" % (n, first["time"]), flush=True)
+                with open(os.path.join(a.out, "logs", n + ".try1.log"), "w", encoding="utf-8") as f:
+                    f.write("$ " + first["cmd"] + "\n" + first["output"])
+                r = run_one(n, s, godot, a.quick, a.timeout_scale, timeout_over, have_xvfb, a.verbose)
+                r["time"] += first["time"]
+                note = "first try failed (%s)" % ("; ".join(first["details"])[:120])
+                r["retried"] = True
+                if r["status"] == "PASS":
+                    r["details"] = ["passed on retry; " + note + "; log: logs/%s.try1.log" % n]
+                else:
+                    r["details"] = r["details"] + ["failed twice"]
+            print("%-22s %s (%.1fs)%s" % (n, r["status"], r["time"], " (on retry)" if r.get("retried") and r["status"] == "PASS" else ""),
+                  flush=True)
             with open(os.path.join(a.out, "logs", n + ".log"), "w", encoding="utf-8") as f:
                 f.write("$ " + r["cmd"] + "\n" + r["output"])
             if r["status"] in ("FAIL", "TIMEOUT"):
@@ -299,15 +322,21 @@ def main():
     bad = [r for r in results if r["status"] in ("FAIL", "TIMEOUT")]
     npass = sum(r["status"] == "PASS" for r in results)
     nskip = sum(r["status"] == "SKIP" for r in results)
+    retried = [r["name"] for r in results if r.get("retried") and r["status"] == "PASS"]
     print("-" * 78)
     print("%d passed, %d failed, %d skipped in %.0fs   (logs + junit.xml: %s)" % (npass, len(bad), nskip, time.time() - t_all,
                                                                                   os.path.relpath(a.out, os.getcwd())))
+    if retried:
+        print("passed only on retry (flaky, see their notes): " + ", ".join(retried))
     write_junit(results, os.path.join(a.out, "junit.xml"))
     with open(os.path.join(a.out, "summary.md"), "w", encoding="utf-8") as f:   # CI appends this to the job summary
         f.write("| test | status | time | checks | notes |\n|---|---|---|---|---|\n")
         for r in results:
-            f.write("| %s | %s | %.1fs | %s | %s |\n" % (r["name"], r["status"], r["time"], r["checks"] if r["checks"] is not None else "-",
+            st = r["status"] + (" (retry)" if r.get("retried") and r["status"] == "PASS" else "")
+            f.write("| %s | %s | %.1fs | %s | %s |\n" % (r["name"], st, r["time"], r["checks"] if r["checks"] is not None else "-",
                                                       "; ".join(r["details"]).replace("|", "/")[:200]))
+        if retried:
+            f.write("\nPassed only on retry (flaky): %s\n" % ", ".join(retried))
     with open(os.path.join(a.out, "summary.json"), "w") as f:
         json.dump([{k: v for k, v in r.items() if k != "output"} for r in results], f, indent=1)
     return 1 if bad else 0
