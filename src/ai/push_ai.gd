@@ -134,12 +134,32 @@ static func update(tb) -> void:
 			"defend_roll": {}, "lane_t": {}})
 	_track(tb, st)
 	tb.push_pt = _team_tier(tb)
+	st["finish"] = _finish_phase(tb, st)
+	if bool(st["finish"]) and float(tb.push_pt.get("aggression", 0.0)) > 0.0:
+		# 收尾 (检讨会 P4): one enemy 水晶卫塔 is down, so go and end it with a real group
+		var fc: Dictionary = cfg().get("finish", {})
+		var pt2: Dictionary = tb.push_pt.duplicate()
+		pt2["group_min"] = maxi(int(pt2.get("group_min", 2)), int(_num(fc, "group_min", 3.0)))
+		pt2["group_max"] = maxi(int(pt2.get("group_max", 3)), int(_num(fc, "group_max", 4.0)))
+		tb.push_pt = pt2
 	var lanes = {}
 	for lane in range(arena.geo.lanes.size()):
 		lanes[lane] = _lane_info(tb, lane)
 	tb.push_lanes = lanes
 	_update_defend(tb, st)
 	_update_plan(tb, st)
+
+
+## True once the enemy has lost a 水晶卫塔 (fewer alive than the most seen this match). The crystal phase ends games, so
+## the push layer then gathers more heroes for the remaining 水晶卫塔 / the crystal and holds the push longer (`finish`).
+static func _finish_phase(tb, st: Dictionary) -> bool:
+	var enemy = 1 - tb.team
+	var living = 0
+	for t in tb.arena.towers.get(enemy, []):
+		if is_instance_valid(t) and not t.dead and Arena.is_nexus_tower(t):
+			living += 1
+	st["nexus_max"] = maxi(int(st.get("nexus_max", 0)), living)
+	return int(st["nexus_max"]) > 0 and living < int(st["nexus_max"])
 
 
 static func _team_tier(tb) -> Dictionary:
@@ -251,7 +271,11 @@ static func _lane_score(tb, info: Dictionary, es: Dictionary, st: Dictionary, pt
 	var s = tv + (1.0 - float(info["hp"])) * _num(w, "hp_low", 0.8)
 	s += minf(float(info["my_min"]), 4.0) * _num(w, "wave", 0.3) - minf(float(info["en_min"]), 4.0) * _num(w, "enemy_wave", 0.1)
 	s += float(es["dead"]) / maxf(float(es["n"]), 1.0) * _num(w, "enemy_dead", 1.8)
-	s -= float(info["en_h"]) * _num(w, "enemy_near", 0.8)
+	var fin = bool(st.get("finish", false)) and str(info["tier"]) in ["nexus", "throne"]
+	var fc: Dictionary = c.get("finish", {})
+	s -= float(info["en_h"]) * _num(w, "enemy_near", 0.8) * (_num(fc, "enemy_near_mult", 0.5) if fin else 1.0)
+	if fin:
+		s += _num(fc, "bonus", 1.5)
 	s += minf(float(info["al_h"]), 3.0) * _num(w, "ally_near", 0.3)
 	s += fight_win(tb) * _num(w, "fight_win", 0.9)
 	if arena.empower_left.get(tb.team, 0.0) > 0.0:
