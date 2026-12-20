@@ -11,8 +11,9 @@ Usage (normally via tools/run_tests.sh):
 
 How a test is judged (the tests print results in a few different ways, all are understood):
   * the process exit code must be 0 (a timeout is reported as TIMEOUT);
-  * the output must not contain `SCRIPT ERROR`, `Parse Error:` or `Compile Error:` (engine-side script errors do
-    not change the exit code of `--script` runs, so they are grepped; harmless exit-time `ERROR: N resources still
+  * the output must not contain a line starting with `SCRIPT ERROR:` (engine format), nor `Parse Error:` /
+    `Compile Error:` (engine-side script errors do not change the exit code of `--script` runs, so they are grepped;
+    a test's own text such as "ok no SCRIPT ERROR (0)" does not count; harmless exit-time `ERROR: N resources still
     in use at exit` / `RID allocations ... leaked` noise is ignored);
   * a result line is parsed when present: `N checks, M failures`, `fails=M`, `failures=M`, `M FAIL`, `(M failures)`,
     `M failed`. M > 0 fails the test. Tests registered with `needs_result` must print one (a missing line means
@@ -85,7 +86,9 @@ EXTRA = {
 }
 DEFAULTS = dict(timeout=300, long=False, args=[], quick_args=None, display=False, needs_result=False, cmd=None)
 
-ERROR_RE = re.compile(r"SCRIPT ERROR|Parse Error:|Compile Error:")
+# Engine-format script errors start the line with "SCRIPT ERROR:" (also "USER SCRIPT ERROR:"). Anchored, so a test that
+# prints its own text about script errors (ai_roles_test: "ok no SCRIPT ERROR (0)") is not judged as failing.
+ERROR_RE = re.compile(r"^\s*(?:USER )?SCRIPT ERROR:|Parse Error:|Compile Error:")
 RESULT_RES = [
     (re.compile(r"(\d+)\s+checks?,\s*(\d+)\s+(?:failures?|FAIL\w*|failed)"), 2),
     (re.compile(r"\bfails=(\d+)"), 1),
