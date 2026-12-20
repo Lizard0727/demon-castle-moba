@@ -28,13 +28,13 @@ const TAB_BUILD := "build"
 
 ## Display order and Chinese labels of every stat key. fmt: n = number, p = percent, s = per second.
 const STAT_INFO := {
-	"hp": ["生命", "n"], "atk": ["攻击力", "n"], "armor": ["护甲", "n"], "mr": ["法抗", "n"],
+	"hp": ["生命", "n"], "atk": ["攻击力", "n"], "armor": ["护甲", "n"], "mr": ["魔抗", "n"],
 	"skill_dmg": ["技能伤害", "p"], "atk_speed": ["攻击速度", "p"], "cdr": ["冷却缩减", "p"],
 	"lifesteal": ["物理吸血", "p"], "spell_vamp": ["法术吸血", "p"],
-	"armor_pen": ["物穿", "p"], "magic_pen": ["法穿", "p"],
+	"armor_pen": ["物穿", "p"], "magic_pen": ["魔穿", "p"],
 	"hp_regen": ["生命回复", "s"], "sanity_regen": ["理智回复", "s"], "sanity_max": ["理智上限", "n"],
 	"speed": ["移动速度", "n"], "heal_power": ["治疗强度", "p"], "tenacity": ["韧性", "p"], "thorns": ["反伤", "p"],
-	"jungle_dmg": ["打野伤害", "p"], "camp_gold": ["野怪金币", "p"],
+	"jungle_dmg": ["对野怪伤害", "p"], "camp_gold": ["野怪金币", "p"],
 }
 const STAT_KEYS := ["hp", "atk", "armor", "mr", "skill_dmg", "atk_speed", "cdr", "lifesteal", "spell_vamp", "armor_pen",
 	"magic_pen", "hp_regen", "sanity_regen", "sanity_max", "speed", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"]
@@ -642,7 +642,7 @@ static func recommended_build_plan(hero: Dictionary, items_data: Array) -> Array
 	for i in range(cores.size()):
 		plan.append({"id": str(cores[i]["id"]), "reason": "%s：%s" % ["核心装", _top_stats(cores[i], w, 3)]})
 	if not def_item.is_empty():
-		plan.append({"id": str(def_item["id"]), "reason": "保命：补%s（%s）" % ["法抗" if want_cat == "resist" else "护甲", _top_stats(def_item, DEFENCE_WEIGHT, 2)]})
+		plan.append({"id": str(def_item["id"]), "reason": "保命：补%s（%s）" % ["魔抗" if want_cat == "resist" else "护甲", _top_stats(def_item, DEFENCE_WEIGHT, 2)]})
 	return plan
 
 

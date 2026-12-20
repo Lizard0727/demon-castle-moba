@@ -451,7 +451,7 @@ func _on_spell(id: String) -> void:
 		_sync_spells()
 		return
 	if not _spell_allowed(id):
-		MetaUI.toast(self, "「%s」只有拾荒者（打野）和刺客英雄可以携带" % str(MetaData.spell(id).get("name", "")), MetaUI.RED)
+		MetaUI.toast(self, "「%s」只有拾荒者和刺客英雄可以携带" % str(MetaData.spell(id).get("name", "")), MetaUI.RED)
 		_sync_spells()
 		return
 	_spells.pop_front()

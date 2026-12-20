@@ -244,7 +244,7 @@ func _update():
 	st["hp"].text = "生命 %d/%d" % [int(h.hp), int(h.max_hp)]
 	st["atk"].text = "攻击 %d" % int(h.atk)
 	st["armor"].text = "护甲 %d" % int(h.armor)
-	st["mr"].text = "法抗 %d" % int(h.mr)
+	st["mr"].text = "魔抗 %d" % int(h.mr)
 	st["speed"].text = "移速 %s" % String.num(h.speed, 2)
 	st["cdr"].text = "冷却缩减 %d%%" % int(round(cdr * 100.0))
 	for i in range(_r["spells"].size()):

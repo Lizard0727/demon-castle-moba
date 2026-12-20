@@ -232,7 +232,7 @@ func set_spells(slot: int, arr: Array) -> String:
 	for s in clean:
 		var sp = SummonerSpells.get_spell(s)
 		if SummonerSpells.restricted(sp) and (h.is_empty() or not SummonerSpells.allowed(sp, h)):
-			return "「%s」只有拾荒者（打野）和刺客英雄可以携带" % str(MetaData.spell(s).get("name", s))
+			return "「%s」只有拾荒者和刺客英雄可以携带" % str(MetaData.spell(s).get("name", s))
 	spells[slot] = clean
 	revision += 1
 	return ""

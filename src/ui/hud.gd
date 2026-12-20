@@ -3,11 +3,12 @@ extends CanvasLayer
 ## In-match HUD: vitals, skill cooldowns, shop, sanity vignette and result screen.
 ## Reads state from the arena; never drives gameplay except through unit.buy_item.
 
+const HudTopStrip = preload("res://src/ui/hud_top_strip.gd")
+
 var arena = null
 var player = null
 var _theme = null
 var _info_label = null
-var _timer_label = null
 var _notice_label = null
 var _notice_left = 0.0
 var _toast_left = -1.0
@@ -50,7 +51,7 @@ var _plate = null
 var _stats = null        # HudBar.StatPanel
 var _item_cells = []     # HudBar.ItemCell x6
 var _score = null        # HudBar.ScoreStrip (top right)
-var _obj_label = null    # small objective timers, top centre
+var _obj_label = null    # HudTopStrip: team kills, towers destroyed and objective timers, top centre (desktop and touch)
 var _btn_recall = null
 var _btn_shop = null
 var _obj_acc := 0.0
@@ -307,24 +308,15 @@ func _build_top(root):
 		_build_top_touch(root)
 
 
-## Desktop: score strip (K/D/A, CS, clock) top right, small objective timers top centre, notice line below.
+## Desktop: score strip (K/D/A, CS, clock) top right, the match info strip top centre (HudTopStrip), notice line below.
 func _build_top_desktop(root):
 	_score = HudBar.ScoreStrip.new()
 	_score.position = Vector2(1280.0 - 236.0 - 10.0, 8.0)
 	_score.pivot_offset = Vector2(236.0, 0.0)
 	root.add_child(_score)
 	_tip.add_region(_score, func(): return "[b][color=#f0cc70]战绩[/color][/b]\n击杀 / 死亡 / 助攻，补刀数（小兵 + 野怪），比赛时间。按 %s 查看完整战绩面板。" % Settings.key_name("scoreboard"))
-	_obj_label = Label.new()
-	_obj_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_obj_label.position = Vector2(-170, 6)
-	_obj_label.size = Vector2(340, 20)
-	_obj_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_obj_label.add_theme_font_size_override("font_size", 14)
-	_obj_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
-	_obj_label.add_theme_constant_override("outline_size", 5)
-	_obj_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	_obj_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_obj_label)
+	_obj_label = _make_top_strip(root)
+	_tip.add_region(_obj_label, func(): return "[b][color=#f0cc70]比分[/color][/b]\n大字：我方击杀 : 敌方击杀；两边小字：双方已摧毁的防御塔数。\n下面一行：深渊巨兽、魔王的刷新倒计时。")
 	_notice_label = Label.new()
 	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice_label.position = Vector2(-330, 52)   # wide enough that long tips take two lines, clear of the kill feed
@@ -338,17 +330,27 @@ func _build_top_desktop(root):
 	root.add_child(_notice_label)
 
 
+## Top-centre info strip (both layouts): x centre +-170, y 4-48, so the notice line (y 50/52) and the kill banners
+## (y 96) stay below it, the desktop score strip / kill feed (x >= 976) to the right and the touch minimap / buttons
+## in the corners.
+func _make_top_strip(root) -> Control:
+	var strip = HudTopStrip.new()
+	strip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	strip.position = Vector2(-HudTopStrip.W * 0.5, 4)
+	strip.size = Vector2(HudTopStrip.W, HudTopStrip.H)
+	strip.name = "TopStrip"
+	root.add_child(strip)
+	return strip
+
+
+func _sync_top_strip(clock: String) -> void:
+	var me = arena.player_team
+	_obj_label.set_values([arena.team_kills[me], arena.team_kills[1 - me]], [arena.team_towers[me], arena.team_towers[1 - me]],
+		_objective_text(), clock)
+
+
 func _build_top_touch(root):
-	var pill = PanelContainer.new()
-	pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	pill.position = Vector2(-110, 8)
-	pill.size = Vector2(220, 36)
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(pill)
-	_timer_label = Label.new()
-	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_child(_timer_label)
+	_obj_label = _make_top_strip(root)
 	_notice_label = Label.new()
 	_notice_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice_label.position = Vector2(-260, 50)   # right under the timer pill (8-44): the kill banners below need the room
@@ -691,7 +693,7 @@ func _show_build_toast():
 		_show_notice("%s\n钱够时物品栏上方会弹出下一件装备，点一下即可购买；长按图标查看说明" % _shop_panel.recommendation_text(player.hero_data, arena.items_data), 8.0)
 		return
 	if _shop_panel.has_method("recommendation_text"):
-		_show_notice("%s\n钱够时物品栏上方弹出下一件装备，点击或按 %s 购买；%s 打开商店，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("buy_rec_1"), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
+		_show_notice("%s\n钱够时物品栏上方弹出下一件装备，点击或按卡片左上角的数字键购买；%s 打开商店，%s 切换小地图位置" % [_shop_panel.recommendation_text(player.hero_data, arena.items_data), Settings.key_name("shop"), Settings.key_name("minimap_pos")], 8.0)
 
 
 func _build_end(root):
@@ -950,11 +952,15 @@ func _process(delta):
 		_obj_acc += delta
 		if _obj_acc >= 0.25:
 			_obj_acc = 0.0
-			_obj_label.text = _objective_text()
+			_sync_top_strip("")
 		_apply_hud_scale()
 	else:
-		_timer_label.text = "%02d:%02d  ·  击杀 %d" % [t / 60, t % 60, player.stats["kills"]]
-		_info_label.text = "%s    金币 %d    装备 %d/6" % [player.hero_data["name"], int(player.gold), player.items.size()]
+		_obj_acc += delta
+		if _obj_acc >= 0.25:
+			_obj_acc = 0.0
+			_sync_top_strip("%02d:%02d" % [t / 60, t % 60])
+		_info_label.text = "%s    %d / %d / %d    金币 %d    装备 %d/6" % [player.hero_data["name"], player.stats["kills"], player.stats["deaths"],
+			player.stats["assists"], int(player.gold), player.items.size()]
 		if player.dead:
 			_info_label.text += "    复活 %d 秒" % int(ceil(player.respawn_left))
 		_info_label.add_theme_color_override("font_color", Color(1, 0.9, 0.7))
@@ -995,7 +1001,7 @@ func _process(delta):
 			_notice_label.text = ""
 
 
-## "魔 02:10  兽 活跃" style objective timers for the top centre (small).
+## "深渊巨兽 1:32   魔王 已刷新" objective timers, second row of the top strip.
 func _objective_text() -> String:
 	var parts = []
 	for sl in arena.slots:
@@ -1003,7 +1009,7 @@ func _objective_text() -> String:
 		if k != "boss" and k != "beast":
 			continue
 		var alive = sl["unit"] != null and is_instance_valid(sl["unit"])
-		var nm = "魔王" if k == "boss" else "兽"
+		var nm = "魔王" if k == "boss" else "深渊巨兽"
 		if alive:
 			parts.append("%s 已刷新" % nm)
 		else:

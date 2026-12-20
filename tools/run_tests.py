@@ -84,6 +84,8 @@ TESTS = {
     "hero_audit_test":   dict(timeout=300, flaky=True),
     "hero_probe_f_test": dict(timeout=300, flaky=True),
     "jin_freed_target_test": dict(timeout=180, needs_result=True),   # 烬 charge / grapple target freed mid-dash
+    "scoreboard_test":   dict(timeout=120, needs_result=True),   # 战绩面板 columns, footer, team totals in the snapshot
+    "terms_test":        dict(timeout=120, needs_result=True),   # docs/terms.md: no retired words in player-visible strings
 }
 # Pseudo-tests that are not godot scripts (they appear in --list / --only like the others).
 EXTRA = {

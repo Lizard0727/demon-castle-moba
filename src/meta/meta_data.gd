@@ -107,6 +107,29 @@ static func ai_level_name(id: String) -> String:
 
 
 ## Plain tag shown for a bot on slots / scoreboards / result rows (never its AI level or personality).
+## Tip `i` of meta_config.json "tips" (main menu, loading and queue screens) with its key placeholders filled from the current key bindings:
+## "{key:shop}" reads "按 P " on desktop (whatever key 商店 is bound to) and "点「商店」按钮" in touch mode.
+static func tip(i: int) -> String:
+	var tips = config().get("tips", [])
+	if i < 0 or i >= tips.size():
+		return ""
+	return fill_keys(str(tips[i]))
+
+
+static func fill_keys(t: String) -> String:
+	var re = RegEx.new()
+	re.compile("\\{key:([a-z0-9_]+)\\}")
+	for m in re.search_all(t):
+		var act = m.get_string(1)
+		var said = ""
+		if TouchMode.enabled():
+			said = "点「%s」按钮" % str(Settings.ACTIONS.get(act, [act])[0])
+		else:
+			said = "按 %s " % Settings.key_name(act)
+		t = t.replace(m.get_string(), said)
+	return t
+
+
 static func bot_tag() -> String:
 	return str(config().get("bot_tag", "机器人"))
 

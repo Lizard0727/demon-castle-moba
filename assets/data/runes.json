@@ -4,7 +4,7 @@
   "xp": {"base": 60, "per_level": 10, "match_base": 40, "win_bonus": 30, "per_minute": 3, "cap_minutes": 40, "essence_xp": 20},
   "bot_levels": {"afk": 1, "noob": 5, "pig": 8, "normal": 15, "good": 22, "strong": 30, "expert": 36, "terrifying": 40, "pro": 40},
   "bot_over_player": 5,
-  "stat_names": {"hp": "生命", "atk": "攻击", "speed": "移速", "armor": "物防", "mr": "法防", "atk_speed": "攻速", "skill_dmg": "技能伤害", "cdr": "冷却缩减", "lifesteal": "吸血", "spell_vamp": "法术吸血", "armor_pen": "物理穿透", "magic_pen": "法术穿透", "hp_regen": "生命回复", "sanity_regen": "理智回复", "sanity_max": "理智上限", "heal_power": "治疗护盾效果", "tenacity": "韧性", "thorns": "反伤", "jungle_dmg": "对野怪伤害", "camp_gold": "野怪金币"},
+  "stat_names": {"hp": "生命", "atk": "攻击", "speed": "移速", "armor": "护甲", "mr": "魔抗", "atk_speed": "攻速", "skill_dmg": "技能伤害", "cdr": "冷却缩减", "lifesteal": "吸血", "spell_vamp": "法术吸血", "armor_pen": "物理穿透", "magic_pen": "魔法穿透", "hp_regen": "生命回复", "sanity_regen": "理智回复", "sanity_max": "理智上限", "heal_power": "治疗护盾效果", "tenacity": "韧性", "thorns": "反伤", "jungle_dmg": "对野怪伤害", "camp_gold": "野怪金币"},
   "pct_stats": ["atk_speed", "skill_dmg", "cdr", "lifesteal", "spell_vamp", "armor_pen", "magic_pen", "heal_power", "tenacity", "thorns", "jungle_dmg", "camp_gold"],
   "runes": [
     {
@@ -20,7 +20,7 @@
           "passive": {"type": "on_takedown", "self_fx": {"heal_pct": 0.1, "haste": {"pct": 0.2, "secs": 2.0}}}},
         {"id": "rune_breaker", "name": "破浪", "unlock": 20, "shape": ["poly", 6, "ring"], "desc": "每第 3 次普攻额外造成 20 +25% 攻击的物理伤害。",
           "passive": {"type": "on_hit", "n": 3, "damage": 20, "atk_ratio": 0.25, "dmg_type": "phys"}},
-        {"id": "rune_oath", "name": "坚守誓言", "unlock": 30, "shape": ["star", 4, "dot"], "desc": "被眩晕、禁锢等硬控时减伤 25%，持续 2 秒。冷却 45 秒。",
+        {"id": "rune_oath", "name": "坚守誓言", "unlock": 30, "shape": ["star", 4, "dot"], "desc": "被眩晕、定身等硬控时减伤 25%，持续 2 秒。冷却 45 秒。",
           "passive": {"type": "on_cc", "cd": 45, "text": "坚守", "self_fx": {"reduce": {"pct": 0.25, "secs": 2.0}}}},
         {"id": "rune_shieldcrack", "name": "碎盾", "unlock": 40, "shape": ["poly", 8, "slash"], "desc": "对护盾造成的伤害提高 30%。",
           "passive": {"type": "shield_break", "pct": 0.3}}
@@ -43,7 +43,7 @@
       "desc": "主升技能伤害和冷却缩减，适合法师和刺客。",
       "main": {"skill_dmg": 0.06, "cdr": 0.03, "sanity_max": 10},
       "effects": [
-        {"id": "rune_abyss_echo", "name": "渊鸣", "unlock": 1, "shape": ["star", 6, "none"], "desc": "技能命中敌方英雄时，额外造成其最大生命 3% 的法术伤害。冷却 8 秒。",
+        {"id": "rune_abyss_echo", "name": "渊鸣", "unlock": 1, "shape": ["star", 6, "none"], "desc": "技能命中敌方英雄时，额外造成其最大生命 3% 的魔法伤害。冷却 8 秒。",
           "passive": {"type": "on_spell", "cd": 8, "pct_hp": 0.03, "dmg_type": "magic", "heroes_only": true}},
         {"id": "rune_frost_hex", "name": "霜咒", "unlock": 5, "shape": ["poly", 5, "dot"], "desc": "技能命中敌方英雄时减速 20%，持续 1 秒。冷却 5 秒。",
           "passive": {"type": "on_spell", "cd": 5, "fx": {"slow": {"pct": 0.2, "secs": 1.0}}}},
@@ -113,7 +113,7 @@
           "passive": {"type": "on_spell", "cd": 8, "damage": 40, "atk_ratio": 0.4, "dmg_type": "phys", "fx": {"slow": {"pct": 0.2, "secs": 1.0}}}},
         {"id": "rune_ironbone", "name": "铁骨", "unlock": 20, "shape": ["star", 8, "none"], "desc": "生命低于 30% 时减伤 25%，持续 2.5 秒。冷却 70 秒。",
           "passive": {"type": "low_hp", "below": 0.3, "cd": 70, "text": "铁骨", "self_fx": {"reduce": {"pct": 0.25, "secs": 2.5}}}},
-        {"id": "rune_rend", "name": "撕甲", "unlock": 30, "shape": ["poly", 7, "ring"], "desc": "普攻命中敌方英雄时降低其 8 点物防，持续 3 秒。冷却 4 秒。",
+        {"id": "rune_rend", "name": "撕甲", "unlock": 30, "shape": ["poly", 7, "ring"], "desc": "普攻命中敌方英雄时降低其 8 点护甲，持续 3 秒。冷却 4 秒。",
           "passive": {"type": "on_hit", "cd": 4, "heroes_only": true, "fx": {"shred": {"flat": 8, "secs": 3.0}}}},
         {"id": "rune_pursuit", "name": "追猎", "unlock": 40, "shape": ["star", 4, "bar"], "desc": "技能命中敌方英雄时移速提高 20%，持续 1.5 秒。冷却 6 秒。",
           "passive": {"type": "on_spell", "cd": 6, "self_fx": {"haste": {"pct": 0.2, "secs": 1.5}}}}

@@ -82,6 +82,7 @@ static func encode(arena, seq: int, team: int = -1) -> PackedByteArray:
 	for h in arena.heroes:
 		details.append(hero_detail(h))
 	var g = {"tk": arena.team_kills, "tt": arena.team_towers, "td": arena.team_dragons, "tb": arena.team_bosses,
+		"ta": arena.team_altars, "tg": arena.team_gold_totals(),
 		"bs": [arena.beast_stacks[0], arena.beast_stacks[1]], "em": [arena.empower_left[0], arena.empower_left[1]],
 		"dt": arena.dark_tide_left, "wc": arena.wave_count, "fb": arena.first_blood_slot, "sl": slots, "h": details}
 	var list = []

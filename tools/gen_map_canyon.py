@@ -47,9 +47,9 @@ mid = [(-58, 58), (58, -58)]
 bot = [(-p[1], -p[0]) for p in top]  # reflection across the main diagonal, same direction (team 0 first)
 
 lanes = [
-    {"name": "上路", "points": [list(map(float, p)) for p in top]},
-    {"name": "中路", "points": [list(map(float, p)) for p in mid]},
-    {"name": "下路", "points": [list(map(float, p)) for p in bot]},
+    {"name": "深渊路", "points": [list(map(float, p)) for p in top]},
+    {"name": "祭坛路", "points": [list(map(float, p)) for p in mid]},
+    {"name": "海潮路", "points": [list(map(float, p)) for p in bot]},
 ]
 
 

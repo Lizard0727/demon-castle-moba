@@ -131,7 +131,7 @@ func _build_team_stats(parent: Control) -> void:
 	var row = MetaUI.hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(row)
-	var metrics = [["击杀", "team_kills"], ["防御塔", "team_towers"], ["巨龙", "dragons"], ["魔王", "bosses"]]
+	var metrics = [["击杀", "team_kills"], ["防御塔", "team_towers"], ["深渊巨兽", "dragons"], ["魔王", "bosses"]]
 	for m in metrics:
 		var arr: Array = result.get(m[1], [0, 0])
 		var cell = MetaUI.hbox(8)

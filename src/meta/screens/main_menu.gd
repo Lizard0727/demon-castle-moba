@@ -596,7 +596,12 @@ func _build_tip() -> void:
 	var tips = MetaData.config().get("tips", [])
 	if not tips.is_empty():
 		_tip_idx = randi() % tips.size()
-		_tip_label.text = str(tips[_tip_idx])
+		_tip_label.text = tip_text(_tip_idx)
+
+
+## Tip `i` with its key placeholders filled (MetaData.tip).
+static func tip_text(i: int) -> String:
+	return MetaData.tip(i)
 
 
 func _cycle_tip() -> void:
@@ -606,7 +611,7 @@ func _cycle_tip() -> void:
 	_tip_idx = (_tip_idx + 1) % tips.size()
 	var tw = create_tween()
 	tw.tween_property(_tip_label, "modulate:a", 0.0, 0.3)
-	tw.tween_callback(func(): _tip_label.text = str(tips[_tip_idx]))
+	tw.tween_callback(func(): _tip_label.text = tip_text(_tip_idx))
 	tw.tween_property(_tip_label, "modulate:a", 1.0, 0.3)
 
 

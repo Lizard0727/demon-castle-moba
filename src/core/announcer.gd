@@ -160,14 +160,12 @@ func _on_event(type, d):
 		"tower_destroyed":
 			var ally = d["team"] == arena.player_team
 			_announce(_line("tower_ally_destroyed" if ally else "tower_enemy_destroyed"))
-			var lane = arena.geo.lane_names[d["lane"]] if d["lane"] >= 0 else ""
-			var tier = ["", "外塔", "内塔", "水晶卫塔"][clampi(d["tier"], 0, 3)]
-			feed.emit("%s的%s%s被摧毁" % [_team_word(d["team"]), lane, tier], _col(1 - d["team"]))
+			var tier = ["防御塔", "外塔", "内塔", "水晶卫塔"][clampi(d["tier"], 0, 3)]
+			feed.emit("%s %s被摧毁" % [_team_word(d["team"]), place_name(arena, d["lane"], tier)], _col(1 - d["team"]))
 		"inhibitor_destroyed":
 			var ally2 = d["team"] == arena.player_team
 			_announce(_line("inhibitor_ally_destroyed" if ally2 else "inhibitor_enemy_destroyed"))
-			var lane2 = arena.geo.lane_names[d["lane"]] if d["lane"] >= 0 else ""
-			feed.emit("%s的%s祭坛被破坏" % [_team_word(d["team"]), lane2], _col(1 - d["team"]))
+			feed.emit("%s %s被破坏" % [_team_word(d["team"]), place_name(arena, d["lane"], "祭坛")], _col(1 - d["team"]))
 		"dragon_spawn_soon":
 			_announce(_line("beast_spawn_soon"))
 		"dragon_spawned":
@@ -200,6 +198,15 @@ func _on_event(type, d):
 			banner.emit("黑潮退去", "", Color(0.7, 0.8, 0.9), 1)
 
 
+## "祭坛路 · 外塔": lane name and building with a separator, so the two never read as one word ("祭坛路祭坛").
+## Without a lane (crystal towers, older events) only the building is named.
+static func place_name(a, lane, building: String) -> String:
+	var li = int(lane)
+	if a == null or a.geo == null or li < 0 or li >= a.geo.lane_names.size():
+		return building
+	return "%s · %s" % [str(a.geo.lane_names[li]), building]
+
+
 func _on_kill(d):
 	var kr = d["killer_slot"]
 	var vic = d["victim_slot"]
@@ -221,7 +228,9 @@ func _on_kill(d):
 	else:
 		text = fcfg["kill"]
 	if kr < 0:
-		text = "%s 被处决了" % vars["victim"]
+		# no hero gets the kill (tower, minion, camp, 魔王之影 ...): name it like the kill banner does (docs/terms.md)
+		var kn = str(d.get("killer_name", ""))
+		text = ("%s 击杀了 %s" % [kn, vars["victim"]]) if kn != "" else ("%s 阵亡" % vars["victim"])
 	text = text.replace("{killer}", vars["killer"]).replace("{victim}", vars["victim"]).replace("{streak}", str(d["streak"]))
 	text = text.replace("{assists}", "、".join(assists))
 	feed.emit(text, _col(killer_team) if killer_team >= 0 else Color(0.8, 0.8, 0.8))

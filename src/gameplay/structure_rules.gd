@@ -93,8 +93,7 @@ static func on_front_tower_down(arena, altar) -> void:
 	altar.hp += add
 	grant_shield(arena, altar, base_hp * _f(c, "shield_pct", 1.2), _f(c, "secs", 120.0))
 	var lane = int(altar.get_meta("lane", -1))
-	var lname = arena.geo.lane_names[lane] if lane >= 0 and lane < arena.geo.lane_names.size() else ""
-	arena.notice.emit("%s%s祭坛获得护盾（%d秒）" % ["我方" if altar.team == arena.player_team else "敌方", lname, int(_f(c, "secs", 120.0))])
+	arena.notice.emit("%s %s获得护盾（%d秒）" % ["我方" if altar.team == arena.player_team else "敌方", Announcer.place_name(arena, lane, "祭坛"), int(_f(c, "secs", 120.0))])
 	arena.game_event.emit("altar_shielded", {"team": altar.team, "lane": lane})
 
 

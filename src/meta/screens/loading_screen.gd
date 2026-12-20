@@ -101,7 +101,7 @@ func _build() -> void:
 	var tips = MetaData.config().get("tips", [])
 	if not tips.is_empty():
 		_tip_idx = _rng.randi() % tips.size()
-		_tip_label.text = "提示：" + str(tips[_tip_idx])
+		_tip_label.text = "提示：" + MetaData.tip(_tip_idx)
 
 
 ## The team's players in the seat order of champion select (config.seat_order), else by slot.
@@ -201,7 +201,7 @@ func _process(delta: float) -> void:
 		var tips = MetaData.config().get("tips", [])
 		if not tips.is_empty():
 			_tip_idx = (_tip_idx + 1) % tips.size()
-			_tip_label.text = "提示：" + str(tips[_tip_idx])
+			_tip_label.text = "提示：" + MetaData.tip(_tip_idx)
 	if all_full and _elapsed >= _min_secs:
 		_done = true
 		_title.text = "准备就绪"

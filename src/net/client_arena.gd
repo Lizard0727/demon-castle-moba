@@ -25,6 +25,7 @@ var _interp: float = 0.12
 var _tp_dist: float = 8.0
 var _player_dead_prev: bool = false
 var _host_team: int = 0   # the host's player_team (notice texts are written from that side)
+var _net_team_gold: Array = []   # host's team_gold_totals() from the snapshot ("tg"); empty from older hosts
 
 
 func _init() -> void:
@@ -49,6 +50,13 @@ static func _now() -> float:
 
 
 # ------------------------------------------------------------------------------------------------ Arena overrides
+
+## Scoreboard 经济差 on the client: the host's per-team totals (the puppets' own stats are a fallback).
+func team_gold_totals() -> Array:
+	if _net_team_gold.size() == 2:
+		return [int(_net_team_gold[0]), int(_net_team_gold[1])]
+	return super.team_gold_totals()
+
 
 func _add_unit(u):
 	u.puppet = true
@@ -237,6 +245,8 @@ func apply_snapshot(snap: Dictionary) -> void:
 	team_towers = g["tt"]
 	team_dragons = g["td"]
 	team_bosses = g["tb"]
+	team_altars = g.get("ta", team_altars)   # older hosts send neither field
+	_net_team_gold = g.get("tg", [])
 	beast_stacks = {0: int(g["bs"][0]), 1: int(g["bs"][1])}
 	empower_left = {0: float(g["em"][0]), 1: float(g["em"][1])}
 	dark_tide_left = float(g["dt"])

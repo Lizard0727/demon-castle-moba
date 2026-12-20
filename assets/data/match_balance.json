@@ -68,7 +68,7 @@
    "recent_secs": 8.0,
    "helper_xp_pct": 0.15,
    "helper_gold_pct": 0.15,
-   "hint": "协同打野：收益归打野",
+   "hint": "野怪收益归拾荒者",
    "hint_every": 6.0
   }
  },
@@ -211,7 +211,7 @@
   "boss_aura": 9.0,
   "lanes": [
    {
-    "name": "上路",
+    "name": "深渊路",
     "points": [
      [
       -52,
@@ -240,7 +240,7 @@
     ]
    },
    {
-    "name": "中路",
+    "name": "祭坛路",
     "points": [
      [
       -52,
@@ -253,7 +253,7 @@
     ]
    },
    {
-    "name": "下路",
+    "name": "海潮路",
     "points": [
      [
       -52,

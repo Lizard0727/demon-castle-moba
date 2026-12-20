@@ -94,7 +94,7 @@ func _build() -> void:
 	var tips = MetaData.config().get("tips", [])
 	if not tips.is_empty():
 		_tip_idx = _rng.randi() % tips.size()
-		_tip_label.text = str(tips[_tip_idx])
+		_tip_label.text = MetaData.tip(_tip_idx)
 
 
 func on_escape() -> void:
@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 			_tip_idx = (_tip_idx + 1) % tips.size()
 			var tw = create_tween()
 			tw.tween_property(_tip_label, "modulate:a", 0.0, 0.25)
-			tw.tween_callback(func(): _tip_label.text = str(tips[_tip_idx]))
+			tw.tween_callback(func(): _tip_label.text = MetaData.tip(_tip_idx))
 			tw.tween_property(_tip_label, "modulate:a", 1.0, 0.25)
 	if not _done and auto_find and _elapsed >= _wait:
 		_done = true
