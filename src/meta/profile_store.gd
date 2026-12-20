@@ -561,9 +561,10 @@ func ranked_state() -> Dictionary:
 	return data["ranked"]
 
 
-## {ok, owned, need, message, hint}: ranked needs at least `entry.min_owned` owned heroes.
+## {ok, kind, owned, need, level, need_level, message, hint}: ranked needs account Lv.`entry.min_level` and at least
+## `entry.min_owned` owned heroes (Ranked.gate).
 func ranked_gate() -> Dictionary:
-	return Ranked.gate(owned_ids().size())
+	return Ranked.gate(owned_ids().size(), level())
 
 
 ## Moves the profile into the current season (soft reset + season reward). Returns the summary, empty when nothing changed.

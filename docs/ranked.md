@@ -10,12 +10,17 @@ pure and could run there unchanged.
 
 ## Flow
 Main menu 排位赛 -> `MetaFlow.start_ranked()` -> `MetaRankedQueueScreen` (rank card, 保星卡 toggle; shows the hero
-requirement instead when the gate fails) -> match found -> `MetaRankedDraftScreen` (ban phase, then snake pick) ->
+requirement instead when the gate fails) -> match found (2-4 s, no 「接受」 popup when queueing alone; `meta_config.json` `queue`) -> `MetaRankedDraftScreen` (ban phase, then snake pick) ->
 loading -> match (`mode = "ranked"`, config carries `ranked` and `bans`) -> `ProfileStore.add_rewards` applies the
 rank change -> result screen (`MetaRankResultCard` animation) -> history entry gets `rank`.
 
 ## Entry requirement
-Own at least `entry.min_owned` (4) heroes. Ownership is `ProfileStore.owns()`: the free rotation (`meta_config.json`
+Account level first (检讨会改革 P24): 排位赛 opens at Lv.`entry.min_level` (5). Below it the main menu button says
+"Lv.5 开放", the card line says 账号 Lv.5 开放（当前 Lv.N）, the dialog explains it (`entry.level_message` /
+`entry.level_hint`, button 开始匹配) and the queue screen shows the same panel without the 前往英雄页 button.
+`Ranked.gate(owned, level)` returns `kind` = "level" / "heroes" / "". Party members are gated the same way.
+
+Then own at least `entry.min_owned` (4) heroes. Ownership is `ProfileStore.owns()`: the free rotation (`meta_config.json`
 `free_rotation.count`, default 6) plus bought heroes, so a default save already qualifies; the gate bites when the free
 rotation is shrunk or the roster rules change. Heroes granted by the mailbox 英雄任选箱 (`docs/mailbox.md`) are stored in the same hero list and count. Below the limit the main menu button says "需 4 位英雄" and opens a
 dialog (需要拥有至少 4 位英雄才能进入排位赛 + how to get more, 前往英雄页); the queue screen shows the same panel.
@@ -25,15 +30,15 @@ dialog (需要拥有至少 4 位英雄才能进入排位赛 + how to get more, �
 
 | # | Tier | Divisions x stars | Colour | Protection | Bans / team | Reward x | AI mix (main levels) |
 |---|------|-------------------|--------|------------|-------------|----------|----------------------|
-| 0 | 迷雾旅人 | 4 x 2 | `#8d96a3` | no star loss, no demotion | 0 | 1.00 | 菜鸟 / 普通 |
-| 1 | 守夜学徒 | 4 x 3 | `#b87a3d` | no star loss, no demotion | 0 | 1.00 | 普通 / 不错 |
-| 2 | 提灯守夜人 | 4 x 3 | `#e0b04a` | tier floor (cannot fall out of the tier) | 0 | 1.10 | 普通 / 不错 |
-| 3 | 古印持有者 | 4 x 4 | `#a9bccd` | - | 1 | 1.15 | 不错 / 普通 |
-| 4 | 低语听者 | 4 x 4 | `#6fb7e8` | - | 1 | 1.20 | 不错 / 有实力 |
-| 5 | 深潜祭司 | 4 x 5 | `#38b8a0` | - | 2 | 1.30 | 有实力 / 不错 |
-| 6 | 坠星预言者 | 3 x 5 | `#a070e8` | - | 2 | 1.40 | 有实力 / 高手 |
-| 7 | 不眠之眼 | 3 x 5 | `#e05a6a` | - | 3 | 1.50 | 高手 / 有实力 |
-| 8 | 深渊之主 | points ladder | `#f2d676` | - | 3 | 1.60 | 高手 / 可怕 / 职业 |
+| 0 | 迷雾旅人 | 4 x 2 | `#8d96a3` | no star loss, no demotion | 3 | 1.00 | 菜鸟 / 普通 |
+| 1 | 守夜学徒 | 4 x 3 | `#b87a3d` | no star loss, no demotion | 3 | 1.00 | 普通 / 不错 |
+| 2 | 提灯守夜人 | 4 x 3 | `#e0b04a` | tier floor (cannot fall out of the tier) | 3 | 1.10 | 普通 / 不错 |
+| 3 | 古印持有者 | 4 x 4 | `#a9bccd` | - | 3 | 1.15 | 不错 / 普通 |
+| 4 | 低语听者 | 4 x 4 | `#6fb7e8` | - | 3 | 1.20 | 不错 / 有实力 |
+| 5 | 深潜祭司 | 4 x 5 | `#38b8a0` | - | 3 | 1.30 | 有实力 / 不错 |
+| 6 | 坠星预言者 | 3 x 5 | `#a070e8` | - | 3 | 1.40 | 有实力 / 高手 |
+| 7 | 不眠之眼 | 3 x 5 | `#e05a6a` | - | 4 | 1.50 | 高手 / 有实力 |
+| 8 | 深渊之主 | points ladder | `#f2d676` | - | 4 | 1.60 | 高手 / 可怕 / 职业 |
 
 Climbing from the bottom to 深渊之主 takes `Ranked.total_stars_to_top()` stars (114 with the shipped numbers).
 Ladder tier: win +25 points, loss -20, shown with a pseudo leaderboard place (`ladder_rank`, config `top.ladder_*`).
@@ -61,10 +66,13 @@ Ladder tier: win +25 points, loss -20, shown with a pseudo leaderboard place (`l
   keeps a summary the main menu shows once.
 
 ## Draft (`draft.*`, `bans.*`)
-- No bans below 古印持有者; then 1 / 2 / 3 per team. Bans alternate (a random team starts). The human makes
+- Every tier has a ban phase (MLBB style): 3 bans per team, 4 per team in the top two tiers 不眠之眼 / 深渊之主
+  (`bans.per_team`; was 5 until the 检讨会 — with 30 heroes, 10 bans + 10 picks left only 10 heroes unused). Bans alternate (a random team starts). The human makes
   `bans.player_share` of their team's bans, an AI teammate the rest.
 - Picks follow the snake `draft.pick_pattern` 1-2-2-2-2-1 (first team random), each team's order shuffled; ban timer 15 s,
-  pick timer 30 s, a timed-out turn is played by the system. Banned heroes are crossed out and cannot be selected; the
+  pick timer 30 s, a timed-out pick is played by the system. A timed-out ban turn bans nothing (since v0.12.1): a hero
+  that was only selected, without pressing 「禁用」, is not banned; the last 5 s of the player's own ban turn show the
+  hint 倒数结束前要按「禁用」才算数 (`MetaRankedDraftScreen.BAN_WARN_*`, also in the party lobby). Banned heroes are crossed out and cannot be selected; the
   human can only pick owned heroes minus bans minus teammates' picks; the ban rules never leave the human without a
   usable hero (`bans.protect_pool_min`, bots never take the human's last usable hero).
 - Shared hero pool (`draft.shared_hero_pool`, default true; ranked only, casual / practice keep mirror picks): a hero

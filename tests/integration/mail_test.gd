@@ -307,6 +307,10 @@ func _test_pick_box() -> void:
 	var saved_rot = int(MetaData.config()["free_rotation"]["count"])
 	MetaData.config()["free_rotation"]["count"] = 2
 	var rk = _fresh("user://mail_test_ranked.json")
+	var lv_xp = 0
+	for l in range(1, int(Ranked.cfg()["entry"].get("min_level", 1))):
+		lv_xp += rk.xp_to_next(l)
+	rk.data["xp"] = lv_xp      # ranked also needs account Lv.5 (检讨会改革 P24); this case is about the hero count
 	ok("ranked gate closed with 2 owned heroes", not bool(rk.ranked_gate()["ok"]) and rk.owned_ids().size() == 2)
 	Mailbox.deliver(rk, _gift("rb", _box(3)))
 	var rm = Mailbox.missing_heroes(rk)

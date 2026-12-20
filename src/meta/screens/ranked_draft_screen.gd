@@ -30,6 +30,9 @@ var _done: bool = false
 var _rc: Dictionary = {}
 var _first_team: int = 0             # team that makes the first pick (shown in the top bar)
 var _first_label: Label
+var _ban_warned: bool = false        # last seconds of my own ban turn: the 「要按禁用才算数」 hint is showing
+const BAN_WARN_SECS := 5.0
+const BAN_WARN_TEXT := "倒数结束前要按「禁用」才算数"
 
 
 func _build() -> void:
@@ -285,6 +288,7 @@ func _start_turn() -> void:
 	var kind = str(tn["kind"])
 	var human = bool(tn["player"])
 	_turn_t = 0.0
+	_set_ban_warning(false)
 	_bot_choice = ""
 	_bot_preview = false
 	_turn_len = float(dc.get("ban_secs", 15.0)) if kind == "ban" else float(dc.get("pick_secs", 30.0))
@@ -316,6 +320,19 @@ func _start_turn() -> void:
 	_invalidate_selection()
 	_refresh_grid()
 	_refresh_controls()
+
+
+## Last seconds of my own ban turn: the hint under the phase title says that only a pressed 「禁用」 counts (v0.12.1 rule:
+## when the timer runs out, a selected but not banned hero is not banned). Turned off again at the next turn.
+func _set_ban_warning(on: bool) -> void:
+	if _hint_label == null or on == _ban_warned:
+		return
+	_ban_warned = on
+	if on:
+		_hint_label.text = BAN_WARN_TEXT
+		_hint_label.add_theme_color_override("font_color", MetaUI.RED.lightened(0.2))
+	else:
+		_hint_label.add_theme_color_override("font_color", MetaUI.DIM)
 
 
 ## Drops a tentative selection that has been banned / taken by a teammate in the meantime.
@@ -550,6 +567,7 @@ func _process(delta: float) -> void:
 	var left = maxf(_turn_len - _turn_t, 0.0)
 	_ring.progress = left / _turn_len
 	_ring.text = str(int(ceil(left)))
+	_set_ban_warning(_is_my_turn() and _current_kind() == "ban" and left <= BAN_WARN_SECS)
 	var picked = 0
 	for card in _slot_cards:
 		if card.state == "locked":

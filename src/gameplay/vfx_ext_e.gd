@@ -1,6 +1,6 @@
 class_name VfxExtE
 extends RefCounted
-## Skill VFX of the crossover heroes 司空曜 (starlight: cyan 苍 / crimson 赫 cores, violet-gold 虚式 beam, starry domain) and
+## Skill VFX of the crossover heroes 司空曜 (starlight: cyan 垂星引 / crimson 斥星潮 cores, violet-gold 交食星炮 beam, 星图 field) and
 ## 墨渊 (ink wash: black / grey alpha-blended ink, white crows, 墨山碑 stele, 夔牛 and 刑天 ink silhouettes). Reached through
 ## SkillVfx.play's default branch, so every style is mirrored to online clients by the existing "svfx" net tap. Purely cosmetic.
 ## Built on SkillVfx's ground / shell / particle helpers (same caps: VfxStyle max_live_ground / max_live_particles) plus a few
@@ -183,7 +183,7 @@ static func _hollow(arena, a: Vector3, b: Vector3, w: float) -> void:
 	var nd = d.normalized() if d.length() > 0.05 else Vector3.FORWARD
 	var side = nd.cross(Vector3.UP)
 	var meet = a + nd * 1.4
-	# 苍 and 赫 cores swing in from both sides and collide, then the violet-gold 虚式 beam fires
+	# the Q and W cores swing in from both sides and collide, then the violet-gold 交食星炮 beam fires
 	for k in [[CYAN, 1.0], [CRIMSON, -1.0]]:
 		var s0 = meet + side * 1.4 * float(k[1])
 		var core = SkillVfx._shell(arena, SkillVfx._hemi, Vector3(s0.x, 1.1, s0.z), Vector3.ONE * 0.35, k[0], Color.WHITE, {"mode": 0, "life": 0.3, "alpha": 1.0, "fade": 0.1})

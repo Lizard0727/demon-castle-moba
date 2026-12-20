@@ -791,7 +791,7 @@ func _party_gate(mode: String) -> bool:
 			return true
 		var who = _net.party_rank_blocker()
 		if who != "":
-			MetaUI.toast(_root, "队友 %s 还不能参加排位赛（英雄数量不够）" % who, MetaUI.RED)
+			MetaUI.toast(_root, "队友 %s 还不能参加排位赛（需要 Lv.%d、拥有 %d 位英雄）" % [who, int(Ranked.cfg().get("entry", {}).get("min_level", 1)), int(Ranked.cfg().get("entry", {}).get("min_owned", 4))], MetaUI.RED)
 			return true
 	var err = _net.party_queue(mode, profile.last_map() if profile != null else "")
 	if err != "":
@@ -819,6 +819,17 @@ func start_ranked_draft() -> void:
 
 
 func _on_match_found() -> void:
+	if not bool(MetaData.config().get("queue", {}).get("solo_accept", true)):
+		# 单人排队不再弹「接受」：「已找到对局！」停留片刻后直接进入选人（组队排队本来就没有这一步）
+		_set_state(State.MATCH_FOUND)
+		await get_tree().create_timer(0.8).timeout
+		if state != State.MATCH_FOUND:
+			return
+		if _mode == "ranked":
+			start_ranked_draft()
+		else:
+			start_draft(_mode, {"map": _queue_map})
+		return
 	_set_state(State.MATCH_FOUND)
 	_found = MetaMatchFound.new()
 	_root.add_child(_found)
@@ -840,7 +851,10 @@ func _on_match_found() -> void:
 func start_draft(mode: String, overrides: Dictionary = {}) -> void:
 	_mode = mode
 	_overrides = overrides
-	var lobby = MatchBuilder.make_lobby(mode, randi(), profile.account_name(), overrides)
+	var seed_value = randi()
+	if profile != null:
+		overrides = NewPlayer.protect_overrides(overrides, mode, int(profile.stats().get("matches", 0)), seed_value)
+	var lobby = MatchBuilder.make_lobby(mode, seed_value, profile.account_name(), overrides)
 	var d = MetaDraftScreen.new()
 	d.lobby = lobby
 	d.finished.connect(start_loading)

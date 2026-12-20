@@ -110,7 +110,7 @@ func _test_config() -> void:
 	for t in range(Ranked.tier_count()):
 		if Ranked.ban_count(t) < 3 or Ranked.player_ban_count(t) < 1:
 			all_ban = false
-	check(all_ban and Ranked.ban_count(Ranked.top_tier()) == 5, "every tier has a ban phase (3 per team, the human bans one), 5 per team at the top")
+	check(all_ban and Ranked.ban_count(Ranked.top_tier()) == 4 and Ranked.ban_count(Ranked.top_tier() - 1) == 4 and Ranked.ban_count(Ranked.top_tier() - 2) == 3, "every tier has a ban phase (3 per team, the human bans one), 4 per team in the top two tiers")
 	check(Ranked.ladder_rank(0) > Ranked.ladder_rank(500) and Ranked.ladder_rank(5000) == 1, "ladder placement improves with points")
 
 
@@ -338,17 +338,33 @@ func _test_gate() -> void:
 	var g = Ranked.gate(2)
 	check(str(g["message"]).find("4") != -1 and str(g["message"]).find("排位") != -1 and str(g["hint"]).find("2") != -1, "gate message explains the requirement and how to get more")
 	check(Ranked.gate(5)["message"] == "", "no message when the gate is open")
+	# account level gate (检讨会改革 P24): Lv.5, checked before the hero count
+	var need_lv = int(Ranked.cfg()["entry"].get("min_level", 1))
+	check(need_lv == 5, "ranked opens at Lv.5")
+	var gl = Ranked.gate(10, 4)
+	check(not bool(gl["ok"]) and str(gl["kind"]) == "level" and str(gl["message"]).find("Lv.5") != -1 and str(gl["hint"]).find("Lv.4") != -1, "Lv.4 is gated with a Lv.5 message")
+	check(bool(Ranked.gate(10, 5)["ok"]) and str(Ranked.gate(2, 5)["kind"]) == "heroes" and str(Ranked.gate(2, 1)["kind"]) == "level", "Lv.5 + 4 heroes opens; level is checked first")
 	# real profile: free rotation 3 + purchases
 	var saved_rot = int(MetaData.config()["free_rotation"]["count"])
 	MetaData.config()["free_rotation"]["count"] = 3
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	var p = ProfileStore.new(TMP, false)
 	check(not p.ranked_gate()["ok"], "profile with 3 owned heroes is gated")
+	_give_level(p, 5)
+	check(not p.ranked_gate()["ok"] and str(p.ranked_gate()["kind"]) == "heroes", "Lv.5 profile with 3 owned heroes is gated by heroes")
 	var ids = MetaData.hero_ids()
 	p.data["gold"] = 100000
 	p.buy_hero(ids[3])
 	check(p.ranked_gate()["ok"], "buying a 4th hero opens ranked")
 	MetaData.config()["free_rotation"]["count"] = saved_rot
+
+
+## Sets the profile's xp so that its account level is `lvl` (ranked opens at Lv.5).
+func _give_level(p: ProfileStore, lvl: int) -> void:
+	var xp = 0
+	for l in range(1, lvl):
+		xp += p.xp_to_next(l)
+	p.data["xp"] = xp
 
 
 # ----------------------------------------------------------------------------- AI strength

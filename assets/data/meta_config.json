@@ -1,5 +1,5 @@
 {
-  "_doc": "Meta game (lobby / shop / queue / draft / results) tuning. Read by src/meta/*. Hero prices by role tier, xp curves, reward formulas, timers, summoner spells.",
+  "_doc": "Meta game (lobby / shop / queue / draft / results) tuning. Read by src/meta/*. Hero prices by role tier, xp curves, reward formulas, timers, summoner spells. queue: min_wait..max_wait = seconds the queue screen waits before the match is found (2-4 s: every match is against AI, the wait only keeps the lobby feel); estimated = the 「预计等待」 text, keep it matching the real wait; solo_accept = show the 「接受」 popup when queueing alone (false: a solo queue goes straight to hero select; party queues never had it). new_player: the first protect_games matches of an account (matches counted in stats.matches, any mode) put the AI opponents of 匹配 (5v5) / 练习 at enemy_levels (lowest two real levels); practice slots the player set by hand are kept.",
   "currency": { "gold": "旧印", "essence": "精粹" },
   "account": { "default_name": "无名旅人", "start_gold": 2000, "start_essence": 40 },
   "xp": { "base": 120, "per_level": 55, "level_cap": 60 },
@@ -23,7 +23,8 @@
     "mastery_xp": { "base": 30, "win_bonus": 20, "per_minute": 3, "per_kill": 2, "cap_minutes": 45 }
   },
   "grades": [ [9.0, "S+"], [8.0, "S"], [6.5, "A"], [5.0, "B"], [3.5, "C"], [0.0, "D"] ],
-  "queue": { "min_wait": 4.0, "max_wait": 8.0, "estimated": "约 0:20", "accept_secs": 10.0, "bot_accept_min": 0.5, "bot_accept_max": 7.0 },
+  "queue": { "min_wait": 2.0, "max_wait": 4.0, "estimated": "约 0:03", "solo_accept": false, "accept_secs": 10.0, "bot_accept_min": 0.5, "bot_accept_max": 7.0 },
+  "new_player": { "protect_games": 3, "enemy_levels": ["noob", "normal"], "modes": ["5v5", "practice"] },
   "draft": { "pick_secs": 30.0, "spell_secs": 15.0, "bot_pick_min": 3.0, "bot_pick_max": 20.0, "preset_pick_max": 2.0, "chat_min": 4.0, "chat_max": 10.0, "finish_delay": 1.2 },
   "loading": { "min_secs": 4.5, "speed_min": 0.18, "speed_max": 0.45 },
   "result": { "delay_after_match": 2.5 },

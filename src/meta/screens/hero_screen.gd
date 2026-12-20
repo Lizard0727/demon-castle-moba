@@ -225,6 +225,14 @@ func _rebuild_detail() -> void:
 	info.add_child(_stat_row("攻击", float(h["atk"]), _stat_max("atk"), str(int(h["atk"])), Color(0.9, 0.6, 0.25)))
 	info.add_child(_stat_row("射程", float(h["range"]), _stat_max("range"), "%.1f" % float(h["range"]), Color(0.4, 0.65, 0.95)))
 	info.add_child(_stat_row("移速", float(h["speed"]), _stat_max("speed"), String.num(float(h["speed"]), 2), Color(0.45, 0.8, 0.55)))
+	var dr = MetaUI.hbox(8)
+	dr.name = "DifficultyRow"
+	var dl = MetaUI.label("难度", 14, MetaUI.DIM)
+	dl.custom_minimum_size = Vector2(44, 0)
+	dr.add_child(dl)
+	dr.add_child(MetaUI.label(NewPlayer.difficulty_stars(h), 16, NewPlayer.difficulty_color(h)))
+	dr.add_child(MetaUI.label(NewPlayer.difficulty_word(h) + ("，适合新手" if NewPlayer.difficulty(h) == 1 else ""), 14, MetaUI.CREAM))
+	info.add_child(dr)
 	if profile != null:
 		var m = profile.hero_mastery(id)
 		var mh = MetaUI.hbox(6)
