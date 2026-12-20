@@ -132,7 +132,7 @@
    "tier_value": {"1": 0.35, "2": 0.6, "seal": 0.9, "nexus": 1.1, "throne": 1.6},
    "defend_tier_value": {"1": 0.2, "2": 0.5, "seal": 0.9, "nexus": 1.1, "throne": 1.5},
    "score": {"hp_low": 0.8, "wave": 0.3, "enemy_wave": 0.1, "enemy_dead": 1.8, "enemy_near": 0.8, "ally_near": 0.3, "fight_win": 0.9, "buff": 0.7, "beast": 0.1, "lord": 2.5, "lead": 0.12},
-   "finish": {"_doc": "检讨会 P4 收尾: once the enemy has lost a 水晶卫塔, lanes whose target is the other 水晶卫塔 or the crystal get `bonus` score, enemy heroes near count `enemy_near_mult` as much, and a group push takes at least `group_min` (up to `group_max`) heroes.", "bonus": 1.5, "enemy_near_mult": 0.5, "group_min": 3, "group_max": 4}, "stall": {"grace": 150.0, "per_minute": 0.35, "cap": 1.2},
+   "finish": {"_doc": "检讨会 P4 收尾: once the enemy has lost a 水晶卫塔, lanes whose target is the other 水晶卫塔 or the crystal get `bonus` score, enemy heroes near count `enemy_near_mult` as much, a group push takes at least `group_min` (up to `group_max`) heroes, and sieging heroes accept `outnumber_slack` more enemy heroes near than allies. The second 水晶卫塔 needs no wave in range.", "bonus": 1.5, "enemy_near_mult": 0.5, "group_min": 3, "group_max": 4, "outnumber_slack": 1}, "stall": {"grace": 150.0, "per_minute": 0.35, "cap": 1.2},
    "role_weight": {"top": 0.5, "mid": 0.9, "bot": 0.7, "jungle": 0.8, "support": 0.6, "own_lane": 2.0},
    "retreat": {"margin": 1.0, "siege_hp": 0.4, "dive_hp": 0.35},
    "dive": {"hp": 0.6, "min_dead": 3, "slack": 5.0, "team_radius": 24.0},

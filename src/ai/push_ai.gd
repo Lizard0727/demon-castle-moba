@@ -741,10 +741,13 @@ static func _siege(u, tb, info: Dictionary, pt: Dictionary, go: bool) -> Diction
 	var m_ok = live_m and (int(minion_count(arena, t, u.team)) >= int(pt.get("siege_min", 2)) or hold or not bool(info.get("is_tower", true)))
 	if not bool(info.get("is_tower", true)):
 		m_ok = true
+	if bool(info.get("is_tower", true)) and arena.has_method("tower_backdoor_on") and not arena.tower_backdoor_on(t):
+		m_ok = true   # second 水晶卫塔 (partner down): heroes hit it at full damage, no wave needed (检讨会 P4)
 	var dive = false
 	if not live_m:
 		dive = _dive_ok(u, tb, info, pt)
-	var outnumbered = int(info["en_h"]) > int(info["al_h"]) and shadow_lord(arena, u.team) == null
+	var slack = int(_num(cfg().get("finish", {}), "outnumber_slack", 1.0)) if bool(tb.push_state.get("finish", false)) and str(info["tier"]) in ["nexus", "throne"] else 0
+	var outnumbered = int(info["en_h"]) > int(info["al_h"]) + slack and shadow_lord(arena, u.team) == null
 	if go and (m_ok or dive) and not outnumbered and now > float(u.brain.get("push_retreat_until", -1.0)):
 		if dive:
 			if float(u.brain.get("dive_until", -1.0)) < now:
