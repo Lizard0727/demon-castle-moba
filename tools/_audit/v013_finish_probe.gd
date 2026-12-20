@@ -466,11 +466,21 @@ func _probe_finish() -> void:
 				alive += 1
 				if tgt != null and is_instance_valid(tgt) and h.distance_to(tgt) < 25.0:
 					near += 1
-				modes.append(str(h.brain.get("mode", "")))
+				modes.append(str(h.brain.get("mode", "")) + "/" + str(h.brain.get("why", "")) + ("*" if (tb.push_plan.get("members", []) as Array).has(h.slot) else "") + "@" + str(int(h.distance_to(tgt))) if tgt != null and is_instance_valid(tgt) else "")
 			elif tgt != null and is_instance_valid(tgt) and h.distance_to(tgt) < 25.0:
 				en_near += 1
+		var mins = 0
+		var emins = 0
+		for m in arena.units:
+			if m.dead or not (m.kind in Skills.MINION_KINDS) or tgt == null or not is_instance_valid(tgt):
+				continue
+			if m.distance_to(tgt) < 14.0:
+				if m.team == team:
+					mins += 1
+				else:
+					emins += 1
 		var plan = tb.push_plan
-		_ptrace.append([int(arena.elapsed), team, alive, near, en_near, (str(plan.get("lane", "-")) + ":" + str(plan.get("state", "-")) + ":" + str(plan.get("members", []).size())) if not plan.is_empty() else "none", modes])
+		_ptrace.append([int(arena.elapsed), team, alive, near, en_near, mins, emins, int(tgt.hp) if tgt != null and is_instance_valid(tgt) else -1, (str(plan.get("lane", "-")) + ":" + str(plan.get("state", "-")) + ":" + str(plan.get("members", []).size())) if not plan.is_empty() else "none", modes])
 
 
 func _finish(r) -> void:
