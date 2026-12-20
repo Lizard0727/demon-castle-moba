@@ -441,8 +441,28 @@ def music_heart():
     return norm(buf, 0.9)
 
 
+def sfx_ink_stealth():
+    """墨渊 slipping into stealth: a soft wet drop sinking into ink, then a short airy hush (counterplay cue)."""
+    d = 0.55
+    n = int(d * SR)
+    drop = sine(np.linspace(520, 140, n), d) * expdecay(n, 0.06)
+    gloop = lowpass(noise(d), 600) * expdecay(n, 0.09)
+    hush = bandpass(noise(d), 1800, 4200) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.35
+    x = drop * 0.7 + gloop * 0.5 + hush
+    return fade_edges(norm(reverb(x, 0.5, 0.2)[:n], 0.8))
+
+
+ONLY = {"sfx_ink_stealth": sfx_ink_stealth}   # `gen_audio.py sfx_ink_stealth` writes just that file
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    import sys
+    picks = [a for a in sys.argv[1:] if a in ONLY]
+    if picks:
+        for name in picks:
+            save(name, ONLY[name]())
+        return
     save("sfx_hit", sfx_hit())
     save("sfx_hit_heavy", sfx_hit(True))
     save("sfx_hit_wet", sfx_hit(False, True))
@@ -468,6 +488,7 @@ def main():
     save("sfx_horn", sfx_horn())
     save("sfx_victory", sfx_result(True))
     save("sfx_defeat", sfx_result(False))
+    save("sfx_ink_stealth", sfx_ink_stealth())
     save("music_calm", music_calm())
     save("music_battle", music_battle())
     save("music_heartbeat", music_heart())

@@ -4,7 +4,7 @@ extends SceneTree
 ##   star barrier (blocks a skill projectile + ranged attack, broken by melee / area hit, regrows out of combat), gravity pull +
 ##   collapse, repulse wall stun (tower) vs open ground, fusion E locked / lit exactly 3 s / mixed true damage, domain 1.5 s stasis +
 ##   cooldown halving; ink pool stealth / haste / on-hit, 夔牛 shove into tower / stele / ink-sea rim (stun + soul), stele wall
-##   blocks movement + crow recast, shadow dive untargetable + blink behind, ink sea slow + Q/W cd cut, 刑天 (8 s, 15 % hp, 30 %
+##   blocks movement + crow recast, shadow dive untargetable + blink behind, ink sea slow + Q/W cd cut, 刑天 (8 s, 15 % hp, 15 %
 ##   share, cc immune, cleave every 2 s with knock-up + true damage, free spells, own cooldown), souls from takedowns.
 ##   Net: snapshot round trip of the "pe" state (fusion lit, souls, evolved cd, barrier blocks) and replicated statuses.
 ## Part 2 (5v5 AI match, both heroes on team 0 played by bots, default 240 s): each must use at least 3 different skills.
@@ -113,6 +113,7 @@ func _fresh(u, pos):
 	u._disp_left = 0.0
 	u.atk_timer = 0.0
 	u.last_hit_time = -100.0
+	u.enemy_hit_time = -100.0
 	u.passive_state = {}
 	_place(u, pos)
 
@@ -421,6 +422,16 @@ func _case_moyuan_P():
 	await _wait(0.3)
 	_ok("moyuan.P pool", p.status.has("stealth") and p.status.has("inked") and p.status.has("haste") and not p.visible_to(_foe(1)), "statuses %s" % str(p.status.keys()))
 	await _shot("moyuan_P")
+	# v0.12.3 rules: towers see through stealth; enemy damage blocks re-stealth for 1.5 s
+	var tw = arena.towers[1 - p.team][0] if not arena.towers[1 - p.team].is_empty() else null
+	_ok("moyuan.P tower sees", tw != null and p.status.has("stealth") and p.visible_to(tw), "tower %s" % (str(tw.kind) if tw != null else "none"))
+	await _wait(0.8)   # E's 1 s dive (untargetable) ends first
+	p.take_damage(5.0, _foe(1), true)
+	await _wait(0.6)
+	var locked = not p.status.has("stealth") and p.status.has("inked")
+	await _wait(1.2)
+	_ok("moyuan.P hurt lock", locked and p.status.has("stealth"), "no stealth 0.6 s after a hit: %s, back after 1.8 s: %s" % [str(locked), str(p.status.has("stealth"))])
+	_ok("moyuan.P stealth cue", float(p.passive_state.get("x_ink_cue_t", -100.0)) > -50.0, "cue at %.1f" % float(p.passive_state.get("x_ink_cue_t", -100.0)))
 	p.status.erase("shadow_step")
 	p.atk_range = 2.2
 	await _wait(1.2)
@@ -589,11 +600,11 @@ func _case_moyuan_R2():
 	# cc immunity
 	Skills.apply_enemy_fx(e, {"stun": 1.0, "slow": {"pct": 0.5, "secs": 2.0}}, g, 1.0, {})
 	_ok("moyuan.R2 cc immune", g.stun_left <= 0.0 and not g.status.has("slow"), "")
-	# 30 % damage share
+	# 15 % damage share
 	var php = p.hp
 	var ghp = g.hp
 	p.take_damage(100.0, e, true)
-	_ok("moyuan.R2 share", absf((php - p.hp) - 70.0) < 1.0 and absf((ghp - g.hp) - 30.0) < 1.0, "hero took %.1f, 刑天 took %.1f" % [php - p.hp, ghp - g.hp])
+	_ok("moyuan.R2 share", absf((php - p.hp) - 85.0) < 1.0 and absf((ghp - g.hp) - 15.0) < 1.0, "hero took %.1f, 刑天 took %.1f" % [php - p.hp, ghp - g.hp])
 	await _shot("moyuan_R2")
 	# cleave every 2 s: knock-up + true damage
 	_place(e, g.global_position + Vector3(1.5, 0, 0))

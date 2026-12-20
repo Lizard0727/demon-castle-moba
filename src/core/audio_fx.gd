@@ -96,8 +96,8 @@ func play(cue_name, pos = null, mirror = true):
 	vol += linear_to_db(maxf(Settings.gain("voice" if _voice_names.has(cue_name) else "sfx"), 0.0001))
 	if pos != null and listener != null and is_instance_valid(listener):
 		var d = listener.global_position.distance_to(pos)
-		if d > _music_cfg["max_hear_distance"]:
-			return
+		if d > _music_cfg["max_hear_distance"] or d > float(cue.get("max_dist", 1e9)):
+			return   # cue "max_dist": a sound only meant for whoever stands close (e.g. 墨渊 slipping into stealth)
 		vol -= max(0.0, d - _music_cfg["falloff_start"]) * _music_cfg["falloff_per_unit_db"]
 	_last_play[cue_name] = now
 	var player = null

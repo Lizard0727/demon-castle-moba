@@ -355,6 +355,15 @@
    "layers": [
     "sub_l"
    ]
+  },
+  "ink_stealth": {
+   "files": [
+    "sfx_ink_stealth"
+   ],
+   "volume_db": -6,
+   "pitch_var": 0.06,
+   "cooldown": 0.3,
+   "max_dist": 9.0
   }
  },
  "music": {
