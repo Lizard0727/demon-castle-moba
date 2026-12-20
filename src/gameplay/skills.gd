@@ -116,6 +116,8 @@ static func can_cast(caster, idx):
 		return false
 	if not SkillForm.can_cast(caster, s["data"]):   # v5 meter_cost
 		return false
+	if not SkillExtG.can_cast(caster, s):   # G: rifts / data fragments needed, grounded, error pause
+		return false
 	var xe = SkillExtE.can_cast(caster, idx)   # E: fusion unlock window, evolved-variant cooldown, stasis (skill_ext_e.gd)
 	if xe >= 0:
 		return xe == 1
@@ -183,12 +185,13 @@ static func cast(caster, idx, point):
 			sk["fx_key"] = parent_key + ".再施放"
 	else:
 		sk = SkillExtE.variant(caster, slot, sk)   # E: evolved skill at full souls
+		sk = SkillExtG.variant(caster, slot, sk)   # G: AEGIS overclock, ECHO rewritten rule
 	var cost = SkillExtE.cost(caster, sk)   # E: passive cost_mult, free_cast
 	if cost > 0.0 and caster.sanity <= cost + 1.0:
 		return false
 	var origin = caster.global_position
 	origin.y = 0.0
-	var aim = point
+	var aim = point if recasting else SkillExtG.aim(caster, sk, point)   # G: AEGIS ally lock, RIFT rift pick
 	var sanity_cfg = arena.balance["sanity"]
 	if caster.sanity < sanity_cfg["low_threshold"]:
 		var err = deg_to_rad(randf_range(-1.0, 1.0) * sanity_cfg["aim_error_deg"])
@@ -267,6 +270,8 @@ static func cast(caster, idx, point):
 	else:
 		slot["cd_left"] = cd
 	SkillExtE.after_cast(caster, slot, sk, ctx)   # E: fusion window, cooldown cuts, evolved cd, ink pool
+	ctx["recast"] = recasting
+	SkillExtG.after_cast(caster, slot, sk, ctx)   # G: overclock spent, intercept landing, rift swap / step, rule spent, ghost
 	return true
 
 
@@ -640,6 +645,7 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 	if t.has_status("cc_immune"):
 		cc_ok = false
 	cc_scale *= 1.0 - clampf(t.item_bonus.get("tenacity", 0.0), 0.0, 0.6)
+	cc_scale *= SkillExtG.cc_mult(t)   # G: tenacity inside the AEGIS dome
 	if t.kind in ["boss", "beast"]:
 		cc_ok = true
 		cc_scale = 0.3
@@ -674,6 +680,7 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			caster.deal_damage(t, dmg, fx.get("true", false), str(fx.get("dmg_type", caster.default_dmg_type())), true)
 		SkillExt.on_fx_hit(caster, t)
 		SkillForm.on_fx_hit(caster, t)   # v5 dual-form rules (black-flash window / asura drain)
+		SkillExtG.on_fx_hit(caster, t)   # G: ECHO data chips
 	if t.dead:
 		return
 	if fx.has("cull") and t.kind == "hero" and t.hp / t.max_hp < float(fx["cull"]):
@@ -703,14 +710,14 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 			t.add_status("fear", fx["fear"] * cc_scale, {"from": ctx.get("origin", caster.global_position)})
 		if fx.has("knock") and fx.has("wall_stun") and t.kind != "boss" and t.kind != "beast":
 			SkillExtE.wall_knock(caster, t, fx, ctx.get("origin", caster.global_position), power, cc_scale)   # E: knockback into walls stuns
-		elif fx.has("knock") and t.kind != "boss" and t.kind != "beast":
+		elif fx.has("knock") and t.kind != "boss" and t.kind != "beast" and not SkillExtG.unmovable(t):
 			var o = ctx.get("origin", caster.global_position)
 			var away = t.global_position - o
 			away.y = 0.0
 			if away.length() < 0.05:
 				away = Vector3(sin(caster.rotation.y), 0, cos(caster.rotation.y))
 			t.displace(away.normalized() * fx["knock"], 0.25)
-		if fx.has("pull") and t.kind != "boss" and t.kind != "beast":
+		if fx.has("pull") and t.kind != "boss" and t.kind != "beast" and not SkillExtG.unmovable(t):
 			var o2 = ctx.get("origin", caster.global_position)
 			var toward = o2 - t.global_position
 			toward.y = 0.0
@@ -749,6 +756,8 @@ static func apply_enemy_fx(caster, fx, t, power, ctx = {}):
 		SkillForm.apply_enemy(caster, fx, t, cc_ok, cc_scale)
 	if fx.has("choke") or fx.has("if_slowed") or fx.has("devour"):
 		SkillExtF.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)   # F: choke, slowed-target pull, devour
+	if fx.has("g_pause") or fx.has("g_defdown"):
+		SkillExtG.apply_enemy(caster, fx, t, power, cc_ok, cc_scale)   # G: error pause, armor/mr down
 
 
 ## Applies a beneficial effect block to `t` (the caster itself or an ally hero).
@@ -820,6 +829,8 @@ static func apply_self_fx(t, fx, power = -1.0, source = null):
 		SkillForm.apply_self(t, fx, power, giver)
 	if fx.has("frenzy") or fx.has("rlyeh") or fx.has("husk") or fx.has("shoggoth"):
 		SkillExtF.apply_self(t, fx, power, giver)   # F: deep frenzy, R'lyeh, husk, giant form
+	if fx.has("g_brace") or fx.has("g_rule") or fx.has("g_collapse") or fx.has("g_override"):
+		SkillExtG.apply_self(t, fx, power, giver)   # G: pulse barrier, rule rewrite, void collapse, system override
 
 
 # ------------------------------------------------------------ v3 primitives

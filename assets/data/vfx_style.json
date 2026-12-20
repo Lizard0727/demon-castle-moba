@@ -182,6 +182,21 @@
    "accent": "#9a4ad0",
    "runes": 7,
    "magic": "violet"
+  },
+  "aegis": {
+   "accent": "#38c8ff",
+   "runes": 6,
+   "magic": "teal"
+  },
+  "rift": {
+   "accent": "#ff3030",
+   "runes": 5,
+   "magic": "violet"
+  },
+  "echo": {
+   "accent": "#a050ff",
+   "runes": 7,
+   "magic": "violet"
   }
  }
 }

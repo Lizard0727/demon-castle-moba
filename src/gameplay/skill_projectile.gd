@@ -42,6 +42,7 @@ static func spawn(p_arena, p_caster, p_origin, p_dir, p_sk, ctx):
 	p._accent = VfxStyle.accent_of(p_caster, p._color)
 	if p.pr.get("homing", false):
 		p.homing_target = ctx.get("target", null)
+	SkillExtG.proj_spawn(p, ctx)   # G: ECHO vector seek, area to the aim point, RIFT rift flag
 	p_arena.add_child(p)
 	p.add_to_group("skill_proj")
 	p.global_position = p_origin + Vector3(0, 1.0, 0) + p_dir * 0.8
@@ -131,6 +132,8 @@ func _process(delta):
 	global_position += dir * step
 	look_at(global_position + dir, Vector3.UP)
 	travelled += step
+	if SkillExtG.proj_blocked(self):   # G: AEGIS pulse barrier front / quantum dome from outside
+		return
 	if pr.get("shove", false):
 		SkillExtE.shove_tick(self, step)   # E: carried enemies move with it, walls stun them
 	if pr.get("prism", false):
@@ -208,7 +211,8 @@ func _hit_enemy(u):
 		PixelFx.play(arena, sk["pfx_hit"], u.global_position, {"height": 1.0, "scale": sk.get("pfx_hit_scale", 0.7)})
 	var fx = sk.get("fx", {})
 	var o = origin if not returning else global_position
-	Skills.apply_enemy_fx(caster, fx, u, power, {"origin": o if pr.get("pull_to_caster", false) == false else caster.global_position})
+	Skills.apply_enemy_fx(caster, fx, u, SkillExtG.proj_power(self, power), {"origin": o if pr.get("pull_to_caster", false) == false else caster.global_position})   # G: ECHO return x1.5
+	SkillExtG.proj_hit(self, u)   # G: return pull / turn back, RIFT rift behind the first hero
 	if pr.get("shove", false):
 		SkillExtE.shove_catch(self, u)
 	_hits_done += 1
@@ -242,6 +246,7 @@ func _finish(at_end = false, pos = null):
 				SkillVfx.play(arena, "nova", _color, {"center": p, "radius": r, "origin": p, "dir": dir})
 			if sk.has("pfx_hit") and not FxKit.has_recipe(_fxk + ".hit"):
 				PixelFx.play(arena, sk["pfx_hit"], p, {"scale": sk.get("pfx_hit_scale", 1.0)})
+	SkillExtG.proj_end(self, p)   # G: RIFT end rift, ECHO area-then-return
 	if pr.has("end_zone") and (at_end or pr.get("zone_on_hit", true)):
 		SkillZone.spawn(arena, caster, p, pr["end_zone"], sk, power)
 	elif at_end and pr.get("explode_end", 0.0) <= 0.0 and not pr.get("boomerang", false) and _fxk != "" and FxKit.has_recipe(_fxk + ".end"):

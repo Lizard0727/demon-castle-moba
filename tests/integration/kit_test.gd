@@ -26,6 +26,8 @@ const E_VFX = ["star_repulse", "hollow_purple", "ink_veil", "crows", "xingtian_r
 const E_PASSIVES = ["starsight", "ink"]
 ## batch F (SkillExtF, docs/heroes_ext_f.md): 达贡 / 奈亚 fx keys.
 const F_FX_KEYS = ["choke", "if_slowed", "devour", "frenzy", "rlyeh", "husk", "shoggoth"]
+## batch G (SkillExtG, docs/heroes_ext_g.md): AEGIS / RIFT / ECHO fx keys.
+const G_FX_KEYS = ["g_brace", "g_rule", "g_collapse", "g_override", "g_pause", "g_defdown"]
 
 var arena = null
 var started = false
@@ -83,7 +85,7 @@ func _check_pfx(label, key):
 
 func _check_fx(label, fx, allowed):
 	for k in fx.keys():
-		if not (k in allowed) and not (k in E_FX_KEYS) and not (k in F_FX_KEYS):
+		if not (k in allowed) and not (k in E_FX_KEYS) and not (k in F_FX_KEYS) and not (k in G_FX_KEYS):
 			_fail("%s: unknown fx key '%s'" % [label, k])
 	if fx.has("slow") and (not fx["slow"].has("pct") or not fx["slow"].has("secs")):
 		_fail(label + ": slow needs pct+secs")

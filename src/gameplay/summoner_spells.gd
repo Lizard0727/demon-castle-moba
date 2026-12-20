@@ -112,7 +112,7 @@ static func cooldown_of(caster, idx: int) -> float:
 static func can_cast(caster, idx: int) -> bool:
 	if caster.dead or idx < 0 or idx >= caster.spells.size():
 		return false
-	if caster.stun_left > 0.0 or caster.madness_left > 0.0:
+	if caster.stun_left > 0.0 or caster.madness_left > 0.0 or not SkillExtG.can_spell(caster, idx):   # G: grounded (no flash)
 		return false
 	return caster.spells[idx]["cd_left"] <= 0.0
 
