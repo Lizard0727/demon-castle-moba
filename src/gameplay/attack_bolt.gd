@@ -102,6 +102,9 @@ func _process(delta: float) -> void:
 		if not target.is_targetable() or (target.status.has("stealth") and is_instance_valid(attacker) and not target.visible_to(attacker)):
 			queue_free()   # fizzle: untargetable / invisible
 			return
+	if SkillExtG.bolt_blocked(self):   # G: ranged shots from outside an AEGIS dome stop at its rim
+		queue_free()
+		return
 	var goal = _aim_point()
 	var d = goal - global_position
 	var dist = d.length()

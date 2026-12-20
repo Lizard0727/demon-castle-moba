@@ -32,6 +32,7 @@ var anchor = null      # unit the zone follows (summon aura); the zone ends when
 var _jailed = {}       # barrier "in": instance ids of the enemies caught at spawn
 var _ext = false       # E primitives (gravity / collapse / domain / ink_sea): SkillExtE.zone_tick each frame
 var _xf = false        # F primitives (eject / puddle): SkillExtF.zone_tick each frame
+var _xg = false        # G primitives (gravity matrix, quantum dome, data field): SkillExtG.zone_tick each frame
 
 
 static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
@@ -50,6 +51,7 @@ static func spawn(p_arena, p_caster, center, p_z, p_sk, p_power):
 	zone._color = Color.html(p_z.get("color", p_sk.get("vfx_color", "#ffffff")))
 	zone._ext = p_z.has("gravity") or p_z.has("collapse") or p_z.has("domain") or p_z.has("ink_sea")
 	zone._xf = p_z.has("eject") or p_z.has("puddle")
+	zone._xg = p_z.has("g_grav") or p_z.has("g_dome") or p_z.has("g_field")
 	var kk = Skills.fx_key(p_caster, p_sk) + ".tick"
 	var kr = FxKit.recipe(kk)
 	if kr != null:
@@ -143,6 +145,8 @@ func _process(delta):
 		SkillExtE.zone_tick(self, delta)   # E: gravity pull, domain lock, ink sea, collapse at expiry
 	if _xf:
 		SkillExtF.zone_tick(self, delta)   # F: vortex eject at expiry, slime puddle absorb
+	if _xg:
+		SkillExtG.zone_tick(self, delta)   # G: gravity collapse, dome registry / tenacity / push, data field root
 	if z.get("follow", false) and Unit.valid(caster):
 		global_position = Vector3(caster.global_position.x, 0, caster.global_position.z)
 	if anchor != null:

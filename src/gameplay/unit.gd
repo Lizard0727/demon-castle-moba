@@ -836,7 +836,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		return 0.0
 	if not true_dmg:
 		var resist = (mr if dmg_type == "magic" else armor + status_val("shred", "flat", 0.0))
-		resist = maxf(resist * (1.0 - clampf(pen, 0.0, 0.8)), -50.0)
+		resist = maxf(resist * (1.0 - clampf(pen, 0.0, 0.8)) * SkillExtG.resist_mult(self), -50.0)   # G: overloaded gravity
 		amount *= 100.0 / (100.0 + resist)
 		amount *= 1.0 - clampf(status_val("reduce", "pct", 0.0), 0.0, 0.9)
 		amount *= 1.0 + status_val("vulnerable", "pct", 0.0)
@@ -868,6 +868,7 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		attacker.stats["damage_dealt"] += amount + shield_absorbed
 		arena.on_damage(attacker, self, amount + shield_absorbed)
 	SkillExtF.on_damage(self, source, amount + shield_absorbed)   # F: tide from the abyss mark, husk pop, giant spray
+	SkillExtG.on_damage(self, source, amount + shield_absorbed)   # G: AEGIS quantum charge, brace absorb record
 	stats["damage_taken"] += amount
 	if not silent:
 		_flash = 0.1
@@ -1035,7 +1036,7 @@ func madness_move(delta):
 ## AttackBolt and every on-hit effect lands on arrival (land_attack). Called from anywhere else (tests, tools) or by
 ## any other unit kind, the hit lands at once as before.
 func try_attack(target):
-	if atk_timer > 0.0 or not can_act() or not in_reach(target) or not Unit.valid(target):
+	if atk_timer > 0.0 or not can_act() or not in_reach(target) or not Unit.valid(target) or SkillExtG.disarmed(self):   # G: error pause
 		return false
 	if not target.visible_to(self):
 		return false
@@ -1166,6 +1167,7 @@ func land_attack(target, dmg, extra = null):
 		SkillExt.on_attack(self, target)   # meter / form split / ambush / disguise (skill primitives v4)
 		SkillForm.on_attack(self, target)   # dual form: black flash / asura drain (v5)
 		SkillExtF.on_attack(self, target)   # F: full-tide tentacle slam, giant-form cleave
+		SkillExtG.on_attack(self, target)   # G: ECHO fragment from a hero hit
 	_passive_on_attack(target)
 	if not item_passives.is_empty() and Unit.valid(target):
 		ItemPassives.on_attack(self, target)
@@ -1434,7 +1436,7 @@ func _process(delta):
 		if skill_points() > 0 and (remote_auto_learn if remote_human else (not is_player or Settings.get_value("auto_learn"))):
 			auto_learn()
 		for s in skills:
-			s["cd_left"] = max(0.0, s["cd_left"] - delta * cd_rate)
+			s["cd_left"] = max(0.0, s["cd_left"] - delta * cd_rate * SkillExtG.cd_mult(self, s))   # G: ECHO fragments
 			if s.get("recast_left", 0.0) > 0.0:
 				s["recast_left"] -= delta
 				if s["recast_left"] <= 0.0 and s.get("recast_pending", false):
@@ -1449,6 +1451,7 @@ func _process(delta):
 		SkillExt.tick(self, delta)
 		SkillExtE.tick(self, delta)   # E: star barrier, ink pools, souls, giants
 		SkillExtF.tick(self, delta)   # F: abyss mark, stability regen, slime drops
+		SkillExtG.tick(self, delta)   # G: AEGIS overclock / brace, RIFT rifts and lines, ECHO rule glyph / override end
 		SkillForm.tick(self, delta)
 		ItemPassives.tick(self, delta)
 		var regen = item_bonus["hp_regen"] + base_stats.get("regen", 1.0) + SkillForm.regen_bonus(self)
