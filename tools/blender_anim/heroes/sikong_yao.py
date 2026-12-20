@@ -1,6 +1,6 @@
 # 司空曜·星瞳: star mage / assassin. Long white-and-indigo hanfu with huge hanging sleeves, a blue
-# star-gauze scarf streaming to image right, a red star core (赫) floating over his right palm
-# (image left) and a blue star core (苍) over his left palm (image right). Front-facing art.
+# star-gauze scarf streaming to image right, a red star core (W 斥星潮) floating over his right palm
+# (image left) and a blue star core (Q 垂星引) over his left palm (image right). Front-facing art.
 # Walk = glide: the long robe hides the legs, so he drifts with an easy side sway and a small double
 # bob while the boot tips peek out in turn; sleeves, sleeve ribbons and the scarf trail behind, the
 # two star cores bob over the palms.
@@ -194,7 +194,7 @@ def walk(t, cfg):
 
 
 def attack(t, cfg):
-    # 苍: draw the blue palm in to the shoulder, then push it straight out to the side (image right)
+    # Q 垂星引: draw the blue palm in to the shoulder, then push it straight out to the side (image right)
     # and toward the target; the star core darts off the palm (impact 0.4) and floats back.
     hr = seg(t, [(0.0, HAND_R), (0.28, (208.0, 104.0)), (0.4, (262.0, 108.0)), (0.6, (256.0, 110.0)), (1.0, HAND_R)])
     ff = seg(t, [(0.0, 0.0), (0.28, -8.0), (0.4, 22.0), (0.6, 16.0), (1.0, 0.0)])
@@ -218,7 +218,7 @@ def attack(t, cfg):
 
 
 def cast(t, cfg):
-    # 太极·虚式湮灭: both arms spread wide and rise, the cores flare; then the hands sweep in and the
+    # 交食星炮: both arms spread wide and rise, the cores flare; then the hands sweep in and the
     # red and blue cores meet in front of his chest (0.5); he thrusts the joined cores forward
     # (release 0.62): lean in, sleeves, scarf and robe burst back; recover.
     hl = seg(t, [(0.0, HAND_L), (0.3, (58.0, 104.0)), (0.5, (136.0, 120.0)), (0.62, (166.0, 120.0)),

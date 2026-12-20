@@ -283,10 +283,10 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | jin | W | 不动金刚身 | buff@self |  | S:brace | long | 3.5 | 3 | moyuan.E 0.33 | S:brace |  |
 | jin | E | 傩面反转 | buff@self |  | S:form_swap | short |  | 3 | moyuan.E 0.33 | S:form_swap |  |
 | jin | R | 舍身·业火焚心 | dash@target | lockon target_kind_hero | E:dmg S:hp_cost S:meter | ult | 6.5 | 2 | hastur.E 0.25 | - | 开团 |
-| sikong_yao | Q | 星引·苍 | zone@point | zone_collapse zone_gravity | C:dmg C:slow Z:dmg | mid | 8.0 | 3 | jasper.E 0.25 | C:dmg C:slow M:zone_collapse M:zone_gravity | 开团 区域控制 |
-| sikong_yao | W | 星斥·赫 | line@dir |  | E:dmg E:knock E:wall_stun | mid | 7.5 | 2 | harold.Q 0.50 | - | 抓单 |
-| sikong_yao | E | 太极·虚式湮灭 | line@dir | fusion_unlock | E:dmg E:mix | mid | 11.0 | 3 | harold.Q 0.50 | E:mix M:fusion_unlock | 切后排 爆发 消耗 |
-| sikong_yao | R | 领域·万象归寂 | zone@self | zone_domain | Z:dmg | ult | 6.5 | 3 | hollis.W 0.33 | M:zone_domain | 开团 区域控制 |
+| sikong_yao | Q | 垂星引 | zone@point | zone_collapse zone_gravity | C:dmg C:slow Z:dmg | mid | 8.0 | 3 | jasper.E 0.25 | C:dmg C:slow M:zone_collapse M:zone_gravity | 开团 区域控制 |
+| sikong_yao | W | 斥星潮 | line@dir |  | E:dmg E:knock E:wall_stun | mid | 7.5 | 2 | harold.Q 0.50 | - | 抓单 |
+| sikong_yao | E | 交食星炮 | line@dir | fusion_unlock | E:dmg E:mix | mid | 11.0 | 3 | harold.Q 0.50 | E:mix M:fusion_unlock | 切后排 爆发 消耗 |
+| sikong_yao | R | 星图·定格 | zone@self | zone_domain | Z:dmg | ult | 6.5 | 3 | hollis.W 0.33 | M:zone_domain | 开团 区域控制 |
 | moyuan | Q | 墨兽·夔牛踏岳 | projectile@dir | proj_pierce proj_shove | E:dmg E:wall_stun | mid | 7.5 | 3 | nyx.Q 0.50 | M:proj_shove | 抓单 |
 | moyuan | W | 墨阵·移山填海 | summon@point | recast summon_wall ward | S:stele/none | mid | 7.0 | 3 | bram.Q 0.12 | 2S:shatter M:summon_wall M:ward S:stele/none | 保护 视野/侦察 区域控制 |
 | moyuan | E | 遁影·咫尺天涯 | buff@self |  | S:dive | long |  | 3 | jin.W 0.33 | S:dive | 切后排 开团 |
@@ -320,7 +320,7 @@ sevrin「缝隙之刃」→ **裂隙回响**（参与击杀英雄——含助攻
 | tindalos | 盲目痴愚 | P:forms P:hud P:meter |
 | hastur | 千面剧场 | P:active P:full_attack P:hud P:meter |
 | jin | 一心同体 | P:dual P:hud P:meter |
-| sikong_yao | 天衍星瞳 | P:barrier P:cost_mult P:hud P:starsight |
+| sikong_yao | 观星之眼 | P:barrier P:cost_mult P:hud P:starsight |
 | moyuan | 泼墨成渊 | P:hud P:ink P:pool P:souls |
 
 | 英雄 | 路线 | 新颖度≥2 技能数 | 主要团队职能 (权重) |

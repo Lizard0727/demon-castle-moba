@@ -256,7 +256,7 @@ S["jin.R.伏魔·血月屠场"] = [
 
 # ========================================================================= 司空曜 sikong_yao
 # 星瞳：星点和星尘。W、E 保留原来的专属样式，只加一点星尘。
-S["sikong_yao.Q"] = [   # 星引·苍：一团星尘往中心旋进去
+S["sikong_yao.Q"] = [   # 垂星引：一团星尘往中心旋进去
     puff("star", at="center", n=18, colors=["#b0c4ff", "#4a68c0"], size=[0.14, 0.26], life=1.0, emit="ring", emit_rk=1.0, inner=0.6,
          speed=[0.3, 0.6], radial=[-1.6, -0.8], tangent=[5, 7], y=0.8, scale="pop", erode=0.0, intensity=0.6),
     puff("wisp", at="center", n=6, colors=["#5a70c0", "#101a50"], size=[0.6, 1.0], life=0.8, emit="ring", emit_rk=0.6, inner=0.4,
@@ -274,7 +274,7 @@ S["sikong_yao.E"] = {"overlay": True, "layers": [
     puff("star", at="mid", n=24, emit="line", line_w=0.8, colors=["#ffffff", "#c090ff"], size=[0.12, 0.24], life=0.8, speed=[0.3, 1],
          spread=180, y=1.0, scale="pop", erode=0.0, delay=0.2),
 ]}
-S["sikong_yao.R"] = [   # 领域·万象归寂：地上一圈星空慢慢转，星点从地里浮起
+S["sikong_yao.R"] = [   # 星图·定格：地上一圈星空慢慢转，星点从地里浮起
     decal("smoke", at="center", size_rk=1.0, life=3.0, colors=["#04021aaa", "#1a1450"], blend="mix", spin=0.3, grow=[0.2, 1.0, 0.5], erode=0.8),
     puff("star", at="center", n=40, colors=["#ffffff", "#a090ff"], size=[0.12, 0.26], life=1.6, emit="sphere", emit_rk=0.9,
          speed=[0.1, 0.4], dir=[0, 1, 0], y=0.5, scale="pop", erode=0.0),
