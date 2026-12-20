@@ -19,6 +19,10 @@ var _dead_title = null
 var _dead_timer = null
 var _dead_box = null      ## the death panel: sits in the top-centre column (never over the spectated hero)
 var _dead_by = null
+var _dead_me = null       ## death panel portraits: your hero (left) and the killer (right; ☠ for towers / minions / monsters)
+var _dead_killer = null
+var _dead_killer_skull = null
+var _dead_shown_slot := -2
 var _chat_log = null
 var _chat_input = null
 var _chat_lines = []
@@ -245,8 +249,8 @@ func _build_dead():
 	_dead_box.set_anchors_preset(Control.PRESET_CENTER_TOP, true)
 	_dead_box.anchor_left = 0.5
 	_dead_box.anchor_right = 0.5
-	_dead_box.offset_left = -300
-	_dead_box.offset_right = 300
+	_dead_box.offset_left = -330
+	_dead_box.offset_right = 330
 	_dead_box.grow_vertical = Control.GROW_DIRECTION_END
 	_dead_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb = StyleBoxFlat.new()
@@ -260,10 +264,32 @@ func _build_dead():
 	sb.content_margin_bottom = 4
 	_dead_box.add_theme_stylebox_override("panel", sb)
 	_dead_overlay.add_child(_dead_box)
+	# [your hero]  你已阵亡 · N 秒后复活 / 被 X 击杀 · 观战中  [killer] (the portraits sit beside the two text rows, so
+	# the panel is no taller than the text)
+	var outer = HBoxContainer.new()
+	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer.alignment = BoxContainer.ALIGNMENT_CENTER
+	outer.add_theme_constant_override("separation", 12)
+	_dead_box.add_child(outer)
+	_dead_me = _dead_pic()
+	outer.add_child(_dead_me)
 	var v = VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
-	_dead_box.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(v)
+	var kbox = Control.new()
+	kbox.custom_minimum_size = Vector2(DEAD_PIC, DEAD_PIC)
+	kbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	outer.add_child(kbox)
+	_dead_killer = _dead_pic()
+	_dead_killer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	kbox.add_child(_dead_killer)
+	_dead_killer_skull = _dead_label("☠", 30, Color(0.85, 0.85, 0.9), 6)
+	_dead_killer_skull.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dead_killer_skull.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kbox.add_child(_dead_killer_skull)
 	var row = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 22)
@@ -278,6 +304,43 @@ func _build_dead():
 	_dead_by.clip_text = true
 	_dead_by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(_dead_by)
+
+
+const DEAD_PIC := 46.0
+
+
+func _dead_pic() -> TextureRect:
+	var pic = TextureRect.new()
+	pic.custom_minimum_size = Vector2(DEAD_PIC, DEAD_PIC)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
+
+
+static func _portrait_tex(u) -> Texture2D:
+	if u == null or not is_instance_valid(u) or not ("hero_data" in u) or not u.hero_data.has("id"):
+		return null
+	var path = "res://assets/art/portrait_%s.png" % str(u.hero_data["id"])
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+## Death panel portraits: your hero on the left, whoever killed you on the right (☠ when it was not a hero).
+func _sync_dead_pics() -> void:
+	if _dead_me == null:
+		return
+	if _dead_me.texture == null:
+		_dead_me.texture = _portrait_tex(arena.player)
+	var m = kill_banner.last_death if kill_banner != null else {}
+	var ks = int(m.get("killer_slot", -1)) if not m.is_empty() else -1
+	if ks == _dead_shown_slot:
+		return
+	_dead_shown_slot = ks
+	var t = _portrait_tex(arena.hero_by_slot.get(ks, null)) if ks >= 0 else null
+	_dead_killer.texture = t
+	_dead_killer.visible = t != null
+	_dead_killer_skull.visible = t == null
 
 
 func _dead_label(text, size, col, outline) -> Label:
@@ -771,6 +834,7 @@ func _process(delta):
 		if tgt != null and tgt != pl:
 			nm = tgt.display_name if tgt.display_name != "" else tgt.unit_name
 		_dead_by.text = death_line(nm)
+		_sync_dead_pics()
 		_dead_by.visible = _dead_by.text != ""
 
 

@@ -15,8 +15,9 @@ const MAX_BOTTOM_DEAD := 0.28 ## ... while the player is dead (their own hero is
 const BIG_W := 520.0
 const SMALL_W := 420.0
 const BIG_H := 48.0           ## laid-out heights (unscaled) of the two banner kinds, incl. border / margins
-const SMALL_H := 22.0
+const SMALL_H := 24.0
 const SEP := 3.0
+const SMALL_PIC := 20.0      ## hero portraits on a small row (16 px in v0.12.0 read as missing); SMALL_H = 20 + 2 margin + 2 border
 const GOLD := Color(1.0, 0.8, 0.3)
 const TEAL := Color(0.35, 0.9, 0.85)
 const RED := Color(1.0, 0.3, 0.3)
@@ -388,6 +389,9 @@ func _panel(col: Color, big: bool):
 	sb.bg_color = Color(col.r * 0.18, col.g * 0.14, col.b * 0.14, 0.88)
 	sb.border_color = col
 	sb.set_border_width_all(2)
+	if not big:
+		sb.border_width_top = 1   # small rows: 1 px top / bottom so the 20 px portraits fit SMALL_H
+		sb.border_width_bottom = 1
 	sb.set_corner_radius_all(6 if big else 4)
 	sb.shadow_color = Color(col.r, col.g, col.b, 0.4)
 	sb.shadow_size = 8 if big else 4
@@ -453,7 +457,7 @@ func _make_small(m):
 	hb.add_theme_constant_override("separation", 6)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(hb)
-	hb.add_child(_killer_icon(m, 16))
+	hb.add_child(_killer_icon(m, SMALL_PIC))
 	var txt = str(m["text"])
 	if not m["tags"].is_empty():
 		txt = "【%s】%s" % ["·".join(m["tags"]), txt]
@@ -461,5 +465,5 @@ func _make_small(m):
 	if extra != "":
 		txt += "  " + extra
 	hb.add_child(_line(txt, 15, col.lerp(Color.WHITE, 0.55), 4))
-	hb.add_child(_portrait(int(m["victim_slot"]), 16))
+	hb.add_child(_portrait(int(m["victim_slot"]), SMALL_PIC))
 	return pc
