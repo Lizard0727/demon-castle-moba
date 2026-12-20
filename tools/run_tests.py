@@ -77,6 +77,7 @@ TESTS = {
     "friends_test":      dict(timeout=300, needs_result=True),
     "bot_names_test":    dict(timeout=120, needs_result=True),
     "respawn_test":      dict(timeout=180, needs_result=True),   # respawn at the spawn point (host + client)
+    "jin_freed_target_test": dict(timeout=180, needs_result=True),   # 烬 charge / grapple target freed mid-dash
 }
 # Pseudo-tests that are not godot scripts (they appear in --list / --only like the others).
 EXTRA = {

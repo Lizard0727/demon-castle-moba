@@ -455,13 +455,14 @@ static func dash(ctx: Dictionary) -> bool:
 	SkillVfx.play(arena, "tele", Color.html(str(sk.get("vfx_color", "#ffb040"))), {"shape": "line", "from": from, "to": to, "width": rad * 2.0, "dur": secs, "center": to, "minor": true})
 	if first == null:
 		return true
-	var tgt = first
+	var tgt_id = first.get_instance_id()   # the lambda keeps the id, not the unit: a minion freed meanwhile is just skipped
 	var slot = null
 	for s in caster.skills:
 		if is_same(s["data"], ctx.get("slot_data", null)) or str(s["data"].get("key", "")) == str(sk.get("key", "")):
 			slot = s
 	Skills.after(caster, secs, func():
-		if not Unit.valid(caster) or not Unit.valid(tgt):
+		var tgt = instance_from_id(tgt_id)
+		if not Unit.valid(caster) or tgt == null or not Unit.valid(tgt):
 			return
 		Skills._hit_set(ctx, [tgt], caster.global_position)
 		PixelFx.play(arena, "hit_blunt", tgt.global_position, {"height": 1.0, "scale": 0.9})
@@ -489,26 +490,28 @@ static func _grapple(ctx: Dictionary) -> void:
 	caster.displace(to - from, secs)
 	Skills._vfx(ctx, {"origin": from, "dir": dir, "center": to, "radius": 1.6, "from": from, "to": to})
 	var g = dd["grapple"]
+	var tgt_id = tgt.get_instance_id()   # captured instead of the unit (it can be freed before the landing)
 	Skills.after(caster, secs, func():
-		if not Unit.valid(caster) or not Unit.valid(tgt):
+		var t = instance_from_id(tgt_id)
+		if not Unit.valid(caster) or t == null or not Unit.valid(t):
 			return
 		var fx = sk.get("fx", {}).duplicate()
 		fx["suppress"] = float(g.get("suppress", 1.0))
-		var hp0 = tgt.hp
-		Skills.apply_enemy_fx(caster, fx, tgt, ctx["power"], {"origin": caster.global_position})
+		var hp0 = t.hp
+		Skills.apply_enemy_fx(caster, fx, t, ctx["power"], {"origin": caster.global_position})
 		var col = Color.html(str(sk.get("vfx_color", "#ff7020")))
-		var sp = {"center": tgt.global_position, "radius": 2.6, "accent": Color(1.0, 0.85, 0.4)}
+		var sp = {"center": t.global_position, "radius": 2.6, "accent": Color(1.0, 0.85, 0.4)}
 		var lk = Skills.fx_key(caster, sk) + ".land"
 		if FxKit.has_recipe(lk):   # the hero's own slam look
 			sp["fxk"] = lk
-			sp["origin"] = tgt.global_position
+			sp["origin"] = t.global_position
 			sp["dir"] = dir
 		SkillVfx.play(arena, "slam", col, sp)
-		PixelFx.play(arena, "ground_slam", tgt.global_position, {"scale": 1.0})
-		arena.audio.play("hit_heavy", tgt.global_position)
+		PixelFx.play(arena, "ground_slam", t.global_position, {"scale": 1.0})
+		arena.audio.play("hit_heavy", t.global_position)
 		if caster.is_player:
-			CombatFx.hit_stop(arena, 0.08, tgt)
-		_log("grapple", {"dmg": hp0 - tgt.hp, "stun": tgt.stun_left}))
+			CombatFx.hit_stop(arena, 0.08, t)
+		_log("grapple", {"dmg": hp0 - t.hp, "stun": t.stun_left}))
 
 
 # =============================================================================================== blink waves (Q asura)
