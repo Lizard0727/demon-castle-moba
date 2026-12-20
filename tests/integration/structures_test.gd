@@ -227,13 +227,22 @@ func _run():
 	SR.tick(arena, 0.01)
 	_check(_near(throne1.shield, throne1.max_hp * float(shc["pct"])), "crystal shield again %d s after the previous one" % int(shc["every"]))
 
-	# ------------------------------------------------------------ (7) boss minion buff lasts until the shadow lord dies
+	# ------------------------------------------------------------ (7) boss minion buff: fixed buff_secs (v0.12.3 default)
 	var fake = Node3D.new()
 	root.add_child(fake)
 	fake.global_position = Vector3(0, 0, 0)
+	var bsecs = float(bal["boss"]["buff_secs"])
+	_check(not bool(bal["boss"]["empower_until_lord_dies"]) and _near(bsecs, 50.0), "default: minion buff on a fixed 50 s timer")
 	arena._on_boss_died(fake, p, p)
-	_check(arena.empower_left[0] > 0.0 and arena.empower_lords[0].size() == 1, "boss kill: empowered minions + lord tracked")
-	arena._tick_empower(float(bal["boss"]["buff_secs"]) + 30.0)
+	_check(_near(arena.empower_left[0], bsecs) and arena.empower_lords[0].size() == 1, "boss kill: minion buff = buff_secs, lord tracked")
+	arena._tick_empower(bsecs - 1.0)
+	_check(arena.empower_left[0] > 0.0 and not arena.empower_lords[0].is_empty(), "minion buff still up at %d s" % int(bsecs - 1.0))
+	arena._tick_empower(1.5)
+	_check(arena.empower_left[0] == 0.0 and not arena.empower_lords[0][0].dead, "minion buff ends at buff_secs while the lord still lives")
+	# old rule behind the flag: lasts until the shadow lord dies
+	bal["boss"]["empower_until_lord_dies"] = true
+	arena.empower_left[0] = bsecs
+	arena._tick_empower(bsecs + 30.0)
 	_check(arena.empower_left[0] > 0.0, "buff outlasts buff_secs while the lord lives")
 	var lord = arena.empower_lords[0][0]
 	lord.dead = true
@@ -243,6 +252,7 @@ func _run():
 	arena.empower_left[0] = 50.0
 	arena._tick_empower(10.0)
 	_check(_near(arena.empower_left[0], 40.0), "no lord: timer fallback")
+	bal["boss"]["empower_until_lord_dies"] = false
 
 	print("structures_test: %d checks, %d failures" % [checks, fails])
 	quit(1 if fails > 0 else 0)
