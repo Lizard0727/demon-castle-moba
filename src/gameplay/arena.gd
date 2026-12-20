@@ -61,6 +61,7 @@ var team_kills = [0, 0]
 var team_towers = [0, 0]
 var team_dragons = [0, 0]
 var team_bosses = [0, 0]
+var team_altars = [0, 0]    # lane altars (祭坛) each team has destroyed
 var first_blood_slot = -1
 var spectate_target = null
 var cam_free = false           ## true: the camera is detached from the followed unit and looks at cam_free_pos (drag / edge pan)
@@ -927,6 +928,15 @@ func team_buffs(team):
 	return out
 
 
+## Gold each team has earned in the match so far ([team 0, team 1], ints), for the scoreboard's 经济差.
+func team_gold_totals() -> Array:
+	var tg = [0, 0]
+	for h in heroes:
+		if is_instance_valid(h) and h.team >= 0 and h.team <= 1:
+			tg[h.team] += int(h.stats.get("gold_earned", 0))
+	return tg
+
+
 func give_gold(h, amount):
 	if h == null or not is_instance_valid(h) or h.kind != "hero":
 		return
@@ -1177,6 +1187,7 @@ func _on_structure_died(unit, killer, kh):
 				give_gold(h, balance["hero"]["tower_team_gold"])
 		game_event.emit("tower_destroyed", {"team": unit.team, "lane": lane, "tier": unit.tier, "killer_slot": kh.slot if kh != null else -1})
 	else:
+		team_altars[other] += 1
 		game_event.emit("inhibitor_destroyed", {"team": unit.team, "lane": lane})
 		notice.emit("%s祭坛被破坏，%s超级小兵出击" % ["我方" if unit.team == player_team else "敌方", "敌方" if unit.team == player_team else "我方"])
 		seals[unit.team].erase(lane)

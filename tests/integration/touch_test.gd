@@ -127,6 +127,18 @@ func _run() -> void:
 		print("touch_test: aborted")
 		quit(1)
 		return
+	# top info strip (检讨会 P31): clear of the minimap, the notice line and every top button
+	var strip = hud._obj_label
+	var srt = strip.get_global_rect()
+	_check(not srt.intersects(hud._minimap.get_global_rect()), "touch: top strip clear of the minimap")
+	_check(not srt.intersects(hud._notice_label.get_global_rect()), "touch: top strip clear of the notice line")
+	for id in tc.visible_buttons():
+		var bc = tc.get_global_transform() * tc.button_center(id)
+		var br = tc.button_radius(id) * tc.get_global_transform().get_scale().x
+		var near = Vector2(clampf(bc.x, srt.position.x, srt.end.x), clampf(bc.y, srt.position.y, srt.end.y))
+		_check(near.distance_to(bc) > br, "touch: top strip clear of button %s" % id)
+	await create_timer(0.3).timeout
+	_check(strip.clock != "" and strip.second_row().begins_with(strip.clock), "touch: top strip second row starts with the match clock")
 	_check(not hud._slots[0].visible, "desktop skill slots hidden in touch mode")
 	_check(hud._minimap.get_global_rect().position.x < hud._frame.position.x + 100.0, "minimap moved to the left (touch cluster owns the right)")
 	# --- sizes: every visible control is a >= 48 unit target (radius * 2) at the design size

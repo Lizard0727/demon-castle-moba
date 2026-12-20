@@ -127,6 +127,29 @@ func _run() -> void:
 	Settings.set_value("hud_scale", 1.0)
 	await _frames(3)
 
+	# --- top info strip (检讨会 P31): clear of the score strip, kill feed, notice line and the minimap in every corner / scale
+	var strip = hud._obj_label
+	_check(strip != null and strip.is_visible_in_tree(), "top info strip shown")
+	for corner in [0, 1, 2, 3]:
+		Settings.set_value("minimap_corner", corner)
+		for sc in [0.8, 1.0, 1.2]:
+			Settings.set_value("hud_scale", sc)
+			await _frames(3)
+			var sr = _rect(strip)
+			var vp = Rect2(Vector2.ZERO, Vector2(1280, 720))
+			_check(vp.encloses(sr), "corner %d scale %.1f: top strip inside the frame" % [corner, sc])
+			for o in [[hud._score, "score strip"], [hud._minimap, "minimap"], [hud._notice_label, "notice line"], [hud._events._feed_box, "kill feed"]]:
+				_check(not sr.intersects(_rect(o[0])), "corner %d scale %.1f: top strip clear of the %s (%s vs %s)" % [corner, sc, o[1], sr, _rect(o[0])])
+	Settings.set_value("minimap_corner", 3)
+	Settings.set_value("hud_scale", 1.0)
+	arena.team_kills[arena.player_team] = 7
+	arena.team_towers[1 - arena.player_team] = 2
+	await create_timer(0.3).timeout
+	_check(strip.kills[0] == 7 and strip.towers[1] == 2, "top strip shows team kills / towers from the ally side")
+	_check(strip.second_row().contains("深渊巨兽") and strip.second_row().contains("魔王"), "top strip second row: objective timers")
+	arena.team_kills = [0, 0]
+	arena.team_towers = [0, 0]
+
 	# --- clicks on any HUD panel never issue a world order
 	var targets = []
 	for c in hud.interactive_controls():

@@ -609,8 +609,8 @@ func _on_map_clicked(pos, button):
 
 # --------------------------------------------------------------- scoreboard
 
-const SB_W = [140, 124, 40, 120, 50, 60, 80, 183]
-const SB_SPELL_W = 70     ## summoner spells column (both teams), between AI 等级 and 装备
+const SB_W = [168, 124, 40, 120, 50, 60, 64, 183]
+const SB_SPELL_W = 70     ## summoner spells column (both teams), between 位置 and 装备
 const SB_RUNE_W = 34      ## 铭文徽记 badge column (MetaRuneBadge: effect gem shape, hover for the three gems)
 
 signal inspect_requested(hero)
@@ -619,6 +619,8 @@ var tip = null              ## HudTip shared with the HUD (item tooltips); set b
 var _score_box = null
 var _score_rows = []
 var _score_foot = null
+var _score_econ = null    ## 经济差 (ally minus enemy gold earned), right of the team totals
+static var _lane_names := {}
 var _score_was = false
 
 
@@ -665,7 +667,7 @@ func _score_rebuild():
 	_score_rows.clear()
 	var head = HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
-	var heads = ["英雄", "玩家", "等级", "击杀/死亡/助攻", "补刀", "金币", "AI 等级", "装备"]
+	var heads = ["英雄", "玩家", "等级", "击杀/死亡/助攻", "补刀", "金币", "位置", "装备"]
 	for i in range(heads.size()):
 		if i == 7:
 			head.add_child(_sb_cell("召唤师技能", Color(0.95, 0.8, 0.45), SB_SPELL_W, 13))
@@ -684,6 +686,7 @@ func _score_rebuild():
 			sb.set_content_margin_all(2)
 			sb.set_corner_radius_all(3)
 			row.add_theme_stylebox_override("panel", sb)
+			row.tooltip_text = "%s\n%s" % [str(h.hero_data.get("name", "")), str(h.hero_data.get("cls", ""))]
 			row.mouse_entered.connect(func(): sb.bg_color = Color(0.25, 0.18, 0.1, 0.8))
 			row.mouse_exited.connect(func(): sb.bg_color = Color(0.1, 0.075, 0.14, 0.0))
 			row.gui_input.connect(func(ev):
@@ -722,9 +725,18 @@ func _score_rebuild():
 			hb.add_child(items_row)
 			_score_box.add_child(row)
 			_score_rows.append({"hero": h, "labels": labels, "items": items_row, "sig": ""})
+	var foot = HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 28)
 	_score_foot = Label.new()
 	_score_foot.add_theme_font_size_override("font_size", 16)
-	_score_box.add_child(_score_foot)
+	foot.add_child(_score_foot)
+	_score_econ = Label.new()
+	_score_econ.name = "Econ"
+	_score_econ.add_theme_font_size_override("font_size", 16)
+	_score_econ.tooltip_text = "我方全队获得的金币减去敌方全队获得的金币"
+	_score_econ.mouse_filter = Control.MOUSE_FILTER_PASS
+	foot.add_child(_score_econ)
+	_score_box.add_child(foot)
 	var hint = Label.new()
 	hint.text = "点击一行可查看该英雄的装备、属性与技能（按住 %s 悬停场上英雄也可查看）" % Settings.key_name("inspect")
 	hint.add_theme_font_size_override("font_size", 13)
@@ -776,9 +788,9 @@ func _score_update():
 		var col = Color(0.55, 0.85, 1.0) if ally else Color(1.0, 0.55, 0.5)
 		if h.dead:
 			col = col.darkened(0.5)
-		var vals = [h.hero_data["cls"], h.display_name, str(h.level), "%d / %d / %d" % [h.stats["kills"], h.stats["deaths"], h.stats["assists"]],
+		var vals = [str(h.hero_data["name"]), h.display_name, str(h.level), "%d / %d / %d" % [h.stats["kills"], h.stats["deaths"], h.stats["assists"]],
 			str(h.stats["minions"] + h.stats["monsters"]), str(int(h.gold)) if ally else "—",
-			MetaData.bot_tag() if h.ai_level != "" else "玩家"]
+			lane_label(h)]
 		for i in range(7):
 			r["labels"][i].text = vals[i]
 			r["labels"][i].add_theme_color_override("font_color", col)
@@ -788,8 +800,43 @@ func _score_update():
 		if sig != r["sig"]:
 			r["sig"] = sig
 			HudItems.set_row(r["items"], h.items)
-	_score_foot.text = "击杀 %d : %d     防御塔 %d : %d     深渊巨兽 %d : %d" % [arena.team_kills[arena.player_team], arena.team_kills[1 - arena.player_team],
-		arena.team_towers[arena.player_team], arena.team_towers[1 - arena.player_team], arena.team_dragons[arena.player_team], arena.team_dragons[1 - arena.player_team]]
+	var me = arena.player_team
+	var en = 1 - me
+	_score_foot.text = "击杀 %d : %d     防御塔 %d : %d     祭坛 %d : %d     深渊巨兽 %d : %d     魔王 %d : %d" % [
+		arena.team_kills[me], arena.team_kills[en], arena.team_towers[me], arena.team_towers[en], arena.team_altars[me], arena.team_altars[en],
+		arena.team_dragons[me], arena.team_dragons[en], arena.team_bosses[me], arena.team_bosses[en]]
+	var tg = arena.team_gold_totals()
+	var diff = int(tg[me]) - int(tg[en])
+	_score_econ.text = "经济 " + gold_diff_text(diff)
+	_score_econ.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0) if diff > 0 else (Color(1.0, 0.55, 0.5) if diff < 0 else Color(0.85, 0.85, 0.9)))
+
+
+## "+2.3k" / "-850" / "0": team gold difference as the scoreboard shows it (no per-hero enemy gold anywhere).
+static func gold_diff_text(diff: int) -> String:
+	var a = absi(diff)
+	var sg = "+" if diff > 0 else ("-" if diff < 0 else "")
+	if a >= 1000:
+		return "%s%.1fk" % [sg, a / 1000.0]
+	return "%s%d" % [sg, a]
+
+
+## Position column: the lane the hero plays (深渊路 / 祭坛路 / 海潮路 / 拾荒者 / 守灯人, assets/data/role_names.json).
+## Host: the AI / draft role; client: the lane the host synced with the hero's rune, else the roster lane.
+static func lane_label(h) -> String:
+	if _lane_names.is_empty():
+		var d = GameData.load_json("res://assets/data/role_names.json")
+		if d is Dictionary:
+			_lane_names = d.get("lanes", {})
+	var r = ""
+	if h.has_meta("ai_role"):
+		r = str(h.get_meta("ai_role"))
+	if r == "" and "rune_info" in h and h.rune_info is Dictionary:
+		r = str(h.rune_info.get("lane", ""))
+	if r == "" and "brain" in h and h.brain is Dictionary:
+		r = str(h.brain.get("role", ""))
+	if r == "":
+		r = str(h.hero_data.get("lane", ""))
+	return str(_lane_names.get(r, {}).get("name", "—"))
 
 
 # ------------------------------------------------------------------ per frame
