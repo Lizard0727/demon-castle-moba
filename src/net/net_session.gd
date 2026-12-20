@@ -750,6 +750,10 @@ func host_start() -> String:
 		players.append(p)
 	var mode = str(party_info.get("mode", "5v5")) if party else "5v5"
 	host_config = {"mode": mode, "player_slot": 0, "players": players, "seed": rng.randi(), "map": map_id, "online": true}
+	for p in players:   # the host's own runes now (MetaFlow adds them again only when missing), so the bot cap sees every human
+		if bool(p.get("is_player", false)) and not (p.get("runes", null) is Dictionary):
+			p["runes"] = ProfileStore.shared().rune_loadout()
+	MatchBuilder.cap_bot_runes(host_config)   # bots: at most the highest human lane rune level in the room + 5
 	if party:
 		host_config["party"] = true
 		host_config["bans"] = dr.bans.duplicate(true) if dr != null else [[], []]

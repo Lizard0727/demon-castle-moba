@@ -857,6 +857,7 @@ func _add_player_runes(config: Dictionary) -> void:
 	for p in config.get("players", []):
 		if bool(p.get("is_player", false)) and not (p.get("runes", null) is Dictionary):
 			p["runes"] = profile.rune_loadout()
+	MatchBuilder.cap_bot_runes(config)   # bots: at most the player's lane rune level + 5 (all modes)
 
 
 func start_loading(config: Dictionary) -> void:

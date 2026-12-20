@@ -111,6 +111,44 @@ static func bot_runes(ai_level: String, seed_value: int, slot: int) -> Dictionar
 	return Runes.bot_loadout(ai_level, rng)
 
 
+## Rune level a human brings to this match: their loadout's level for their hero's lane (where Arena puts them).
+static func human_rune_level(p: Dictionary) -> int:
+	var rl = p.get("runes", null)
+	if not (rl is Dictionary) or (rl as Dictionary).is_empty():
+		return -1
+	var lane = str(MetaData.hero(str(p.get("hero", ""))).get("lane", ""))
+	if (rl as Dictionary).has(lane) and rl[lane] is Dictionary:
+		return int(rl[lane].get("level", 1))
+	var best = -1
+	for k in rl.keys():
+		if rl[k] is Dictionary:
+			best = maxi(best, int(rl[k].get("level", 1)))
+	return best
+
+
+## v0.12.3 (P18): bots bring at most the humans' rune level + runes.json `bot_over_player` (5). With several humans (rooms)
+## the highest human level counts. Lowers every lane entry of every bot loadout and re-legalises its gems (Runes.fix_choice).
+## Configs without a human loadout (sims, tests, old callers) are left alone. Idempotent; returns the cap (-1 = none).
+static func cap_bot_runes(config: Dictionary) -> int:
+	var top = -1
+	for p in config.get("players", []):
+		if bool(p.get("is_player", false)) or bool(p.get("remote", false)):
+			top = maxi(top, human_rune_level(p))
+	if top < 0:
+		return -1
+	var cap = clampi(top + int(Runes.config().get("bot_over_player", 5)), 1, Runes.level_cap())
+	for p in config.get("players", []):
+		if bool(p.get("is_player", false)) or bool(p.get("remote", false)) or not (p.get("runes", null) is Dictionary):
+			continue
+		for lane in p["runes"].keys():
+			var e = p["runes"][lane]
+			if not (e is Dictionary) or int(e.get("level", 1)) <= cap:
+				continue
+			var fixed = Runes.fix_choice(str(lane), cap, str(e.get("effect", "")), e.get("stats", []))
+			p["runes"][lane] = {"level": cap, "effect": fixed["effect"], "stats": fixed["stats"]}
+	return cap
+
+
 ## Converts a finished lobby (every `hero` set) into the MatchConfig handed to Arena.start().
 static func finalize(lobby: Dictionary) -> Dictionary:
 	var players = []
@@ -124,6 +162,7 @@ static func finalize(lobby: Dictionary) -> Dictionary:
 	var map_id = str(lobby.get("map", "classic"))
 	var config = {"mode": str(lobby["mode"]), "player_slot": int(lobby.get("player_slot", 0)), "players": players, "seed": int(lobby.get("seed", 0)),
 		"map": map_id if MapData.MAPS.has(map_id) else "classic"}
+	cap_bot_runes(config)   # no-op until a human's runes are in (MetaFlow._add_player_runes / NetSession.host_start call it again)
 	for k in ["ranked", "bans", "seat_order"]:   # ranked draft extras (src/meta/ranked.gd): rank snapshot, bans per team; seat order of champion select
 		if lobby.has(k):
 			config[k] = lobby[k]
