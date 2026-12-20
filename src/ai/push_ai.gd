@@ -276,6 +276,8 @@ static func _lane_score(tb, info: Dictionary, es: Dictionary, st: Dictionary, pt
 	s -= float(info["en_h"]) * _num(w, "enemy_near", 0.8) * (_num(fc, "enemy_near_mult", 0.5) if fin else 1.0)
 	if fin:
 		s += _num(fc, "bonus", 1.5)
+	elif bool(st.get("finish", false)):
+		s -= _num(fc, "other_penalty", 1.2)   # finish the base before taking side-lane towers
 	s += minf(float(info["al_h"]), 3.0) * _num(w, "ally_near", 0.3)
 	s += fight_win(tb) * _num(w, "fight_win", 0.9)
 	if arena.empower_left.get(tb.team, 0.0) > 0.0:
