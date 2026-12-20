@@ -89,9 +89,10 @@ func _build_gate(gate: Dictionary) -> void:
 	var row = MetaUI.hbox(14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	var go = MetaButton.new("前往英雄页", MetaButton.Kind.PRIMARY, Vector2(190, 48))
-	go.pressed.connect(func(): open_heroes.emit())
-	row.add_child(go)
+	if str(gate.get("kind", "")) != "level":      # level gate: nothing to do on the hero page
+		var go = MetaButton.new("前往英雄页", MetaButton.Kind.PRIMARY, Vector2(190, 48))
+		go.pressed.connect(func(): open_heroes.emit())
+		row.add_child(go)
 	var back = MetaButton.new("返回", MetaButton.Kind.NORMAL, Vector2(130, 48))
 	back.pressed.connect(func(): cancelled.emit())
 	row.add_child(back)

@@ -598,3 +598,10 @@ func _process(delta: float) -> void:
 	if _party() and _timer_label != null and not session.draft_state.is_empty():
 		_draft_t = maxf(_draft_t - delta * session.draft_time_scale, 0.0)
 		_timer_label.text = str(int(ceil(_draft_t)))
+		# last seconds of my own ban turn: only a pressed 「禁用」 counts (the timer running out bans nothing)
+		var st = session.draft_state
+		var tn = st.get("turn", {})
+		if _hint != null and str(st.get("phase", "")) == "ban" and tn is Dictionary and int(tn.get("slot", -2)) == session.my_slot \
+				and _draft_t <= MetaRankedDraftScreen.BAN_WARN_SECS and _hint.text != MetaRankedDraftScreen.BAN_WARN_TEXT:
+			_hint.text = MetaRankedDraftScreen.BAN_WARN_TEXT
+			_hint.add_theme_color_override("font_color", MetaUI.RED.lightened(0.2))

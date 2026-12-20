@@ -995,6 +995,10 @@ func _refresh_ranked() -> void:
 		_ranked_title.text = "当前段位：%s" % Ranked.rank_title(st)
 		_ranked_btn.text = "开始排位"
 		_ranked_btn.tooltip_text = "5v5 排位赛（对战 AI）：升星晋级，赛季奖励。"
+	elif str(gate.get("kind", "")) == "level":
+		_ranked_title.text = "账号 Lv.%d 开放（当前 Lv.%d）" % [int(gate["need_level"]), int(gate["level"])]
+		_ranked_btn.text = "Lv.%d 开放" % int(gate["need_level"])
+		_ranked_btn.tooltip_text = str(gate["hint"])
 	else:
 		_ranked_title.text = "需要 %d 位英雄才能参加" % int(gate["need"])
 		_ranked_btn.text = "暂未开放"
@@ -1007,6 +1011,10 @@ func _on_ranked_pressed() -> void:
 	if bool(gate["ok"]):
 		close_modes()
 		play_ranked.emit()
+		return
+	if str(gate.get("kind", "")) == "level":
+		var dl = MetaDialog.ask(self, "暂时无法进入排位赛", "%s\n\n%s" % [gate["message"], gate["hint"]], "开始匹配", "知道了")
+		dl.confirmed.connect(func(): _pick(play_5v5))
 		return
 	var d = MetaDialog.ask(self, "暂时无法进入排位赛", "%s\n\n%s" % [gate["message"], gate["hint"]], "前往英雄页", "知道了")
 	d.confirmed.connect(func(): open_heroes.emit())

@@ -392,6 +392,11 @@ func _set_preview(id: String) -> void:
 	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	st.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	stats.add_child(st)
+	var diff = MetaUI.label("难度 " + NewPlayer.difficulty_stars(h), 14, NewPlayer.difficulty_color(h))
+	diff.name = "Difficulty"
+	diff.tooltip_text = "上手难度：" + NewPlayer.difficulty_word(h)
+	diff.mouse_filter = Control.MOUSE_FILTER_PASS
+	stats.add_child(diff)
 	if profile != null and not profile.owns(id):
 		var price = MetaUI.label("未拥有 · %d 旧印" % MetaData.hero_price(id), 14, MetaUI.RED)
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

@@ -188,14 +188,26 @@ static func migrate(raw) -> Dictionary:
 
 # ----------------------------------------------------------------------------- entry gate
 
-## {ok, owned, need, message, hint} for the "own at least N heroes" requirement.
-static func gate(owned_count: int) -> Dictionary:
+## {ok, kind, owned, need, level, need_level, message, hint} for the entry requirements: account Lv.`entry.min_level`
+## (检讨会改革 P24, checked first) and "own at least N heroes". `kind` = "" (open) / "level" / "heroes".
+## `account_level` defaults to a high value so callers that only know the hero count keep the old behaviour.
+static func gate(owned_count: int, account_level: int = 999) -> Dictionary:
 	var e = cfg().get("entry", {})
 	var need = int(e.get("min_owned", 4))
-	var ok = owned_count >= need
-	return {"ok": ok, "owned": owned_count, "need": need,
-		"message": "" if ok else str(e.get("message", "需要拥有至少 %d 位英雄才能进入排位赛" % need)),
-		"hint": "" if ok else "%s（当前拥有 %d / %d 位）" % [str(e.get("hint", "")), owned_count, need]}
+	var need_lv = int(e.get("min_level", 1))
+	var out = {"ok": true, "kind": "", "owned": owned_count, "need": need, "level": account_level, "need_level": need_lv,
+		"message": "", "hint": ""}
+	if account_level < need_lv:
+		out["ok"] = false
+		out["kind"] = "level"
+		out["message"] = str(e.get("level_message", "排位赛 Lv.%d 开放")).replace("{lv}", str(need_lv))
+		out["hint"] = str(e.get("level_hint", "")).replace("{lv}", str(need_lv)).replace("{now}", str(account_level))
+	elif owned_count < need:
+		out["ok"] = false
+		out["kind"] = "heroes"
+		out["message"] = str(e.get("message", "需要拥有至少 %d 位英雄才能进入排位赛" % need))
+		out["hint"] = "%s（当前拥有 %d / %d 位）" % [str(e.get("hint", "")), owned_count, need]
+	return out
 
 
 static func can_enter(owned_count: int) -> bool:

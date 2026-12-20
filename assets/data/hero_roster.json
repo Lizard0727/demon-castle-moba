@@ -23,7 +23,7 @@
    "发起",
    "群体庇护"
   ],
-  "difficulty": 2,
+  "difficulty": 1,
   "ai_build": {
    "hp": 1.0,
    "armor": 0.8,
@@ -738,7 +738,7 @@
    "穿透",
    "持续输出"
   ],
-  "difficulty": 2,
+  "difficulty": 1,
   "ai_build": {
    "atk": 1.0,
    "atk_speed": 0.8,
@@ -1270,7 +1270,7 @@
    "召唤",
    "沉默"
   ],
-  "difficulty": 2,
+  "difficulty": 1,
   "ai_build": {
    "skill_dmg": 1.0,
    "cdr": 0.6,
