@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Batch G heroes (docs/heroes_ext_g.md): the PROJECT: NEXUS crossover — AEGIS·零界壁垒 (aegis), RIFT·裂隙行者 (rift),
-ECHO·规则改写者 (echo). Design source: the user's 《PROJECT: NEXUS 角色设计与 Blender 制作说明书 V3.0》.
+"""Batch G heroes (docs/heroes_ext_g.md): the PROJECT: NEXUS crossover — 凯恩·沃克（AEGIS） (aegis), 伊森·雷克（RIFT） (rift),
+薇拉·陈（ECHO） (echo). Design source: the user's 《PROJECT: NEXUS 角色设计与 Blender 制作说明书 V3.0》.
 
 Writes assets/data/hero_roster_ext_g.json and assets/data/unit_models_ext_g.json. Numbers live here so balance passes
 re-run this script instead of hand-editing JSON. Engine rules for the g_* keys are in src/gameplay/skill_ext_g.gd.
@@ -14,14 +14,15 @@ BLUE, RED, VIOLET = "#38c8ff", "#ff3030", "#a050ff"
 
 AEGIS = {
     "id": "aegis",
-    "name": "AEGIS·零界壁垒",
-    "cls": "NEXUS 战术部门主管 / 量子防御矩阵",
+    "name": "凯恩·沃克（AEGIS）",
+    "short_name": "凯恩（AEGIS）",
+    "cls": "零界壁垒",
     "role": "坦克/辅助",
     "lane": "support",
     "crossover": "PROJECT: NEXUS",
     "uses_sanity": False,
     "color": [0.13, 0.55, 0.85],
-    "hp": 1030, "speed": 3.9, "atk": 46, "range": 2.4, "atk_cd": 1.1, "armor": 18, "mr": 16,
+    "hp": 1060, "speed": 3.9, "atk": 48, "range": 2.4, "atk_cd": 1.1, "armor": 19, "mr": 18,
     "dmg_type": "magic",
     "skill_order": ["Q", "E", "W"],
     "lore": "凯恩·沃克（Kane Walker）曾是 NEXUS 计划的战术指挥官，负责研究设施的防御系统和能源安全。零界事故那天，核心能源失控，"
@@ -31,7 +32,7 @@ AEGIS = {
     "tags": ["坦克", "辅助", "护盾", "控制", "联动"],
     "difficulty": 2,
     "ai_build": {"hp": 1.0, "armor": 0.8, "mr": 0.7, "cdr": 0.6, "skill_dmg": 0.2},
-    "core_items": ["lantern_aegis", "stone_heart", "bulwark_of_deep", "warden_plate", "ironwill_greaves"],
+    "core_items": ["lantern_aegis", "soulbind_chain", "stone_heart", "bulwark_of_deep", "warden_plate"],
     "passive": {
         "name": "量子防御 QUANTUM GUARD",
         "type": "meter",
@@ -43,7 +44,7 @@ AEGIS = {
                 "下一次施放技能时消耗超频并强化该技能。",
     },
     "skills": [
-        {"key": "Q", "name": "脉冲屏障 PULSE BARRIER", "cd": 10, "action": "buff", "at": "self", "radius": 2.0,
+        {"key": "Q", "name": "脉冲屏障 PULSE BARRIER", "cd": 9, "action": "buff", "at": "self", "radius": 2.0,
          "self_fx": {"g_brace": {"secs": 2.5, "slow": 0.2, "reduce": 0.4, "keep": 0.3, "keep_cap": 120, "arc": 120,
                                  "pulse": {"range": 5.0, "cone": 100, "ratio": 0.35, "cap": 260,
                                            "fx": {"damage": 60, "knock": 2.5, "stun": 0.75}}}},
@@ -81,14 +82,15 @@ AEGIS = {
 
 RIFT = {
     "id": "rift",
-    "name": "RIFT·裂隙行者",
-    "cls": "NEXUS 武装测试员 / 空间裂痕",
+    "name": "伊森·雷克（RIFT）",
+    "short_name": "伊森（RIFT）",
+    "cls": "裂隙行者",
     "role": "刺客/战士",
     "lane": "jungle",
     "crossover": "PROJECT: NEXUS",
     "uses_sanity": False,
     "color": [0.85, 0.12, 0.1],
-    "hp": 700, "speed": 4.2, "atk": 62, "range": 2.2, "atk_cd": 0.85, "armor": 11, "mr": 11,
+    "hp": 740, "speed": 4.2, "atk": 64, "range": 2.2, "atk_cd": 0.85, "armor": 13, "mr": 12,
     "dmg_type": "phys",
     "skill_order": ["Q", "E", "W"],
     "lore": "伊森·雷克（Ethan Rake）曾是 NEXUS 武装部门的高级测试员，专门测试高能武器和空间移动技术。他一直觉得传统武装把人限制得太死。"
@@ -105,18 +107,18 @@ RIFT = {
         "meter": {"id": "rifts", "label": "裂痕", "max": 3, "color": RED},
         "hud": {"kind": "meter", "max": 3, "color": RED, "label": "裂痕"},
         "rifts": {"max": 3, "secs": 5.0, "reach": 14.0,
-                  "line": {"width": 0.6, "icd": 1.5, "reveal": 2.0, "fx": {"damage": 30, "atk_ratio": 0.25, "reveal": True},
+                  "line": {"width": 0.6, "icd": 1.5, "reveal": 2.0, "fx": {"damage": 40, "atk_ratio": 0.3, "reveal": True},
                            "mark": {"secs": 3.0, "bonus": 0.15}}},
         "desc": "RIFT 不用理智。施放技能会在战场留下红色空间裂痕（最多3个，每个持续5秒，超过3个时最早的消失）。"
-                "有2个以上裂痕时自动互相连线；敌人碰到连线受到30点+25%攻击力的物理伤害并暴露位置，同时被施加裂变易伤："
+                "有2个以上裂痕时自动互相连线；敌人碰到连线受到40点+30%攻击力的物理伤害并暴露位置，同时被施加裂变易伤："
                 "受到 RIFT 的伤害提高15%，持续3秒（同一条连线对同一个敌人1.5秒内只触发一次）。",
     },
     "skills": [
         {"key": "Q", "name": "裂空斩 RIFT SLASH", "cd": 7, "action": "projectile", "at": "dir", "range": 7.0, "width": 1.6,
          "dmg_type": "phys",
          "proj": {"speed": 22, "pierce": True, "ghost": True, "ghost_vfx": "g_crescent", "g_rift": {"behind": 1.5, "cd_cut": 1.5}},
-         "fx": {"damage": 55, "atk_ratio": 0.7},
-         "desc": "挥动双刃释放7米的红黑色半月斩，对路径上的敌人造成55点+70%攻击力的物理伤害，在终点留下空间裂痕；"
+         "fx": {"damage": 70, "atk_ratio": 0.8, "vs_monster": 1.4},
+         "desc": "挥动双刃释放7米的红黑色半月斩，对路径上的敌人造成70点+80%攻击力的物理伤害（对野怪×1.4），在终点留下空间裂痕；"
                  "命中第一名敌方英雄时，裂痕改为出现在他身后1.5米。命中带裂变易伤的目标时，本技能冷却减少1.5秒。",
          "ai": "damage", "sfx": "slash_hit", "vfx": "slash", "vfx_color": RED},
         {"key": "W", "name": "相位交换 PHASE EXCHANGE", "cd": 13, "action": "blink", "at": "point", "to": "point", "range": 16.0,
@@ -130,17 +132,17 @@ RIFT = {
          "ai": "engage", "sfx": "dash", "vfx": "slash", "vfx_color": RED},
         {"key": "E", "name": "碎空连闪 SHATTER STEP", "cd": 10, "action": "dash", "at": "dir", "range": 6.0, "radius": 1.2,
          "dash": {"dist": 6.0, "speed": 30.0},
-         "fx": {"damage": 45, "atk_ratio": 0.6, "slow": {"pct": 0.25, "secs": 1.0}},
+         "fx": {"damage": 60, "atk_ratio": 0.6, "vs_monster": 1.4, "slow": {"pct": 0.25, "secs": 1.0}},
          "g_step": {"radius": 2.5, "burst": {"damage": 60, "atk_ratio": 0.6}},
-         "desc": "化为红色光带向前突进6米，对路径上的敌人造成45点+60%攻击力的物理伤害并减速25%，起点留下空间裂痕。"
+         "desc": "化为红色光带向前突进6米，对路径上的敌人造成60点+60%攻击力的物理伤害（对野怪×1.4）并减速25%，起点留下空间裂痕。"
                  "穿过裂痕连线时引爆这条连线（每次最多一条）：对附近2.5米的敌人额外造成60点+60%攻击力的物理伤害，"
                  "并立刻重置普攻。",
          "ai": "engage", "sfx": "dash", "vfx": "trail", "vfx_color": RED},
         {"key": "R", "name": "虚空崩坏 VOID COLLAPSE", "cd": 55, "action": "buff", "at": "self", "radius": 4.0, "dmg_type": "phys",
          "self_fx": {"g_collapse": {"delay": 0.6, "radius": 2.8, "line_width": 1.0, "multi": 0.25, "multi_cap": 0.75, "tri": 0.3,
-                                    "rift_fx": {"damage": 110, "atk_ratio": 0.9}, "line_fx": {"damage": 50, "atk_ratio": 0.4}}},
-         "desc": "引爆自己14米内的所有裂痕和连线，0.6秒后同时坍缩：裂痕周围2.8米的敌人受到110点+90%攻击力的物理伤害，"
-                 "只碰到连线的敌人受到50点+40%攻击力。被多个裂痕或连线覆盖时，每多一处伤害+25%（最多+75%）；"
+                                    "rift_fx": {"damage": 140, "atk_ratio": 1.0}, "line_fx": {"damage": 60, "atk_ratio": 0.5}}},
+         "desc": "引爆自己14米内的所有裂痕和连线，0.6秒后同时坍缩：裂痕周围2.8米的敌人受到140点+100%攻击力的物理伤害，"
+                 "只碰到连线的敌人受到60点+50%攻击力。被多个裂痕或连线覆盖时，每多一处伤害+25%（最多+75%）；"
                  "三个裂痕围成三角形时，三角形内的敌人成为坍缩目标，伤害再+30%。用大招击杀敌方英雄时立刻重置裂空斩和相位交换。"
                  "引爆后所有裂痕消失。场上没有裂痕时不能使用。",
          "ai": "damage", "sfx": "impact_big", "vfx": "nova", "vfx_color": RED},
@@ -149,14 +151,15 @@ RIFT = {
 
 ECHO = {
     "id": "echo",
-    "name": "ECHO·规则改写者",
-    "cls": "NEXUS 生命工程师 / 现实数据",
+    "name": "薇拉·陈（ECHO）",
+    "short_name": "薇拉（ECHO）",
+    "cls": "规则改写者",
     "role": "法师/控制",
     "lane": "mid",
     "crossover": "PROJECT: NEXUS",
     "uses_sanity": False,
     "color": [0.62, 0.3, 1.0],
-    "hp": 660, "speed": 3.98, "atk": 45, "range": 7.5, "atk_cd": 1.05, "armor": 10, "mr": 15,
+    "hp": 690, "speed": 3.98, "atk": 48, "range": 7.5, "atk_cd": 1.05, "armor": 11, "mr": 16,
     "dmg_type": "magic",
     "skill_order": ["Q", "E", "W"],
     "lore": "薇拉·陈（Vera Chen）曾负责 NEXUS 系统的底层架构和生命工程研究。她认为任何规则都可以被理解、分析，然后重新编写。"
@@ -177,15 +180,15 @@ ECHO = {
                 "每层碎片让原始程式、规则改写和异常偏移的冷却快10%。规则改写在放出原始程式时消耗1层碎片；系统崩解期间不消耗。",
     },
     "skills": [
-        {"key": "Q", "name": "原始程式 PRIMAL CODE", "cd": 6, "action": "projectile", "at": "dir", "range": 9.0, "width": 1.2,
+        {"key": "Q", "name": "原始程式 PRIMAL CODE", "cd": 5, "action": "projectile", "at": "dir", "range": 9.0, "width": 1.2,
          "proj": {"speed": 20, "pierce": True, "g_code": True},
-         "fx": {"damage": 70, "slow": {"pct": 0.15, "secs": 1.0}},
+         "fx": {"damage": 105, "slow": {"pct": 0.15, "secs": 1.0}},
          "g_rules": {"vector": {"seek": 10.0, "range": 11.0, "mult": 1.1},
-                     "area": {"zone": {"radius": 2.4, "duration": 2.0, "tick": 0.5, "fx": {"damage": 18}},
+                     "area": {"zone": {"radius": 2.4, "duration": 2.0, "tick": 0.5, "fx": {"damage": 30}},
                               "spawn_fx": {"root": 1.0, "g_defdown": {"pct": 0.2, "secs": 3.0}}},
                      "return": {"mult": 1.5, "pull": 0.8}},
-         "desc": "向指定方向发射9米的紫色几何脉冲，对直线上的敌人造成70点魔法伤害并减速15%。会被规则改写改变：向量——追踪10米内"
-                 "血量最低的敌方英雄（优先后排），伤害+10%；范围——飞到指定位置展开2秒的数据力场，每0.5秒18点魔法伤害，"
+         "desc": "向指定方向发射9米的紫色几何脉冲，对直线上的敌人造成105点魔法伤害并减速15%。会被规则改写改变：向量——追踪10米内"
+                 "血量最低的敌方英雄（优先后排），伤害+10%；范围——飞到指定位置展开2秒的数据力场，每0.5秒30点魔法伤害，"
                  "展开时禁锢1秒并降低20%护甲和魔抗3秒；回返——飞到尽头后折返，回程伤害×1.5并把敌人拉近0.8米。",
          "ai": "damage", "sfx": "cast_light", "vfx": "trail", "vfx_color": VIOLET},
         {"key": "W", "name": "规则改写 RULE REWRITE", "cd": 0.4, "action": "buff", "at": "self",
@@ -195,14 +198,14 @@ ECHO = {
          "ai": "buff", "sfx": "cast_light", "vfx": "aura", "vfx_color": VIOLET},
         {"key": "E", "name": "异常偏移 GLITCH SHIFT", "cd": 12, "action": "blink", "at": "point", "to": "point", "range": 5.0,
          "self_fx": {"invuln": 0.5},
-         "g_ghost": {"delay": 0.6, "radius": 2.5, "fx": {"damage": 80, "g_pause": {"secs": 0.75, "immune": 4.0}}},
+         "g_ghost": {"delay": 0.6, "radius": 2.5, "fx": {"damage": 100, "g_pause": {"secs": 0.75, "immune": 4.0}}},
          "desc": "化为数据向指定方向偏移5米，0.5秒内不可被选中。原位置留下错误代码残影，0.6秒后爆开："
-                 "对2.5米内的敌人造成80点魔法伤害并造成0.75秒错误停顿（打断正在读条的技能，期间不能普攻和放技能；同一名英雄4秒内只会停顿一次）。",
+                 "对2.5米内的敌人造成100点魔法伤害并造成0.75秒错误停顿（打断正在读条的技能，期间不能普攻和放技能；同一名英雄4秒内只会停顿一次）。",
          "ai": "escape", "sfx": "dash", "vfx": "veil", "vfx_color": VIOLET},
         {"key": "R", "name": "系统崩解 SYSTEM OVERRIDE", "cd": 60, "action": "buff", "at": "self", "radius": 6.5,
-         "self_fx": {"g_override": {"secs": 5.0, "radius": 6.5, "q_cd": 1.0, "burst": {"damage": 140}}},
+         "self_fx": {"g_override": {"secs": 5.0, "radius": 6.5, "q_cd": 1.0, "burst": {"damage": 200}}},
          "desc": "展开背后三个几何环，在脚下半径6.5米建立5秒的异常空间：原始程式冷却缩短到1秒，规则改写不消耗碎片，"
-                 "并可以同时选择两种规则组合。结束时异常空间爆开，对范围内的敌人造成140点魔法伤害。",
+                 "并可以同时选择两种规则组合。结束时异常空间爆开，对范围内的敌人造成200点魔法伤害。",
          "ai": "buff", "sfx": "cast_abyss", "vfx": "veil", "vfx_color": VIOLET},
     ],
 }

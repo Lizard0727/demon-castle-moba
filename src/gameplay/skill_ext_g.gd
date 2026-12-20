@@ -1031,7 +1031,11 @@ static func ai(u, i: int, sk: Dictionary, focus) -> int:
 					if best != null:
 						u.cast_skill(i, best.global_position)
 						return 1
-					if fight and u.distance_to(focus) > 3.0 and u.distance_to(focus) < 7.5 and hp_r > 0.4:
+					var mates = 0
+					for h in u.arena.heroes:
+						if h != u and h.team == u.team and not h.dead and h.distance_to(focus) < 8.0:
+							mates += 1
+					if fight and mates >= 1 and u.distance_to(focus) > 3.0 and u.distance_to(focus) < 7.5 and hp_r > 0.4:
 						u.cast_skill(i, focus.global_position)
 						return 1
 					return -1
@@ -1142,8 +1146,8 @@ static func ai(u, i: int, sk: Dictionary, focus) -> int:
 						return 1
 					return -1
 				"R":
-					var foes = _foes(u, u.global_position, 6.5).size()
-					if foes >= 2 or (fight and u.distance_to(focus) < 6.0 and focus.hp / maxf(focus.max_hp, 1.0) < 0.6):
+					var foes = _foes(u, u.global_position, 8.0).size()
+					if foes >= 2 or (fight and u.distance_to(focus) < 8.5 and (focus.hp / maxf(focus.max_hp, 1.0) < 0.7 or hp_r > 0.6)):
 						u.cast_skill(i, u.global_position)
 						return 1
 					return -1

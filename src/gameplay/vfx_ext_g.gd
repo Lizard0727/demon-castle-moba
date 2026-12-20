@@ -546,7 +546,7 @@ static func _override(arena, c: Vector3, r: float, dur: float) -> void:
 	var rings = [[r * 0.5, 2.6, 0.32, 1.0, 12.0, 0.0], [r * 0.38, 3.3, -0.28, -1.6, 6.0, 1.0], [r * 0.27, 4.0, 0.18, 2.4, 24.0, 0.0]]
 	for i in rings.size():
 		var g = rings[i]
-		var m = _flat(arena, c, float(g[0]), ECHO, ECHO_W, {"mode": 6, "cell": float(g[4]), "hexm": float(g[5]), "life": dur, "alpha": 0.9, "y": float(g[1]), "rot": Vector3(float(g[2]), 0.0, float(g[2]) * 0.5), "fade": 0.4, "prio": -1})
+		var m = _flat(arena, c, float(g[0]), ECHO, ECHO_W, {"mode": 6, "cell": float(g[4]), "hexm": float(g[5]), "life": dur, "alpha": 0.45, "y": float(g[1]), "rot": Vector3(float(g[2]), 0.0, float(g[2]) * 0.5), "fade": 0.4, "prio": -1})
 		if m != null:
 			m.scale = Vector3.ONE * 0.05 * float(g[0])
 			var tw = arena.create_tween()

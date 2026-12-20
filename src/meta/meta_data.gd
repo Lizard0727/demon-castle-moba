@@ -82,6 +82,8 @@ static func hero_name(id: String) -> String:
 
 ## Short display name: the personal name before the middle dot.
 static func hero_short_name(id: String) -> String:
+	if hero(id).has("short_name"):   # e.g. crossover heroes with a code name: 凯恩（AEGIS）
+		return str(hero(id)["short_name"])
 	var n = hero_name(id)
 	var p = n.find("·")
 	return n.substr(0, p) if p > 0 else n

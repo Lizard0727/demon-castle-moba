@@ -239,6 +239,7 @@ func _case_aegis_Q():
 	var p = r[0]; var f = r[1]
 	_ok("aegis.Q.cast", _cast("Q", f.global_position), "")
 	await _wait(0.1)
+	await _shot("aegis_Q_脉冲屏障")
 	_ok("aegis.Q.brace", p.has_status("g_brace") and p.has_status("reduce"), "")
 	var hp0 = p.hp
 	p.take_damage(100.0, f, true)
@@ -277,6 +278,7 @@ func _case_aegis_W():
 	var p = r[0]; var f = r[1]
 	_cast("W", f.global_position + Vector3(1.0, 0, 0))
 	await _wait(0.6)
+	await _shot("aegis_W_重力锁定")
 	_ok("aegis.W.grounded", f.has_status("g_grounded") and f.has_status("slow"), "")
 	_ok("aegis.W.noflash", not SkillExtG.can_spell(f, 0) or f.spells.size() == 0 or str(SummonerSpells.get_spell(f.spells[0]["id"]).get("kind", "")) != "blink", "")
 	var d0 = f.global_position.distance_to(f.global_position)
@@ -305,6 +307,7 @@ func _case_aegis_R():
 	_place(m, Vector3(1.0, 0, 1.0))
 	_cast("R", p.global_position)
 	await _wait(0.3)
+	await _shot("aegis_R_零界防线")
 	_ok("aegis.R.tenacity", m.has_status("g_dome_in") and m.has_status("reduce"), "")
 	var sk = {"key": "Q", "action": "projectile", "at": "dir", "range": 12.0, "width": 1.0, "proj": {"speed": 20}, "fx": {"damage": 50}, "vfx_color": "#ffffff"}
 	SkillProjectile.spawn(arena, f, f.global_position, (m.global_position - f.global_position).normalized(), sk, {"power": 1.0})
@@ -328,6 +331,7 @@ func _case_rift_P():
 	_place(f, Vector3(3.0, 0, 0))
 	var hp0 = f.hp
 	await _wait(0.4)
+	await _shot("rift_P_裂痕连线")
 	_ok("rift.P.line", _logs("line_hit").size() >= 1 and f.hp < hp0 and f.has_status("mark"), "hp %d -> %d" % [int(hp0), int(f.hp)])
 	SkillExtG.add_rift(p, Vector3(6.0, 0, 0))
 	SkillExtG.add_rift(p, Vector3(7.0, 0, 0))
@@ -391,6 +395,7 @@ func _case_rift_R():
 	var hp0 = f.hp
 	_ok("rift.R.cast", _cast("R", p.global_position), "")
 	await _wait(0.9)
+	await _shot("rift_R_虚空崩坏")
 	var lg = _logs("collapse")
 	_ok("rift.R.collapse", lg.size() == 1 and lg[0]["tri"] and f.hp < hp0 - 100.0 and SkillExtG.rifts_of(p).is_empty(), "hp %d -> %d" % [int(hp0), int(f.hp)])
 	# kill resets Q / W
@@ -448,6 +453,7 @@ func _case_echo_W():
 	f.status.clear()
 	_cast("Q", f.global_position)
 	await _wait(0.6)
+	await _shot("echo_Q_范围改写")
 	_ok("echo.W.area_root", f.has_status("root") and f.has_status("g_defdown") and _logs("field").size() == 1, "")
 	# return
 	await _wait(2.0)
@@ -475,6 +481,7 @@ func _case_echo_E():
 	var hp0 = f.hp
 	_cast("E", Vector3(-5.0, 0, 0))
 	await _wait(0.1)
+	await _shot("echo_E_异常偏移")
 	_ok("echo.E.blink", p.global_position.distance_to(from) > 4.0 and p.has_status("invuln"), "")
 	await _wait(0.8)
 	_ok("echo.E.ghost", _logs("ghost").size() == 1 and f.hp < hp0 and f.has_status("g_pause_imm"), "hp %d -> %d" % [int(hp0), int(f.hp)])
@@ -486,6 +493,8 @@ func _case_echo_R():
 	var p = r[0]; var f = r[1]
 	_cast("R", p.global_position)
 	await _wait(0.1)
+	await _wait(0.4)
+	await _shot("echo_R_系统崩解")
 	_ok("echo.R.override", p.has_status("g_override"), "")
 	SkillExt.set_meter(p, 0.0)
 	_cast("W", p.global_position)
