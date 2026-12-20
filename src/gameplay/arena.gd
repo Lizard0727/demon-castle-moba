@@ -1907,6 +1907,21 @@ func tower_hero_dmg_mult(tower, source):
 	return float(balance["tower"].get("no_minion_hero_dmg_mult", 0.3))
 
 
+## Multiplier on a minion's damage to `target` once that team's base is open (检讨会 P4): the second 水晶卫塔 (partner down)
+## and the crystal take `nexus_tower.base_open_minion_mult` from enemy minions. Else 1.
+func base_open_minion_mult(target, source) -> float:
+	if source == null or not is_instance_valid(source) or not (source.kind in Skills.MINION_KINDS) or source.team == target.team:
+		return 1.0
+	var open = false
+	if target.kind == "throne":
+		open = true   # the crystal is only targetable once both 水晶卫塔 are down
+	elif target.kind == "tower" and Arena.is_nexus_tower(target) and not tower_backdoor_on(target):
+		open = true
+	if not open:
+		return 1.0
+	return float(balance.get("nexus_tower", {}).get("base_open_minion_mult", 1.0))
+
+
 ## True when `h` carries 猎杀 (smite) in one of its D / F summoner slots.
 static func has_smite(h) -> bool:
 	if h == null or not is_instance_valid(h):

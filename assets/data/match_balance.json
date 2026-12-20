@@ -466,7 +466,9 @@
   "xp": 0,
   "minion_dmg_mult": 1.0,
   "hero_dmg_mult": 1.2,
-  "partner_down_no_backdoor": true
+  "partner_down_no_backdoor": true,
+  "_base_open_doc": "检讨会 P4 收尾: once a team's first 水晶卫塔 falls, the attackers' minions (any minion kind) deal x base_open_minion_mult to its second 水晶卫塔 and to its crystal, so a base that is open always gets finished by the waves (arena.base_open_minion_mult).",
+  "base_open_minion_mult": 1.6
  },
  "camp_buff": {
   "hp": 1500,

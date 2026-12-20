@@ -828,6 +828,8 @@ func take_damage(amount, source, true_dmg = false, silent = false, dmg_type = "p
 		cancel_recall()
 	if kind == "tower" and amount > 0.0 and source != null:
 		amount *= arena.tower_hero_dmg_mult(self, source)   # backdoor rule: heroes alone hit towers for 30 %
+	if (kind == "tower" or kind == "throne") and amount > 0.0 and source != null:
+		amount *= arena.base_open_minion_mult(self, source)   # open base: enemy waves finish it (检讨会 P4)
 	if amount > 0.0 and source != null and (kind == "camp" or kind == "boss" or kind == "beast"):
 		amount *= arena.jungle_dmg_mult(self, source)   # jungle rule: no 猎杀 = camps x0.7, bosses x0.6
 	if amount > 0.0 and source != null and (kind == "boss" or kind == "beast") and not arena.boss_reach_allows(self, source):
