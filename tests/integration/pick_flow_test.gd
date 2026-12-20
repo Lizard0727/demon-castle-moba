@@ -186,9 +186,9 @@ func _test_ranked_plan() -> void:
 			var o = 1 - first
 			if pick_teams != [f, o, o, f, f, o, o, f, f, o]:
 				ok = false
-			if n_bans != 2 * Ranked.ban_count(t) or Ranked.ban_count(t) < 3:
+			if n_bans != 2 * Ranked.ban_count(t) or (t >= Ranked.top_tier() - 2 and Ranked.ban_count(t) < 3):
 				ok = false
-	check(ok, "every tier: bans first (>= 3 per team), then first 1 → other 2 → first 2 → other 2 → first 2 → other 1")
+	check(ok, "every tier: its bans first (none below 坠星预言者, >= 3 from there), then first 1 → other 2 → first 2 → other 2 → first 2 → other 1")
 	check(seats.size() >= 4, "the player's pick turn moves between games (%d different turns)" % seats.size())
 
 
@@ -327,8 +327,11 @@ func _test_party_draft_match() -> void:
 func _test_party_draft_ranked() -> void:
 	print("组队排位 draft")
 	var d = PartyDraft.new()
-	d.setup("ranked", 4, 1234, _party_roster([0, 2]))
+	d.setup("ranked", 6, 1234, _party_roster([0, 2]))
 	check(d.phase == "ban" and d.first_team in [0, 1], "starts with the ban phase; first-pick side chosen")
+	var d_low = PartyDraft.new()
+	d_low.setup("ranked", 4, 1234, _party_roster([0, 2]))
+	check(d_low.phase == "pick" and d_low.turns.filter(func(tn): return str(tn["kind"]) == "ban").is_empty(), "a mid tier (深潜祭司) starts straight at the picks: no ban phase")
 	var kinds = []
 	var pick_teams = []
 	for tn in d.turns:
@@ -337,7 +340,7 @@ func _test_party_draft_ranked() -> void:
 			pick_teams.append(int(tn["team"]))
 	var f = d.first_team
 	var o = 1 - f
-	check(kinds.count("ban") == 2 * Ranked.ban_count(4) and kinds.find("pick") == kinds.count("ban"), "all bans (%d) come before the picks" % kinds.count("ban"))
+	check(kinds.count("ban") == 2 * Ranked.ban_count(6) and kinds.find("pick") == kinds.count("ban"), "all bans (%d) come before the picks" % kinds.count("ban"))
 	check(pick_teams == [f, o, o, f, f, o, o, f, f, o], "picks go first 1 → other 2 → first 2 → other 2 → first 2 → other 1")
 	var human_acted = [false, false]
 	var early_refused = [false]

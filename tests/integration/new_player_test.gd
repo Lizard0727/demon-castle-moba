@@ -122,11 +122,12 @@ func _test_bans() -> void:
 	print("排位禁用")
 	var top = Ranked.top_tier()
 	check(Ranked.ban_count(top) == 4 and Ranked.ban_count(top - 1) == 4, "top two tiers ban 4 per team")
+	check(Ranked.ban_count(top - 2) == 3, "坠星预言者 bans 3 per team")
 	var rest = true
-	for t in range(top - 1):
-		if Ranked.ban_count(t) != 3:
+	for t in range(top - 2):
+		if Ranked.ban_count(t) != 0:
 			rest = false
-	check(rest, "every other tier bans 3 per team")
+	check(rest, "low and mid tiers have no ban phase")
 	check(MetaRankedDraftScreen.BAN_WARN_TEXT.find("禁用") != -1 and MetaRankedDraftScreen.BAN_WARN_SECS > 0.0, "ban countdown hint exists")
 
 

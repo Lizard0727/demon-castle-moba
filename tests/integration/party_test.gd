@@ -309,7 +309,11 @@ func _run() -> void:
 	ok("config keeps my hero", mine.size() == 1 and (my_hero == "" or str(mine[0]["hero"]) == my_hero), "%s vs %s" % [str(mine[0]["hero"]) if mine.size() == 1 else "?", my_hero])
 	var bans_cfg: Array = cfg.get("bans", [[], []])
 	# the bot team makes all its bans; a human whose ban timer runs out bans nothing (that turn is "no ban")
-	ok("ranked party config carries the bans", bans_cfg.size() == 2 and (bans_cfg[1] as Array).size() >= 3 and (bans_cfg[0] as Array).size() >= 1 and (bans_cfg[0] as Array).size() <= (bans_cfg[1] as Array).size(), str(bans_cfg))
+	var nb = Ranked.ban_count(int((cfg.get("ranked", {}) as Dictionary).get("tier", 0)))
+	if nb == 0:
+		ok("ranked party config: no bans in a low or mid tier", bans_cfg.size() == 2 and (bans_cfg[0] as Array).is_empty() and (bans_cfg[1] as Array).is_empty(), str(bans_cfg))
+	else:
+		ok("ranked party config carries the bans", bans_cfg.size() == 2 and (bans_cfg[1] as Array).size() >= 3 and (bans_cfg[0] as Array).size() >= 1 and (bans_cfg[0] as Array).size() <= (bans_cfg[1] as Array).size(), str(bans_cfg))
 	var spells_ok = true
 	for pl in cfg.get("players", []):
 		if (pl["spells"] as Array).size() != 2 or (pl["spells"] as Array).any(func(x): return MetaData.spell(str(x)).is_empty()):
