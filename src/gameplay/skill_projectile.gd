@@ -127,6 +127,7 @@ func _process(delta):
 		else:
 			homing_target = null
 	var step = speed * delta
+	var prev2 = Vector3(global_position.x, 0, global_position.z)   # start of this frame's path (swept hit check below)
 	global_position += dir * step
 	look_at(global_position + dir, Vector3.UP)
 	travelled += step
@@ -135,11 +136,22 @@ func _process(delta):
 	if pr.get("prism", false):
 		SkillExt.prism_check(self)   # v4: bolts refract in their caster's prism zone
 	var pos2 = Vector3(global_position.x, 0, global_position.z)
+	# Swept check: test the whole segment travelled this frame, not only the end point, so a big step (low frame rate or
+	# a hitch) cannot jump over a target. Candidates are taken in path order so a non-piercing shot stops at the first.
+	var cands = []
 	for u in arena.units:
 		if u.dead or hit_ids.has(u.get_instance_id()) or not u.is_targetable():
 			continue
-		var d = Vector3(u.global_position.x, 0, u.global_position.z).distance_to(pos2)
+		var t = _seg_t(prev2, pos2, Vector3(u.global_position.x, 0, u.global_position.z))
+		var d = prev2.lerp(pos2, t).distance_to(Vector3(u.global_position.x, 0, u.global_position.z))
 		if d > width * 0.5 + u.radius:
+			continue
+		cands.append([t, u])
+	if cands.size() > 1:
+		cands.sort_custom(func(x, y): return x[0] < y[0])
+	for c in cands:
+		var u = c[1]
+		if not is_instance_valid(u) or u.dead or hit_ids.has(u.get_instance_id()):   # an earlier hit this frame (explosion) may have changed it
 			continue
 		if u.team != caster.team:
 			if not u.visible_to(caster) and not sk.get("fx", {}).get("reveal", false):   # sonar-style shots find hidden units
@@ -173,6 +185,15 @@ func _process(delta):
 			return
 	elif travelled >= max_range:
 		_finish(true)
+
+
+static func _seg_t(a: Vector3, b: Vector3, p: Vector3) -> float:
+	## 0..1 position along a-b of the point closest to p
+	var ab = b - a
+	var len2 = ab.length_squared()
+	if len2 < 0.0001:
+		return 0.0
+	return clampf((p - a).dot(ab) / len2, 0.0, 1.0)
 
 
 func _hit_enemy(u):

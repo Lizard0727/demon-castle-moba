@@ -77,7 +77,11 @@ func _initialize() -> void:
 		net.room_failed.connect(func(m): _fail_msg = m)
 		net.connect_failed.connect(func(m): _fail_msg = m)
 		net.session_closed.connect(func(m): _fail_msg = m)
-		net.lobby_chat.connect(func(_w, t): if t == "relay-chat": _chat_got = true)
+		net.lobby_chat.connect(
+			func(_w, t):
+				if t == "relay-chat":
+					_chat_got = true
+		)
 
 
 func ok(name: String, cond: bool, info := "") -> void:

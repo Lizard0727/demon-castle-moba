@@ -1,5 +1,6 @@
 # Dev tooling (lint / format check). Install: pip install -r tools/requirements-dev.txt
-gdtoolkit==4.*
+# Pinned: a new gdtoolkit can change what parses and turn CI red on its own. Bump on purpose, then run tools/lint.sh.
+gdtoolkit==4.8.0
 # Screenshot regression (tools/shot_diff.py)
 numpy
 pillow

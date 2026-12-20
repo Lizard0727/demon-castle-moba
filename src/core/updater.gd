@@ -8,7 +8,9 @@ extends Node
 ##    "history": [ {"version": "0.6.0", "build": 1, "notes": "..."} ],              (optional: older versions' notes, newest first)
 ##    "events": [ {id, title, start, end | relative_days, rewards: [{items: [{type, amount}]}], featured, ...} ]   (optional, docs/events.md)
 ##    "mails": [ {id, title, body, sender, expires, min_build, max_build, rewards: [...]} ]}   (optional, docs/mailbox.md)
-## A file value is either a full URL or a name relative to config.download_base.
+## A file value is either a full URL (e.g. a GitHub Release attachment) or a name relative to config.download_base; a full URL
+## is used as it is. A platform that is missing from "files" got no new package in this release: the game does not prompt
+## there (no dialog, no red dot) and the 更新 screen only says that this platform has no new version yet.
 ## Every failure of the *check* is silent (offline = nothing happens). Downloads report `download_failed`.
 ## Docs: docs/updates.md.
 
@@ -146,9 +148,11 @@ static func is_newer(manifest: Dictionary, local_build: int) -> bool:
 	return not manifest.is_empty() and int(manifest["build"]) > local_build
 
 
-## Should the dialog open? Newer build, and not skipped (a forced update ignores the skip).
-static func should_prompt(manifest: Dictionary, local_build: int, skipped_build: int) -> bool:
+## Should the dialog open? Newer build, a package for this platform, and not skipped (a forced update ignores the skip).
+static func should_prompt(manifest: Dictionary, local_build: int, skipped_build: int, key: String = "") -> bool:
 	if not is_newer(manifest, local_build):
+		return false
+	if not has_platform_file(manifest, key):   # this release was not built for this platform: nothing to download
 		return false
 	if bool(manifest.get("force", false)):
 		return true
@@ -168,11 +172,22 @@ static func platform_key() -> String:
 	return "linux"
 
 
+## Does the manifest carry a package for this platform (files.<key> set)? Releases list only the platforms they built.
+static func has_platform_file(manifest: Dictionary, key: String = "") -> bool:
+	return file_url(manifest, key) != ""
+
+
+## Newer build on the server, but without a package for this platform (the 更新 screen says so instead of offering it).
+static func newer_elsewhere(manifest: Dictionary, local_build: int, key: String = "") -> bool:
+	return is_newer(manifest, local_build) and not has_platform_file(manifest, key)
+
+
 ## Download URL of this platform's file ("" when the manifest has none).
 static func file_url(manifest: Dictionary, key: String = "") -> String:
 	if key == "":
 		key = platform_key()
-	var name = str(manifest.get("files", {}).get(key, ""))
+	var files = manifest.get("files", {})
+	var name = str(files.get(key, "")) if files is Dictionary else ""
 	if name == "":
 		return ""
 	if name.begins_with("http://") or name.begins_with("https://"):
