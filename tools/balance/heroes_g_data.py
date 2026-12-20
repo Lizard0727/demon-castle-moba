@@ -107,10 +107,10 @@ RIFT = {
         "meter": {"id": "rifts", "label": "裂痕", "max": 3, "color": RED},
         "hud": {"kind": "meter", "max": 3, "color": RED, "label": "裂痕"},
         "rifts": {"max": 3, "secs": 5.0, "reach": 14.0,
-                  "line": {"width": 0.6, "icd": 1.5, "reveal": 2.0, "fx": {"damage": 40, "atk_ratio": 0.3, "reveal": True},
+                  "line": {"width": 0.6, "icd": 1.5, "reveal": 2.0, "fx": {"damage": 35, "atk_ratio": 0.3, "reveal": True},
                            "mark": {"secs": 3.0, "bonus": 0.15}}},
         "desc": "RIFT 不用理智。施放技能会在战场留下红色空间裂痕（最多3个，每个持续5秒，超过3个时最早的消失）。"
-                "有2个以上裂痕时自动互相连线；敌人碰到连线受到40点+30%攻击力的物理伤害并暴露位置，同时被施加裂变易伤："
+                "有2个以上裂痕时自动互相连线；敌人碰到连线受到35点+30%攻击力的物理伤害并暴露位置，同时被施加裂变易伤："
                 "受到 RIFT 的伤害提高15%，持续3秒（同一条连线对同一个敌人1.5秒内只触发一次）。",
     },
     "skills": [
@@ -182,13 +182,13 @@ ECHO = {
     "skills": [
         {"key": "Q", "name": "原始程式 PRIMAL CODE", "cd": 5, "action": "projectile", "at": "dir", "range": 9.0, "width": 1.2,
          "proj": {"speed": 20, "pierce": True, "g_code": True},
-         "fx": {"damage": 105, "slow": {"pct": 0.15, "secs": 1.0}},
+         "fx": {"damage": 95, "slow": {"pct": 0.15, "secs": 1.0}},
          "g_rules": {"vector": {"seek": 10.0, "range": 11.0, "mult": 1.1},
-                     "area": {"zone": {"radius": 2.4, "duration": 2.0, "tick": 0.5, "fx": {"damage": 30}},
+                     "area": {"zone": {"radius": 2.4, "duration": 2.0, "tick": 0.5, "fx": {"damage": 26}},
                               "spawn_fx": {"root": 1.0, "g_defdown": {"pct": 0.2, "secs": 3.0}}},
                      "return": {"mult": 1.5, "pull": 0.8}},
-         "desc": "向指定方向发射9米的紫色几何脉冲，对直线上的敌人造成105点魔法伤害并减速15%。会被规则改写改变：向量——追踪10米内"
-                 "血量最低的敌方英雄（优先后排），伤害+10%；范围——飞到指定位置展开2秒的数据力场，每0.5秒30点魔法伤害，"
+         "desc": "向指定方向发射9米的紫色几何脉冲，对直线上的敌人造成95点魔法伤害并减速15%。会被规则改写改变：向量——追踪10米内"
+                 "血量最低的敌方英雄（优先后排），伤害+10%；范围——飞到指定位置展开2秒的数据力场，每0.5秒26点魔法伤害，"
                  "展开时定身1秒并降低20%护甲和魔抗3秒；回返——飞到尽头后折返，回程伤害×1.5并把敌人拉近0.8米。",
          "ai": "damage", "sfx": "cast_light", "vfx": "trail", "vfx_color": VIOLET},
         {"key": "W", "name": "规则改写 RULE REWRITE", "cd": 0.4, "action": "buff", "at": "self",
@@ -203,9 +203,9 @@ ECHO = {
                  "对2.5米内的敌人造成100点魔法伤害并造成0.75秒错误停顿（打断正在读条的技能，期间不能普攻和放技能；同一名英雄4秒内只会停顿一次）。",
          "ai": "escape", "sfx": "dash", "vfx": "veil", "vfx_color": VIOLET},
         {"key": "R", "name": "系统崩解 SYSTEM OVERRIDE", "cd": 60, "action": "buff", "at": "self", "radius": 6.5,
-         "self_fx": {"g_override": {"secs": 5.0, "radius": 6.5, "q_cd": 1.0, "burst": {"damage": 200}}},
+         "self_fx": {"g_override": {"secs": 5.0, "radius": 6.5, "q_cd": 1.0, "burst": {"damage": 180}}},
          "desc": "展开背后三个几何环，在脚下半径6.5米建立5秒的异常空间：原始程式冷却缩短到1秒，规则改写不消耗碎片，"
-                 "并可以同时选择两种规则组合。结束时异常空间爆开，对范围内的敌人造成200点魔法伤害。",
+                 "并可以同时选择两种规则组合。结束时异常空间爆开，对范围内的敌人造成180点魔法伤害。",
          "ai": "buff", "sfx": "cast_abyss", "vfx": "veil", "vfx_color": VIOLET},
     ],
 }
