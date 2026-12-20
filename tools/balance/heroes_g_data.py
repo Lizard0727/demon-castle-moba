@@ -117,8 +117,8 @@ RIFT = {
         {"key": "Q", "name": "裂空斩 RIFT SLASH", "cd": 7, "action": "projectile", "at": "dir", "range": 7.0, "width": 1.6,
          "dmg_type": "phys",
          "proj": {"speed": 22, "pierce": True, "ghost": True, "ghost_vfx": "g_crescent", "g_rift": {"behind": 1.5, "cd_cut": 1.5}},
-         "fx": {"damage": 70, "atk_ratio": 0.8, "vs_monster": 1.4},
-         "desc": "挥动双刃释放7米的红黑色半月斩，对路径上的敌人造成70点+80%攻击力的物理伤害（对野怪×1.4），在终点留下空间裂痕；"
+         "fx": {"damage": 65, "atk_ratio": 0.75, "vs_monster": 1.4},
+         "desc": "挥动双刃释放7米的红黑色半月斩，对路径上的敌人造成65点+75%攻击力的物理伤害（对野怪×1.4），在终点留下空间裂痕；"
                  "命中第一名敌方英雄时，裂痕改为出现在他身后1.5米。命中带裂变易伤的目标时，本技能冷却减少1.5秒。",
          "ai": "damage", "sfx": "slash_hit", "vfx": "slash", "vfx_color": RED},
         {"key": "W", "name": "相位交换 PHASE EXCHANGE", "cd": 13, "action": "blink", "at": "point", "to": "point", "range": 16.0,
@@ -140,8 +140,8 @@ RIFT = {
          "ai": "engage", "sfx": "dash", "vfx": "trail", "vfx_color": RED},
         {"key": "R", "name": "虚空崩坏 VOID COLLAPSE", "cd": 55, "action": "buff", "at": "self", "radius": 4.0, "dmg_type": "phys",
          "self_fx": {"g_collapse": {"delay": 0.6, "radius": 2.8, "line_width": 1.0, "multi": 0.25, "multi_cap": 0.75, "tri": 0.3,
-                                    "rift_fx": {"damage": 140, "atk_ratio": 1.0}, "line_fx": {"damage": 60, "atk_ratio": 0.5}}},
-         "desc": "引爆自己14米内的所有裂痕和连线，0.6秒后同时坍缩：裂痕周围2.8米的敌人受到140点+100%攻击力的物理伤害，"
+                                    "rift_fx": {"damage": 125, "atk_ratio": 0.95}, "line_fx": {"damage": 60, "atk_ratio": 0.5}}},
+         "desc": "引爆自己14米内的所有裂痕和连线，0.6秒后同时坍缩：裂痕周围2.8米的敌人受到125点+95%攻击力的物理伤害，"
                  "只碰到连线的敌人受到60点+50%攻击力。被多个裂痕或连线覆盖时，每多一处伤害+25%（最多+75%）；"
                  "三个裂痕围成三角形时，三角形内的敌人成为坍缩目标，伤害再+30%。用大招击杀敌方英雄时立刻重置裂空斩和相位交换。"
                  "引爆后所有裂痕消失。场上没有裂痕时不能使用。",
